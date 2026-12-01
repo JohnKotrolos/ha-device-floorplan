@@ -98,7 +98,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (sh.step === "nav") body = this._navSheet(m);
     else if (sh.step === "appl") body = this._applSheet(m, sh.key);
     else if (sh.step === "issues") {
-      body = `<h3>${dfT("mob.needs_look")}</h3>${this._issues(m).map((i) => i.x ? this._row(i.x, { room: this._roomName(i.x) }) : `<button class="srow" data-a="room" data-v="${cesc(`${i.room.floor}|${i.room.id}`)}"><span class="rtile"><ha-icon icon="mdi:air-filter"></ha-icon></span><span class="txt"><span class="nm">${cesc(`${i.txt} · ${i.room.name}`)}</span><span class="sub">${cesc(i.st)}</span></span></button>`).join("")}`;
+      body = `<h3>${dfT("mob.needs_look")}</h3>${this._issues(m).map((i) => i.x ? this._row(i.x, { room: this._roomName(i.x) }) : `<button class="srow" data-a="room" data-v="${cesc(`${i.room.floor}|${i.room.id}`)}"><span class="rtile"><ha-icon icon="mdi:air-filter"></ha-icon></span><span class="txt"><span class="nm">${cesc(`${i.txt} · ${i.room.name}`)}</span><span class="sub">${cesc(i.st)}</span></span></button>`).join("") || `<p class="empty">${dfT("mob.no_issues")}</p>`}`;
     } else if (sh.step === "act") {
       body = this._actSheet(m);
     } else if (sh.step === "notifs") {
@@ -110,7 +110,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     } else if (sh.step === "items") {
       // #64: the floor's openings / shutters / alarms, from the bar under the plan.
       const list = this._floorItems(m, sh.floor, sh.kind);
-      body = `<h3>${cesc(sh.title || "")}</h3>${list.map((x) => this._row(x, { room: this._roomName(x) })).join("") || `<p class="empty">${dfT("mob.quiet")}</p>`}`;
+      body = `<h3>${cesc(sh.title || "")}</h3>${list.map((x) => this._row(x, { room: this._roomName(x) })).join("") || `<p class="empty">${dfT("mob.nothing")}</p>`}`;
     }
     // 0.15 #20: the rooms panel opens above the bar (the bar stays); other sheets come up from the bottom.
     const nav = sh.step === "nav";

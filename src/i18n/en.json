@@ -616,5 +616,6 @@
   "act.t_rise": "Temperature rose {d}°",
   "act.h_drop": "Humidity dropped {d}%",
   "act.h_rise": "Humidity rose {d}%",
-  "floor.views": "Views"
+  "floor.views": "Views",
+  "mob.no_issues": "Nothing needs a look right now."
 }

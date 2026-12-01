@@ -451,7 +451,10 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const down = dfRestartWins(this._hass).filter((w) => w.start >= t0.getTime() && w.stop && w.started).reduce((s, w) => s + (w.started - w.stop), 0);
       facts.push({ tone: "amber", icon: "mdi:home-assistant", t: dfT("act.r_ha", { n: ha.length }), s: down ? dfT("act.down", { d: this._actDur(down) }) : dfT("act.r_today") });
     }
-    const cur = `<button class="arow" data-a="issues"><span class="atile ${iss ? "amber" : ""}"><ha-icon icon="mdi:alert-outline"></ha-icon></span><span class="txt"><span class="nm">${dfT("act.r_issues")}</span><span class="sub">${iss ? dfT("act.r_issues_s") : dfT("mob.all_good")}</span></span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`;
+    // A link to a list never leads to an empty list: with nothing to look at, "All good" is only information.
+    const cur = iss
+      ? `<button class="arow" data-a="issues"><span class="atile amber"><ha-icon icon="mdi:alert-outline"></ha-icon></span><span class="txt"><span class="nm">${dfT("act.r_issues")}</span><span class="sub">${dfT("mob.need_att", { n: iss })}</span></span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`
+      : `<div class="arow"><span class="atile ok"><ha-icon icon="mdi:check"></ha-icon></span><span class="txt"><span class="nm">${dfT("act.r_issues")}</span><span class="sub">${dfT("mob.all_good")}</span></span></div>`;
     const fx = facts.map((f) => {
       const ic = f.icon ? `<ha-icon icon="${f.icon}"></ha-icon>` : f.x && this._iconOf(f.x) ? `<ha-icon icon="${cesc(this._iconOf(f.x))}"></ha-icon>` : `<ha-icon icon="mdi:information-outline"></ha-icon>`;
       // A fact about one device opens its more-info, on top of Activity

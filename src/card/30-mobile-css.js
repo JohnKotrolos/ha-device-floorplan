@@ -78,7 +78,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .sheet.tall > h3.sh, .sheet.tall > .acthd { position: sticky; top: -8px; z-index: 2; background: var(--dfm-sheet); margin-top: -8px; padding-top: 8px; }
 .sheet h3.sh ha-icon:first-child { color: var(--dfm-acc); --mdc-icon-size: 22px; }
 .atabs { display:flex; gap: 4px; padding: 3px; border-radius: 14px; background: color-mix(in srgb, var(--dfm-fg) 6%, transparent); margin: 2px 0 6px; }
-.atabs button { flex: 1 1 0; border: 0; background: transparent; color: var(--dfm-sub); border-radius: 11px; height: 34px; font: inherit; font-size: 13.5px; font-weight: 600; padding: 0 6px; }
+.atabs button { flex: 1 1 0; border: 0; background: transparent; color: var(--dfm-sub); border-radius: 11px; height: 34px; font: inherit; font-size: 13.5px; font-weight: 600; padding: 0 6px; text-align: center; display: flex; align-items: center; justify-content: center; }
 .atabs button.on { background: var(--dfm-card); color: var(--dfm-fg); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .actlive { display:flex; align-items:center; gap: 8px; font-size: 12.5px; color: var(--dfm-sub); margin: 2px 2px 4px; }
 .actlive .dot { width: 8px; height: 8px; border-radius: 50%; background: #43a047; flex: none; }
@@ -89,6 +89,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .arow .txt { flex: 1; min-width: 0; display:flex; flex-direction:column; }
 .arow .nm { font-size: 14.5px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .arow .sub { font-size: 12.5px; color: var(--dfm-sub); }
+.atile.ok { color: #43a047; background: color-mix(in srgb, #43a047 14%, transparent); }
 .arow.att { background: color-mix(in srgb, var(--dfm-amber) 10%, transparent); }
 .arow.att::before { content:""; position:absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--dfm-amber); }
 .arow .chev { color: var(--dfm-sub); }
