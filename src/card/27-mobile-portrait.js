@@ -669,7 +669,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   _navGroups(m) {
     if (!m.prop) return [{ key: "", sep: false, name: "", levels: m.floors.map((q) => [q]) }];
     const keys = ["house", "site"];
-    for (const q of m.floors) if (!keys.includes(q.grp)) keys.push(q.grp);
+    for (const q of m.floors) if (!keys.includes(q.grp) && q.grp !== "view") keys.push(q.grp);
+    if (m.floors.some((q) => q.grp === "view")) keys.push("view"); // FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: views last
     return keys.map((key) => {
       const levels = [];
       for (const q of m.floors.filter((x) => x.grp === key)) {
@@ -677,7 +678,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
         if (same) same.push(q);
         else levels.push([q]);
       }
-      return { key, sep: key !== "house" && key !== "site", name: key.startsWith("b:") ? key.slice(2) : "", levels };
+      return { key, sep: key !== "house" && key !== "site", name: key.startsWith("b:") ? key.slice(2) : key === "view" ? dfT("floor.views") : "", levels };
     }).filter((g) => g.levels.length);
   },
 

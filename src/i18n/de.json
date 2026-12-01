@@ -615,5 +615,6 @@
   "act.t_drop": "Temperatur um {d}° gefallen",
   "act.t_rise": "Temperatur um {d}° gestiegen",
   "act.h_drop": "Luftfeuchte um {d}% gefallen",
-  "act.h_rise": "Luftfeuchte um {d}% gestiegen"
+  "act.h_rise": "Luftfeuchte um {d}% gestiegen",
+  "floor.views": "Ansichten"
 }

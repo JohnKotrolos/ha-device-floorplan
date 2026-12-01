@@ -1,3 +1,6 @@
+/** FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: the Views card's key in the structure editor (never a building name). */
+const DF_VIEWS_KEY = "__views";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   // -------------------------------------------------------------- 0.15 Property wizard (SPEC-PROPERTY-WIZARD,
@@ -38,6 +41,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       main: pr ? pr.main_plan : null,
       areas: {},
       linked: pr && pr.linked ? pr.linked.map((b) => ({ ...b })) : [],
+      views: pr && Array.isArray(pr.views) ? [...pr.views] : [], // FEEDBACK-0.14.9.44-SWIPE-VIEWS #2
       chk: null,
       saved: !!pr,
       err: null,
@@ -580,12 +584,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         ...(done && this._stState(d).main !== d.main ? {} : { on_site: d.x != null ? { x: +d.x.toFixed(3), y: +d.y.toFixed(3), w: +d.w.toFixed(3), a: +(d.a || 0).toFixed(2), ...(done && d.measured && d.fit === "eye" && Math.abs((d.k || 1) - 1) >= 0.0005 ? { fit: "visual" } : !done && this._mainOnSiteFit(d) ? { fit: "visual" } : {}) } : {} }),
         option: d.opt || 2,
         // A finished property stays finished on the in-between save (0.14.9.29): only Finish applies a new
-        // choice of where the house is managed, and only Start over removes the property.
+        // choice of where the house is managed, and only Remove property removes it.
         ...(d.opt === 1 && (done || !was ? d.manage : was.manage) ? { manage: done || !was ? d.manage : was.manage } : {}),
         linked: (d.linked || []).map((b) => { const r = done && (d.stRep || []).find((x) => x.old === b.plan_id); return r ? { ...b, plan_id: r.nw } : b; }).filter((b) => b.plan_id !== d.site && b.plan_id !== d.main && !(done && (d.stOut || []).includes(b.plan_id))),
         ...(d.houseName ? { house_name: d.houseName } : {}),
         // FEEDBACK-0.14.9.37 #7: the house's floors are exactly the ones Buildings & floors / Review show.
         ...(done ? { house: this._stState(d).house.map((p) => p.id) } : {}),
+        views: done ? this._stState(d).views.map((p) => p.id) : d.views || [], // FEEDBACK-0.14.9.44-SWIPE-VIEWS #2
         // Display choices of the site plan (Site plan display) are kept as they are.
         ...(was ? { site_devices: was.site_devices !== false, house_overlay: was.house_overlay !== false, house_opacity: was.house_opacity ?? 70 } : {}),
         done: done || !!was,
@@ -668,7 +673,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       ? `<button class="btn primary" data-act="propfinish">${d.saved && this.property && this.property.done ? "Save" : "Finish"}</button>`
       : `<button class="btn primary" data-act="propnext" ${can ? "" : "disabled"}>Next</button>`;
     const left = d.step === -1 ? `<button class="btn" data-act="closedlg">Not now</button>`
-      : d.step === last && this.property ? `<button class="btn" data-act="propstartover">Start over…</button>`
+      : d.step === last && this.property ? `<button class="btn" data-act="propstartover">Remove property…</button>`
         : `<button class="btn" data-act="propback">Back</button>`;
     const sw = key === "align" ? this._propScaleWhy(d) : key === "house" ? this._propHouseWhy(d) : "";
     const why = open ? this._stat("warn", `${open} room${open === 1 ? "" : "s"} on two floorplans · choose one for ${open === 1 ? "it" : "each"}`) : sw ? this._stat("warn", sw) : "";
@@ -774,7 +779,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const main = d.main && this.plans.find((p) => p.id === d.main);
     if (main) {
       return `<div class="propchosen"><span class="ptimg">${this._imgSrc(main) ? `<img src="${esc(this._imgSrc(main))}" alt="" draggable="false">` : ""}</span><span><b>${esc(main.name)}</b><small>Your house floorplan · cut out of ${esc(site.name)}</small></span></div>
-        <p class="fhelp">To cut it out again, start over from the Review step.</p>`;
+        <p class="fhelp">To cut it out again, remove the property in the Review step and build it again.</p>`;
     }
     const ar = site.width / site.height;
     // #4: 8 handles (corners and sides) resize the box along its own turn; the rooms show where they go.
@@ -854,7 +859,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const site = this.plans.find((p) => p.id === d.site);
     if (!main || !site) return "";
     if (main.cut_from && main.cut_from === site.id) {
-      return `<div class="asrow asinfo"><span class="asi"><ha-icon icon="mdi:check-circle-outline"></ha-icon></span><span class="ast"><b>${esc(main.name)} was cut out of ${esc(site.name)}</b><small>It's lined up automatically, exactly where you cut it, at ${esc(site.name)}'s scale. There's nothing to align. To cut it again, start over from the Review step.</small></span></div>`;
+      return `<div class="asrow asinfo"><span class="asi"><ha-icon icon="mdi:check-circle-outline"></ha-icon></span><span class="ast"><b>${esc(main.name)} was cut out of ${esc(site.name)}</b><small>It's lined up automatically, exactly where you cut it, at ${esc(site.name)}'s scale. There's nothing to align. To cut it again, remove the property in the Review step and build it again.</small></span></div>`;
     }
     const ar = site.width / site.height;
     const h = d.w * (main.height / main.width) * ar;
@@ -941,7 +946,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     house.sort(by);
     for (const g of blds) g.plans.sort(by);
     const main = (rep.get(d.stMain || d.main) || {}).nw || d.stMain || d.main;
-    return { house, buildings: blds, main };
+    // FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: the property's side views (plans without a level).
+    const views = (d.views || []).filter((id) => !out.has(id)).map((id) => this.plans.find((p) => p.id === id)).filter(Boolean).map(swap);
+    return { house, buildings: blds, main, views };
   },
 
   /** A floor's level: from its Home Assistant floor, else its own (FEEDBACK-0.14.9.33 #2: read-only here). */
@@ -952,7 +959,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** Plans that are in no part of the property (they can be assigned). */
   _stFree(d) {
     const st = this._stState(d);
-    const used = new Set([d.site, ...st.house.map((p) => p.id), ...st.buildings.flatMap((g) => g.plans.map((p) => p.id)), ...(d.stRep || []).map((r) => r.old)]);
+    const used = new Set([d.site, ...st.house.map((p) => p.id), ...st.buildings.flatMap((g) => g.plans.map((p) => p.id)), ...st.views.map((p) => p.id), ...(d.stRep || []).map((r) => r.old)]);
     return this.plans.filter((p) => !used.has(p.id));
   },
 
@@ -990,7 +997,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const site = this.plans.find((p) => p.id === d.site);
     const siteRooms = ro && site ? Object.keys(site.anchors || {}).filter((k) => !k.startsWith("__")).map((k) => (this.areaById.get(k) || {}).name || k) : [];
     const siteRow = site ? `<div class="strow site"><span class="rdlv ic"><ha-icon icon="mdi:map-outline"></ha-icon></span><span class="stn"><b>${esc(site.name)}</b><small>Site plan${siteRooms.length ? ` · ${siteRooms.length} room${siteRooms.length === 1 ? "" : "s"}: ${siteRooms.map(esc).join(", ")}` : ""}</small></span></div>` : "";
-    const cards = `${siteRow}${card(hn, "mdi:home-outline", st.house, true, "")}${st.buildings.map((g) => card(g.name, "mdi:office-building-outline", g.plans, false, g.name)).join("")}`;
+    // FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: the side views, a card of their own (no level, no alignment, no main floor).
+    const VK = DF_VIEWS_KEY;
+    const vfree = free.filter((p) => !Number.isFinite(p.level));
+    const vrow = (p) => {
+      const r = repOf(p.id);
+      return `<div class="strow"><span class="rdlv ic"><ha-icon icon="mdi:eye-outline"></ha-icon></span><span class="stn"><b>${esc(p.name)}</b>${r ? `<small>Replaces ${esc(name(r.old))}</small>` : "<small>Side view</small>"}</span>${ro ? "" : `<span class="lmwrap"><button class="small" data-act="stmenu" data-id="${esc(p.id)}" aria-label="More for ${esc(p.name)}" aria-expanded="${d.stMenu === p.id}">${chev}</button>${menu(p, false, "Views")}</span>`}</div>`;
+    };
+    const vcard = st.views.length || (!ro && vfree.length) ? `<div class="stcard">
+        <div class="sthd"><span class="asi big"><ha-icon icon="mdi:eye-outline"></ha-icon></span><span class="ast"><b>Views</b><small>${st.views.length ? `${st.views.length} view${st.views.length === 1 ? "" : "s"}` : "Side views of the property: plans without a floor level"}</small></span></div>
+        ${st.views.map(vrow).join("")}${ro ? "" : this._stFormHtml(d, VK) + (vfree.length ? `<div class="stadd"><button class="btn" data-act="stform" data-k="assign" data-b="${VK}"><ha-icon icon="mdi:plus"></ha-icon>Add a view</button></div>` : "")}</div>` : "";
+    const cards = `${siteRow}${card(hn, "mdi:home-outline", st.house, true, "")}${st.buildings.map((g) => card(g.name, "mdi:office-building-outline", g.plans, false, g.name)).join("")}${vcard}`;
     if (ro) return `<div class="stro">${cards}</div>`;
     return `<p class="prolead">Your property's buildings and their floors. Changes are applied when you press ${d.single ? "Save" : "Finish"}.</p>
       ${cards}
@@ -1016,6 +1033,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         <p class="fhelp">The new plan takes ${esc(p.name)}'s level and place${p.id === d.main ? " and becomes the main floor" : ""}. ${esc(p.name)} stays as an independent plan.</p>${q}${acts("Replace", inHouse && !f.move)}</div>`;
     }
     if (f.k === "assign") {
+      if (b === DF_VIEWS_KEY) return `<div class="stform"><b>Add a view</b><label class="f">Floorplan${sel("stasg", free.filter((x) => !Number.isFinite(x.level)))}</label><p class="fhelp">Only plans without a floor level (side views) can be added here.</p>${acts("Add")}</div>`;
       return `<div class="stform"><b>Assign a plan to ${esc(b ? b : d.houseName || this._houseName())}</b><label class="f">Floorplan${sel("stasg", free)}</label>${acts("Assign")}</div>`;
     }
     if (f.k === "rename") {
@@ -1064,7 +1082,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
       return;
     }
-    for (const id of d.stOut || []) if (!(d.linked || []).some((b) => b.plan_id === id)) await up(id, { own: true });
+    for (const id of d.stOut || []) if (!(d.linked || []).some((b) => b.plan_id === id) && !(d.views || []).includes(id)) await up(id, { own: true });
     for (const r of d.stRep || []) await up(r.old, { own: true });
   },
 

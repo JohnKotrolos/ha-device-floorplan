@@ -392,7 +392,8 @@ class FloorplanData:
         if not self.property or not site:
             return []
         linked = [self.plans[i] for i in self.linked_ids() if i in self.plans]
-        return [site, *[p for p in self.house_floors() if p is not site], *[p for p in linked if p is not site]]
+        views = [self.plans[str(v)] for v in ((self.property or {}).get("views") or []) if str(v) in self.plans]
+        return [site, *[p for p in self.house_floors() if p is not site], *[p for p in linked if p is not site], *[p for p in views if p is not site and p not in linked]]
 
     def property_card(self, plan: dict[str, Any]) -> dict[str, Any] | None:
         """FEEDBACK-0.14.9.29 #7: what a card needs to show the whole property from any of its plans: the site
@@ -421,6 +422,9 @@ class FloorplanData:
             bl = [self.plans[str(b.get("plan_id"))] for b in linked if b.get("building") == name and str(b.get("plan_id")) in self.plans]
             bl.sort(key=lv)
             rows += [{"id": p["id"], "name": p.get("name"), "level": self.plan_level(p), "group": "building", "building": name} for p in bl]
+        # FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: the property's side views, after the buildings.
+        seen = {r["id"] for r in rows}
+        rows += [{"id": v, "name": self.plans[v].get("name"), "group": "view"} for v in (pr.get("views") or []) if v in self.plans and v not in seen]
         if plan.get("id") not in {r["id"] for r in rows}:
             return None
         return {"name": pr.get("name") or site.get("name"), "house": pr.get("house_name") or "House", "plans": rows}
@@ -751,6 +755,12 @@ class FloorplanData:
             ],
             # FEEDBACK-0.14.9.37 #7: the house's floors (explicit; the wizard sends them on Finish / Save).
             "house": self._house_list(prop, site, main),
+            # FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: side views of the property (plans without a level); kept when a
+            # save doesn't send them.
+            "views": [
+                str(v) for v in (prop["views"] if isinstance(prop.get("views"), list) else (self.property or {}).get("views") or [])
+                if str(v) in self.plans and str(v) not in (site["id"], main["id"])
+            ],
             "site_devices": prop.get("site_devices") is not False,
             "house_overlay": prop.get("house_overlay") is not False,
             "house_opacity": int(prop.get("house_opacity") or 70),
@@ -1291,6 +1301,9 @@ class FloorplanData:
         house = (self.property or {}).get("house")
         if isinstance(house, list) and plan_id in house:
             house.remove(plan_id)
+        views = (self.property or {}).get("views")
+        if isinstance(views, list) and plan_id in views:
+            views.remove(plan_id)
         self._save()
         for key in ("image", "image_backup"):
             if plan.get(key):

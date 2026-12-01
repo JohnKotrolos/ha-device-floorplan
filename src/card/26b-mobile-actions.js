@@ -96,7 +96,9 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       }
       return;
     }
-    const fl = m.floors;
+    // FEEDBACK-0.14.9.44-SWIPE-VIEWS #1: one order for the swipe, ‹ › and the Navigator: the building's
+    // (highest floor first, the site plan under the house, then the other plans).
+    const fl = this._navGroups(m).flatMap((g) => g.levels.flat());
     const i = fl.findIndex((f) => f.id === s.floor);
     const n = fl[(i - dir + fl.length) % fl.length];
     if (n && n.id !== s.floor) {

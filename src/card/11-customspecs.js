@@ -677,8 +677,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const face = g.group === "site" && pr ? `<ha-icon icon="dfp:property"></ha-icon>` : cesc(f.label);
       // A building's levels start with a divider and the building's own button (it opens its top floor).
       const prev = lv[i - 1];
-      const head = pr && g.group.startsWith("b:") && (!prev || prev.group !== g.group)
-        ? `<span class="rsep" aria-hidden="true"></span><button class="fl bhead" data-floor="${cesc(g.plans[0].id)}" aria-label="${cesc(g.group.slice(2))}" title="${cesc(g.group.slice(2))}"><ha-icon icon="mdi:office-building-outline"></ha-icon><span class="pill">${cesc(g.group.slice(2))}</span></button>`
+      // FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: the property's side views after a divider too, under "Views".
+      const gname = g.group === "view" ? dfT("floor.views") : g.group.slice(2);
+      const head = pr && (g.group.startsWith("b:") || g.group === "view") && (!prev || prev.group !== g.group)
+        ? `<span class="rsep" aria-hidden="true"></span><button class="fl bhead" data-floor="${cesc(g.plans[0].id)}" aria-label="${cesc(gname)}" title="${cesc(gname)}"><ha-icon icon="${g.group === "view" ? "mdi:eye-outline" : "mdi:office-building-outline"}"></ha-icon><span class="pill">${cesc(gname)}</span></button>`
         // FEEDBACK-0.14.9.37 #6: Only selected plans: plans outside the property come after a divider.
         : prev && !g.group && prev.group && this._propInfo(true) ? `<span class="rsep" aria-hidden="true"></span>` : "";
       return `${head}<button class="fl ${i === li ? "on" : ""}" data-floor="${cesc(f.id)}" aria-pressed="${i === li}" aria-label="${cesc(nm)}" title="${cesc(nm)}">${face}<span class="pill">${cesc(nm)}</span></button>`;

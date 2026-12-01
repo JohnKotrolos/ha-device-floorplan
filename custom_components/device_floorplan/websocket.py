@@ -601,6 +601,7 @@ def ws_property_check(hass: HomeAssistant, connection, msg: dict[str, Any]) -> N
             vol.Optional("manage"): vol.In(("site", "move")),
             vol.Optional("linked"): [{vol.Required("plan_id"): cv.string, vol.Optional("building"): vol.All(str, vol.Length(max=40))}],
             vol.Optional("house"): [cv.string],  # FEEDBACK-0.14.9.37 #7: the house's floors (explicit)
+            vol.Optional("views"): [cv.string],  # FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: the property's side views
             # Site plan display (0.14.9.29): the house devices and the house picture on the site plan's cards.
             vol.Optional("site_devices"): cv.boolean,
             vol.Optional("house_overlay"): cv.boolean,

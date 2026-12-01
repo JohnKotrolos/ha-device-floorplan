@@ -231,6 +231,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
               d.stRep = [...(d.stRep || []).filter((r) => r.old !== f.id), { old: f.id, nw, move: f.move || "stay" }];
               if (d.stMain === f.id) d.stMain = nw;
             }
+          } else if (f.k === "assign" && f.b === DF_VIEWS_KEY) {
+            const pid = val("stasg");
+            if (pid) d.views = [...new Set([...(d.views || []), pid])];
+            d.stOut = (d.stOut || []).filter((x) => x !== pid);
           } else if (f.k === "assign") {
             const pid = val("stasg");
             if (pid) {
@@ -608,7 +612,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           const site = (this.plans.find((x) => x.id === pr.site_plan) || {}).name;
           // FEEDBACK-0.14.9.37 #6: a house cut out of the site plan with nothing on it yet can go too (a tidy-up).
           const cut = this.plans.find((x) => x.cut_from && x.cut_from === pr.site_plan && !Object.keys(x.positions || {}).length && !Object.keys(x.anchors || {}).some((k) => !k.startsWith("__")));
-          s.dialog = { type: "confirm", act: "propdelete", ok: "Start over", title: "Start over?", text: `The property ${pr.name || ""} will be removed${site ? `, including where the house sits on ${site}` : ""}. Your plans, rooms and device positions stay as they are.`.replace("property  will", "property will"), ret: s.dialog, ...(cut ? { check: { id: cut.id, label: `Also delete ${cut.name}, the floorplan cut out of ${site || "the site plan"} (nothing is placed on it)` } } : {}) };
+          s.dialog = { type: "confirm", act: "propdelete", ok: "Remove property", title: "Remove the property?", text: `The property ${pr.name || ""} will be removed${site ? `, including where the house sits on ${site}` : ""}. Your plans, rooms and device positions stay as they are.`.replace("property  will", "property will"), ret: s.dialog, ...(cut ? { check: { id: cut.id, label: `Also delete ${cut.name}, the floorplan cut out of ${site || "the site plan"} (nothing is placed on it)` } } : {}) };
         }
         this._render();
         break;

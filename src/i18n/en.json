@@ -615,5 +615,6 @@
   "act.t_drop": "Temperature dropped {d}°",
   "act.t_rise": "Temperature rose {d}°",
   "act.h_drop": "Humidity dropped {d}%",
-  "act.h_rise": "Humidity rose {d}%"
+  "act.h_rise": "Humidity rose {d}%",
+  "floor.views": "Views"
 }
