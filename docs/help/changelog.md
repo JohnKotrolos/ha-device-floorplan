@@ -38,10 +38,25 @@ The biggest update since the start: your floorplans become **one property**, the
 - **Header:** the greeting at the top, "6/10 home · 2 need attention".
 - **Rooms:** temperature and humidity from Home Assistant's area sensors when you set them.
 
-### 🛠️ Floorplan Editor
+### 🛠️ Floorplan Editor, rebuilt
 
+The Editor got its biggest makeover since the first release: a new **Device Explorer** to find and place devices, and a new **Device Inspector** to set them up.
+
+- **Device Explorer** (the right panel, replacing "Devices to place"):
+  - views **All · To place · Placed · More** (On another floor, Skipped), remembered per plan, with Type and Connection filters inside each view;
+  - **progress** at the top: confirmed, approximate and still to place, each number opens its list;
+  - **rooms as rows** with their own icon and counts ("3 left" / "All placed"); open a room to see what's to place and what's placed, with Auto-place for just that room;
+  - **"N new devices · Review"** shows only what arrived since your last visit;
+  - shortcuts to **Completed groups**, **Skipped devices** and **Overlay points**;
+  - **one colour per status everywhere:** to place blue, confirmed green, approximate amber, on another floor slate, skipped grey (Zigbee moved to cyan).
+- **Device Inspector**, one look for every item (device, entity, bond, phantom, split part):
+  - a header with the name, room, connection and placement status;
+  - **"What is it?"** as one simple choice, with the detected type shown;
+  - folding sections with a **live summary** each: Position & placement · On the plan it shows (Icon / Picture / Touch area) · Light on the plan · the device's effect (TV glow, air flow, appliance, opening) · State & visibility · Picture on the Mobile card · Advanced;
+  - **Expand all / Collapse all**, ⓘ tips instead of long help paragraphs, and removal kept apart at the bottom with a clear confirmation;
+  - nothing you saved before changes: the Inspector only shows it in a new way.
+- **Placing is clearer:** "Placing <name> · click on the plan" with **Stop (Esc)**, then straight on to the next one.
 - **Hidden devices** are never offered or auto-placed; **Auto-place** keeps devices inside the room's shape.
-- **The same actions for every item** (Snap to wall also for entities without a device).
 - **One dashboard dialog** for plans, name, icon and the look of a card.
 - **Bonds take their category** (a 3D printer bond is one Appliances tile).
 - **Robot vacuums and lawn mowers** in Appliances, with a picture per type; a lawn mower mows.
@@ -55,6 +70,12 @@ The biggest update since the start: your floorplans become **one property**, the
 - **Download diagnostics** on the integration's page: your setup in one file for a bug report (no positions, pictures or location).
 - **Smaller downloads:** the card and the Editor ship without our development comments.
 - Many fixes from your reports: sheets that let the page behind them move, Home review sliding sideways, labels and buttons styled as the mobile card, and more.
+
+### 🙏 Thank you
+
+- **@jan-tdy** for the Bermuda support idea, which became people positions from Sextant (#26).
+- **@vlavrynovych** for the Ukrainian translation (#27, in the next release) and for the idea of the whole site with the house on it.
+- **@mpopovych-thinkhome** for pinch to zoom (Discussion #25).
 
 ## 0.14.2 · The dashboard is yours
 
