@@ -242,7 +242,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const mine = Object.values(a.cleaned || {}).filter((c) => c.by === eid).map((c) => c.t).sort().pop();
     const lastT = info.last.t || mine;
     const rows = [];
-    if (lastT) rows.push([dfT("robot.last_cleaning"), this._agoTxt(lastT)]);
+    if (lastT) rows.push([eid.startsWith("lawn_mower.") ? dfT("mow.last_cleaning") : dfT("robot.last_cleaning"), this._agoTxt(lastT)]);
     if (info.last.dur) rows.push([dfT("robot.took"), info.last.dur]);
     if (info.last.area) rows.push([RB_ACTIVE.includes(d.state) ? dfT("robot.this_run") : dfT("robot.area"), info.last.area]);
     if (info.settings.length) rows.push([dfT("robot.settings"), info.settings.join(" · ")]);
@@ -250,11 +250,21 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const cons = info.cons.length ? `<h4>${dfT("robot.consumables")}</h4>${info.cons.map((c) => `<button class="rbc ${c.low ? "low" : ""}" data-mi="${cesc(c.e)}"><span>${cesc(c.name)}</span>${c.pct != null ? `<i style="--p:${Math.max(0, Math.min(100, c.pct))}%"></i>` : "<i class='n'></i>"}<b>${cesc(c.txt)}</b></button>`).join("")}` : "";
     const dock = info.station.length ? `<h4>${dfT("robot.dock")}</h4>${info.station.map((x) => `<button class="rbc low" data-mi="${cesc(x.e)}"><span>${cesc(x.name)}</span><i class="n"></i><b>${cesc(x.txt)}</b></button>`).join("")}` : "";
     const cmd = (c, icon, label) => `<button data-rbcmd="${c}" data-rb="${cesc(eid)}"><ha-icon icon="${icon}"></ha-icon>${label}</button>`;
-    const btns = d.state === "cleaning" ? cmd("pause", "mdi:pause", dfT("robot.pause")) + cmd("return_to_base", "mdi:home-import-outline", dfT("robot.dock")) : cmd("start", "mdi:play", d.state === "paused" ? dfT("robot.continue") : dfT("robot.start")) + (d.state === "docked" ? "" : cmd("return_to_base", "mdi:home-import-outline", dfT("robot.dock")));
-    return `<div class="pop"><div class="popin rbpop" role="dialog" aria-label="${cesc(name)}"><h3><ha-icon icon="${cesc(st.attributes.icon || "mdi:robot-vacuum")}" style="color:rgb(${col})"></ha-icon>${cesc(name)}${close}</h3>
+    const btns = ["cleaning", "mowing"].includes(d.state) ? cmd("pause", "mdi:pause", dfT("robot.pause")) + cmd("return_to_base", "mdi:home-import-outline", dfT("robot.dock")) : cmd("start", "mdi:play", d.state === "paused" ? dfT("robot.continue") : dfT("robot.start")) + (d.state === "docked" ? "" : cmd("return_to_base", "mdi:home-import-outline", dfT("robot.dock")));
+    return `<div class="pop"><div class="popin rbpop" role="dialog" aria-label="${cesc(name)}"><h3><ha-icon icon="${cesc(st.attributes.icon || (eid.startsWith("lawn_mower.") ? "mdi:robot-mower" : "mdi:robot-vacuum"))}" style="color:rgb(${col})"></ha-icon>${cesc(name)}${close}</h3>
       <div class="rbst" style="--c:rgb(${col})">${cesc(this._rbTip(st, d, info, a, cfg))}</div>
       ${rows.length ? `<div class="kv">${rows.map(([k, v]) => `<span>${cesc(k)}</span><span>${cesc(v)}</span>`).join("")}</div>` : ""}${cons}${dock}
       <div class="rbcmds">${btns}</div><button class="more" data-mi="${cesc(eid)}">${dfT("details_more")}</button></div></div>`;
+  },
+
+  /** FEEDBACK-0.14.9.32 #1: does a mower work this area? The robot that last did it (or is doing it now) decides;
+   *  without one, the plan's robots (only mowers → mowing words). area null = the plan as a whole. */
+  _mowerFor(a, area) {
+    const isM = (e) => String(e || "").startsWith("lawn_mower.");
+    const by = area && ((((a.now || {})[area] || {}).by) || (((a.cleaned || {})[area] || {}).by));
+    if (by) return isM(by);
+    const rb = Object.keys(a.robots || {});
+    return rb.length > 0 && rb.every(isM);
   },
 
   /** 0.10: tap a room in Cleaning: when it was cleaned, and "Clean this room" (vacuum.clean_area, HA 2026.3). */
@@ -265,7 +275,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const name = (this._rooms().names || {})[p.area] || room.name;
     const c = (a.cleaned || {})[p.area];
     const by = c && this._hass.states[c.by] ? this._hass.states[c.by].attributes.friendly_name : "";
-    const when = c && c.t ? (by ? dfT("clean.cleaned_by", { t: this._agoTxt(c.t), by }) : dfT("clean.cleaned", { t: this._agoTxt(c.t) })) : dfT("clean.none_yet");
+    const mw = this._mowerFor(a, p.area);
+    const when = c && c.t ? (by ? (mw ? dfT("mow.cleaned_by", { t: this._agoTxt(c.t), by }) : dfT("clean.cleaned_by", { t: this._agoTxt(c.t), by })) : mw ? dfT("mow.cleaned", { t: this._agoTxt(c.t) }) : dfT("clean.cleaned", { t: this._agoTxt(c.t) })) : dfT("clean.none_yet");
     const ref = (a.room_area || {})[p.area];
     const cov = c && c.m2 != null ? `${c.m2} m²${c.pct != null ? ` (${c.pct}%)` : ""}` : "";
     const pace = this._pace(a, p.area);
@@ -287,8 +298,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const usual = ds.length ? Math.max(1, Math.round(ds[Math.floor(ds.length / 2)] / 60000)) : 0;
     const kv = [];
     const nw = (a.now || {})[p.area];
-    if (nw) kv.push([dfT("clean.cleaning_now"), nw.m2 != null ? `${nw.m2} m²${nw.pct != null ? ` (${nw.pct}%)` : ""}` : dfT("yes")]);
-    if (cov) kv.push([dfT("clean.last_time"), cov]);
+    if (nw) kv.push([mw ? dfT("mow.cleaning_now") : dfT("clean.cleaning_now"), nw.m2 != null ? `${nw.m2} m²${nw.pct != null ? ` (${nw.pct}%)` : ""}` : dfT("yes")]);
+    if (cov) kv.push([mw ? dfT("mow.last_time") : dfT("clean.last_time"), cov]);
     if (runs.length) kv.push([dfT("clean.last7"), week ? `${week}×` : dfT("clean.not_cleaned")]);
     if (usual) kv.push([dfT("clean.usually_takes"), dfT("unit.min", { n: usual })]);
     if (ref && ref.a && ref.n >= 2) kv.push([dfT("clean.robot_usually"), `${Math.round(ref.a)} m²`]);
@@ -693,6 +704,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const on = !ev && ["on", "open", "detected", "home", "playing", "cleaning", "heating", "cooling", "running", "printing", "recording", "streaming"].includes(st.state);
     if (on) return true;
     const t0 = ev ? Date.parse(st.state) : Date.parse(st.last_changed);
+    if (!ev && dfInRestart(this._hass, t0)) return false; // 0.14.9.42: a restart restoring it isn't a trigger
     if (stay === "x") return !!this._trigSeen && this._trigSeen.has(e);
     const keep = stay === "on" ? (ev ? 60 : 0) : Number(stay) > 0 ? Number(stay) : ev ? 60 : 30;
     left = keep * 1000 - (now - t0);

@@ -727,7 +727,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     }, { passive: false });
     const card = document.createElement("device-floorplan-card");
     card.setConfig(this._config);
-    const fid = this._planIds()[this._ftab || 0];
+    const fid = this._floorIds()[this._ftab || 0];
     if (!direct && fid) card._floor = fid; // 0.8.1: the floor picked in the card editor
     card._fitHost = true;
     card.style.height = "100%";
@@ -784,7 +784,14 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
           const room = r ? (e2._rooms().names || {})[r] || ((a.areas || {})[r] || {}).name || "" : "";
           return `${name(it)} ${it.id} ${(it.entities || []).join(" ")} ${it.main_entity || ""} ${it.group || ""} ${LIVE_KINDS[it.group] || ""} ${room}`.toLowerCase();
         };
+        // FEEDBACK-0.14.9.33 #7A: only this plan's own markers; those shown here from another plan of the property
+        // (the house on the site plan, the site inside the house) are changed on their own plan.
+        const from = new Map();
         for (const it of items) {
+          if (it.linked) {
+            from.set(it.linked, (from.get(it.linked) || 0) + 1);
+            continue;
+          }
           if (qs.length && !qs.some((w) => hay(it).includes(w))) continue;
           if (ov === "plan") continue;
           const qual = e2._qualifies(it, ov, a);
@@ -820,7 +827,19 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         box.innerHTML = grp("on", `Shown in ${lbl}`, rows.on, () => "")
           + grp("hidden", `Hidden in ${lbl}`, rows.hidden, (it) => `<button class="lb" data-show="${cesc(it.id)}">↩ Show</button>`)
           + grp("off", `Not shown in ${lbl}`, rows.off, (it) => (custom ? `<button class="lb" data-add="${cesc(it.id)}">+ Add</button>` : ""))
+          + [...from].map(([pid, n]) => {
+            const pn = ((((a.property || {}).plans) || []).find((x) => x.id === pid) || {}).name || "their floor";
+            const go = this._floorIds().includes(pid) ? `<button class="lb" data-gofloor="${cesc(pid)}">${cesc(pn)}</button>` : cesc(pn);
+            return `<p class="bg-hint" style="margin-top:10px">Also shown here: ${n} device${n === 1 ? "" : "s"} from ${cesc(pn)}. Change them on ${go}.</p>`;
+          }).join("")
           + `<p class="bg-hint" style="margin-top:10px">Devices that aren't on the plan yet: place them in the Floorplan Editor first.</p>`;
+        for (const b of box.querySelectorAll("[data-gofloor]")) b.addEventListener("click", () => {
+          this._ftab = this._floorIds().indexOf(b.dataset.gofloor);
+          this._renderFloors();
+          this._renderRooms();
+          this._renderActs();
+          this._renderScenes();
+        });
         const mkn = side.querySelector(".mkn");
         if (mkn) mkn.textContent = String(rows.on.length);
         for (const d of box.querySelectorAll("details.dgrp")) d.addEventListener("toggle", () => (this._grpOpen[d.dataset.g] = d.open));

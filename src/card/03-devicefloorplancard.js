@@ -42,11 +42,7 @@ class DeviceFloorplanCard extends HTMLElement {
     // 0.7.4: layers chosen by the viewer (per overlay), kept in this browser.
     this._lay = lsGet(`dfc_layers_${this._lsKey()}`) || {};
     // Floors (#75): which plan is shown.
-    const ids = this._planIds();
-    if (!this._floor || !ids.includes(this._floor)) {
-      const rem = c.remember_floor !== false ? lsGet(`dfc_floor_${this._lsKey()}`) : null;
-      this._floor = ids.includes(rem) ? rem : ids.includes(c.default_floor) ? c.default_floor : ids[0];
-    }
+    if (!this._floor || !this._planIds().includes(this._floor)) this._pickFloor();
     this._key = null;
     this._popup = null;
     this._menu = false;
@@ -64,7 +60,18 @@ class DeviceFloorplanCard extends HTMLElement {
     // 0.11.1 Home Replay: while replaying, the card sees Home Assistant as it was at the replay time.
     this._hass = this._rpT() != null ? this._rpHass() : hass;
     if (first) this._subscribe();
+    if (!this._floorSure) this._pickFloor(); // the property's floors are known once Home Assistant is
     this._update();
+  }
+
+  /** The floor the card opens on. FEEDBACK-0.14.9.37 #3: the chosen "Floor when the card opens" (one of the
+   *  card's floors) wins; else the last one shown on this screen (remember); else the first. */
+  _pickFloor() {
+    const c = this._config || {};
+    const ids = this._planIds();
+    const rem = c.remember_floor !== false ? lsGet(`dfc_floor_${this._lsKey()}`) : null;
+    this._floor = ids.includes(c.default_floor) ? c.default_floor : ids.includes(rem) ? rem : ids[0];
+    this._floorSure = !!this._hass;
   }
 
   /** HA sets this while the dashboard is in edit mode (#97: ✎ Edit markers on the card). */
@@ -100,6 +107,7 @@ class DeviceFloorplanCard extends HTMLElement {
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       const root = this.shadowRoot;
+      this._zoomBind(root); // 0.14.9.41: pinch-to-zoom and pan (zoom: true)
       root.addEventListener("click", (e) => this._onClick(e));
       root.addEventListener("input", (e) => this._onInput(e));
       root.addEventListener("contextmenu", (e) => {
@@ -209,7 +217,7 @@ class DeviceFloorplanCard extends HTMLElement {
         if (e.button > 0) return;
         const inBox = e.target.closest && e.target.closest(".box");
         this._pd = { x: e.clientX, y: e.clientY };
-        if (inBox && e.pointerType !== "mouse") this._armT = setTimeout(() => (this._xArm = true), 300);
+        if (inBox && e.pointerType !== "mouse" && !(this._zm && this._zm.z > 1.001)) this._armT = setTimeout(() => (this._xArm = true), 300); // zoomed: one finger pans
         const t = e.target.closest && e.target.closest("[data-k],[data-appl],[data-airent],[data-bh],[data-touch]");
         if (!t) return;
         // A long press counts when the finger is lifted without having moved (moving = explore).
@@ -267,7 +275,11 @@ class DeviceFloorplanCard extends HTMLElement {
     document.addEventListener("visibilitychange", this._onVisible);
     if (!this._ro && typeof ResizeObserver !== "undefined") this._ro = new ResizeObserver(() => this._layoutSoon());
     // 0.13.2 (#22): the screen's free height changes on resize / turning the phone.
-    this._onWinResize = this._onWinResize || (() => this._layoutSoon());
+    // FEEDBACK-0.14.9.29 #6: a new screen size may give the card a height of its own again.
+    this._onWinResize = this._onWinResize || (() => {
+      this._fitFollows = false;
+      this._layoutSoon();
+    });
     window.addEventListener("resize", this._onWinResize);
     this._connected = true;
     // The night look follows the sun / the clock: check every two minutes (renders only on change).
@@ -355,8 +367,42 @@ class DeviceFloorplanCard extends HTMLElement {
 
   _planIds() {
     const c = this._config || {};
-    const list = Array.isArray(c.plans) && c.plans.length ? c.plans : [c.plan];
-    return [...new Set(list.filter(Boolean))];
+    const list = [...new Set((Array.isArray(c.plans) && c.plans.length ? c.plans : [c.plan]).filter(Boolean))];
+    // FEEDBACK-0.14.9.29 #7: a card on a plan of a finished property shows the whole property (site plan, House
+    // floors, buildings). FEEDBACK-0.14.9.37 #6: only the property; mixing in other plans is what property: false
+    // (Only selected plans) is for.
+    const pr = this._propInfo();
+    return pr ? pr.plans.map((r) => r.id) : list;
+  }
+
+  /** FEEDBACK-0.14.9.29 #7: the property (from the sensor attribute of any of the card's own plans), else null.
+   *  Cached per hass object. */
+  _propInfo(any = false) {
+    const c = this._config || {};
+    if ((c.property === false && !any) || !this._hass) return null;
+    if (this._prC && this._prC.h === this._hass && this._prC.c === c) return this._prC.v;
+    const own = (Array.isArray(c.plans) && c.plans.length ? c.plans : [c.plan]).filter(Boolean);
+    const all = planSensors(this._hass);
+    let v = null;
+    for (const id of own) {
+      const st = all.find((x) => x.attributes.plan_id === id) || all.find((x) => x.attributes.plan_name === id);
+      const p = st && st.attributes.property;
+      if (p && Array.isArray(p.plans) && p.plans.length) {
+        v = p;
+        break;
+      }
+    }
+    this._prC = { h: this._hass, c, v };
+    return v;
+  }
+
+  /** FEEDBACK-0.14.9.29 #7: a plan's place in the property ("site", "house", "b:<building>"); "" without one.
+   *  FEEDBACK-0.14.9.37 #6: also with Only selected plans, so a plan outside the property never joins a house level. */
+  _fgroup(id) {
+    const pr = this._propInfo(true);
+    const r = pr && pr.plans.find((x) => x.id === id);
+    if (!r) return "";
+    return r.group === "building" ? `b:${r.building}` : r.group;
   }
 
   /** Floors of this card that exist, in the card's order: {id, sensor, level, name, label}. */
@@ -380,6 +426,11 @@ class DeviceFloorplanCard extends HTMLElement {
 
   _setFloor(id, render = true) {
     if (!id || id === this._floor || !this._planIds().includes(id)) return;
+    // 0.14.9.41 zoom: floors of the house share one frame, so the zoom stays; another plan starts at Fit.
+    const fl = this._floors();
+    const lvl = (q) => { const f = fl.find((x) => x.id === q); return f && Number.isFinite(f.level); };
+    const same = this._propInfo(true) ? this._fgroup(this._floor) === "house" && this._fgroup(id) === "house" : lvl(this._floor) && lvl(id);
+    if (this._zm && !same) this._zm = { z: 1, x: 0, y: 0, n: 0 };
     this._floor = id;
     this._popup = null;
     this._menu = false;
@@ -393,7 +444,21 @@ class DeviceFloorplanCard extends HTMLElement {
 
   /** Floors stacked like a building: highest on top. */
   _floorStack() {
-    return this._floors().slice().sort((a, b) => (Number.isFinite(b.level) ? b.level : -99) - (Number.isFinite(a.level) ? a.level : -99));
+    const lv = (f) => (Number.isFinite(f.level) ? f.level : -99);
+    const pr = this._propInfo(true);
+    if (!pr) return this._floors().slice().sort((a, b) => lv(b) - lv(a));
+    // With a property: the site plan first, then the House, then each building (the property's order); top level
+    // first inside each.
+    const gs = [];
+    for (const r of pr.plans) {
+      const g = this._fgroup(r.id);
+      if (!gs.includes(g)) gs.push(g);
+    }
+    const gi = (f) => {
+      const i = gs.indexOf(this._fgroup(f.id));
+      return i < 0 ? gs.length : i;
+    };
+    return this._floors().slice().sort((a, b) => gi(a) - gi(b) || lv(b) - lv(a));
   }
 
   /** 0.12.1: the building as levels, highest on top. Plans with the same level number are one level with
@@ -402,9 +467,11 @@ class DeviceFloorplanCard extends HTMLElement {
   _levels() {
     const out = [];
     for (const f of this._floorStack()) {
-      const g = Number.isFinite(f.level) ? out.find((x) => x.level === f.level) : null;
+      // FEEDBACK-0.14.9.29 #7: in a property, only plans of the same building share a level.
+      const fg = this._fgroup(f.id);
+      const g = Number.isFinite(f.level) ? out.find((x) => x.level === f.level && x.group === fg) : null;
       if (g) g.plans.push(f);
-      else out.push({ level: Number.isFinite(f.level) ? f.level : null, plans: [f] });
+      else out.push({ level: Number.isFinite(f.level) ? f.level : null, group: fg, plans: [f] });
     }
     return out;
   }

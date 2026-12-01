@@ -60,7 +60,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     // 0.10: robot panel buttons, "Clean this room", tap on a room in Cleaning.
     const rc = t.closest("[data-rbcmd]");
     if (rc) {
-      this._hass.callService("vacuum", rc.dataset.rbcmd, { entity_id: rc.dataset.rb });
+      // FEEDBACK-0.14.9.31 #3: a lawn mower has its own services for the same buttons.
+      const mower = rc.dataset.rb.startsWith("lawn_mower.");
+      const svc = mower ? { start: "start_mowing", pause: "pause", return_to_base: "dock" }[rc.dataset.rbcmd] : rc.dataset.rbcmd;
+      this._hass.callService(mower ? "lawn_mower" : "vacuum", svc, { entity_id: rc.dataset.rb });
       this._popup = null;
       return this._update(true);
     }
@@ -259,7 +262,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (ly) {
       const name = ly.dataset.lay;
       const ov = name === "house" ? "_all" : this._overlay; // 0.15: the house plan is one choice for every overlay
-      const dflt = name === "rooms" ? this._roomsDefault(ov) : name === "house" ? ((this._config && this._config.look) || {}).house_plan === true : this._layerDefault(ov, name);
+      const dflt = name === "rooms" ? this._roomsDefault(ov) : name === "house" ? this._houseDefault(this._a || (this._sensor() || {}).attributes || {}) : this._layerDefault(ov, name);
       this._setLayer(ov, name, !this._layerOn(ov, name, dflt), dflt);
       if (name === "replay") return this._rpOpen(this._layerOn(ov, "replay", false)); // no rail: Replay from Layers
       return this._update(true);
@@ -331,6 +334,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
       ip.classList.add("done");
       return;
     }
+    const gp = t.closest("[data-goplan]");
+    if (gp) return this._setFloor(gp.dataset.goplan); // FEEDBACK-0.14.9.37 #1: the person's room is on that plan
     const pe = t.closest("[data-person]");
     if (pe) return this._moreInfo(pe.dataset.person);
     const wk = t.closest("[data-wk]");

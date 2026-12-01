@@ -314,8 +314,60 @@ class DeviceFloorplanPanel extends HTMLElement {
 
   _otherFloorPlan(d) {
     const p = this._plan();
+    // 0.15: on the site plan, a device placed on a floor of the house is in the house (shown there by the card).
+    if (p && p.site && this.property) return this.plans.find((o) => o.id !== p.id && this._inHouse(o) && o.positions && o.positions[d.id]) || null;
+    // 0.15 Option 1 container: the house floorplan's rooms and devices are managed on the site plan.
+    const src = this._containerSrc(p);
+    if (src) return src.positions && src.positions[d.id] ? src : null;
     if (!p || p.kind !== "floor") return null;
     return this.plans.find((o) => o.id !== p.id && o.kind === "floor" && o.positions && o.positions[d.id]) || null;
+  }
+
+  /** 0.15: a floor of the property's house. FEEDBACK-0.14.9.37 #7: the property's own list (in_house), the same
+   *  one the cards use; nothing joins by itself. */
+  _inHouse(o) {
+    const pr = this.property;
+    if (!pr || !o || o.site || this._linkedOf(o)) return false;
+    return o.id === pr.main_plan || !!o.in_house;
+  }
+
+  /** FEEDBACK-0.14.9.32 #2: the house's name (a building of the property, renameable); "House" by default. */
+  _houseName() {
+    return (this.property && this.property.house_name) || "House";
+  }
+
+  /** 0.14.9.29: the building name of a plan linked to the property (another building), else null. */
+  _linkedOf(o) {
+    const b = ((this.property && this.property.linked) || []).find((x) => o && x.plan_id === o.id);
+    return b ? b.building : null;
+  }
+
+  /** 0.14.9.29: the other buildings: [{name, plans (top level first)}], in the order they were linked. */
+  _buildings() {
+    const out = [];
+    for (const b of (this.property && this.property.linked) || []) {
+      const p = this.plans.find((x) => x.id === b.plan_id);
+      if (!p) continue;
+      let g = out.find((x) => x.name === b.building);
+      if (!g) out.push((g = { name: b.building, plans: [] }));
+      g.plans.push(p);
+    }
+    for (const g of out) g.plans.sort((a, b) => (b.level ?? 0) - (a.level ?? 0));
+    return out;
+  }
+
+  /** 0.15 Option 1, "keep managing on the site plan": the site plan when this plan is the house shown from it. */
+  _containerSrc(p) {
+    const pr = this.property;
+    if (!pr || pr.manage !== "site" || !p || p.id !== pr.main_plan) return null;
+    return this.plans.find((o) => o.id === pr.site_plan) || null;
+  }
+
+  /** "In House" on the site plan, else "On another floor". */
+  _elseName() {
+    const p = this._plan();
+    if (this._containerSrc(p)) return `On ${this._containerSrc(p).name}`;
+    return p && p.site && this.property ? `In ${this._houseName()}` : "On another floor";
   }
 
   _status(d) {
@@ -397,16 +449,21 @@ class DeviceFloorplanPanel extends HTMLElement {
   /** Resolve the plan image to a signed URL (images need a login). */
   _signImage(plan) {
     if (!plan || !this._hass) return;
+    // FEEDBACK-0.14.9.32 #4: one fetch per picture, however often it is asked for while it loads.
+    this._signing = this._signing || new Set();
     for (const key of ["image_url", "image_fallback_url"]) {
       const url = plan[key];
-      if (!url || this.s.img[url]) continue;
+      if (!url || this.s.img[url] || this._signing.has(url)) continue;
+      this._signing.add(url);
       signUrl(this._hass, url)
         .then((signed) => {
           this.s.img[url] = signed;
-          this._render();
         })
         .catch(() => {
           this.s.img[url] = url;
+        })
+        .finally(() => {
+          this._signing.delete(url);
           this._render();
         });
     }

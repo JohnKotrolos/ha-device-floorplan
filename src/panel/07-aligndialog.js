@@ -12,7 +12,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // The stage leaves room to move the picture around.
     const padX = (x2 - x1) * 0.15;
     const padY = (y2 - y1) * 0.15;
-    return { type: "align", plan: plan.id, ref: fe.ref, x: b.x, y: b.y, w: b.w, h: b.h, o: { x1: x1 - padX, x2: x2 + padX, y1: y1 - padY, y2: y2 + padY }, aspect: fe.aspect * ((x2 - x1 + 2 * padX) / (x2 - x1)) / ((y2 - y1 + 2 * padY) / (y2 - y1)) };
+    const d = { type: "align", plan: plan.id, ref: fe.ref, x: b.x, y: b.y, w: b.w, h: b.h, vis: !!(plan.align && plan.align.fit === "visual"), o: { x1: x1 - padX, x2: x2 + padX, y1: y1 - padY, y2: y2 + padY }, aspect: fe.aspect * ((x2 - x1 + 2 * padX) / (x2 - x1)) / ((y2 - y1 + 2 * padY) / (y2 - y1)) };
+    // FEEDBACK-0.14.9.41-ALIGNSCALE: measured floors get the property's Adjust scale (same panel, same answers).
+    const ref = this.plans.find((x) => x.id === fe.ref);
+    if (ref && plan.width && ref.width && this._mpp(plan) && this._mpp(ref)) {
+      const nat = this._alNat(plan, ref);
+      const eye = d.vis && Math.abs(b.w / nat.w - 1) >= 0.0005;
+      Object.assign(d, { measured: true, w0: nat.w, h0: nat.h, k: eye ? b.w / nat.w : 1, fit: eye ? "eye" : null, scaleOpen: !!eye, floorsFix: null, measureOther: false });
+      d.scaleSnap = { k: d.k, fit: d.fit, floorsFix: null };
+    }
+    return d;
   },
 
   _alignHtml(d, wrap) {
@@ -25,15 +34,37 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // 0.14.9.15 (John, #17): the one dialog shell: header, status, limited preview, real buttons, Cancel / Save.
     const tipTxt = `${ref.name} is shown faintly underneath. Drag ${p.name} until the stairs or the outer walls sit on top of each other. ${this._measuredPlan(p) && this._measuredPlan(ref) ? "Both floors are measured, so one metre is equally long on both." : "Measure both floors to match their scale exactly."}`;
     const aligned = !!(p.align && "x" in p.align);
+    const split = d.measured && d.scaleOpen;
+    const handles = split ? ["tl", "tr", "bl", "br"].map((c) => `<i class="sch ${c}" data-sch="1"></i>`).join("") : "";
+    const nm = (id) => (this.plans.find((x) => x.id === id) || {}).name || "";
+    const why = this._propScaleWhy(d);
     const tb = (q, icon, label, title) => `<button class="btn" data-act="alturn" data-q="${q}" ${this.s.turning ? "disabled" : ""} title="${title}"><ha-icon icon="${icon}"></ha-icon>${label}</button>`;
     return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="mdi:layers-triple-outline"></ha-icon></span><span class="ast"><h2>Align ${esc(p.name)}</h2><small>Line up with ${esc(ref.name)} · drag until the stairs or outer walls match</small></span>${this._tip("align", ["Align floors", tipTxt])}<button class="small" data-act="closedlg" aria-label="Close">✕</button></div>
       <div class="shstat">${aligned ? this._stat("ok", `Aligned with ${ref.name}`) : this._stat("warn", "Not aligned yet (centred)")}</div>
+      ${split ? '<div class="alsplit"><div class="alleft">' : ""}
       <div class="frstage alstage" id="alstage" style="--ar:${d.aspect}">
         <img class="alref" src="${esc(this._imgSrc(ref) || "")}" alt="" style="${rect(0, 0, 100, 100)}" draggable="false">
-        <img class="alimg" data-alimg="1" src="${esc(this._imgSrc(p) || "")}" alt="" style="${rect(d.x, d.y, d.w, d.h)}" draggable="false">
+        <div class="alimgw" data-alimg="1" style="${rect(d.x, d.y, d.w, d.h)}"><img class="alimg" src="${esc(this._imgSrc(p) || "")}" alt="" draggable="false">${handles}</div>
       </div>
-      <div class="alrow"><small class="fhelp">Drag the picture · arrow keys move it a little</small><span style="flex:1"></span>${tb(3, "mdi:rotate-left-variant", "90°", "Turn this floor a quarter to the left, with everything placed on it")}${tb(1, "mdi:rotate-right-variant", "90°", "Turn this floor a quarter to the right, with everything placed on it")}<button class="btn" data-act="alcentre" title="Back to the middle of ${esc(ref.name)}"><ha-icon icon="mdi:restore"></ha-icon>Reset to centre</button></div>
-      <div class="acts"><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="alsave">Save</button></div>`, 820);
+      <div class="stcard alctl">${this._scaleSizeRow(d)}
+      <div class="alrow"><small class="fhelp">Drag the picture · arrow keys move it a little</small><span style="flex:1"></span>${tb(3, "mdi:rotate-left-variant", "90°", "Turn this floor a quarter to the left, with everything placed on it")}${tb(1, "mdi:rotate-right-variant", "90°", "Turn this floor a quarter to the right, with everything placed on it")}<button class="btn" data-act="alcentre" title="Back to the middle of ${esc(ref.name)}"><ha-icon icon="mdi:restore"></ha-icon>Reset to centre</button></div></div>
+      ${split ? `</div>${this._propScaleHtml(d, nm)}</div>` : ""}
+      <div class="acts">${why ? `<span class="alhint">${esc(why)}</span>` : ""}<button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="alsave" ${why ? `disabled title="${esc(why)}"` : ""}>Save</button></div>`, split ? 1040 : 820);
+  },
+
+  /** FEEDBACK-0.14.9.38 ALIGN #B: a floor's natural size on the reference (% of it), as the backend's floor_box
+   *  without a size set by eye: from the metres when both are measured, else fitted, keeping the picture's shape. */
+  _alNat(p, ref) {
+    const mp = this._mpp(p);
+    const mr = this._mpp(ref);
+    const ar = (p.height / p.width) * (ref.width / ref.height);
+    if (mp && mr) {
+      const w = (p.width * mp) / (ref.width * mr) * 100;
+      return { w, h: w * ar };
+    }
+    const af = p.width / p.height;
+    const an = ref.width / ref.height;
+    return af > an ? { w: 100, h: (100 * an) / af } : { w: (100 * af) / an, h: 100 };
   },
 
   // -------------------------------------------------------------- 0.15 Property: metres per pixel (wizard line-up)
@@ -49,13 +80,27 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   // -------------------------------------------------------------- 0.10: robot vacuums
   _rbVacuums() {
-    return Object.keys((this._hass && this._hass.states) || {}).filter((e) => e.startsWith("vacuum.")).sort();
+    // FEEDBACK-0.14.9.31 #3: a robot is a vacuum or a lawn mower.
+    return Object.keys((this._hass && this._hass.states) || {}).filter((e) => e.startsWith("vacuum.") || e.startsWith("lawn_mower.")).sort();
+  },
+
+  /** FEEDBACK-0.14.9.32 #1: the frequency tab's name follows the plan's robots. */
+  _rbPaceName(p) {
+    const rb = Object.keys((p && p.robots) || {});
+    const m = rb.filter((e) => e.startsWith("lawn_mower.")).length;
+    if (!m) return "Cleaning frequency";
+    return m === rb.length ? "Mowing frequency" : "Cleaning &amp; mowing frequency";
+  },
+
+  /** A robot's icon: the Editor's own for each kind. */
+  _rbIcon(eid) {
+    return String(eid).startsWith("lawn_mower.") ? "mdi:robot-mower" : "mdi:robot-vacuum";
   },
 
   /** Map entities: anything reporting a robot position or map calibration; the robot's own first. */
   _rbSources(eid) {
     const obj = String(eid || "").split(".")[1] || "";
-    const list = Object.values(this._hass.states).filter((st) => /^(camera|image|sensor|vacuum)\./.test(st.entity_id) && st.attributes && (st.attributes.vacuum_position || st.attributes.robot_position || st.attributes.calibration_points)).map((st) => st.entity_id);
+    const list = Object.values(this._hass.states).filter((st) => /^(camera|image|sensor|vacuum|lawn_mower)\./.test(st.entity_id) && st.attributes && (st.attributes.vacuum_position || st.attributes.robot_position || st.attributes.calibration_points)).map((st) => st.entity_id);
     // The robot's own device first (Valetudo's map sensor sits there), then by name.
     const ents = this._hass.entities || {};
     const dev = (e) => (ents[e] || {}).device_id;
@@ -346,17 +391,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (d.eid && !onPlan.includes(d.eid)) onPlan.push(d.eid);
     const others = this._rbVacuums().filter((e) => !onPlan.includes(e));
     // 0.14.9.14 (FEEDBACK-0.14.9.12 #12): the editor's one look: robot chips with the status style, Add as a button.
-    const chips = onPlan.map((e) => `<button class="rbchip ${e === d.eid ? "on" : ""}" data-act="rbpick" data-eid="${esc(e)}"><ha-icon icon="mdi:robot-vacuum"></ha-icon><span>${esc(this._rbName(e))}${robots[e] && robots[e].m ? this._stat("ok", "Aligned") : this._stat("warn", "Not aligned")}</span></button>`).join("");
-    const add = others.length ? `<span class="rbaddw"><button class="btn" data-act="rbaddtog" aria-expanded="${!!d.addOpen}"><ha-icon icon="mdi:plus"></ha-icon>Add robot</button>${d.addOpen ? `<span class="rbaddl" role="menu">${others.map((e) => `<button class="asrow" role="menuitem" data-act="rbaddpick" data-eid="${esc(e)}"><span class="asi"><ha-icon icon="mdi:robot-vacuum"></ha-icon></span><span class="ast"><b>${esc(this._rbName(e))}</b></span></button>`).join("")}</span>` : ""}</span>` : "";
-    const tipTxt = "The card shows each robot where it really is while it cleans, with its path. This needs a map integration that reports the robot's position: Xiaomi Cloud Map Extractor, Dreame Vacuum, Roborock Custom Map, Valetudo (MQTT), AnyVac… Auto-align lines the robot's map up when its rooms match yours. By hand: drag the map into place, drag the sides of its frame to stretch or squeeze it, drag a corner to resize it, and use the buttons to turn or mirror it.";
+    const chips = onPlan.map((e) => `<button class="rbchip ${e === d.eid ? "on" : ""}" data-act="rbpick" data-eid="${esc(e)}"><ha-icon icon="${this._rbIcon(e)}"></ha-icon><span>${esc(this._rbName(e))}${robots[e] && robots[e].m ? this._stat("ok", "Aligned") : this._stat("warn", "Not aligned")}</span></button>`).join("");
+    const add = others.length ? `<span class="rbaddw"><button class="btn" data-act="rbaddtog" aria-expanded="${!!d.addOpen}"><ha-icon icon="mdi:plus"></ha-icon>Add robot</button>${d.addOpen ? `<span class="rbaddl" role="menu">${others.map((e) => `<button class="asrow" role="menuitem" data-act="rbaddpick" data-eid="${esc(e)}"><span class="asi"><ha-icon icon="${this._rbIcon(e)}"></ha-icon></span><span class="ast"><b>${esc(this._rbName(e))}</b></span></button>`).join("")}</span>` : ""}</span>` : "";
+    const tipTxt = "Robot vacuums and robot lawn mowers. The card shows each robot where it really is while it cleans or mows, with its path. This needs an integration that reports the robot's position on its own map: for vacuums Xiaomi Cloud Map Extractor, Dreame Vacuum, Roborock Custom Map, Valetudo (MQTT), AnyVac…; for a mower, any integration that does the same. A mower that only reports GPS (latitude and longitude) can't be lined up here yet: that comes with a map as the site plan's background. Auto-align lines the robot's map up when its rooms or areas match yours. By hand: drag the map into place, drag the sides of its frame to stretch or squeeze it, drag a corner to resize it, and use the buttons to turn or mirror it.";
     const tab = this.s.rbTab === "pace" && d.eid ? "pace" : "align";
-    const head = `<div class="inchd"><span class="asi big"><ha-icon icon="mdi:robot-vacuum"></ha-icon></span><span class="ast"><h2>Robot vacuums</h2><small>${esc(p.name)} · cleaning overlay</small></span>${this._tip("robot", ["Robot vacuums", tipTxt])}<button class="small" data-act="closedlg" aria-label="Close">✕</button></div>`;
+    const head = `<div class="inchd"><span class="asi big"><ha-icon icon="mdi:robot-outline"></ha-icon></span><span class="ast"><h2>Robots</h2><small>${esc(p.name)} · Cleaning overlay</small></span>${this._tip("robot", ["Robots", tipTxt])}<button class="small" data-act="closedlg" aria-label="Close">✕</button></div>`;
     const bar = `<div class="rbbar">${chips}${add}</div>`;
     if (!d.eid) {
-      const none = this._rbVacuums().length ? "No robot on this plan yet. Add one to line its map up with your plan." : "There is no robot vacuum in Home Assistant.";
+      const none = this._rbVacuums().length ? "No robot on this plan yet. Add one to line its map up with your plan." : "There is no robot vacuum or lawn mower in Home Assistant.";
       return wrap(`${head}${bar}<p class="rbempty">${onPlan.length ? "Choose a robot above." : none}</p><div class="acts"><button class="btn" data-act="closedlg">Close</button></div>`, 880);
     }
-    const tabs = `<div class="steps rbtabs" role="tablist"><button role="tab" class="step ${tab === "align" ? "on" : ""}" aria-selected="${tab === "align"}" data-act="rbtab" data-v="align">Map alignment</button><button role="tab" class="step ${tab === "pace" ? "on" : ""}" aria-selected="${tab === "pace"}" data-act="rbtab" data-v="pace">Cleaning frequency</button></div>`;
+    const tabs = `<div class="steps rbtabs" role="tablist"><button role="tab" class="step ${tab === "align" ? "on" : ""}" aria-selected="${tab === "align"}" data-act="rbtab" data-v="align">Map alignment</button><button role="tab" class="step ${tab === "pace" ? "on" : ""}" aria-selected="${tab === "pace"}" data-act="rbtab" data-v="pace">${this._rbPaceName(p)}</button></div>`;
     const foot = `<div class="acts">${robots[d.eid] ? `<button class="btn danger" data-act="rbdel" style="margin-right:auto">Remove from plan</button>` : ""}<button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="rbsave">Save</button></div>`;
     if (tab === "pace") return wrap(`${head}${tabs}${this._rbPaceHtml(d)}${foot}`, 880);
     const data = this._rbData(d);
@@ -474,9 +519,106 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         draw.innerHTML = this._rbDraw(d, data);
       };
       const up = () => {
-        this._frUp = Date.now();
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      return;
+    }
+    const hs = e.target.closest && e.target.closest("#housestage");
+    if (hs && this.s.dialog && (this.s.dialog.type === "prop" || this.s.dialog.type === "dupreg")) {
+      // 0.15 Option 1: drag on the picture draws the house box; drag the box to move it (its turn stays).
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const d = this.s.dialog;
+      if (d.type === "prop") this._propRead(d);
+      else if (this.shadowRoot.getElementById("prophname")) d.hname = this.shadowRoot.getElementById("prophname").value;
+      const r = hs.getBoundingClientRect();
+      const px = (ev) => [((ev.clientX - r.left) / r.width) * 100, ((ev.clientY - r.top) / r.height) * 100];
+      const [x0, y0] = px(e);
+      const onBox = e.target.closest("[data-houserect]");
+      const hhd = e.target.closest("[data-hhd]"); // FEEDBACK-0.14.9.34 #4: a side or corner handle
+      if (d.type === "prop") Object.assign(d, { hpad: 0, hw0: null, hh0: null }); // the box drawn is the new base
+      const hx0 = d.hx;
+      const hy0 = d.hy;
+      const st0 = d.type === "prop" && this.plans.find((p) => p.id === d.site);
+      const W = (st0 && st0.width) || r.width;
+      const H = (st0 && st0.height) || r.height;
+      const g0 = { x: (d.hx / 100) * W, y: (d.hy / 100) * H, hw: (d.hw / 200) * W, hh: (d.hh / 200) * H, a: ((d.ha || 0) * Math.PI) / 180 };
+      const move = (ev) => {
+        const [x, y] = px(ev);
+        if (hhd) {
+          // In the box's own (turned) frame: the dragged side moves, the opposite side stays.
+          const c = hhd.dataset.hhd;
+          const sx = c.includes("l") ? -1 : c.includes("r") ? 1 : 0;
+          const sy = c.includes("t") ? -1 : c.includes("b") ? 1 : 0;
+          const dx = (x / 100) * W - g0.x;
+          const dy = (y / 100) * H - g0.y;
+          const lx = dx * Math.cos(g0.a) + dy * Math.sin(g0.a);
+          const ly = -dx * Math.sin(g0.a) + dy * Math.cos(g0.a);
+          const minW = 0.01 * W;
+          const minH = 0.01 * H;
+          let cx = 0;
+          let cy = 0;
+          let hw = g0.hw;
+          let hh = g0.hh;
+          if (sx) {
+            const fix = -sx * g0.hw;
+            const edge = sx > 0 ? Math.max(fix + 2 * minW, lx) : Math.min(fix - 2 * minW, lx);
+            hw = Math.abs(edge - fix) / 2;
+            cx = (edge + fix) / 2;
+          }
+          if (sy) {
+            const fix = -sy * g0.hh;
+            const edge = sy > 0 ? Math.max(fix + 2 * minH, ly) : Math.min(fix - 2 * minH, ly);
+            hh = Math.abs(edge - fix) / 2;
+            cy = (edge + fix) / 2;
+          }
+          const gx = g0.x + cx * Math.cos(g0.a) - cy * Math.sin(g0.a);
+          const gy = g0.y + cx * Math.sin(g0.a) + cy * Math.cos(g0.a);
+          Object.assign(d, { hx: (gx / W) * 100, hy: (gy / H) * 100, hw: ((2 * hw) / W) * 100, hh: ((2 * hh) / H) * 100 });
+        } else if (onBox) {
+          d.hx = Math.min(100, Math.max(0, hx0 + x - x0));
+          d.hy = Math.min(100, Math.max(0, hy0 + y - y0));
+        } else {
+          d.hx = (x0 + x) / 2;
+          d.hy = (y0 + y) / 2;
+          d.hw = Math.abs(x - x0);
+          d.hh = Math.abs(y - y0);
+          d.ha = 0;
+        }
+        const b = hs.querySelector("[data-houserect]");
+        if (b) Object.assign(b.style, { left: `${d.hx}%`, top: `${d.hy}%`, width: `${d.hw}%`, height: `${d.hh}%`, transform: `translate(-50%,-50%) rotate(${d.ha}deg)` });
+        else this._render();
+        if (b && d.type === "prop") this._propHouseLive(d);
+      };
+      const up = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        this._render();
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      return;
+    }
+    const sch = e.target.closest && e.target.closest("[data-sch]");
+    if (sch && this.s.dialog && ["prop", "align"].includes(this.s.dialog.type)) {
+      // FEEDBACK-0.14.9.30 #1: a corner handle resizes in proportion (distance from the centre), never stretches.
+      // 0.14.9.42: the centre of the picture itself (both Align dialogs).
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const d = this.s.dialog;
+      const r = sch.parentElement.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const d0 = Math.hypot(e.clientX - cx, e.clientY - cy) || 1;
+      const k0 = d.k || 1;
+      const move = (ev) => this._propScaleLive((k0 * Math.hypot(ev.clientX - cx, ev.clientY - cy)) / d0, false);
+      const up = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        this._render();
       };
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
@@ -500,7 +642,6 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         si.style.top = `${d.y}%`;
       };
       const up = () => {
-        this._frUp = Date.now();
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
       };
@@ -529,7 +670,6 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         al.style.top = `${((d.y - d.o.y1) / H) * 100}%`;
       };
       const up = () => {
-        this._frUp = Date.now();
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
       };
@@ -557,7 +697,6 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._frShow(d);
     };
     const up = () => {
-      this._frUp = Date.now();
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
     };

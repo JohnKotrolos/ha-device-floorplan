@@ -2,7 +2,7 @@
 
 DOMAIN = "device_floorplan"
 NAME = "Device Floorplan"
-VERSION = "0.14.9.23"
+VERSION = "0.14.9.44"
 
 STORAGE_KEY = DOMAIN
 STORAGE_VERSION = 1

@@ -119,8 +119,40 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     this._render();
   },
 
+  /** FEEDBACK-0.14.9.34 #3: a dialog with a draft (the property wizard and its single steps, Site plan display)
+   *  remembers how it opened; leaving it changed asks first. Its fields (text, choices) and its draft count. */
+  _dlgSig(d) {
+    const skip = new Set(["step", "max", "stMenu", "stForm", "scaleOpen", "scaleSnap", "chk", "chkFor", "err", "ret", "back", "_snap", "_leave", "saved", "moved", "busy", "w0", "measured", "hl", "hsel"]);
+    return JSON.stringify(Object.keys(d).filter((k) => !skip.has(k) && typeof d[k] !== "function").sort().map((k) => [k, d[k]]));
+  },
+
+  _dlgDirty(d) {
+    if (d._snap != null && this._dlgSig(d) !== d._snap) return true;
+    const box = this.shadowRoot && this.shadowRoot.querySelector(".dialog");
+    for (const f of box ? box.querySelectorAll("input, select, textarea") : []) {
+      if (f.type === "checkbox" || f.type === "radio" ? f.checked !== f.defaultChecked : f.type !== "file" && f.type !== "range" && f.value !== (f.tagName === "SELECT" ? ([...f.options].find((o) => o.defaultSelected) || f.options[0] || {}).value : f.defaultValue)) return true;
+    }
+    return false;
+  },
+
   _closeDialog() {
+    const dlg = this.s.dialog;
+    if (dlg && !dlg._leave && (dlg.type === "prop" || dlg.type === "sitedisp") && this._dlgDirty(dlg)) {
+      const wiz = dlg.type === "prop" && !dlg.single && !(this.property && this.property.done);
+      const title = { name: "Property settings", floors: "Buildings & floors", align: "Building alignment" }[dlg.single] || (dlg.type === "sitedisp" ? "Site plan display" : "Build your property");
+      this.s.dialog = wiz
+        ? { type: "confirm", act: "dlgleave", ok: "Leave", no: "Keep editing", title: "Leave without finishing?", text: `Your property isn't set up until you press Finish.${dlg.cut ? ` ${dlg.hname || "House"} stays as its own floorplan.` : ""}`, ret: dlg }
+        : { type: "confirm", act: "dlgleave", ok: "Discard", no: "Keep editing", title: "Discard changes?", text: `Your changes in ${title} aren't saved.`, ret: dlg };
+      return this._render();
+    }
     // 0.14.9.12: back to the menu the dialog came from (Save and done close everything: they set dialog = null).
+    // FEEDBACK-0.14.9.32 #2: New plan opened from Buildings & floors: Cancel goes back there.
+    if (this.s.dialog && this.s.dialog.type === "create" && this._structRet) {
+      this.s.dialog = this._structRet.d;
+      this._structRet = null;
+      this.s.form = null;
+      return this._render();
+    }
     const back = this.s.dialog && this.s.dialog.back;
     const ret = this.s.dialog && this.s.dialog.ret; // 0.15: a step opened from the Property wizard goes back to it
     this.s.dialog = ret || null;

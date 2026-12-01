@@ -63,7 +63,9 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     // #79 / #83: the card's overlay rail, Home Replay's bar and its popups never swipe floors or rooms.
     // #112: nor any control: a slider, a legend, the side tools and their popover, the navigation.
     const ctl = path.some((n) => n && ((n.classList && ["dockrow", "dock", "rprail", "rpbar", "rptrack", "layers", "pop", "lmenu", "ovbar", "heatleg", "bar", "tside", "tinfo", "lnav", "lrail"].some((c) => n.classList.contains(c))) || ["INPUT", "SELECT", "TEXTAREA"].includes(n.tagName)));
-    const z = ctl ? null : path.find((n) => n && n.dataset && n.dataset.swipe);
+    // 0.14.9.41: a zoomed plan (or a pinch) moves the plan, it doesn't swipe floors.
+    const zc = path.find((n) => n && n.localName === "device-floorplan-card");
+    const z = ctl || (zc && zc._zoomBusy && zc._zoomBusy()) ? null : path.find((n) => n && n.dataset && n.dataset.swipe);
     this._sw = z ? { x: e.clientX, y: e.clientY, t: Date.now(), zone: z.dataset.swipe } : null;
   },
 
@@ -72,6 +74,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const sw = this._sw;
     this._sw = null;
     if (!sw) return;
+    const zc = e.composedPath().find((n) => n && n.localName === "device-floorplan-card");
+    if (zc && zc._zoomBusy && zc._zoomBusy()) return; // a pinch with two fingers
     const dx = e.clientX - sw.x;
     const dy = e.clientY - sw.y;
     if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.7 || Date.now() - sw.t > 900) return;
@@ -102,8 +106,15 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     }
   },
 
-  /** #22: the main floor: the floor (a plan with a level) with the most devices; ties: the ground floor. */
+  /** #22: the floor the Home page starts on. FEEDBACK-0.14.9.37 #4: "Opens on" (open_floor): main = the property's
+   *  main floor; card = the Floorplan card's "Floor when the card opens"; devices = the floor (a plan with a level)
+   *  with the most devices, ties: the ground floor. Unset: main with a property, else devices. A choice that
+   *  doesn't apply (no property, no fixed floor, a floor not shown here) falls to the next: main → card → devices. */
   _mainFloor(m) {
+    const how = this._config.open_floor || (m.prop ? "main" : "devices");
+    const main = m.prop ? (m.prop.rows.find((r) => r.main) || {}).id : null;
+    const card = (this._base || {}).default_floor || null;
+    for (const id of how === "main" ? [main, card] : how === "card" ? [card, main] : []) if (id && m.floors.some((f) => f.id === id)) return id;
     const cand = m.floors.filter((f) => Number.isFinite(f.level));
     return (cand.length ? cand : m.floors).map((f) => [f, m.items.filter((x) => x.floor === f.id).length]).sort((p, q) => q[1] - p[1] || (q[0].level === 0) - (p[0].level === 0))[0][0].id;
   },
@@ -200,6 +211,26 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       return open({ step: "nav" });
     }
     if (a === "appl") return open({ step: "appl", key: v });
+    // 0.14.9.41: Activity and the personal settings (the two header buttons).
+    if (a === "activity") {
+      this._actLoad(this._m, true);
+      return open({ step: "act", tab: "just", filter: "all", n: 30 });
+    }
+    if (a === "psettings") return open({ step: "ps" });
+    if (this._psAct(a, v)) return;
+    if (a === "acttab" && this._sheet) return open({ ...this._sheet, step: "act", tab: v });
+    if (a === "actmore" && this._sheet) return open({ ...this._sheet, n: (this._sheet.n || 30) + 30 });
+    if (a === "notifs" || a === "actback") return open({ ...(this._sheet || {}), step: a === "notifs" ? "notifs" : "act" });
+    if (a === "ndismiss") return this._hass.callService("persistent_notification", "dismiss", { notification_id: v });
+    if (a === "ndismissall") return this._hass.callService("persistent_notification", "dismiss_all", {});
+    if (a === "actexp") { // FEEDBACK-0.14.9.42-ACTTAP: a group row opens in place
+      const ex = new Set((this._sheet && this._sheet.exp) || []);
+      if (ex.has(v)) ex.delete(v);
+      else ex.add(v);
+      if (this._sheet) this._sheet.exp = [...ex];
+      return this._kick(true);
+    }
+    if (a === "actfilter") return;
     if (a === "appldone") {
       const x = this._m.items.find((q) => q.ap && q.item.id === v);
       if (x && x.h._applDone) {
@@ -207,6 +238,17 @@ Object.assign(DeviceFloorplanMobile.prototype, {
         if (x.h._applSave) x.h._applSave();
       }
       return this._kick(true);
+    }
+    // FEEDBACK-0.14.9.39 NAVSHEET: a floor whose rooms are hidden: shown in place, the list stays open.
+    if (a === "sheet-expand" && this._sheet) {
+      this._sheet = { ...this._sheet, open: v };
+      this._frozen = null;
+      this._kick(true);
+      setTimeout(() => {
+        const h = this.shadowRoot.querySelector(`.sheet .nfloor[data-v="${CSS.escape(v)}"]`);
+        if (h && h.scrollIntoView) h.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }, 60);
+      return;
     }
     // #71: a floor picked in the Navigator: Home shows that floor (its plan, rooms and values).
     if (a === "sheet-floor") {
@@ -348,6 +390,11 @@ Object.assign(DeviceFloorplanMobile.prototype, {
 
   _change(e) {
     const t = e.target;
+    if (t.dataset.a === "actfilter" && this._sheet) {
+      this._sheet = { ...this._sheet, filter: t.value };
+      this._frozen = null;
+      return this._kick(true);
+    }
     if (t.dataset.a === "bri") {
       this._busy = false;
       // Saved once, when the finger lets go (never per step).

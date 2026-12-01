@@ -98,10 +98,41 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     return [...new Set(list.filter(Boolean))];
   }
 
+  /** FEEDBACK-0.14.9.33 #7B: the property's plans when one of the card's own plans is part of it (as the card
+   *  shows them), else []. Opt out: property: false. */
+  _propIds(any = false) {
+    const c = this._config || {};
+    if ((c.property === false && !any) || !this._hass) return [];
+    const all = planSensors(this._hass);
+    for (const id of this._planIds()) {
+      const st = all.find((x) => x.attributes.plan_id === id);
+      const p = st && st.attributes.property;
+      if (p && Array.isArray(p.plans) && p.plans.length) return p.plans.map((r) => r.id);
+    }
+    return [];
+  }
+
+  /** The card's floors as the card shows them. FEEDBACK-0.14.9.37 #6: Whole property = the property's plans
+   *  only; Only selected plans = the card's own plans. */
+  /** FEEDBACK-0.14.9.42-CARDHOUSE: the house picture of the card's site plan (none for a house cut out of it). */
+  _housePic() {
+    const all = planSensors(this._hass);
+    for (const id of this._floorIds()) {
+      const s = all.find((x) => x.attributes.plan_id === id);
+      if (s && s.attributes.house_plan && s.attributes.house_plan.image_url) return s.attributes.house_plan;
+    }
+    return null;
+  }
+
+  _floorIds() {
+    const pr = this._propIds();
+    return pr.length ? pr : this._planIds();
+  }
+
   /** All floors of this card merged (devices, rooms, bonds…), for the device and room lists. */
   _plan() {
     const all = planSensors(this._hass);
-    const sens = this._planIds().map((id) => all.find((s) => s.attributes.plan_id === id)).filter(Boolean);
+    const sens = this._floorIds().map((id) => all.find((s) => s.attributes.plan_id === id)).filter(Boolean);
     if (!sens.length) return null;
     if (sens.length === 1) return sens[0];
     const a = { devices: {}, entities: {}, bonds: {}, areas: {}, phantoms: {} };
@@ -111,6 +142,9 @@ class DeviceFloorplanCardEditor extends HTMLElement {
 
   _setPlans(ids) {
     const c = { ...this._config };
+    // #7B: the property's plans aren't stored on the card; one of its own plans in the property keeps it linked.
+    const pr = this._propIds();
+    if (pr.length) ids = [this._planIds().find((id) => pr.includes(id)) || pr[0], ...ids.filter((id) => !pr.includes(id))];
     ids = [...new Set(ids.filter(Boolean))];
     if (ids.length > 1) {
       c.plans = ids;
@@ -118,9 +152,11 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     } else {
       c.plan = ids[0] || "";
       delete c.plans;
-      delete c.default_floor;
     }
-    if (c.default_floor && !ids.includes(c.default_floor)) delete c.default_floor;
+    // FEEDBACK-0.14.9.37 #3: the floor the card opens on stays while the card shows it (a property floor too).
+    this._config = c;
+    const shown = this._floorIds();
+    if (c.default_floor && (shown.length < 2 || !shown.includes(c.default_floor))) delete c.default_floor;
     this._set(c, { sections: true });
     this._renderFloors();
   }
@@ -130,19 +166,43 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     const box = this.querySelector("#floors");
     if (!box) return;
     const all = planSensors(this._hass);
-    const ids = this._planIds();
+    const ids = this._floorIds();
     if (!ids.length && all[0]) ids.push(all[0].attributes.plan_id);
     if (this._ftab == null || this._ftab >= ids.length) this._ftab = 0;
+    const pr = this._propIds();
     const name = (id) => {
       const s = all.find((x) => x.attributes.plan_id === id);
       return s ? s.attributes.plan_name || id : `${id} (not found)`;
     };
     const free = all.filter((s) => !ids.includes(s.attributes.plan_id));
     const cur = ids[this._ftab];
-    box.innerHTML = `<div class="ftabs" role="tablist">${ids.map((id, i) => `<button class="${i === this._ftab ? "on" : ""}" data-ft="${i}" role="tab" title="${cesc(name(id))}">${i + 1}</button>`).join("")}<button class="add" data-fadd="1" title="Add a floor" ${free.length ? "" : "disabled"}>+</button></div>
-      <div class="fbody"><select class="flt" data-fsel="1" aria-label="Plan of this floor">${all.map((s) => `<option value="${cesc(s.attributes.plan_id)}" ${s.attributes.plan_id === cur ? "selected" : ""} ${ids.includes(s.attributes.plan_id) && s.attributes.plan_id !== cur ? "disabled" : ""}>${cesc(s.attributes.plan_name || s.attributes.plan_id)}</option>`).join("")}</select>
-      <button data-fmv="-1" title="Move left" ${this._ftab === 0 ? "disabled" : ""}><ha-icon icon="mdi:arrow-left"></ha-icon></button><button data-fmv="1" title="Move right" ${this._ftab >= ids.length - 1 ? "disabled" : ""}><ha-icon icon="mdi:arrow-right"></ha-icon></button><button data-fdel="1" title="Remove this floor from the card" ${ids.length < 2 ? "disabled" : ""}><ha-icon icon="mdi:delete-outline"></ha-icon></button></div>
+    const inPr = pr.includes(cur); // #7B: a property floor: set by the property, not picked here
+    // FEEDBACK-0.14.9.35 #9: the scope, as when creating a dashboard: the whole property (it follows the property)
+    // or only the plans picked here (property: false).
+    const anyPr = this._propIds(true);
+    const whole = !!pr.length;
+    const scope = anyPr.length ? `<div class="fscope" role="group" aria-label="What the card includes"><button class="${whole ? "on" : ""}" data-fscope="prop">Whole property</button><button class="${whole ? "" : "on"}" data-fscope="sel">Only selected plans</button></div>` : "";
+    box.innerHTML = `${scope}<div class="ftabs" role="tablist">${ids.map((id, i) => `<button class="${i === this._ftab ? "on" : ""}" data-ft="${i}" role="tab" title="${cesc(name(id))}">${i + 1}</button>`).join("")}<button class="add" data-fadd="1" title="${whole ? "To add other plans, choose Only selected plans" : "Add a floor"}" ${free.length && !whole ? "" : "disabled"}>+</button></div>
+      <div class="fbody"><select class="flt" data-fsel="1" aria-label="Plan of this floor" ${inPr ? "disabled" : ""}>${(inPr ? all.filter((s) => s.attributes.plan_id === cur) : all).map((s) => `<option value="${cesc(s.attributes.plan_id)}" ${s.attributes.plan_id === cur ? "selected" : ""} ${ids.includes(s.attributes.plan_id) && s.attributes.plan_id !== cur ? "disabled" : ""}>${cesc(s.attributes.plan_name || s.attributes.plan_id)}</option>`).join("")}</select>
+      <button data-fmv="-1" title="Move left" ${inPr || this._ftab === 0 || pr.includes(ids[this._ftab - 1]) ? "disabled" : ""}><ha-icon icon="mdi:arrow-left"></ha-icon></button><button data-fmv="1" title="Move right" ${inPr || this._ftab >= ids.length - 1 ? "disabled" : ""}><ha-icon icon="mdi:arrow-right"></ha-icon></button><button data-fdel="1" title="Remove this floor from the card" ${inPr || ids.length < 2 ? "disabled" : ""}><ha-icon icon="mdi:delete-outline"></ha-icon></button></div>
+      ${inPr ? `<p class="fhint">Part of your property: the card shows its plans in this order. Change them in the Floorplan Editor → Settings &amp; tools → Property → Buildings &amp; floors.</p>` : ""}
+      ${whole ? `<p class="fhint">To add other plans, choose Only selected plans.</p>` : ""}
       <p class="fhint">${ids.length > 1 ? "The Markers and Rooms below belong to this floor. On the card, the floor button under Layers switches floors." : "Add floors with + to switch between them on the card."}</p>`;
+    box.querySelectorAll("[data-fscope]").forEach((b) => b.addEventListener("click", () => {
+      const c = { ...this._config };
+      if (b.dataset.fscope === "prop") {
+        delete c.property;
+        this._set(c, { sections: true });
+        this._ftab = 0;
+      } else if (c.property !== false) {
+        const ids = this._floorIds(); // start from what the card shows now
+        c.property = false;
+        delete c.plan;
+        c.plans = ids;
+        this._set(c, { sections: true });
+      }
+      this._renderFloors();
+    }));
     box.querySelectorAll("[data-ft]").forEach((b) => b.addEventListener("click", () => {
       this._ftab = Number(b.dataset.ft);
       this._renderFloors();
@@ -199,14 +259,29 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     });
     const o = this.querySelector("#fopts");
     if (o) o.innerHTML = "";
+    // FEEDBACK-0.14.9.29 #7: on a plan of a property, the card shows the whole property unless turned off.
+    const prSt = this.hass && ids.map((id) => planSensors(this.hass).find((x) => x.attributes.plan_id === id || x.attributes.plan_name === id)).find((x) => x && x.attributes.property);
+    if (prSt && o) {
+      o.appendChild(this._form(
+        [{ name: "property", selector: { boolean: {} } }],
+        { property: this._config.property !== false },
+        { property: `Show the whole property (${prSt.attributes.property.name || "site plan"}: site plan, House floors and buildings)` },
+        (v) => {
+          const c = { ...this._config };
+          if (v.property === false) c.property = false;
+          else delete c.property;
+          this._config = this._prune(c);
+          this._emit();
+        },
+      ));
+    }
     if (ids.length > 1 && o) {
       o.appendChild(this._form(
         [
           { name: "default_floor", selector: { select: { options: [{ value: "", label: "The last one shown on this screen" }, ...ids.map((id) => ({ value: id, label: name(id) }))], mode: "dropdown" } } },
-          { name: "floor_swipe", selector: { boolean: {} } },
         ],
-        { default_floor: this._config.default_floor || "", floor_swipe: this._config.floor_swipe !== false },
-        { default_floor: "Floor when the card opens", floor_swipe: "Swipe up / down on the plan to change floor (touch screens)" },
+        { default_floor: this._config.default_floor || "" },
+        { default_floor: "Floor when the card opens" },
         (v) => {
           const c = { ...this._config };
           if (v.default_floor) {
@@ -216,8 +291,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
             delete c.default_floor;
             delete c.remember_floor;
           }
-          if (v.floor_swipe === false) c.floor_swipe = false;
-          else delete c.floor_swipe;
           this._config = this._prune(c);
           this._emit();
         },
@@ -345,8 +418,10 @@ class DeviceFloorplanCardEditor extends HTMLElement {
             { name: "size", selector: { number: { min: 24, max: 56, step: 2, mode: "slider", unit_of_measurement: "px" } } },
             { name: "markers", selector: { select: { options: [{ value: "icon_text", label: "Icon and value (e.g. 45 % next to a shutter)" }, { value: "icon", label: "Icon only" }], mode: "dropdown" } } },
             { name: "names", selector: { select: { options: [{ value: "hover", label: "On hover" }, { value: "always", label: "Always" }, { value: "off", label: "Off" }], mode: "dropdown" } } },
-            { name: "house_plan", selector: { boolean: {} } },
-            { name: "house_opacity", selector: { number: { min: 10, max: 100, step: 5, mode: "slider", unit_of_measurement: "%" } } },
+            // FEEDBACK-0.14.9.42-CARDHOUSE: only when a site plan has a house picture to lay over it (Option 2 / 3;
+            // a house cut out of the site plan has none); its strength only while it shows.
+            ...(this._housePic() ? [{ name: "house_plan", selector: { boolean: {} } }] : []),
+            ...(this._housePic() && ((this._config.look || {}).house_plan ?? !!this._housePic().on) ? [{ name: "house_opacity", selector: { number: { min: 10, max: 100, step: 5, mode: "slider", unit_of_measurement: "%" } } }] : []),
           ],
         },
         {
@@ -362,6 +437,8 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       tap: [
         { type: "expandable", name: "tap", title: "Tap", icon: "mdi:gesture-tap", schema: Object.keys(TAP_KINDS).map((name) => ({ name, selector: { select: { options: TAP_OPTIONS, mode: "dropdown" } } })) },
         { type: "expandable", name: "hold", title: "Long press", icon: "mdi:gesture-tap-hold", schema: Object.keys(TAP_KINDS).map((name) => ({ name, selector: { select: { options: HOLD_OPTIONS, mode: "dropdown" } } })) },
+        // FEEDBACK-0.14.9.42-ZOOMPLACE: the other gestures next to Tap and Long press.
+        { type: "expandable", flatten: true, name: "gestures", title: "Pinch to zoom & swipe", icon: "mdi:gesture-pinch", schema: [{ name: "zoom", selector: { boolean: {} } }, { name: "floor_swipe", selector: { boolean: {} } }] },
       ],
     };
   }
@@ -375,8 +452,10 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       heatmap: "Heatmap shown by default (viewers can switch it under Layers)", heatmap_opacity: "Heatmap strength (viewers can change it with the slider under the plan)", opacity: "Strength of the Last cleaned colours (viewers can change it with the slider under the plan)", readings: "Temperature labels shown by default", climate_shown: "Climate devices (ACs, thermostats) shown by default", airflow: "AC air flow shown by default",
       range_t_min: "Comfortable temperature from (empty: 19°)", range_t_max: "… up to (empty: 25°)", range_h_min: "Comfortable humidity from (empty: 30%)", range_h_max: "… up to (empty: 60%)", humidity: "Show humidity", humidity_alone: "Also devices with humidity only", combine: "Bonds and phantoms with several sensors show", climate: "ACs and thermostats as climate chips (mode, room temperature, target)",
       chip_bg: "Background",
-      house_plan: "Site plan: show the house's main floor over the house (viewers can switch it under Layers)",
-      house_opacity: "House plan strength",
+      house_plan: "House picture over the site plan (as set in the property until changed here; viewers can switch it under Layers)",
+      house_opacity: "House picture strength",
+      zoom: "Pinch to zoom (two fingers; Ctrl + wheel on a computer). Off by default, so wall panels stay as they are",
+      floor_swipe: "Swipe up / down on the plan to change floor, left / right between plans of one floor (touch screens)",
       chip_size: "Size (separate from the marker size)",
       chip_color: "Colour",
       min_w: "Now: show devices from (W)",
@@ -430,6 +509,8 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       cleaning: { opacity: 60, ...(c.cleaning || {}) },
       tap: { ...TAP_DEFAULT, ...(c.tap || {}) },
       hold: { ...HOLD_DEFAULT, ...(c.hold || {}) },
+      zoom: c.zoom === true || (c.look || {}).zoom === true, // FEEDBACK-0.14.9.42-ZOOMPLACE (older cards: look.zoom)
+      floor_swipe: c.floor_swipe !== false,
       look: { size: 34, chips: "dark", chip_bg: "normal", chip_size: "m", names: c.names || "hover", markers: look.markers || (look.values === false || c.show_states === false ? "icon" : "icon_text"), ...look },
       overlay_names: { ...(c.overlay_names || {}) },
       night: { ...NIGHT_DEFAULT, ...(c.night || {}) },
@@ -449,8 +530,13 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     if (out.replay_button) delete out.replay;
     if (out.replay_button === "layers") delete out.replay_button;
     if (out.release_tips !== false) delete out.release_tips; // shown by default: only "off" is written
+    // FEEDBACK-0.14.9.42-ZOOMPLACE: zoom is a gesture (top level); swipe is on unless turned off.
+    if (out.look && out.look.zoom === true && out.zoom === undefined) out.zoom = true;
+    if (out.zoom !== true) delete out.zoom;
+    if (out.floor_swipe !== false) delete out.floor_swipe;
     if (out.look) {
       out.look = { ...out.look };
+      delete out.look.zoom;
       delete out.look.show_title; // 0.11: a title shows when there is one
       delete out.look.title;
       delete out.look.dock; // moved to buttons
@@ -664,15 +750,17 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     list.forEach((pp, i) => {
       const row = document.createElement("div");
       row.className = "prow-ed";
+      const sxo = dfSextantChoices(this._hass); // 0.14.9.43: Sextant, the person's first source (only when installed)
       row.appendChild(this._form(
         [
           { name: "entity", selector: { entity: { domain: "person" } } },
+          ...(sxo.length || pp.sextant ? [{ name: "sextant", selector: { select: { options: [{ value: "", label: "Off" }, ...sxo], mode: "dropdown" } } }] : []),
           { name: "room", selector: { entity: {} } },
           { name: "room2", selector: { entity: {} } },
           { name: "distance", selector: { entity: { domain: "sensor", device_class: "distance" } } },
         ],
         { ...pp },
-        { entity: "Person", room: "Room sensor 1", room2: "Room sensor 2 (fallback)", distance: "Distance sensor (Bermuda; test: Network → Bluetooth)" },
+        { entity: "Person", sextant: "Position from Sextant (first; then the room sensors)", room: "Room sensor 1", room2: "Room sensor 2 (fallback)", distance: "Distance sensor (Bermuda; test: Network → Bluetooth)" },
         (v) => {
           const next = cur().slice();
           next[i] = Object.fromEntries(Object.entries(v).filter(([, x]) => x));

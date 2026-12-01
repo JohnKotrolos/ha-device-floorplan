@@ -21,7 +21,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         st.appendChild(dz);
         const ctl = document.createElement("div");
         ctl.className = "dzctl";
-        ctl.innerHTML = `<button data-act="dzz" data-v="out" aria-label="Zoom out">−</button><span></span><button data-act="dzz" data-v="in" aria-label="Zoom in">+</button><button data-act="dzz" data-v="fit" aria-label="Fit">Fit</button>`;
+        // FEEDBACK-0.14.9.31 #4: it zooms the view only; the titles say so.
+        ctl.innerHTML = `<button data-act="dzz" data-v="out" aria-label="Zoom the view out" title="Zoom the view out (nothing changes size)">−</button><span></span><button data-act="dzz" data-v="in" aria-label="Zoom the view in" title="Zoom the view in (nothing changes size)">+</button><button data-act="dzz" data-v="fit" aria-label="Fit the view" title="Fit the view">Fit</button>`;
         st.appendChild(ctl);
       }
       this._dzShow(st);

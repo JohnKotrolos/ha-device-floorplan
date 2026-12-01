@@ -68,15 +68,76 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .lcap { width: 36px; box-sizing: border-box; display:flex; flex-direction:column; align-items:center; gap: 4px; padding: 3px 0; border-radius: 18px; background: color-mix(in srgb, var(--secondary-background-color, #eee) 92%, transparent); box-shadow: 0 2px 10px rgba(0,0,0,.2); }
 .lcap .fl { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--divider-color, rgba(0,0,0,.12)); background: var(--card-background-color, #fff); color: var(--primary-text-color); font-size: 13px; font-weight: 600; display:flex; align-items:center; justify-content:center; padding: 0; --mdc-icon-size: 18px; text-align: center; }
 .lcap .fl.on { background: var(--dfm-acc); border-color: var(--dfm-acc); color: #fff; }
+/* 0.14.9.41: the header buttons (Activity, personal settings), the Activity and Settings sheets. */
+.hdbtns { display:flex; gap: 8px; flex: none; margin-left: auto; }
+.hbtn { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--dfm-card); color: var(--dfm-acc); display:flex; align-items:center; justify-content:center; padding: 0; box-shadow: 0 1px 4px rgba(0,0,0,.12); --mdc-icon-size: 21px; }
+.hbtn + .hbtn { color: var(--dfm-sub); }
+/* 0.14.9.42: Activity, notifications, settings: a fixed height (choosing doesn't move the sheet); the title and the
+   tabs stay, the rest scrolls */
+.sheet.tall { height: 86vh; max-height: 86vh; }
+.sheet.tall > h3.sh, .sheet.tall > .acthd { position: sticky; top: -8px; z-index: 2; background: var(--dfm-sheet); margin-top: -8px; padding-top: 8px; }
+.sheet h3.sh ha-icon:first-child { color: var(--dfm-acc); --mdc-icon-size: 22px; }
+.atabs { display:flex; gap: 4px; padding: 3px; border-radius: 14px; background: color-mix(in srgb, var(--dfm-fg) 6%, transparent); margin: 2px 0 6px; }
+.atabs button { flex: 1 1 0; border: 0; background: transparent; color: var(--dfm-sub); border-radius: 11px; height: 34px; font: inherit; font-size: 13.5px; font-weight: 600; padding: 0 6px; }
+.atabs button.on { background: var(--dfm-card); color: var(--dfm-fg); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.actlive { display:flex; align-items:center; gap: 8px; font-size: 12.5px; color: var(--dfm-sub); margin: 2px 2px 4px; }
+.actlive .dot { width: 8px; height: 8px; border-radius: 50%; background: #43a047; flex: none; }
+.actlive span:nth-child(2) { flex: 1; }
+.actf { border: 1px solid var(--dfm-div); background: var(--dfm-card); color: var(--dfm-fg); border-radius: 18px; height: 32px; padding: 0 10px; font: inherit; font-size: 13px; }
+.acth { margin: 10px 4px 2px; font-size: 11.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--dfm-sub); }
+.arow { display:flex; align-items:center; gap: 12px; width: 100%; box-sizing: border-box; text-align: left; border: 0; background: transparent; color: var(--dfm-fg); padding: 9px 8px; border-radius: 14px; font: inherit; position: relative; }
+.arow .txt { flex: 1; min-width: 0; display:flex; flex-direction:column; }
+.arow .nm { font-size: 14.5px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arow .sub { font-size: 12.5px; color: var(--dfm-sub); }
+.arow.att { background: color-mix(in srgb, var(--dfm-amber) 10%, transparent); }
+.arow.att::before { content:""; position:absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--dfm-amber); }
+.arow .chev { color: var(--dfm-sub); }
+.arow.sub1 { padding-left: 34px; } .arow.sub1 .atile { width: 30px; height: 30px; --mdc-icon-size: 17px; }
+.atile { width: 40px; height: 40px; flex: none; border-radius: 50%; display:flex; align-items:center; justify-content:center; overflow: hidden; background: color-mix(in srgb, var(--dfm-fg) 8%, transparent); color: var(--dfm-sub); --mdc-icon-size: 21px; font-weight: 700; }
+.atile img { width: 100%; height: 100%; object-fit: cover; }
+.atile.lt { color: #e8b923; background: color-mix(in srgb, #e8b923 14%, transparent); }
+.atile.sec { color: #e5534b; background: color-mix(in srgb, #e5534b 12%, transparent); }
+.atile.red { color: var(--dfm-red); background: color-mix(in srgb, var(--dfm-red) 16%, transparent); }
+.atile.amber { color: var(--dfm-amber); background: color-mix(in srgb, var(--dfm-amber) 16%, transparent); }
+.atile.appl { color: #26a69a; background: color-mix(in srgb, #26a69a 14%, transparent); }
+.atile.cf { color: #3b9ad9; background: color-mix(in srgb, #3b9ad9 14%, transparent); }
+.atile.ppl { color: #43a047; background: color-mix(in srgb, #43a047 14%, transparent); }
+.aval { flex: none; font-size: 13.5px; font-weight: 600; color: var(--dfm-sub); }
+.aval.amber, .aval.red { color: var(--dfm-amber); } .aval.cf { color: #3b9ad9; }
+/* FEEDBACK-0.14.9.42-ACTIVITY #5: the mobile card's own button look (a filled pill, like the header buttons) */
+.actmore { width: 100%; height: 44px; margin: 8px 0 2px; border-radius: 22px; border: 0; background: var(--dfm-card); color: var(--dfm-acc); box-shadow: 0 1px 4px rgba(0,0,0,.12); font: inherit; font-size: 14px; font-weight: 600; text-align: center; flex: none; }
+.actmore.plain { color: var(--dfm-fg); }
+.ncard { background: var(--dfm-card); border-radius: 14px; padding: 10px 12px; margin: 6px 0; }
+.ncard .ntop { display:flex; align-items:center; gap: 8px; } .ncard .ntop b { flex: 1; }
+.ncard .x { width: 30px; height: 30px; border-radius: 50%; border: 0; background: transparent; color: var(--dfm-sub); }
+.ncard .nmsg { font-size: 13px; color: var(--dfm-sub); white-space: pre-line; margin: 4px 0; overflow-wrap: anywhere; }
+.ncard small { color: var(--dfm-sub); font-size: 11.5px; }
+.psrow { display:flex; align-items:center; gap: 6px; padding: 6px 4px; border-bottom: 1px solid var(--dfm-div); }
+.psrow .nm { flex: 1; font-size: 14px; }
+.psrow .ib { width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; color: var(--dfm-sub); }
+.psrow .ib.on { color: var(--dfm-acc); } .psrow .ib:disabled { opacity: .3; }
+/* Personal density: Compact = smaller, fewer lines ("x ago" hidden); Detailed = a little larger, every value. */
+.dfm.d-compact { font-size: 13px; } .dfm.d-compact .ago { display: none; } .dfm.d-compact section { margin-top: 10px; } .dfm.d-compact .rtile { transform: scale(.9); }
+.dfm.d-detailed { font-size: 15px; } .dfm.d-detailed .sub { white-space: normal; }
+.ncut { margin: 10px 4px 2px; padding-top: 8px; border-top: 1px solid var(--divider-color, rgba(0,0,0,.12)); font-size: 12px; color: var(--dfm-sub); }
+.lcap .fl { position: relative; }
+.lcap .fl .more { position:absolute; right: 1px; bottom: 1px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; }
+.lvl .spot { position:absolute; display:flex; }
+.lvl .spot .plane { width: 100% !important; }
+/* FEEDBACK-0.14.9.39 STACK: in the property view each house floor has a thin outline and a soft glow; the site
+   (the ground) only a faint line. Dark lines on a light theme. */
+.house.prop .lvl .spot .plane { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--dfm-fg) 40%, transparent), 0 0 10px 1px color-mix(in srgb, var(--dfm-acc) 35%, transparent), 0 18px 30px -12px rgba(0,0,0,.35); }
+.house.prop .lvl.ground .plane { box-shadow: 0 0 0 1px color-mix(in srgb, var(--dfm-fg) 15%, transparent), 0 18px 30px -12px rgba(0,0,0,.35); }
 .lcap .div { width: 22px; border-top: 1px solid var(--divider-color, rgba(0,0,0,.12)); margin: 1px 0; }
 .lrail { position: absolute; top: 0; right: var(--dfm-ir, 0px); bottom: 0; width: var(--dfm-rail-w, 92px); display:flex; flex-direction:column; align-items:center; gap: 4px; padding: 8px 4px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; z-index: 4; scrollbar-width: none; }
 .lrail::-webkit-scrollbar { display: none; }
 .lr { width: 100%; display:flex; flex-direction:column; align-items:center; gap: 2px; padding: 7px 2px; border-radius: 16px; color: var(--dfm-sub); font-size: 11px; font-weight: 600; line-height: 1.15; text-align: center; flex: none; }
 .lr ha-icon { --mdc-icon-size: 22px; width: 40px; height: 32px; border-radius: 12px; display:flex; align-items:center; justify-content:center; }
 .lr span { max-width: 100%; overflow-wrap: anywhere; }
-.lr.on { color: var(--dfm-fg); }
-.lr.on ha-icon { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
-.lr:active ha-icon { background: color-mix(in srgb, var(--dfm-fg) 10%, transparent); }
+/* FEEDBACK-0.14.9.39 LRAIL: the selected overlay is one pill (icon + label), as on the Floorplan card. */
+.lr.on { color: var(--dfm-fg); background: color-mix(in srgb, var(--c) 18%, transparent); }
+.lr.on ha-icon { color: var(--c); }
+.lr:active { background: color-mix(in srgb, var(--dfm-fg) 10%, transparent); }
 /* #92-12: one place pill with its list */
 /* #92-6: one-time hints */
 .phint, .hint2 { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--dfm-card) 88%, transparent); box-shadow: 0 2px 10px rgba(0,0,0,.14); color: var(--dfm-fg); pointer-events: none; white-space: nowrap; z-index: 3; }
@@ -256,8 +317,8 @@ button.sw.on i { left: 21px; }
 .pill2 .up { --mdc-icon-size: 18px; }
 .tb { width:48px; height:48px; border-radius:50%; background: color-mix(in srgb, var(--dfm-card) 92%, transparent); box-shadow: 0 4px 16px rgba(0,0,0,.14); display:flex; align-items:center; justify-content:center; }
 .tb.on { color: var(--dfm-acc); }
-.scrim { position: fixed; inset: 0; z-index: 8; background: rgba(0,0,0,.25); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
-.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; max-height: 78vh; overflow-y: auto; background: var(--dfm-sheet); border-radius: 22px 22px 0 0; padding: 8px 14px calc(18px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:8px; box-shadow: 0 -6px 30px rgba(0,0,0,.18); }
+.scrim { position: fixed; inset: 0; z-index: 8; touch-action: none; background: rgba(0,0,0,.25); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; max-height: 78vh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; background: var(--dfm-sheet); border-radius: 22px 22px 0 0; padding: 8px 14px calc(18px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:8px; box-shadow: 0 -6px 30px rgba(0,0,0,.18); }
 .sheet .grab { width: 38px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--dfm-sub) 40%, transparent); margin: 2px auto 6px; }
 .sheet h3 { display:flex; align-items:center; gap: 10px; margin: 4px 2px; font-size: 17px; }
 .sheet h3 .bk { width:34px; height:34px; font-size: 19px; }
@@ -358,6 +419,7 @@ button.sw.on i { left: 21px; }
 .house ~ .float.hdr.chip { padding: 5px 12px 6px; border-radius: 12px; }
 .house ~ .float.hdr.chip .h1 { font-size: 17px; }
 .house ~ .float.hdr.chip .sub { font-size: 12px; }
+.land.norail { padding-right: var(--dfm-ir, 0px); } /* FEEDBACK-0.14.9.40 HOUSELABELS: no overlay rail in the house view */
 .stage { position:absolute; left: 44%; top: 54%; transform-style: preserve-3d; transform: translate(-50%, -50%) rotateX(var(--ph)) rotateZ(calc(-1 * var(--th))); }
 .lvl { position:absolute; inset: 0; display:flex; justify-content:center; transform-style: preserve-3d; pointer-events: none; }
 .plane { position:relative; height: 100%; display:block; pointer-events: auto; border-radius: 4px; background: var(--dfm-card); box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 18px 30px -12px rgba(0,0,0,.35); overflow: visible; }
@@ -370,6 +432,7 @@ button.sw.on i { left: 21px; }
 .hav img { width:100%; height:100%; object-fit: cover; }
 .hl { position:absolute; right: 12px; transform: translateY(-50%); display:flex; flex-direction:column; align-items:flex-end; gap: 1px; font-size: 13.5px; background: color-mix(in srgb, var(--dfm-card) 88%, transparent); padding: 5px 11px; border-radius: 12px; box-shadow: 0 1px 6px rgba(0,0,0,.1); z-index: 2; text-align: right; }
 .hl small { color: var(--dfm-sub); font-size: 12px; }
+.hl { max-width: 34%; box-sizing: border-box; } .hl b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 `;
 
 if (!customElements.get("device-floorplan-mobile")) customElements.define("device-floorplan-mobile", DeviceFloorplanMobile);

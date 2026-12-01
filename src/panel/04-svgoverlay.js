@@ -305,7 +305,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           if (!picCss) parts.push(`<style>${PR.css}</style>`);
           picCss = true;
         }
-        parts.push(`<span class="pici ${PR ? "pr" : ""} ${isSel ? "sel" : ""}" data-x="${p.x}" data-y="${p.y}" data-w="${p.pic.w}" style="aspect-ratio:${p.pic.ar};transform:translate(-50%,-50%) rotate(${p.pic.r || 0}deg)">${inner}</span>`);
+        // FEEDBACK-0.14.9.31 #2: the picture follows the Devices layer like its marker (faded outside Place devices).
+        parts.push(`<span class="pici ${PR ? "pr" : ""} ${isSel ? "sel" : ""} ${fade}" data-x="${p.x}" data-y="${p.y}" data-w="${p.pic.w}" style="aspect-ratio:${p.pic.ar};transform:translate(-50%,-50%) rotate(${p.pic.r || 0}deg)">${inner}</span>`);
         // 0.15 step 2: the selected picture is sized and turned on the plan: a corner resizes (proportions kept),
         // the round handle above it turns it.
         if (isSel && fade === "") for (const h of this._picHandles(p)) parts.push(`<span class="${h.k === "rot" ? "prh" : "pch"}" data-pich="${h.k}" data-x="${h.x}" data-y="${h.y}" title="${h.k === "rot" ? "Drag to turn the picture (Shift: 15° steps)" : "Drag to resize the picture"}"></span>`);
@@ -549,7 +550,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (cb === "conn") {
       for (const c of CONN_ORDER) if (used.has(c)) out.push(chip(`c:${c}`, ring(`border-color:${CONN[c].color}`), CONN[c].label));
       if (two) out.push(chip("two", ring("border-color:#2563eb;box-shadow:0 0 0 2px var(--df-card),0 0 0 4px #7c3aed"), "Two connections"));
-    } else if (cb === "status" && placed) out.push(chip("s:placed", ring("border-color:var(--st-ok)"), "Placed"));
+    } else if (cb === "status" && placed) out.push(chip("s:placed", ring("border-color:var(--st-ok)"), "Confirmed"));
     if (approx) out.push(chip("s:approx", ring(`border-style:dashed;border-color:${cb === "status" ? "var(--st-ap)" : "var(--df-sec)"}`), "Approximate"));
     const mk = [];
     if (bond && s.layers.bonds !== false) mk.push(chip("bond", badge("bondc", "×2"), "Bonded"));

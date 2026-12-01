@@ -123,7 +123,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   // ------------------------------------------------------------------ section summaries
   _sumPos(st, pos) {
-    const s = { placed: "Confirmed", approx: "Approximate", unplaced: "Not on the plan", hiddenroom: "Room hidden", skipped: "Skipped", elsewhere: "On another floor" }[st] || "";
+    const s = { placed: "Confirmed", approx: "Approximate", unplaced: "Not on the plan", hiddenroom: "Room hidden", skipped: "Skipped", elsewhere: this._elseName() }[st] || "";
     if (!pos) return s;
     const pre = { 0: "Floor", 0.8: "Desk", 1.5: "Wall", 2.2: "High on the wall", 2.6: "Ceiling" };
     const h = typeof pos.h === "number" ? `${pre[pos.h] ? `${pre[pos.h]} ` : ""}${pos.h} m` : "height not set";
@@ -241,7 +241,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const kind = d.split ? "split" : d.loose ? "loose" : "device";
     // Header
     const conns = (d.conns || []).map((c) => `<span class="ichip" style="color:${(CONN[c] || CONN.other).color};background:color-mix(in srgb, ${(CONN[c] || CONN.other).color} 14%, transparent)">${(CONN[c] || CONN.other).label}</span>`).join("");
-    const stChip = { placed: ["✓ Confirmed", "ok"], approx: ["◌ Approximate", "ap"], unplaced: ["Not on the plan yet", "tp"], hiddenroom: ["Its room is hidden on this plan", ""], skipped: ["Skipped · nothing changes in HA", ""], elsewhere: [`On ${(this._otherFloorPlan(d) || {}).name || "another floor"}`, "el"] }[st] || ["", ""];
+    const stChip = { placed: ["✓ Confirmed", "ok"], approx: ["◌ Approximate", "ap"], unplaced: ["Not on the plan yet", "tp"], hiddenroom: ["Its room is hidden on this plan", ""], skipped: ["Skipped · nothing changes in HA", ""], elsewhere: [`${this._plan() && this._plan().site ? "In House ·" : "On"} ${(this._otherFloorPlan(d) || {}).name || "another floor"}`, "el"] }[st] || ["", ""];
     const bnd0 = this._bondOf(d.id);
     const phIn = Object.values((this.work && this.work.phantoms) || {}).filter((ph) => (ph.members || []).includes(d.id));
     // 0.14.9.14: the status in the one status look; the other chips stay tags.
@@ -262,13 +262,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (st === "skipped") primary.push(`<button class="btn outline" data-act="unskip">Add to plan</button>`);
     const quick = [`<button class="btn" data-act="info" data-id="${esc(d.id)}">${SVG.info}More info</button>`];
     if (kind === "device") quick.push(`<button class="btn" data-act="devpage">Device page${SVG.ext}</button>`);
-    if (kind === "split") quick.push(`<button class="btn" data-act="selid" data-id="${esc(d.of)}">Go to ${esc((this.byId.get(d.of) || {}).name || "device")}</button>`);
+    // 0.15: a split part whose device is on another plan of the property (switch in the house, light outside).
+    const ofPlan = kind === "split" && !(this.work && this.work.positions[d.of]) ? this.plans.find((p) => p.id !== this.s.planId && p.positions && p.positions[d.of]) : null;
+    if (kind === "split") quick.push(ofPlan ? `<button class="btn" data-act="plan" data-id="${esc(ofPlan.id)}">Open ${esc(ofPlan.name)}</button>` : `<button class="btn" data-act="selid" data-id="${esc(d.of)}">Go to ${esc((this.byId.get(d.of) || {}).name || "device")}</button>`);
     if (onPlan) quick.push(`<button class="btn" data-act="locate" data-id="${esc(d.id)}">${SVG.locate}Locate</button>`);
     if (zmem && !zAll && onPlan) quick.push(`<button class="btn" data-act="zhabond">Bond them as one marker</button>`);
     const bnd = this._bondOf(d.id);
     const back = bnd && onPlan ? `<button class="link back" data-act="bondback">‹ Back to bond “${esc(this._bondName(bnd))}”</button>` : "";
     const dev = kind === "split" ? this.byId.get(d.of) : null;
-    const sub = kind === "split" ? `${esc(d.entity_id)} · part of ${esc(dev ? dev.name : "a device")} ${this._tip("splitpart")}` : kind === "loose" ? `${esc(d.entity_id)} · entity without a device ${this._tip("loose")}` : esc([d.area_name || "No area", d.manufacturer, d.model].filter(Boolean).join(" · "));
+    const sub = kind === "split" ? `${esc(d.entity_id)} · ${ofPlan ? `split from ${esc(dev ? dev.name : "a device")} · on ${esc(ofPlan.name)}` : `part of ${esc(dev ? dev.name : "a device")}`} ${this._tip("splitpart")}` : kind === "loose" ? `${esc(d.entity_id)} · entity without a device ${this._tip("loose")}` : esc([d.area_name || "No area", d.manufacturer, d.model].filter(Boolean).join(" · "));
     const name = d.parts && d.parts.length && onPlan ? `<input class="nmin" id="devlabel" value="${esc(this._pl(d))}" placeholder="${esc(d.name)}" aria-label="Name on the plan" maxlength="60">` : `<div class="nm">${esc(d.name)}</div>`;
     let conn = "";
     if (kind === "device") {

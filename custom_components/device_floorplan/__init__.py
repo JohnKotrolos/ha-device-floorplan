@@ -8,18 +8,24 @@ place them quickly, one sensor per plan with all positions, and a
 from __future__ import annotations
 
 import logging
+import time
 from pathlib import Path
 
 import voluptuous as vol
 from homeassistant.components import frontend, panel_custom, persistent_notification
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
+from homeassistant.const import (
+    EVENT_HOMEASSISTANT_STARTED,
+    EVENT_HOMEASSISTANT_STOP,
+    Platform,
+)
 from homeassistant.core import (
     HomeAssistant,
     ServiceCall,
     ServiceResponse,
     SupportsResponse,
+    callback,
 )
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
@@ -151,6 +157,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         lambda: data.images_path.mkdir(parents=True, exist_ok=True)
     )
     hass.data[DOMAIN] = data
+
+    # 0.14.9.42 (FEEDBACK-0.14.9.41-RESTART): HA's lifecycle, so history (Activity, "x ago") can leave out what a
+    # restart restores. Only while HA starts (a reload of the integration isn't a restart).
+    def _ms() -> int:
+        return int(time.time() * 1000)
+
+    if not hass.is_running:
+        data.restart_begin(_ms())
+
+        @callback
+        def _started(_event) -> None:
+            data.restart_started(_ms())
+
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _started)
+
+    @callback
+    def _stopping(_event) -> None:
+        data.restart_stop(_ms())
+
+    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _stopping)
 
     # Static paths, the upload view and websocket commands cannot be
     # unregistered, so register them once per HA run.

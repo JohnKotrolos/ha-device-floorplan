@@ -26,11 +26,13 @@ from homeassistant.helpers.event import (
 
 from .const import SIGNAL_PLAN_UPDATED
 
-POS_KEYS = ("vacuum_position", "robot_position", "position")
+# 0.14.9.30 (#3): keys named in millimetres come first (TapoVac: position_mm, path_mm).
+POS_KEYS = ("vacuum_position", "robot_position", "position_mm", "position")
+WORKING = ("cleaning", "mowing")
 ROOM_KEYS = ("vacuum_room", "current_segment", "current_room")
 MAP_KEYS = ("map_name", "selected_map", "current_map", "active_map", "map_id")
 REFRESH = 60  # seconds between two "still cleaning this room" updates
-PATH_KEYS = ("path", "vacuum_path", "cleaned_path")
+PATH_KEYS = ("path_mm", "path", "vacuum_path", "cleaned_path")
 SWATH = 0.22  # metres cleaned beside the path, when the robot doesn't report the area it cleaned
 COUNTS = 0.6  # a room counts as cleaned when the robot did at least this share of what it usually does there
 PACE = 7  # days between cleanings, unless set per plan or room
@@ -301,7 +303,7 @@ class RobotWatcher:
     def _stamp(self, plan_id: str, plan: dict[str, Any], vac: str, r: dict[str, Any]) -> None:
         vs = self.hass.states.get(vac)
         state = vs.state if vs else "unavailable"
-        if state != "cleaning":
+        if state not in WORKING:  # FEEDBACK-0.14.9.31 #3: a vacuum cleans, a lawn mower mows
             self._close(plan_id, plan, vac)
             if state in END_STATES:
                 self._end_run(plan_id, plan, vac)

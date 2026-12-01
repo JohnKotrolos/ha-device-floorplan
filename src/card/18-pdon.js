@@ -208,6 +208,9 @@ const ED_CSS = `
 .dfe h3.grp { margin: 18px 0 2px; padding-bottom: 6px; font-size: 17px; font-weight: 500; display:flex; align-items:center; gap:8px; border-bottom: 2px solid var(--primary-color, #03a9f4); }
 .dfe h3.grp small { font-size: 13px; font-weight: 400; color: var(--secondary-text-color); }
 .dfe h3.grp:first-child { margin-top: 0; }
+.dfe .fscope { display:inline-flex; background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent); border-radius:999px; padding:2px; margin-bottom:8px; }
+.dfe .fscope button { border:0; background:none; color: var(--secondary-text-color); font: inherit; font-size:13px; padding:4px 12px; border-radius:999px; cursor:pointer; }
+.dfe .fscope button.on { background: var(--card-background-color); color: var(--primary-color); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.18); }
 .dfe .ftabs { display:flex; align-items:center; gap:2px; border-bottom: 1px solid var(--divider-color); }
 .dfe .ftabs button { border:0; background:transparent; color: var(--secondary-text-color); font: inherit; font-size:14px; padding: 10px 16px; cursor:pointer; border-bottom: 2px solid transparent; }
 .dfe .ftabs button.on { color: var(--primary-color); border-bottom-color: var(--primary-color); }

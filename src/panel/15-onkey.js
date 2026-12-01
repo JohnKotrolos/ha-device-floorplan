@@ -4,7 +4,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!this.isConnected || !this.work) return;
     const path = e.composedPath ? e.composedPath() : [];
     const t = path[0] || e.target;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) {
+      // FEEDBACK-0.14.9.33 #1: Esc in a field leaves the field (typed text kept); the next Esc goes on as below.
+      if (e.key === "Escape" && t.blur) t.blur();
+      return;
+    }
     const s = this.s;
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === "z") {
@@ -25,7 +29,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       } else if (s.menu) s.menu = null;
       else if (s.layersOpen) s.layersOpen = false;
       else if (s.refSel !== null && s.refSel !== undefined) s.refSel = null;
-      else if (s.dialog) return this._closeDialog();
+      else if (s.dialog && s.dialog.stMenu) s.dialog.stMenu = null; // FEEDBACK-0.14.9.33 #1: the row menu first
+      else if (s.dialog && ["prop", "align"].includes(s.dialog.type) && s.dialog.scaleOpen && s.dialog.measured) {
+        // FEEDBACK-0.14.9.32 #5: the first Esc closes the Adjust scale panel, the next one the dialog.
+        Object.assign(s.dialog, { scaleOpen: false }, s.dialog.scaleSnap || { k: 1, fit: null, floorsFix: null });
+        this._scaleSet(s.dialog);
+      } else if (s.dialog) return this._closeDialog();
       else if (s.placing || s.placingRoom || s.placingBox) Object.assign(s, { placing: null, placingRoom: null, placingBox: null, hover: null });
       else if (s.tool === "measure" && s.m1) Object.assign(s, { m1: null, m2: null, mh: null, ask: false });
       else if (s.pop) s.pop = null;
@@ -163,6 +172,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       // 0.8.2: a new image: frame it right away (space around the plan, or trim its margin).
       // Later floors follow the house frame: no frame dialog (measure them, then align).
       this.s.dialog = f.image && !this._laterFloor(plan) ? this._frameDialog(plan) : null;
+      // FEEDBACK-0.14.9.32 #2: made from Buildings & floors: back there, the new plan assigned in its draft.
+      if (this._structRet && mode !== "settings") {
+        const { d, b } = this._structRet;
+        this._structRet = null;
+        d.stIn = [...(d.stIn || []), { id: plan.id, b }];
+        if (b) d.linked = [...(d.linked || []), { plan_id: plan.id, building: b }];
+        this.s.dialog = d;
+      }
       if (f.image && this._laterFloor(plan)) this._toast(`This floor follows the house frame of ${this._laterFloor(plan).name}. Measure it to match the scale, then align it.`, false);
       this.s.form = null;
       if (mode !== "settings") this.s.tool = this._firstOpenStep();
@@ -365,9 +382,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   // ---------------------------------------------------------------- ready + dashboards
-  async _openReady() {
+  async _openReady(fresh = false) {
     await this._flushSave();
-    this.s.dialog = { type: "ready", dash: undefined };
+    this.s.dialog = { type: "ready", idx: undefined, fresh };
     this._render();
     try {
       const st = await this._ws("state");
@@ -378,9 +395,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     } catch (_e) {
       /* keep what we have */
     }
-    const dash = await this._findDash(this.s.planId).catch(() => null);
-    // What changed since the last time "I'm ready" was opened (per browser).
-    const key = `readysnap_${this.s.planId}`;
+    const idx = await this._dashIndex(true).catch(() => []);
+    // What changed since the last time this dialog was opened for this scope (per browser).
+    const key = `readysnap_${this._dashScope().key}`;
     const before = lsGet(key, null);
     const now = this._readySnap();
     let diff = null;
@@ -395,14 +412,21 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     lsSet(key, now);
     if (this.s.dialog && this.s.dialog.type === "ready") {
-      Object.assign(this.s.dialog, { dash, diff });
+      Object.assign(this.s.dialog, { idx, diff });
       this._render();
     }
   },
 
+  /** FEEDBACK-0.14.9.29 #5: a plan's placed devices (the open plan from the Editor's working copy). */
+  _planPos(p) {
+    return (p.id === this.s.planId ? this.work && this.work.positions : p.positions) || {};
+  },
+
   _readySnap() {
     const out = {};
-    for (const [id, p] of Object.entries((this.work && this.work.positions) || {})) out[id] = [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10];
+    for (const pl of this._dashScope().plans) {
+      for (const [id, p] of Object.entries(this._planPos(pl))) out[`${pl.id}|${id}`] = [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10];
+    }
     return out;
   },
 });

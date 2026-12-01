@@ -16,6 +16,80 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `/${dash.url_path || "lovelace"}/${view && view.path ? view.path : index}`;
   },
 
+  /** FEEDBACK-0.14.9.29 #5: what the Dashboards dialog is about. A plan of a finished property: the property
+   *  (named after the property on the site plan, after the floor elsewhere); any other plan: that plan alone.
+   *  groups: [{label, plans}] (the site plan, the House, each building), plans: all of them in that order. */
+  _dashScope(p = this._plan()) {
+    const pr = this.property;
+    if (!p) return { key: "none", name: "", icon: "mdi:floor-plan", prop: false, plans: [], groups: [], focus: null };
+    const site = pr && pr.done ? this.plans.find((x) => x.id === pr.site_plan) : null;
+    if (!site || !(p.id === site.id || this._inHouse(p) || this._linkedOf(p))) {
+      return { key: p.id, name: p.name, icon: p.kind === "view" ? "mdi:map-outline" : "mdi:floor-plan", prop: false, plans: [p], groups: [{ label: "", plans: [p] }], focus: p.id };
+    }
+    const lv = (a, b) => (b.level ?? 0) - (a.level ?? 0);
+    const groups = [{ label: "", plans: [site] }, { label: this._houseName(), house: true, plans: this.plans.filter((x) => this._inHouse(x)).sort(lv) }];
+    for (const g of this._buildings()) groups.push({ label: g.name, plans: g.plans });
+    const plans = groups.flatMap((g) => g.plans);
+    const onSite = p.id === site.id;
+    return { key: `prop_${site.id}`, name: onSite ? pr.name || site.name : p.name, sub: onSite ? "" : `In ${pr.name || site.name}`, icon: onSite ? "dfp:property" : this._linkedOf(p) ? "mdi:office-building-outline" : "mdi:home-outline", prop: true, plans, groups, focus: p.id };
+  },
+
+  /** FEEDBACK-0.14.9.29 #5: every Floorplan card and mobile dashboard on the user's dashboards (cached a minute):
+   *  {mobile, title, path, plans (ids or names; null = the mobile dashboard's own choice), whole (the card shows
+   *  the whole property)}. */
+  async _dashIndex(force = false) {
+    if (!force && this._dIdx && Date.now() - this._dIdx.t < 60000) return this._dIdx.v;
+    const out = [];
+    for (const dash of await this._dashboards()) {
+      if (dash.mode === "yaml" || dash.mode === "new") continue;
+      const cfg = await this._hass.callWS({ type: "lovelace/config", ...(dash.url_path ? { url_path: dash.url_path } : {}) }).catch(() => null);
+      if (!cfg) continue;
+      if (cfg.strategy && cfg.strategy.type === "custom:device-floorplan-mobile") {
+        const st = cfg.strategy;
+        out.push({ mobile: true, title: dash.title, path: `/${dash.url_path}/home`, plans: Array.isArray(st.plans) && st.plans.length ? st.plans : null, whole: st.property !== false });
+        continue;
+      }
+      (cfg.views || []).forEach((v, i) => {
+        const walk = (x) => {
+          if (!x || typeof x !== "object") return;
+          if (Array.isArray(x)) return x.forEach(walk);
+          if (x.type === "custom:device-floorplan-card") {
+            out.push({ mobile: false, title: dash.title, path: this._dashPath(dash, v, i), plans: (Array.isArray(x.plans) && x.plans.length ? x.plans : [x.plan]).filter(Boolean), whole: x.property !== false });
+            return;
+          }
+          for (const y of Object.values(x)) if (y && typeof y === "object") walk(y);
+        };
+        walk(v);
+      });
+    }
+    this._dIdx = { t: Date.now(), v: out };
+    return out;
+  },
+
+  /** Does a dashboard entry show (part of) the scope? A property: a card on any of its plans that shows the whole
+   *  property; else the scope's plan itself. */
+  _dashCovers(e, sc) {
+    if (!e.plans) return true;
+    const has = (p) => e.plans.includes(p.id) || e.plans.includes(p.name);
+    if (sc.prop && e.whole) return sc.plans.some(has);
+    return sc.plans.some((p) => p.id === sc.focus && has(p));
+  },
+
+  /** FEEDBACK-0.14.9.29 #5: is the scope on a dashboard yet? (the button: I'm ready / Dashboards). Loads the index
+   *  in the background the first time. */
+  _dashHas() {
+    if (!this._dIdx && !this._dIdxBusy && this._hass) {
+      this._dIdxBusy = true;
+      this._dashIndex().catch(() => null).then(() => {
+        this._dIdxBusy = false;
+        this._render();
+      });
+    }
+    if (!this._dIdx) return false;
+    const sc = this._dashScope();
+    return this._dIdx.v.some((e) => this._dashCovers(e, sc));
+  },
+
   /** Is there already a Device Floorplan card for this plan on a dashboard? */
   async _findDash(planId) {
     for (const dash of await this._dashboards()) {
@@ -39,13 +113,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** 0.15 #8: one dialog for both ways in (I'm ready → Add to dashboard, ⋮ → Create a new dashboard): which plans
    *  the card shows, and for a new dashboard its name, icon and sidebar. */
-  async _openAddDash(from = null, fresh = false) {
+  async _openAddDash(from = null, fresh = false, scoped = null) {
     await this._flushSave();
     this.s.menu = null;
     const p = this._plan();
     // The plan open in the Editor; a floor brings all floors along (a separate view stays on its own).
-    const plans = p && p.kind !== "view" ? this.plans.filter((x) => x.kind !== "view").map((x) => x.id) : p ? [p.id] : this.plans.map((x) => x.id);
-    this.s.dialog = { type: "adddash", where: "new", key: "", from, plans, icon: "mdi:floor-plan", sidebar: true };
+    // FEEDBACK-0.14.9.29 #5: from the Dashboards dialog, its scope (a property: all its plans, site plan first).
+    const plans = scoped || (p && p.kind !== "view" ? this.plans.filter((x) => x.kind !== "view").map((x) => x.id) : p ? [p.id] : this.plans.map((x) => x.id));
+    const P = this._dashProp(); // #9: with a property the whole property is the default
+    this.s.dialog = { type: "adddash", where: "new", key: "", from, plans, ordered: !!scoped, scope: P ? "prop" : "sel", icon: P || (scoped && this._dashScope().prop) ? "dfp:property" : "mdi:floor-plan", sidebar: true };
     this._render();
     const dashboards = await this._dashboards();
     if (!this.s.dialog || this.s.dialog.type !== "adddash") return;
@@ -95,10 +171,50 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   /** A new dashboard's name: the plan's when the card shows one plan, else "Floorplan"; never one already used. */
+  /** FEEDBACK-0.14.9.35 #9: the property a dashboard can show whole (its site plan and groups), else null. */
+  _dashProp() {
+    const pr = this.property;
+    const site = pr && pr.done ? this.plans.find((x) => x.id === pr.site_plan) : null;
+    if (!site) return null;
+    const sc = this._dashScope(site);
+    const ids = new Set(sc.plans.map((x) => x.id));
+    const floors = sc.groups.filter((g) => g.house).reduce((n, g) => n + g.plans.length, 0);
+    const blds = sc.groups.filter((g) => g.label && !g.house).map((g) => g.label);
+    return { name: pr.name || site.name, site, groups: sc.groups, ids, sub: [`Site plan`, `${this._houseName()} (${floors} floor${floors === 1 ? "" : "s"})`, ...blds].join(", ") };
+  },
+
+  /** #9: "What should the dashboard include?": the whole property (it follows the property) or only the plans ticked
+   *  (grouped like the property). Without a property: the plan list as before. */
+  _dashScopeHtml(d) {
+    const P = this._dashProp();
+    const tick = (x, icon) => `<label class="dsrow"><input type="checkbox" data-act="dashplan" value="${esc(x.id)}" ${d.plans.includes(x.id) ? "checked" : ""}><ha-icon icon="${icon}"></ha-icon>${esc(x.name)}</label>`;
+    if (!P) return this.plans.length > 1 ? `<div class="f"><span>Plans on the card</span><div class="dsflat">${this.plans.map((x) => tick(x, x.kind === "view" ? "mdi:map-outline" : "mdi:layers-outline")).join("")}</div></div>` : "";
+    const opt = (k, icon, title, sub, extra = "") => `<label class="pachoice dsopt ${d.scope === k ? "on" : ""}"><input type="radio" name="dscope" data-act="dashscope" value="${k}" ${d.scope === k ? "checked" : ""}><ha-icon class="dsic" icon="${icon}"></ha-icon><span><b>${title}</b><small>${sub}</small>${extra}</span></label>`;
+    let list = "";
+    if (d.scope === "sel") {
+      const grp = (title, rows) => (rows ? `<div class="dsgrp"><span class="ash">${esc(title)}</span>${rows}</div>` : "");
+      const ic = (g, x) => (x.id === P.site.id ? "mdi:map-outline" : g.house ? "mdi:home-outline" : "mdi:office-building-outline");
+      const others = this.plans.filter((x) => !P.ids.has(x.id));
+      list = `<div class="dslist">${grp(P.name, P.groups.map((g) => g.plans.map((x) => tick(x, ic(g, x))).join("")).join(""))}${grp("Other plans", others.map((x) => tick(x, x.kind === "view" ? "mdi:map-outline" : "mdi:layers-outline")).join(""))}</div>`;
+    }
+    return `<div class="f"><span class="dshd">What should the dashboard include?</span>
+      ${opt("prop", "dfp:property", `The whole property · ${esc(P.name)}`, esc(P.sub), `<small class="dsfollow"><ha-icon icon="mdi:sync"></ha-icon>Automatically follows changes to your property.</small>`)}
+      ${opt("sel", "mdi:format-list-checks", "Only selected plans", "Choose exactly which floorplans appear on this dashboard.")}${list}</div>`;
+  },
+
+  /** #9: what the card / mobile strategy gets for the scope chosen. */
+  _dashPlansCfg(d, ids) {
+    const P = this._dashProp();
+    if (P && d.scope === "prop") return { plan: P.site.id };
+    const base = ids.length > 1 ? { plans: ids } : { plan: ids[0] };
+    return P ? { ...base, property: false } : base;
+  },
+
   _dashName() {
     const d = this.s.dialog;
-    const one = d.plans.length === 1 && this.plans.find((x) => x.id === d.plans[0]);
-    const base = one ? one.name : "Floorplan";
+    const P = d.scope === "prop" && this._dashProp();
+    const one = !P && d.plans.length === 1 && this.plans.find((x) => x.id === d.plans[0]);
+    const base = P ? P.name : one ? one.name : "Floorplan";
     const taken = new Set((d.dashboards || []).map((x) => String(x.title).toLowerCase()));
     let name = base;
     for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} ${n}`;
@@ -122,16 +238,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (iconEl && iconEl.value.trim()) d.icon = iconEl.value.trim();
     const cfg = clone(d.config);
     cfg.views = cfg.views || [];
-    const ids = this.plans.map((x) => x.id).filter((id) => d.plans.includes(id)); // in the plans' own order
-    if (!ids.length) {
+    // In the plans' own order; a scope from the Dashboards dialog keeps its order (site plan first).
+    const ids = d.ordered ? d.plans.filter((id) => this.plans.some((x) => x.id === id)) : this.plans.map((x) => x.id).filter((id) => d.plans.includes(id));
+    if (!ids.length && d.scope !== "prop") {
       d.err = "Tick at least one plan.";
       return this._render();
     }
     // The chosen card's look and settings come along; never its plans, its id or where it sat in its view.
     const src = d.src && (d.srcCards || []).find((x) => x.key === d.src);
     const { type: _t, plan: _p, plans: _ps, card_id: _c, grid_options: _g, view_layout: _v, ...look } = (src && src.cfg) || {};
-    const card = { type: "custom:device-floorplan-card", ...look, ...(ids.length > 1 ? { plans: ids } : { plan: ids[0] }) };
-    const viewName = ids.length === 1 ? (this.plans.find((x) => x.id === ids[0]) || plan).name : d.name || "Floorplan";
+    const card = { type: "custom:device-floorplan-card", ...look, ...this._dashPlansCfg(d, ids) };
+    const viewName = d.scope !== "prop" && ids.length === 1 ? (this.plans.find((x) => x.id === ids[0]) || plan).name : d.name || "Floorplan";
     const title = (d.name || "").trim() || "Floorplan";
     let index;
     let urlPath = dash.url_path;
@@ -185,7 +302,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         viewNew: d.where !== "view",
         newDash: dash.mode === "new",
       };
-      lsSet(`readysnap_${plan.id}`, this._readySnap());
+      lsSet(`readysnap_${this._dashScope().key}`, this._readySnap());
+      this._dIdx = null; // the dashboards changed
       this._render();
     } catch (err) {
       d.busy = false;
@@ -209,8 +327,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           if (x.type === "custom:device-floorplan-card") {
             const id = x.card_id ? `id:${x.card_id}` : `n:${n}`;
             n += 1;
-            const what = x.card_id || x.title || (Array.isArray(x.plans) ? x.plans.join(", ") : x.plan) || "Floorplan";
-            out.push({ key: `${bd.url_path || ""}|${id}`, label: `${bd.title || bd.url_path || "Overview"} › ${v.title || v.path || vi + 1} · ${what}`, cfg: x });
+            out.push({ key: `${bd.url_path || ""}|${id}`, label: `${bd.title || bd.url_path || "Overview"} › ${v.title || v.path || vi + 1} · ${this._cardShows(x)}`, cfg: x });
             return;
           }
           for (const y of Object.values(x)) if (y && typeof y === "object") walk(y);
@@ -218,7 +335,22 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         walk(v);
       });
     }
+    // Two entries that read the same are numbered.
+    const seen = {};
+    for (const c of out) {
+      seen[c.label] = (seen[c.label] || 0) + 1;
+      if (seen[c.label] > 1) c.label += ` (${seen[c.label]})`;
+    }
     return out;
+  },
+
+  /** FEEDBACK-0.14.9.37 #2: what a Floorplan card shows, in words: "{property} (whole property)" or its plans' names. */
+  _cardShows(x) {
+    const ids = (Array.isArray(x.plans) && x.plans.length ? x.plans : [x.plan]).filter(Boolean);
+    const pr = this.property;
+    const inPr = (id) => { const p = this.plans.find((q) => q.id === id); return p && pr && (p.id === pr.site_plan || this._inHouse(p) || this._linkedOf(p)); };
+    if (pr && pr.done && x.property !== false && ids.some(inPr)) return `${pr.name || this._siteName()} (whole property)`;
+    return ids.map((id) => (this.plans.find((q) => q.id === id || q.name === id) || {}).name || id).join(" + ") || "Floorplan";
   },
 
   async _openNewDash(mobile) {
@@ -226,7 +358,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const lang = String((this._hass && this._hass.language) || "en").slice(0, 2);
     const name = mobile ? { el: "Κινητό", de: "Mobil" }[lang] || "Mobile" : "Floorplan";
     this.s.menu = null;
-    this.s.dialog = { type: "newdash", mobile, name, icon: mobile ? "dfp:mobile" : "mdi:floor-plan", cards: null };
+    const P = this._dashProp(); // #9: the same scope choice
+    this.s.dialog = { type: "newdash", mobile, name: !mobile && P ? P.name : name, autoName: !mobile && P ? P.name : name, icon: mobile ? "dfp:mobile" : P ? "dfp:property" : "mdi:floor-plan", cards: null, scope: P ? "prop" : "sel", plans: this.plans.map((x) => x.id) };
     this._render();
     const list = await this._hass.callWS({ type: "lovelace/dashboards/list" }).catch(() => []);
     const d = this.s.dialog;
@@ -247,10 +380,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const slug = title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || (d.mobile ? "mobile" : "floorplan");
     let urlPath = `floorplan-${slug}`.replace(/^floorplan-floorplan$/, "home-floorplan"); // HA wants a "-" in the address
     for (let n = 2; d.taken && d.taken.has(urlPath); n++) urlPath = `floorplan-${slug}-${n}`;
-    const ids = this.plans.map((p) => p.id);
-    const card = { type: "custom:device-floorplan-card", ...(ids.length > 1 ? { plans: ids } : { plan: ids[0] }) };
+    const ids = this.plans.map((p) => p.id).filter((id) => d.plans.includes(id));
+    if (!ids.length && d.scope !== "prop") {
+      Object.assign(d, { err: "Tick at least one plan." });
+      return this._render();
+    }
+    const pc = this._dashPlansCfg(d, ids);
+    const card = { type: "custom:device-floorplan-card", ...pc };
+    const mob = d.scope === "prop" ? {} : { plans: ids, ...(pc.property === false ? { scope: "selected" } : {}) };
     const config = d.mobile
-      ? { strategy: { type: "custom:device-floorplan-mobile", ...(source ? { source } : {}) } }
+      ? { strategy: { type: "custom:device-floorplan-mobile", ...(source ? { source } : {}), ...mob } }
       : { views: [{ title, path: "floorplan", type: "panel", cards: [card] }] };
     Object.assign(d, { busy: true, err: null });
     this._render();
@@ -258,6 +397,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       await this._hass.callWS({ type: "lovelace/dashboards/create", url_path: urlPath, title, icon, mode: "storage", show_in_sidebar: sidebar, require_admin: false });
       await this._hass.callWS({ type: "lovelace/config/save", url_path: urlPath, config });
       this.s.dialog = { type: "newdone", mobile: d.mobile, title, path: `/${urlPath}/${d.mobile ? "home" : "floorplan"}` };
+      this._dIdx = null; // the dashboards changed
     } catch (err) {
       Object.assign(d, { busy: false, err: errText(err) });
     }
@@ -341,6 +481,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       } else if (fmt === "json") {
         const out = await this._planJsonData();
         download(`device-floorplan-${slug}.json`, new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
+      } else if (fmt === "propjson") {
+        // 0.14.9.29: every plan of the property, each as its own plan backup, plus the property's settings.
+        const ids = this.plans.filter((x) => x.id === this.property.site_plan || this._inHouse(x) || this._linkedOf(x)).map((x) => x.id);
+        const back = this.s.planId;
+        const plans = [];
+        for (const id of ids) {
+          const pl = this.plans.find((x) => x.id === id);
+          if (pl && pl.image_url && !this.s.img[pl.image_url]) this.s.img[pl.image_url] = await signUrl(this._hass, pl.image_url);
+          if (this.s.planId !== id) this._openPlan(id);
+          plans.push(await this._planJsonData());
+        }
+        if (this.s.planId !== back) this._openPlan(back);
+        const out = { format: "device_floorplan_property", version: 1, exported: new Date().toISOString(), property: this.property, plans };
+        download(`device-floorplan-property-${slug}.json`, new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
       } else if (fmt === "png") {
         download(`device-floorplan-${slug}.png`, await this._renderPng());
       } else if (fmt === "md") {
@@ -350,7 +504,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
       this.s.dialog = null;
       this._render();
-      this._toast(`Exported ${fmt === "md" ? "AI description" : fmt.toUpperCase()}`, false);
+      this._toast(`Exported ${fmt === "md" ? "AI description" : fmt === "propjson" ? "the property" : fmt.toUpperCase()}`, false);
     } catch (err) {
       this.s.dialog.err = `Export failed: ${errText(err)}`;
       this._render();

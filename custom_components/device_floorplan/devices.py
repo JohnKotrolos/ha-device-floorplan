@@ -121,10 +121,12 @@ _GROUP_BY_DOMAIN = (
     ("lock", "security"),
     ("alarm_control_panel", "security"),
     ("siren", "security"),
-    ("camera", "cameras"),
-    ("media_player", "media"),
+    # 0.14.9.30 (#3): a robot with a map camera is a robot, so vacuum and
+    # lawn_mower come before camera.
     ("vacuum", "appliances"),
     ("lawn_mower", "appliances"),
+    ("camera", "cameras"),
+    ("media_player", "media"),
 )
 
 # Which entity represents a device (icon, state, more-info).
@@ -915,9 +917,12 @@ def _house_plan(data: FloorplanData, plan: dict[str, Any]) -> dict[str, Any] | N
     if not plan.get("site"):
         return None
     for other in data.site_links(plan.get("id", "")):
+        if other.get("cut_from") == plan.get("id"):
+            continue  # FEEDBACK-0.14.9.38 SITEDISP: cut out of this picture: the same pixels, nothing to lay over
         box = data.site_box(other, plan)
         if box and data.image_url(other):
-            return {"plan_id": other["id"], "name": other.get("name"), "image_url": data.image_url(other), **{k: round(box[k], 3) for k in ("x", "y", "w", "h", "a")}}
+            pr = data.property or {}
+            return {"plan_id": other["id"], "name": other.get("name"), "image_url": data.image_url(other), "on": pr.get("house_overlay") is not False, "opacity": int(pr.get("house_opacity") or 70), **{k: round(box[k], 3) for k in ("x", "y", "w", "h", "a")}}
     return None
 
 
@@ -947,18 +952,31 @@ def build_plan_payload(
     # One position per device: the plan's own spot wins; nothing is copied.
     positions: dict[str, Any] = dict(plan.get("positions", {}))
     linked: dict[str, str] = {}
-    for other in data.site_links(plan.get("id", "")):
+    show_house = (data.property or {}).get("site_devices") is not False  # Site plan display (0.14.9.29)
+    for other in data.site_links(plan.get("id", "")) if show_house else []:
         box = data.site_box(other, plan)
         if box is None:
             continue
         for key, opos in (other.get("positions") or {}).items():
             if key in positions:
                 continue
-            sx, sy = data.to_site(box, other, plan, opos["x"], opos["y"])
-            if not (0 <= sx <= 100 and 0 <= sy <= 100):
+            # FEEDBACK-0.14.9.33 #6: drawn as on its floor (shapes, picture, touch area), shrunk and turned with it.
+            moved = data.map_pos(opos, lambda x, y, b=box, o=other: data.to_site(b, o, plan, x, y), plan.get("width") or 0, plan.get("height") or 0)
+            if moved is None or not (0 <= moved["x"] <= 100 and 0 <= moved["y"] <= 100):
                 continue
-            positions[key] = {k: v for k, v in opos.items() if k in ("approx", "label", "pic", "photo", "mobile_pic", "as", "of")} | {"x": sx, "y": sy}
+            positions[key] = moved
             linked[key] = other["id"]
+    # 0.15 Option 1 container: the house floorplan shows the site plan's devices inside it as its own.
+    cont = data.container_source(plan)
+    if cont is not None:
+        for key, spos in (cont.get("positions") or {}).items():
+            if key in positions:
+                continue
+            moved = data.map_pos(spos, lambda x, y: data.site_to_plan(plan, x, y), plan.get("width") or 0, plan.get("height") or 0)
+            if moved is None or not (0 <= moved["x"] <= 100 and 0 <= moved["y"] <= 100):
+                continue
+            positions[key] = moved
+            linked[key] = cont["id"]
     devices: dict[str, Any] = {}
     entities_out: dict[str, Any] = {}
     zigbee: dict[str, Any] = {}
@@ -974,8 +992,8 @@ def build_plan_payload(
             if hass.states.get(eid) is None and ent_reg.async_get(eid) is None:
                 continue
             of = pos.get("of")
-            if of and (data.skipped.get(of) or of not in positions):
-                continue  # its device is no longer on this plan
+            if of and (data.skipped.get(of) or (of not in positions and not data.placed_in_property(of, plan))):
+                continue  # its device is no longer on this plan (0.15: or on another plan of the property)
             entities_out[eid] = {
                 **({"of": of} if of else {}),
                 **({"as": pos["as"]} if pos.get("as") else {}),
@@ -1022,10 +1040,11 @@ def build_plan_payload(
         if main and main not in all_ids:
             all_ids.insert(0, main)  # "Other entity…"
         # Split device (#91): each entity shows in one place; its own spot wins.
-        split = [e for e in all_ids if f"entity:{e}" in positions and positions[f"entity:{e}"].get("of") == key]
+        away = data.split_away(key, plan)  # 0.15: split onto another plan of the property
+        split = [e for e in all_ids if (f"entity:{e}" in positions and positions[f"entity:{e}"].get("of") == key) or e in away]
         if split:
             # 0.7.4: a light made from a switch ("Show as") placed elsewhere takes its switch along.
-            gone = set(split) | {src for e in split if (src := wrapped_source(hass, e))}
+            gone = set(split) | {ws for e in split if (ws := wrapped_source(hass, e))}
             all_ids = [e for e in all_ids if e not in gone]
             if main in gone:
                 main = all_ids[0] if all_ids else None
@@ -1121,7 +1140,19 @@ def build_plan_payload(
     areas: dict[str, Any] = {}
     energy_points: dict[str, Any] = {}  # 0.11: "__energy_panel" / "__energy_source", placed in the Editor
     hidden_rooms = set(plan.get("hidden_rooms") or [])
-    for area_id, pos in plan.get("anchors", {}).items():
+    anchors = dict(plan.get("anchors", {}))
+    shapes = dict(plan.get("shapes") or {})
+    if cont is not None:  # 0.15 container: the site plan's rooms inside the house, in this plan's coordinates
+        for aid, apos in (cont.get("anchors") or {}).items():
+            if aid in anchors or aid.startswith("__"):
+                continue
+            pt = data.site_to_plan(plan, apos["x"], apos["y"])
+            if pt is None or not (0 <= pt[0] <= 100 and 0 <= pt[1] <= 100):
+                continue
+            anchors[aid] = {**apos, "x": pt[0], "y": pt[1]}
+            if (shape := (cont.get("shapes") or {}).get(aid)) and all(q := [data.site_to_plan(plan, p[0], p[1]) for p in shape]):
+                shapes[aid] = [[round(a, 3), round(b, 3)] for a, b in q]
+    for area_id, pos in anchors.items():
         if area_id.startswith("__energy_"):
             energy_points[area_id[9:]] = {"x": pos["x"], "y": pos["y"]}
             continue
@@ -1135,7 +1166,7 @@ def build_plan_payload(
             # People (#67): a room sensor may report the name, the id or an alias.
             **({"aliases": sorted(area.aliases)} if area and getattr(area, "aliases", None) else {}),
             "x": pos["x"], "y": pos["y"], "px": px, "py": py,
-            **({"shape": (plan.get("shapes") or {})[area_id]} if (plan.get("shapes") or {}).get(area_id) else {}),
+            **({"shape": shapes[area_id]} if shapes.get(area_id) else {}),
         }
 
     # Bonds (#40): members share one position; the card shows one marker per bond.
@@ -1226,6 +1257,7 @@ def build_plan_payload(
         "image_url": data.image_url(plan),
         "image_fallback_url": data.fallback_url(plan),
         "house_plan": _house_plan(data, plan),  # 0.15: the main floor's picture on the site plan
+        "property": data.property_card(plan),  # FEEDBACK-0.14.9.29 #7: the whole property, for the cards
         "image_width": width,
         "image_height": height,
         "frame": data.effective_frame(plan),

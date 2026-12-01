@@ -1,13 +1,14 @@
 // ---- 0.10: robot vacuums. A map integration (Xiaomi Cloud Map Extractor, Dreame, Roborock Custom Map, AnyVac…)
 // gives the robot, dock, path and rooms in its own units; m turns them into % of the plan image.
-const RB_ACTIVE = ["cleaning", "returning", "paused", "error"];
+// FEEDBACK-0.14.9.31 #3: a lawn mower at work reports "mowing".
+const RB_ACTIVE = ["cleaning", "mowing", "returning", "paused", "error"];
 /** 0.10: two or more robots on a floor: each its own colour (marker and path), in the order they were added. */
 const RB_OWN = ["33,150,243", "142,36,170", "0,150,136", "255,112,67", "121,85,72", "233,30,99"];
 const rbOwn = (a, eid) => {
   const list = Object.keys((a && a.robots) || {});
   return list.length > 1 ? RB_OWN[Math.max(0, list.indexOf(eid)) % RB_OWN.length] : null;
 };
-const RB_COL = { cleaning: "33,150,243", returning: "0,172,193", paused: "251,140,0", error: "229,57,53", docked: "120,144,156", idle: "120,144,156" };
+const RB_COL = { cleaning: "33,150,243", mowing: "33,150,243", returning: "0,172,193", paused: "251,140,0", error: "229,57,53", docked: "120,144,156", idle: "120,144,156" };
 function rbPt(v) {
   if (Array.isArray(v) && v.length >= 2 && v.length <= 3 && num(v[0]) && num(v[1])) return { x: +v[0], y: +v[1], a: num(v[2]) ? +v[2] : null };
   if (v && typeof v === "object" && !Array.isArray(v) && num(v.x) && num(v.y)) return { x: +v.x, y: +v.y, a: num(v.a) ? +v.a : num(v.angle) ? +v.angle : null };
@@ -42,14 +43,14 @@ function rbRead(hass, eid, cfg) {
   const vs = hass.states[eid];
   const ms = cfg && cfg.source ? hass.states[cfg.source] : null;
   const A = { ...((vs && vs.attributes) || {}), ...((ms && ms.attributes) || {}) };
-  const lines = rbLines(A.path || A.vacuum_path || A.cleaned_path);
+  const lines = rbLines(A.path_mm || A.path || A.vacuum_path || A.cleaned_path);
   const calib = Array.isArray(A.calibration_points) ? A.calibration_points.map((c) => ({ r: rbPt(c && c.vacuum), p: rbPt(c && c.map) })).filter((c) => c.r && c.p) : [];
   const room = A.vacuum_room ?? A.current_segment ?? A.current_room ?? null;
   const rooms = rbRooms(A.rooms || A.segments);
   const mapName = ["map_name", "selected_map", "current_map", "active_map", "map_id"].map((k) => A[k]).find((v) => v != null && v !== "" && typeof v !== "object");
   return {
     state: vs ? vs.state : "unavailable",
-    pos: rbPt(A.vacuum_position || A.robot_position || A.position),
+    pos: rbPt(A.vacuum_position || A.robot_position || A.position_mm || A.position),
     dock: rbPt(A.charger || A.charger_position || A.dock_position),
     lines,
     rooms,

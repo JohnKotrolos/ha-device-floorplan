@@ -72,7 +72,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
     }
     const X = window.__dfcXmas;
-    if (X) {
+    // FEEDBACK-0.14.9.31 #2: Christmas lights are a device's drawing: they follow the Devices layer (off: none;
+    // faded outside Place devices, like the markers).
+    const lDev = this._layer("devices");
+    if (X && lDev !== "off") {
       const R = this._ratio();
       let bulbs = "";
       let xi = 0;
@@ -81,7 +84,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         // 0.13.6: always lit and playing its effect here, so the effect can be judged in the Editor.
         if (sh && sh.type === "xmas") bulbs += X.svg(sh, R, { on: true, rooms: X.rooms(this.work.shapes, sh), realW: this._realW(), pxw: ((this._vpW || 800) * (s.z || 1)) / 100, id: `e${xi++}` });
       }
-      if (bulbs) out += `<g class="xmas" transform="scale(10)"><style>${X.css}</style>${bulbs}</g>`;
+      if (bulbs) out += `<g class="xmas ${lDev === "full" ? "" : "fade"}" transform="scale(10)"><style>${X.css}</style>${bulbs}</g>`;
     }
     // 0.14.9.7: with the night on, the work aids (room shapes, light outlines) are drawn above it, like the markers.
     if (this._nightOn()) night += `<svg class="lwork" data-x="0" data-y="0" data-w="100" data-h="100" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">${this._workSvg()}</svg>`;
@@ -275,7 +278,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const extra = key === "rooms" ? this._connGuideHtml(true) : "";  // 0.14.9.15: the shared connections guide
     const on = this.s.itip === key;
     // 0.14.9.8: the box itself goes to the top level of the editor (see _html), placed next to this button by _fitPop.
-    if (on && !this._ipop) this._ipop = `<span class="ipop ${extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b>${esc(T[1])}${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>`;
+    if (on && !this._ipop) this._ipop = `<span class="ipop ${extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b><span class="ipb">${esc(T[1])}</span>${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>`;
     return `<span class="itipw"><button class="itip ${on ? "on" : ""}" data-act="itip" data-key="${key}" aria-label="What is ${esc(T[0])}?" aria-expanded="${on}">i</button></span>`;
   },
 });

@@ -30,6 +30,18 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return null;
   },
 
+  /** FEEDBACK-0.14.9.37 #1: the room of a person on another plan this card shows: {room, plan, name}, else null. */
+  _personElsewhere(p, a) {
+    const all = planSensors(this._hass);
+    for (const id of this._planIds()) {
+      const s = all.find((x) => x.attributes.plan_id === id);
+      if (!s || s.attributes === a || id === this._floor) continue;
+      const r = this._personRoom(p, s.attributes);
+      if (r) return { room: r.ar.name || r.id, plan: id, name: s.attributes.plan_name || id };
+    }
+    return null;
+  },
+
   _peopleData(a) {
     const hass = this._hass;
     const placed = [];
@@ -44,17 +56,31 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const name = p.name || entName(this._hass, p.entity);
       const pic = st.attributes && st.attributes.entity_picture ? (this._hass.hassUrl ? this._hass.hassUrl(st.attributes.entity_picture) : st.attributes.entity_picture) : null;
       const initials = name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-      const r = st.state === "home" || p.room || p.room2 ? this._personRoom(p, a) : null;
+      // 0.14.9.43: Sextant first (its position, else its room), then the room sensors.
+      const sx = this._sxOf(p);
+      const sxHere = sx && sx.plan === this._floor && sx.area && (a.areas || {})[sx.area];
+      const r = sxHere ? { id: sx.area, ar: a.areas[sx.area], low: Number.isFinite(sx.conf) && sx.conf < 0.5 } : st.state === "home" || p.room || p.room2 ? this._personRoom(p, a) : null;
       const who = { eid: p.entity, name, pic, initials };
       if (r && this._config.focus_area && r.id !== this._config.focus_area) continue; // 0.13.9.16: a room cut-out: its own people
       if (r && st.state !== "not_home") {
         const rg = pd && p.distance ? this._pdRings(p, proxies) : [];
         rings.push(...rg);
-        const spot = rg.length ? this._pdSpot(p.entity, r, rg, a) : null;
+        const spot = sxHere && !r.low && Number.isFinite(sx.x) && Number.isFinite(sx.y) ? this._sxInside(sx.x, sx.y, r.ar) : rg.length ? this._pdSpot(p.entity, r, rg, a) : null;
         placed.push({ ...who, room: r.id, roomName: r.ar.name, low: r.low, x: spot ? spot.x : r.ar.x, y: spot ? spot.y : r.ar.y, pd: !!spot });
       }
-      else if (st.state === "home") home.push(who);
+      else if (sx && sx.plan && sx.plan !== this._floor && this._planIds().includes(sx.plan)) {
+        // Sextant has them on another plan of this card: named, and a tap goes there.
+        const s2 = planSensors(this._hass).find((x) => x.attributes.plan_id === sx.plan);
+        const ar2 = s2 && (s2.attributes.areas || {})[sx.area];
+        home.push({ ...who, far: { room: (ar2 && ar2.name) || sx.room || "", plan: sx.plan, name: (s2 && s2.attributes.plan_name) || sx.plan } });
+      }
+      else if (st.state === "home") {
+        // FEEDBACK-0.14.9.37 #1: a room on another plan of this card: named, and a tap goes there.
+        const far = this._personElsewhere(p, a);
+        home.push(far ? { ...who, far } : who);
+      }
     }
+    home.sort((x, y) => !!y.far - !!x.far);
     // Several people in one room: side by side under the room name.
     const W = this._boxW || 900;
     const H = W / (a.image_width && a.image_height ? a.image_width / a.image_height : 1.6);
@@ -73,7 +99,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const { placed, home, rings } = this._peopleData(a);
     const av = (x) => (x.pic ? `<img src="${cesc(x.pic)}" alt="">` : cesc(x.initials));
     const plan = this._pdRingsSvg(rings, a) + placed.map((x) => `<button class="m person ${edgeCls(x.x, x.y, this._em)} ${x.low ? "low" : ""} ${x.pd ? "pd" : ""}" style="left:${x.x}%;top:${x.y}%" data-person="${cesc(x.eid)}" aria-label="${cesc(`${x.name}: ${x.roomName}${x.low ? ` (${dfT("people.not_sure")})` : ""}`)}"><span class="ic">${av(x)}</span><span class="tip">${cesc(x.name)} · ${cesc(x.roomName)}</span></button>`).join("");
-    const row = this._overlay === "live" && home.length && this._config.people_row !== false ? `<div class="prow"><span>${dfT("people.home")}</span>${home.map((x) => `<button data-person="${cesc(x.eid)}" aria-label="${cesc(`${x.name}: ${dfT("people.home_unknown")}`)}"><span class="av">${av(x)}</span>${cesc(x.name)}</button>`).join("")}</div>` : "";
+    const row = this._overlay === "live" && home.length && this._config.people_row !== false ? `<div class="prow"><span>${dfT("people.home")}</span>${home.map((x) => x.far
+      ? `<button data-goplan="${cesc(x.far.plan)}" title="${cesc(`${x.name}: ${dfT("people.on_plan", { room: x.far.room, plan: x.far.name })}`)}" aria-label="${cesc(`${x.name}: ${dfT("people.on_plan", { room: x.far.room, plan: x.far.name })}`)}"><span class="av">${av(x)}</span>${cesc(`${x.name} · ${x.far.room}`)}</button>`
+      : `<button data-person="${cesc(x.eid)}" aria-label="${cesc(`${x.name}: ${dfT("people.home_unknown")}`)}"><span class="av">${av(x)}</span>${cesc(x.name)}</button>`).join("")}</div>` : "";
     return { plan, row };
   },
 
@@ -269,7 +297,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       // 0.15 #9: a bond is the thing its leading member is (the member with the bond's main entity): its category
       // and appliance type, so a printer bonded with its AMS units is one appliance, not a light.
       const lead = mem.find((d) => (d.entities || [d.main_entity]).includes((b.entities || [])[0])) || mem[0] || {};
-      out.push({ id: `bond:${bid}`, category: b.category || lead.category, appliance: b.appliance || (b.category ? undefined : lead.appliance), kind: b.kind, photo: (mem.find((d) => d.photo) || {}).photo, mobile_pic: (mem.find((d) => d.mobile_pic) || {}).mobile_pic, bond: true, h: b.h, router: rtr, light: (mem.find((d) => d.light) || {}).light, air: lead.air, lights: b.lights || "", mlights: mem.map((d) => ({ light: d.light, ent: d.main_entity })), name: bondName(b), icon: b.icon, tap: b.tap, show: b.show, x: b.x, y: b.y, px: b.px, py: b.py, main_entity: (b.entities || [])[0], entities: b.entities || [], allEntities: all, members: b.members || [], pic: (mem.find((d) => d.pic) || {}).pic, touch: (mem.find((d) => d.touch) || {}).touch, names: b.names || [], conns, ieee: zb ? zb.ieee : null, area: (mem[0] || {}).area, domain: b.domain, group: groups.includes("lights") || b.domain === "light" ? "lights" : groups[0] || "lights" });
+      out.push({ id: `bond:${bid}`, category: b.category || lead.category, appliance: b.appliance || (b.category ? undefined : lead.appliance), kind: b.kind, photo: (mem.find((d) => d.photo) || {}).photo, mobile_pic: (mem.find((d) => d.mobile_pic) || {}).mobile_pic, bond: true, ...(mem.length && mem.every((d) => d.linked) ? { linked: mem[0].linked } : {}), h: b.h, router: rtr, light: (mem.find((d) => d.light) || {}).light, air: lead.air, lights: b.lights || "", mlights: mem.map((d) => ({ light: d.light, ent: d.main_entity })), name: bondName(b), icon: b.icon, tap: b.tap, show: b.show, x: b.x, y: b.y, px: b.px, py: b.py, main_entity: (b.entities || [])[0], entities: b.entities || [], allEntities: all, members: b.members || [], pic: (mem.find((d) => d.pic) || {}).pic, touch: (mem.find((d) => d.touch) || {}).touch, names: b.names || [], conns, ieee: zb ? zb.ieee : null, area: (mem[0] || {}).area, domain: b.domain, group: groups.includes("lights") || b.domain === "light" ? "lights" : groups[0] || "lights" });
     }
     // Phantoms (#60): an extra item with a combined value; its devices keep their own markers.
     // 0.13.9.8: mounting heights by marker id, so markers on one spot stack highest on top (see the layout).

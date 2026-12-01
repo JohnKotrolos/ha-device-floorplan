@@ -11,9 +11,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       el.setAttribute("data-dfm-layer", "");
       const sr = el.attachShadow({ mode: "open" });
       sr.innerHTML = `<style>${DFM_CSS}</style><div class="dfm lay"></div>`;
-      sr.addEventListener("click", (e) => this._click(e));
-      sr.addEventListener("change", (e) => this._change(e));
-      sr.addEventListener("input", (e) => this._input(e));
+      this._bindRoot(sr); // FEEDBACK-0.14.9.42-LAYER: the same listeners (and the page hold) as the card's own root
       this._lay = el;
     }
     if (!this._lay.isConnected) document.body.appendChild(this._lay);
@@ -38,6 +36,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       x.hass = this._hass;
       x.stateObj = this._hass.states[x.dataset.ent];
     }
+    // FEEDBACK-0.14.9.42-LAYER: plans in a sheet (Activity → History) are mounted like the page's.
+    this._mountIn(el.shadowRoot);
   },
 
   /** 0.13.9.18: an appliance's details: picture, status, program, progress, time, door, power, energy, last run. */
@@ -72,14 +72,20 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const s = this._s;
     const bell = this._issues(m).length;
     const many = m.rooms.length > 12;
-    const homeRow = `<button class="srow nhome ${s.page === "house" || (s.page !== "room" && m.floors.length < 2) ? "cur" : ""}" data-a="gohome"><span class="rtile"><ha-icon icon="mdi:home"></ha-icon></span><span class="txt"><span class="nm">${cesc(this._homeName())}</span><span class="sub">${cesc(m.people.length ? dfT("mob.k_of_n_home", { k: m.people.filter((p) => p.home).length, n: m.people.length }) : "")}</span></span>${bell ? `<span class="bell"><ha-icon icon="mdi:bell-outline"></ha-icon><b>${bell}</b></span>` : ""}<ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`;
-    const floors = m.floors.map((f) => {
+    const homeRow = `<button class="srow nhome ${s.page === "house" || (s.page !== "room" && m.floors.length < 2) ? "cur" : ""}" data-a="gohome"><span class="rtile"><ha-icon icon="${m.prop ? "dfp:property" : "mdi:home"}"></ha-icon></span><span class="txt"><span class="nm">${cesc(this._placeName(m))}</span><span class="sub">${cesc(m.people.length ? dfT("mob.k_of_n_home", { k: m.people.filter((p) => p.home).length, n: m.people.length }) : "")}</span></span>${bell ? `<span class="bell"><ha-icon icon="mdi:bell-outline"></ha-icon><b>${bell}</b></span>` : ""}<ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`;
+    // FEEDBACK-0.14.9.37 #8: with a property the list reads like the building: the house top floor first, the site
+    // plan last; other buildings and outside plans after a divider, under their name.
+    const seq = this._navGroups(m).flatMap((g) => g.levels.flat().map((f, i) => ({ f, cut: g.sep && i === 0 ? g.name || "—" : null })));
+    const floors = seq.map(({ f, cut }) => {
       const rs = this._sortRooms(m.rooms.filter((r) => r.floor === f.id));
       const curF = f.id === s.floor;
-      const open = curF || !many;
-      const head = m.floors.length > 1 || rs.length < 2 ? `<button class="nfloor ${curF && !["room", "house"].includes(s.page) ? "cur" : ""}" data-a="sheet-floor" data-v="${cesc(f.id)}"><span>${cesc(f.name)}</span><small>${cesc(dfT("mob.n_rooms", { n: rs.length }))}</small><ha-icon icon="mdi:chevron-right"></ha-icon></button>` : "";
+      // FEEDBACK-0.14.9.39 NAVSHEET: with many rooms one floor is open (the one opened here, else the current);
+      // a tap on a closed floor opens its rooms here, a tap on an open one goes to that floor.
+      const open = !many || (this._sheet && this._sheet.open ? this._sheet.open === f.id : curF);
+      const exp = !open && rs.length > 1;
+      const head = m.floors.length > 1 || rs.length < 2 ? `<button class="nfloor ${curF && !["room", "house"].includes(s.page) ? "cur" : ""}" data-a="${exp ? "sheet-expand" : "sheet-floor"}" data-v="${cesc(f.id)}"><span>${cesc(f.name)}</span><small>${cesc(dfT("mob.n_rooms", { n: rs.length }))}</small><ha-icon icon="${exp ? "mdi:chevron-down" : "mdi:chevron-right"}"></ha-icon></button>` : "";
       const rows = open && rs.length > 1 ? rs.map((r) => `<button class="srow nroom ${s.page === "room" && s.room === r.id && curF ? "cur" : ""}" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}"><span class="rtile"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span><span class="txt"><span class="nm">${cesc(r.name)}</span><span class="sub">${cesc(this._vals(r))}</span></span><span class="bds inl">${this._badges(m, r)}</span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`).join("") : "";
-      return `${head}${rows}`;
+      return `${cut ? `<div class="ncut">${cut === "—" ? "" : cesc(cut)}</div>` : ""}${head}${rows}`;
     }).join("");
     return `${homeRow}${floors}`;
   },
@@ -91,6 +97,12 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     else if (sh.step === "appl") body = this._applSheet(m, sh.key);
     else if (sh.step === "issues") {
       body = `<h3>${dfT("mob.needs_look")}</h3>${this._issues(m).map((i) => i.x ? this._row(i.x, { room: this._roomName(i.x) }) : `<button class="srow" data-a="room" data-v="${cesc(`${i.room.floor}|${i.room.id}`)}"><span class="rtile"><ha-icon icon="mdi:air-filter"></ha-icon></span><span class="txt"><span class="nm">${cesc(`${i.txt} · ${i.room.name}`)}</span><span class="sub">${cesc(i.st)}</span></span></button>`).join("")}`;
+    } else if (sh.step === "act") {
+      body = this._actSheet(m);
+    } else if (sh.step === "notifs") {
+      body = this._notifSheet();
+    } else if (sh.step === "ps") {
+      body = this._psSheet();
     } else if (sh.step === "ov") {
       body = this._ovSheet(m, sh.ov);
     } else if (sh.step === "items") {
@@ -100,7 +112,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     }
     // 0.15 #20: the rooms panel opens above the bar (the bar stays); other sheets come up from the bottom.
     const nav = sh.step === "nav";
-    return `<div class="scrim" data-a="close"></div><div class="sheet ${nav ? "navp" : ""}" data-scroll="sheet">${nav ? "" : '<i class="grab"></i>'}${body}</div>`;
+    const tall = ["act", "notifs", "ps"].includes(sh.step) ? "tall" : "";
+    return `<div class="scrim" data-a="close"></div><div class="sheet ${nav ? "navp" : ""} ${tall}" data-scroll="sheet">${nav ? "" : '<i class="grab"></i>'}${body}</div>`;
   },
 
   /** #49 / #60: an overlay as controls (no plan): its scenes and actions from the main card, then its devices by room. */

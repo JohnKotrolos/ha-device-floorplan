@@ -43,3 +43,9 @@ A small dot on a tab means that floor has new devices waiting.
 ## The app menu
 
 The **⋮** on the far right of the header: **Show intro**, **Show/Hide step-by-step guide** (also hides the ⓘ tips), and **Choose devices again…** (reopens *What should go on your plan?*).
+
+## Tip: outdoor areas on their own floor
+
+When you build a property from a detailed site plan (Option 1), the site plan's Home Assistant floor moves to the new house floorplan, and the site plan keeps no floor. Its rooms (garden, driveway, pool…) stay on the site plan.
+
+If you like, give those outdoor areas their own Home Assistant floor, for example **Outside** (Settings → Areas, labels & zones in Home Assistant). Then link the site plan to it in its **Floor settings**. Its lists will then offer the outdoor areas first, and voice or automations can name it like any other floor.

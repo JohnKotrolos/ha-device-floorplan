@@ -5,7 +5,7 @@
  */
 
 const WS = "device_floorplan";
-const VERSION = "0.14.9.23";
+const VERSION = "0.14.9.44";
 
 /** Colour temperature (K) → rgb (Tanner Helland approximation), for light colours (#112). */
 function kelvinRgb(k) {
@@ -211,8 +211,8 @@ const CAT_AS = { lights: "light", plugs_switches: "switch", climate: "fan" };
 
 const STATUSES = [
   ["unplaced", "To place"],
-  ["approx", "Approx"],
-  ["placed", "Placed"],
+  ["approx", "Approximate"],
+  ["placed", "Confirmed"],
   ["elsewhere", "On another floor"],
   ["new", "New"],
   ["skipped", "Skipped"],
@@ -387,9 +387,9 @@ header.two .tabsall { order:11; }
 header.cut .tabsall { display:flex; }
 .tabs > * { flex:none; }
 
-.tab { border:0; background:transparent; border-radius:8px; padding:7px 12px; cursor:pointer; font-size:14px; }
+.tab { border:0; background:transparent; border-radius:8px; padding:7px 12px; cursor:pointer; font-size:14px; display:inline-flex; align-items:center; gap:6px; line-height:20px; }
 .tab.on { background: var(--df-tint); color: var(--df-primary); font-weight:500; }
-.tab small { color: var(--df-sec); margin-left: 4px; font-size: 11px; }
+.tab small { color: var(--df-sec); margin-left:-2px; font-size: 11px; }
 .tab.new { border: 1px dashed var(--df-div); }
 .hdr-right { margin-left:auto; display:flex; align-items:center; gap:8px; flex:none; white-space:nowrap; }
 .iconbtn { width:38px; height:38px; border:0; background:transparent; border-radius:8px; display:flex; align-items:center; justify-content:center; cursor:pointer; color: var(--primary-text-color); }
@@ -491,7 +491,7 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .siteang { min-width:44px; text-align:center; font-variant-numeric: tabular-nums; }
 /* 0.15 Property wizard: one dialog, the editor's stepper, cards and rows in the 4/8/12/16 rhythm. */
 .propsteps { width:fit-content; margin:0 0 4px; }
-.propbody { display:flex; flex-direction:column; gap:12px; flex-shrink:0; } /* the dialog scrolls, not this */
+.propbody { display:flex; flex-direction:column; gap:12px; }
 .prolead { margin:0; font-size:14px; line-height:1.5; }
 .proph { margin:4px 0 0; font-size:15px; font-weight:500; }
 .propopts { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:12px; }
@@ -502,14 +502,70 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .propopt small { color: var(--df-sec); font-size:13px; }
 .propopt .pok { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color: var(--df-primary); }
 .propopt .soon { align-self:flex-start; font-size:11px; font-weight:500; color: var(--df-sec); border:1px solid var(--df-div); border-radius:999px; padding:2px 8px; }
-.proptiles { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:12px; }
+.proptiles { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:8px; }
 .proptile { position:relative; display:flex; flex-direction:column; gap:4px; text-align:left; padding:8px; border:1px solid var(--df-div); border-radius:12px; background: var(--df-card); color: var(--primary-text-color); font: inherit; cursor:pointer; }
 .proptile.on { border:2px solid var(--df-primary); padding:7px; }
-.proptile .ptimg { display:block; height:170px; border-radius:8px; overflow:hidden; background: var(--primary-background-color); }
+.proptile .ptimg { position:relative; display:block; height:110px; border-radius:8px; overflow:hidden; background: var(--primary-background-color); }
 .proptile .ptimg img { width:100%; height:100%; object-fit:cover; display:block; }
-.proptile b { font-size:15px; font-weight:500; margin-top:4px; }
+.proptile .ptok { position:absolute; top:6px; right:6px; width:22px; height:22px; border-radius:50%; background: var(--df-primary); color:#fff; display:flex; align-items:center; justify-content:center; --mdc-icon-size:16px; }
+.propchosen { display:flex; align-items:center; gap:12px; padding:8px; border:1px solid var(--df-div); border-radius:12px; }
+.propchosen .ptimg { width:96px; height:56px; border-radius:8px; overflow:hidden; flex:none; background: var(--primary-background-color); }
+.propchosen .ptimg img { width:100%; height:100%; object-fit:cover; display:block; }
+.propchosen small { display:block; font-size:12px; color: var(--df-sec); }
+.proptile b { font-size:14px; font-weight:500; margin-top:4px; }
 .proptile small { font-size:12px; color: var(--df-sec); }
 .propinfo { margin-top:12px; }
+.contbar { display:flex; align-items:center; gap:8px; padding:8px 12px; border:1px solid var(--df-div); border-radius:10px; font-size:13px; --mdc-icon-size:18px; }
+.contbar span { flex:1; }
+.propopts.two { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.propopt.pstart { gap:4px; padding:12px; } .propopt.pstart .pdraw { height:60px; } .propopt.pstart.on { padding:11px; background: var(--df-tint); }
+.pohd { display:flex; align-items:center; justify-content:space-between; }
+.pradio { width:18px; height:18px; border-radius:50%; border:2px solid var(--df-div); display:flex; align-items:center; justify-content:center; --mdc-icon-size:12px; color:#fff; }
+.pradio.on { border-color: var(--df-primary); background: var(--df-primary); }
+.pdraw { width:100%; height:72px; margin:4px 0; display:block; }
+.propopt.pstart b { font-size:14px; } .propopt.pstart small { font-size:12px; }
+.propopt.pstart q { font-style:italic; color: var(--df-sec); font-size:12px; line-height:1.4; quotes:"“" "”"; margin-top:4px; }
+.potodo { display:flex; flex-direction:column; gap:2px; border-top:1px solid var(--df-div); padding-top:6px; margin-top:auto; font-size:12px; line-height:1.4; }
+.potodo .ash { color: var(--df-primary); }
+.pbenh { font-weight:600; margin-top:4px; }
+.pbens { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:12px; }
+.pben { display:flex; flex-direction:column; gap:2px; font-size:12px; line-height:1.4; } .pben .pdraw { height:64px; margin:0 0 4px; } .pben b { font-size:13px; font-weight:500; } .pben small { color: var(--df-sec); font-size:12px; }
+.propopt.pmk { cursor:pointer; }
+.propopt.pmk .proprow { gap:12px; }
+.propopt.pmk label.btn { align-self:flex-start; cursor:pointer; }
+.hstage { cursor:crosshair; }
+.hstage .hhd { position:absolute; width:12px; height:12px; margin:-6px; background: var(--df-card); border:2px solid var(--df-primary); border-radius:3px; box-sizing:border-box; }
+.hhd.tl { left:0; top:0; cursor:nwse-resize; } .hhd.t { left:50%; top:0; cursor:ns-resize; } .hhd.tr { left:100%; top:0; cursor:nesw-resize; } .hhd.r { left:100%; top:50%; cursor:ew-resize; }
+.hhd.br { left:100%; top:100%; cursor:nwse-resize; } .hhd.b { left:50%; top:100%; cursor:ns-resize; } .hhd.bl { left:0; top:100%; cursor:nesw-resize; } .hhd.l { left:0; top:50%; cursor:ew-resize; }
+.hrooms { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+.hrm { fill: color-mix(in srgb, var(--df-sec) 10%, transparent); stroke: var(--df-sec); stroke-width:1.5; vector-effect:non-scaling-stroke; opacity:.6; }
+.hrm.in { fill: color-mix(in srgb, var(--df-primary) 22%, transparent); stroke: var(--df-primary); opacity:1; } .hrm.x { fill: color-mix(in srgb, var(--df-warn) 25%, transparent); stroke: var(--df-warn); stroke-width:2; opacity:1; }
+.hrm.pin { stroke-width:2; } .hrm.fade, .hrl.fade { opacity:.15; }
+.hrl { position:absolute; transform:translate(-50%,-50%); font-size:11px; font-weight:600; padding:1px 5px; border-radius:6px; background: color-mix(in srgb, var(--df-card) 80%, transparent); pointer-events:none; white-space:nowrap; }
+.hrooms.hion .hrm:not(.hi) { opacity:.15; } .hrm.hi { stroke-width:3; opacity:1; }
+.hxpanel { display:flex; flex-direction:column; gap:6px; border:1px solid var(--df-div); border-radius:12px; padding:12px; background: var(--df-card); }
+.hxhd { display:flex; align-items:center; justify-content:space-between; gap:8px; font-weight:600; } .hxst { font-size:12px; color: var(--df-warn); } .hxst.ok { color: var(--df-ok); }
+.hxpanel .fhelp { margin:0; }
+.hxrow { display:flex; align-items:center; gap:8px; padding:6px 0; border-top:1px solid var(--df-div); font-size:13px; --mdc-icon-size:18px; } .hxrow .hxn { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hxrow.open .hxn { color: var(--df-warn); } .hxrow ha-icon { color: var(--df-ok); } .hxrow.open ha-icon { color: var(--df-warn); }
+.hxseg { display:inline-flex; background: color-mix(in srgb, var(--df-sec) 12%, transparent); border-radius:999px; padding:2px; }
+.hxseg button { border:0; background:none; color: var(--df-sec); font: inherit; font-size:12px; padding:3px 10px; border-radius:999px; cursor:pointer; max-width:96px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hxseg button.on { background: var(--df-card); color: var(--df-primary); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.18); }
+.hxfoot { margin:0; font-size:12px; color: var(--df-warn); border-top:1px solid var(--df-div); padding-top:6px; }
+.hprevw { display:flex; flex-direction:column; align-items:center; gap:4px; }
+.hprev { position:relative; overflow:hidden; border-radius:8px; border:1px solid var(--df-div); background: var(--df-card); }
+.hprev img { position:absolute; left:50%; top:50%; max-width:none; }
+.dshd { font-weight:600; } .dsopt { align-items:flex-start; } .dsopt .dsic { --mdc-icon-size:20px; color: var(--df-primary); flex:none; margin-top:2px; }
+.dsfollow { display:flex; align-items:center; gap:4px; color: var(--df-primary) !important; --mdc-icon-size:14px; margin-top:4px; }
+.dslist { display:flex; flex-direction:column; gap:8px; border:1px solid var(--df-div); border-radius:12px; padding:10px 12px; }
+.dsgrp { display:flex; flex-direction:column; gap:4px; } .dsflat { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:4px; }
+.dsrow { display:flex; align-items:center; gap:8px; font-size:14px; --mdc-icon-size:18px; } .dsrow ha-icon { color: var(--df-sec); }
+.hcnts { display:flex; gap:6px; flex-wrap:wrap; } .hcnt .hdot { width:8px; height:8px; border-radius:50%; background: var(--df-sec); } .hcnt.in .hdot, .hcnt.in .cnt { background: var(--df-primary); } .hcnt.x .hdot, .hcnt.x .cnt { background: var(--df-warn); } .hcnt.out .cnt { background: var(--df-sec); }
+.hctl { display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap; } .hfields { display:flex; gap:8px; flex:1; min-width:280px; } .hfields .f { flex:1; }
+.hstage .hbox { position:absolute; border:2px solid var(--df-primary); background: color-mix(in srgb, var(--df-primary) 14%, transparent); box-shadow:0 0 0 9999px rgba(0,0,0,.22); cursor:move; }
+.pachoice.propman { border:1px solid var(--df-div); border-radius:12px; padding:12px; margin-bottom:8px; }
+.pachoice.propman.on { border-color: var(--df-primary); }
+.pachoice.propman small + small { margin-top:4px; }
 .propmap { height:180px; border-radius:var(--df-r,8px); overflow:hidden; margin:12px 0 4px; }
 .propmap > * { display:block; height:100%; }
 .pasum { display:flex; gap:16px; flex-wrap:wrap; font-size:13px; margin:8px 0 12px; }
@@ -542,7 +598,7 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .proptree .ptn small, .ptl { color: var(--df-sec); font-size:13px; }
 .proptree .l1 { padding-left:16px; } .proptree .l2 { padding-left:32px; }
 .ptl { margin:0; padding-left:48px; display:flex; flex-direction:column; gap:4px; }
-@media (max-width: 760px) { .propopts, .proptiles { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .propopts, .pbens { grid-template-columns: 1fr; } .proptiles { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 .sreset { display:inline-flex; align-items:center; gap:4px; color: var(--df-sec); --mdc-icon-size:15px; } .sreset:hover { color: var(--df-primary); }
 .alrow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; } .alrow .btn { --mdc-icon-size:16px; }
 .frvals { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:8px; font-size:13px; }
@@ -638,6 +694,10 @@ header h1 .logo { width:28px; height:28px; }
 .stage img { position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none; }
 .stage svg.ov { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
 .layer { position:absolute; inset:0; pointer-events:none; }
+.stage .houseov { position:absolute; pointer-events:none; }
+.stage .houseov img { opacity:.45; }
+.stage .houseov i { position:absolute; width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:50%; background: var(--df-primary); opacity:.6; }
+.stage .houseov i.up { background:transparent; border:1.5px solid var(--df-primary); }
 .mk { position:absolute; width:40px; height:40px; margin:-20px 0 0 -20px; padding:0; border:0; background:transparent; display:flex; align-items:center; justify-content:center; cursor:grab; pointer-events:auto; touch-action:none; }
 .mk .ring { width:28px; height:28px; border-radius:50%; background: var(--df-card); display:flex; align-items:center; justify-content:center; border: 2.5px solid var(--c1); box-shadow: 0 1px 3px rgba(0,0,0,.25); --mdc-icon-size: 16px; color: var(--primary-text-color); }
 .mk.two .ring { box-shadow: 0 0 0 2px var(--df-card), 0 0 0 4px var(--c2); }
@@ -696,6 +756,7 @@ header h1 .logo { width:28px; height:28px; }
 .itip.on, .itip:hover { border-color: var(--df-primary); color: var(--df-primary); }
 .ipop { position:fixed; top:-999px; left:-999px; width:260px; z-index:var(--z-tip); background: var(--df-card); color: var(--primary-text-color); border:1px solid var(--df-div); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.22); padding:10px 12px; font-size:12.5px; line-height:1.45; font-style:normal; font-weight:400; text-align:left; white-space:normal; }
 .ipop b { display:block; font-size:13px; margin-bottom:4px; }
+.ipop .ipb { white-space: pre-line; }
 .ipop a { color: var(--df-primary); }
 .ipop .x { position:absolute; top:4px; right:4px; border:0; background:transparent; color: var(--df-sec); cursor:pointer; font-size:13px; }
 .ovctl.layerctl { display:flex; gap:6px; align-items:flex-start; }
@@ -726,6 +787,8 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .ptile .pdel { position:absolute; top:2px; right:4px; font-size:14px; line-height:1; color:var(--df-sec); }
 .pici.sel { outline: 2px dashed #f59e0b; outline-offset:2px; }
 .pici.pr { opacity:1; }
+.pici.fade, .pici.pr.fade { opacity:.2; } /* FEEDBACK-0.14.9.31 #2: as .mk.fade */
+.lfx g.xmas.fade { opacity:.2; }
 .pici.pr .pic { pointer-events:none; cursor:default; }
 .pvsw { display:flex; gap:4px; flex-wrap:wrap; }
 .pvsw.iseg { gap:0; flex-wrap:nowrap; }
@@ -995,7 +1058,19 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .welcome { flex:1; min-height:0; display:flex; align-items:flex-start; justify-content:center; padding:24px; overflow:auto; }
 .welcome .dialog { box-shadow:none; border:1px solid var(--df-div); max-height:none; overflow:visible; }
 .tabwrap { position:relative; display:flex; align-items:center; border-radius:8px; }
+/* FEEDBACK-0.14.9.28 #1: the property's tabs as one group (Home | House | other buildings). */
+.tabgroup { display:flex; align-items:center; gap:4px; padding:4px; border-radius:12px; background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); flex:none; }
+.tabgroup .tgsep { width:1px; height:20px; background: var(--df-div); flex:none; }
+.flmenu .asnote { font-size:12px; color: var(--df-sec); padding:4px 12px 8px 52px; }
+.flmenu .okt { color: var(--success-color, #2e7d32); }
+.flmenu .ashd .aschip { display:inline-flex; align-self:flex-start; width:auto; align-items:center; gap:4px; margin-top:4px; --mdc-icon-size:14px; }
 .tabwrap.on { background: var(--df-tint); }
+/* FEEDBACK-0.14.9.29 #3: icon and text centred on one line (the .tab is an inline flex row). */
+.tabwrap .tab ha-icon { --mdc-icon-size:18px; display:flex; flex:none; }
+.tabwrap.house .tab svg { width:12px; height:12px; flex:none; }
+.tabsep { flex:none; width:1px; height:20px; background: var(--df-div); margin:0 4px; }
+.plansmenu .asi.lvl { font-weight:600; font-size:13px; }
+.plansmenu .asrow .ase svg { width:16px; height:16px; color: var(--df-primary); fill:none; stroke:currentColor; stroke-width:2.5; }
 .tabwrap.on .tab { background: transparent; }
 .tabmenu { width:28px; height:30px; border:0; background:transparent; border-radius:6px; cursor:pointer; display:flex; align-items:center; justify-content:center; color: var(--df-sec); margin-left:-6px; margin-right:2px; }
 .tabmenu:hover { background: var(--df-hover); color: var(--primary-text-color); }
@@ -1049,6 +1124,98 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .backlink { align-self:flex-start; text-decoration:none; padding:0; margin-bottom:-6px; font-size:14px; }
 .okttl { display:flex; align-items:center; gap:10px; }
 .okttl > svg { width:28px; height:28px; flex:none; }
+/* FEEDBACK-0.14.9.29 #5 / 0.14.9.33 #2: the Dashboards dialog */
+.rdhd { display:flex; align-items:center; gap:12px; }
+.rdhd .ast { display:flex; flex-direction:column; }
+.rdhd .ast b { font-size:20px; font-weight:600; }
+.rdhd .ast small { font-size:13px; color: var(--df-sec); }
+.rdhd .asi.big { --mdc-icon-size:26px; color: var(--df-primary); }
+.rdprog { display:flex; flex-direction:column; gap:6px; }
+.rdtree .rdh { display:flex; align-items:center; gap:8px; --mdc-icon-size:18px; color: var(--primary-text-color); font-size:14px; }
+.rdtree .rdh ~ .rdrow { padding-left:24px; }
+.rdtree .rdn small { display:block; font-size:12px; color: var(--df-sec); }
+.rdbtns { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.rdbtns .btn, .rddash .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; --mdc-icon-size:16px; }
+.okttl .rdico { --mdc-icon-size:28px; color: var(--df-primary); flex:none; }
+.okttl .rdt { display:flex; flex-direction:column; }
+.okttl .rdt small { font-size:13px; font-weight:400; color: var(--df-sec); }
+.rdfact { margin:0; font-size:13px; color: var(--df-sec); }
+.rdtree { display:flex; flex-direction:column; gap:2px; border:1px solid var(--df-div); border-radius:12px; padding:8px; }
+.rdtree .rdh { font-weight:600; padding:8px 8px 4px; }
+/* FEEDBACK-0.14.9.31 #1: Show devices in Mark rooms (the editor's one switch look, .incsw) */
+.roomdevsw { margin-top:8px; padding-top:8px !important; border-top:1px solid var(--df-div); --mdc-icon-size:20px; }
+.roomdevsw > ha-icon { color: var(--df-sec); }
+/* FEEDBACK-0.14.9.30 #1: Adjust scale in the Align step */
+.alstage .alimgw { position:absolute; cursor:move; touch-action:none; }
+.alstage .alimgw .alimg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.alimgw .sch { position:absolute; width:12px; height:12px; margin:-6px; background: var(--df-card); border:2px solid var(--df-primary); border-radius:3px; box-sizing:border-box; cursor:nwse-resize; }
+.alimgw .sch.tl { left:0; top:0; } .alimgw .sch.tr { left:100%; top:0; cursor:nesw-resize; } .alimgw .sch.bl { left:0; top:100%; cursor:nesw-resize; } .alimgw .sch.br { left:100%; top:100%; }
+.alsplit { display:grid; grid-template-columns: minmax(0,1fr) 300px; gap:16px; align-items:start; }
+.alsplit .alleft { min-width:0; display:flex; flex-direction:column; gap:8px; }
+@media (max-width: 760px) { .alsplit { grid-template-columns: 1fr; } }
+#sitestage .dzctl { right:auto; bottom:auto; left:8px; top:8px; } /* the view zoom away from Adjust scale */
+.rectag { display:block; font-size:12px; color: var(--df-ok); margin-top:2px; }
+.scaleqt { margin:4px 0 0; font-size:14px; font-weight:500; }
+.scalehd .small { width:28px; height:28px; }
+.scalepanel { display:flex; flex-direction:column; gap:8px; border:1px solid var(--df-div); border-radius:12px; padding:12px; }
+.scalehd { display:flex; align-items:center; gap:8px; --mdc-icon-size:18px; color: var(--df-primary); }
+.scalehd b { color: var(--primary-text-color); }
+.scalesl { display:flex; flex-direction:column; gap:4px; font-size:13px; }
+.scalesl input { width:100%; }
+.scaleinfo { display:flex; gap:8px; font-size:12px; color: var(--df-sec); --mdc-icon-size:16px; } .scaleinfo ha-icon { color: var(--df-primary); flex:none; margin-top:1px; } .scaleinfo p { margin:0 0 6px; }
+
+.alctl { gap:8px; } .alctl .alrow .ash { width:72px; flex:none; } .alhint { margin-left:auto; font-size:12px; color: var(--df-sec); text-align:right; } .allead { margin:0 0 6px; }
+.scaleres { margin:0; font-size:13px; font-weight:500; }
+.scaleq { display:flex; flex-direction:column; gap:8px; padding-top:8px; border-top:1px solid var(--df-div); }
+/* FEEDBACK-0.14.9.32 #2: Buildings & floors (the structure editor) */
+.stcard { display:flex; flex-direction:column; gap:4px; border:1px solid var(--df-div); border-radius:12px; padding:12px; margin-top:12px; }
+.sthd { display:flex; align-items:center; gap:12px; padding-bottom:8px; border-bottom:1px solid var(--df-div); margin-bottom:4px; }
+.sthd .ast { flex:1; display:flex; flex-direction:column; }
+.sthd .ast b { font-size:16px; font-weight:600; }
+.sthd .ast small { font-size:12px; color: var(--df-sec); }
+.sthd .asi.big { --mdc-icon-size:22px; color: var(--df-primary); }
+.strow { display:flex; align-items:center; gap:12px; padding:8px; border-radius:8px; }
+.strow.main { background: var(--df-tint); }
+.strow.site { border:1px solid var(--df-div); border-radius:12px; padding:12px; }
+.strow .rdlv { width:24px; height:24px; flex:none; display:flex; align-items:center; justify-content:center; border:1px solid var(--df-div); border-radius:4px; font-size:12px; font-weight:600; box-sizing:border-box; }
+.strow .rdlv.ic { border:0; --mdc-icon-size:20px; color: var(--df-primary); }
+.strow .stn { flex:1; min-width:0; display:flex; flex-direction:column; }
+.strow .stn b { font-weight:500; }
+.strow .stn small { font-size:12px; color: var(--df-sec); }
+.stst.main { display:inline-flex; align-items:center; gap:4px; font-size:13px; color: var(--df-primary); --mdc-icon-size:16px; }
+.stadd { display:flex; gap:8px; flex-wrap:wrap; padding-top:8px; }
+.stadd .btn, .stnewb { display:inline-flex; align-items:center; gap:6px; --mdc-icon-size:16px; }
+.stnewb { width:100%; justify-content:center; margin-top:12px; }
+.stform { display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:12px; background: var(--primary-background-color); margin-top:4px; }
+.stfacts { display:flex; justify-content:flex-end; gap:8px; }
+.asrow.asinfo { cursor:default; }
+.asrow.asinfo .asi, .asrow.asinfo b { color: var(--df-primary); }
+.asrow.asinfo .ase { color: var(--df-ok); }
+/* FEEDBACK-0.14.9.30 #3: the Properties window */
+.pmcard { display:flex; flex-direction:column; gap:12px; border:1px solid var(--df-div); border-radius:12px; padding:12px; }
+.pmhd { display:flex; align-items:center; gap:12px; }
+.pmhd .ast { display:flex; flex-direction:column; }
+.pmhd .ast b { font-size:18px; font-weight:600; }
+.pmhd .ast small { font-size:13px; color: var(--df-sec); }
+.pmimg { width:72px; height:56px; border-radius:8px; object-fit:cover; flex:none; background: var(--df-tint); display:flex; align-items:center; justify-content:center; --mdc-icon-size:28px; color: var(--df-primary); }
+.pmrows { display:flex; flex-direction:column; border-top:1px solid var(--df-div); padding-top:8px; }
+.pmrows .asrow { display:flex; align-items:center; gap:10px; width:100%; padding:8px; border:0; background:transparent; border-radius:8px; font:inherit; font-size:14px; cursor:pointer; text-align:left; color: var(--primary-text-color); }
+.pmrows .asrow:hover { background: var(--df-hover); }
+.pmrows .asrow.danger { color: var(--error-color, #b3261e); }
+/* A section heading (Settings & tools, the Dashboards dialog, the Properties window): one look. */
+.ash { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); }
+.rdtree .rdrow { display:flex; align-items:center; gap:8px; padding:4px 8px; border-radius:8px; font-size:14px; }
+.rdtree .rdrow.on { background: var(--df-tint); }
+.rdtree .rdlv { width:22px; height:22px; flex:none; display:flex; align-items:center; justify-content:center; border:1px solid var(--df-div); border-radius:4px; font-size:12px; font-weight:600; box-sizing:border-box; }
+.rdtree .rdlv.ic { border:0; --mdc-icon-size:18px; color: var(--df-primary); }
+.rdtree .rdn { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rdtree .rdc { font-size:13px; color: var(--df-sec); }
+.rddashes { display:flex; flex-direction:column; gap:8px; }
+.rddash { display:flex; align-items:center; gap:12px; border:1px solid var(--df-div); border-radius:12px; padding:8px 12px; }
+.rddash .ast { flex:1; display:flex; flex-direction:column; }
+.rddash .ast small { font-size:12px; color: var(--df-sec); }
+.rddash .asi.big { --mdc-icon-size:22px; color: var(--df-primary); }
+.ready ha-icon { --mdc-icon-size:16px; }
 .live { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; letter-spacing:.06em; color:#fff; background:#e53935; border-radius:12px; padding:3px 10px 3px 8px; }
 .live i { width:8px; height:8px; border-radius:50%; background:#fff; animation: livepulse 1.4s ease-in-out infinite; }
 @keyframes livepulse { 0%,100% { opacity:1; } 50% { opacity:.25; } }
@@ -1074,10 +1241,10 @@ details.box summary { font-weight:500; }
 .toolsum { margin: 6px 12px 8px; display:flex; align-items:center; gap:8px; width: calc(100% - 24px); border:1px solid var(--df-div); background: var(--primary-background-color); border-radius:8px; padding:7px 10px; font-size:13px; cursor:pointer; text-align:left; }
 .toolsum span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .toolsum svg { width:14px; height:14px; color: var(--df-sec); }
-.sidehead h2 .tgl { margin-left:auto; width:30px; height:30px; border:0; background:transparent; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; color: var(--df-sec); align-self:center; }
-.sidehead h2 .tgl:hover { background: var(--df-hover); }
-.sidehead h2 .tgl svg { width:16px; height:16px; transition: transform .15s; }
-.sidehead h2 .tgl.up svg { transform: rotate(180deg); }
+/* FEEDBACK-0.14.9.29 #1: search & filters toggle — a sliders icon, tinted while they show. */
+.small.tgl { border-radius:8px; --mdc-icon-size:20px; }
+.small.tgl.on { background: var(--df-tint); color: var(--df-primary); }
+.hidchips { padding:4px 0 2px; }
 .rmeta .hit { color: var(--df-primary); }
 .details .chk { display:flex; align-items:center; gap:8px; font-size:13px; }
 .details input.ent { font: inherit; font-size:13px; border:1px solid var(--df-div); border-radius:8px; padding:6px 8px; background: var(--df-card); color: inherit; width:100%; }
@@ -1087,6 +1254,12 @@ details.box summary { font-weight:500; }
 .setgrid h3.big { font-size:14px; font-weight:700; color: var(--primary-text-color); }
 .setgrid h3.u { text-decoration: underline; text-underline-offset: 3px; }
 .dialog.stickyacts { padding-bottom:0; }
+/* Step dialogs (wizards): fixed frame. Same top and height on every step; only the body scrolls. */
+.modal.wizm { align-items:flex-start; padding-top:max(16px, 5vh); }
+.dialog.wiz { height:min(700px, 90vh); max-height:none; overflow:hidden; padding-bottom:0; }
+.dialog.wiz > :not(.propbody) { flex:none; }
+.dialog.wiz > .propbody { flex:1; min-height:0; overflow:auto; margin:0 -20px; padding:0 20px 12px; }
+.dialog.wiz > .acts { margin:0 -20px; padding:12px 20px 16px; border-top:1px solid var(--df-div); }
 .dialog.stickyacts > .acts { position: sticky; bottom: 0; margin: 0 -20px; padding: 12px 20px 16px; background: var(--df-card); border-top: 1px solid var(--df-div); z-index: 2; }
 
 /* 0.14.9.6: the right sidebar (sidebar handover, John's images) */
@@ -1229,7 +1402,9 @@ button.newbar ha-icon { color: var(--df-primary); }
 .cnt3 { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; font-size:13px; }
 .cnt3 > i { font-style:normal; color: var(--df-sec); }
 /* 0.15 #3 / #5–#8: Device Explorer — views, progress, room rows, sections, shortcut cards */
-.vnav { display:grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap:4px; padding:3px; border-radius:12px; background: color-mix(in srgb, var(--df-sec) 10%, var(--df-card)); }
+.vnav { display:flex; gap:4px; padding:3px; border-radius:12px; background: color-mix(in srgb, var(--df-sec) 10%, var(--df-card)); }
+.vnav > .vtab, .vnav > .vmwrap { flex:1 1 0; min-width:0; }
+.vnav > .vmwrap:has(.vtab.on) { flex:0 0 auto; } /* the open More view keeps its whole label */
 .vtab { min-width:0; height:32px; display:flex; align-items:center; justify-content:center; gap:5px; border:0; border-radius:9px; background:transparent; font: inherit; font-size:13px; font-weight:500; color: var(--primary-text-color); cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 6px; }
 .vtab:hover { background: var(--df-hover); }
 .vtab.on { background: var(--df-card); color: var(--df-primary); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
@@ -1262,6 +1437,7 @@ button.newbar ha-icon { color: var(--df-primary); }
 .cline .ca { color: var(--st-ap); display:inline-flex; align-items:center; gap:4px; }
 .cline .cn { color: var(--df-primary); }
 .cline .cs { color: var(--st-skip); display:inline-flex; align-items:center; gap:3px; --mdc-icon-size:14px; }
+.cline .ce { color: var(--st-else); display:inline-flex; align-items:center; gap:3px; --mdc-icon-size:14px; }
 .cline .lk { cursor:pointer; border-radius:4px; }
 .cline .lk:hover { text-decoration: underline; }
 .lpill { font-size:12.5px; font-weight:500; color: var(--st-todo); background: color-mix(in srgb, var(--st-todo) 14%, transparent); border-radius:8px; padding:3px 8px; white-space:nowrap; }
@@ -1436,6 +1612,9 @@ button.lgchip:hover { border-color: var(--df-primary); }
 .appset .ase.plus { color: var(--df-primary); font-size:22px; font-weight:300; }
 .aschip { font-size:12px; padding:2px 8px; border-radius:999px; background: var(--primary-background-color); color: var(--df-sec); }
 .aschip.ok { background: color-mix(in srgb, var(--df-ok) 16%, transparent); color: var(--df-ok); }
+.asst { font-size:13px; color: var(--df-sec); }
+.asst.ok { color: var(--df-ok); }
+.asplus { font-size:22px; font-weight:300; line-height:1; color: var(--df-primary); }
 .appset .asft { display:flex; align-items:center; gap:8px; padding:10px 16px 12px; font-size:12px; color: var(--df-sec); --mdc-icon-size:16px; }
 .appset .asft span { flex:1; }
 .appset .asft a { color: var(--df-sec); display:flex; }
@@ -2057,8 +2236,60 @@ class DeviceFloorplanPanel extends HTMLElement {
 
   _otherFloorPlan(d) {
     const p = this._plan();
+    // 0.15: on the site plan, a device placed on a floor of the house is in the house (shown there by the card).
+    if (p && p.site && this.property) return this.plans.find((o) => o.id !== p.id && this._inHouse(o) && o.positions && o.positions[d.id]) || null;
+    // 0.15 Option 1 container: the house floorplan's rooms and devices are managed on the site plan.
+    const src = this._containerSrc(p);
+    if (src) return src.positions && src.positions[d.id] ? src : null;
     if (!p || p.kind !== "floor") return null;
     return this.plans.find((o) => o.id !== p.id && o.kind === "floor" && o.positions && o.positions[d.id]) || null;
+  }
+
+  /** 0.15: a floor of the property's house. FEEDBACK-0.14.9.37 #7: the property's own list (in_house), the same
+   *  one the cards use; nothing joins by itself. */
+  _inHouse(o) {
+    const pr = this.property;
+    if (!pr || !o || o.site || this._linkedOf(o)) return false;
+    return o.id === pr.main_plan || !!o.in_house;
+  }
+
+  /** FEEDBACK-0.14.9.32 #2: the house's name (a building of the property, renameable); "House" by default. */
+  _houseName() {
+    return (this.property && this.property.house_name) || "House";
+  }
+
+  /** 0.14.9.29: the building name of a plan linked to the property (another building), else null. */
+  _linkedOf(o) {
+    const b = ((this.property && this.property.linked) || []).find((x) => o && x.plan_id === o.id);
+    return b ? b.building : null;
+  }
+
+  /** 0.14.9.29: the other buildings: [{name, plans (top level first)}], in the order they were linked. */
+  _buildings() {
+    const out = [];
+    for (const b of (this.property && this.property.linked) || []) {
+      const p = this.plans.find((x) => x.id === b.plan_id);
+      if (!p) continue;
+      let g = out.find((x) => x.name === b.building);
+      if (!g) out.push((g = { name: b.building, plans: [] }));
+      g.plans.push(p);
+    }
+    for (const g of out) g.plans.sort((a, b) => (b.level ?? 0) - (a.level ?? 0));
+    return out;
+  }
+
+  /** 0.15 Option 1, "keep managing on the site plan": the site plan when this plan is the house shown from it. */
+  _containerSrc(p) {
+    const pr = this.property;
+    if (!pr || pr.manage !== "site" || !p || p.id !== pr.main_plan) return null;
+    return this.plans.find((o) => o.id === pr.site_plan) || null;
+  }
+
+  /** "In House" on the site plan, else "On another floor". */
+  _elseName() {
+    const p = this._plan();
+    if (this._containerSrc(p)) return `On ${this._containerSrc(p).name}`;
+    return p && p.site && this.property ? `In ${this._houseName()}` : "On another floor";
   }
 
   _status(d) {
@@ -2140,16 +2371,21 @@ class DeviceFloorplanPanel extends HTMLElement {
   /** Resolve the plan image to a signed URL (images need a login). */
   _signImage(plan) {
     if (!plan || !this._hass) return;
+    // FEEDBACK-0.14.9.32 #4: one fetch per picture, however often it is asked for while it loads.
+    this._signing = this._signing || new Set();
     for (const key of ["image_url", "image_fallback_url"]) {
       const url = plan[key];
-      if (!url || this.s.img[url]) continue;
+      if (!url || this.s.img[url] || this._signing.has(url)) continue;
+      this._signing.add(url);
       signUrl(this._hass, url)
         .then((signed) => {
           this.s.img[url] = signed;
-          this._render();
         })
         .catch(() => {
           this.s.img[url] = url;
+        })
+        .finally(() => {
+          this._signing.delete(url);
           this._render();
         });
     }
@@ -2425,7 +2661,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         st.appendChild(dz);
         const ctl = document.createElement("div");
         ctl.className = "dzctl";
-        ctl.innerHTML = `<button data-act="dzz" data-v="out" aria-label="Zoom out">−</button><span></span><button data-act="dzz" data-v="in" aria-label="Zoom in">+</button><button data-act="dzz" data-v="fit" aria-label="Fit">Fit</button>`;
+        // FEEDBACK-0.14.9.31 #4: it zooms the view only; the titles say so.
+        ctl.innerHTML = `<button data-act="dzz" data-v="out" aria-label="Zoom the view out" title="Zoom the view out (nothing changes size)">−</button><span></span><button data-act="dzz" data-v="in" aria-label="Zoom the view in" title="Zoom the view in (nothing changes size)">+</button><button data-act="dzz" data-v="fit" aria-label="Fit the view" title="Fit the view">Fit</button>`;
         st.appendChild(ctl);
       }
       this._dzShow(st);
@@ -2916,7 +3153,34 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const more = `<button class="iconbtn ${this.s.menu && this.s.menu.type === "app" ? "on" : ""}" data-act="appmenu" aria-label="Settings & tools" title="Settings & tools">${SVG.gear}</button>`;
     const title = `<h1><img class="logo" src="${STATIC}/logo.png" alt="" onerror="this.remove()">Device Floorplan <small class="ver" title="Device Floorplan version">v${VERSION}</small></h1>`;
     if (bare) return `<header>${menu}${title}<div class="hdr-right">${more}</div></header>`;
-    const tabs = this.plans
+    // 0.15 (PLAN-EDITOR-TOP-ROW): with a property, one row: [Property (the site plan)] [House · <floor> ▾] | views.
+    // The house's floors sit in the House menu, by level; without a property the tabs are as before.
+    const house = this._houseFloors();
+    const tabOf = (p, label) => {
+      const on = p.id === this.s.planId;
+      return `<span class="tabwrap ${on ? "on" : ""}"><button class="tab ${on ? "on" : ""}" data-act="plan" data-id="${esc(p.id)}">${label}</button>
+          <button class="tabmenu" data-act="tabmenu" data-id="${esc(p.id)}" aria-label="Options – ${esc(p.name)}" title="Options – ${esc(p.name)}">${SVG.dots}</button>${this._planHasNew(p) ? `<span class="tabdot" title="New devices to place"></span>` : ""}</span>`;
+    };
+    let lead = "";
+    if (house) {
+      const site = this.plans.find((p) => p.id === this.property.site_plan);
+      const cur = house.find((p) => p.id === this.s.planId);
+      const shown = cur || house.find((p) => p.id === this.property.main_plan) || house[0];
+      const open = this.s.menu && this.s.menu.type === "house";
+      const dot = house.some((p) => this._planHasNew(p)) ? `<span class="tabdot" title="New devices to place"></span>` : "";
+      // FEEDBACK-0.14.9.28 #1/#2: the property is one group: Home, House, then the other buildings.
+      const bchip = (g) => {
+        const bcur = g.plans.find((p) => p.id === this.s.planId);
+        const bshown = bcur || g.plans[g.plans.length - 1];
+        const many = g.plans.length > 1;
+        const bdot = g.plans.some((p) => this._planHasNew(p)) ? `<span class="tabdot" title="New devices to place"></span>` : "";
+        return `<span class="tgsep" aria-hidden="true"></span><span class="tabwrap ${bcur ? "on" : ""}"><button class="tab ${bcur ? "on" : ""}" ${many ? `data-act="bldmenu" data-b="${esc(g.name)}" aria-haspopup="true"` : `data-act="plan" data-id="${esc(bshown.id)}"`} title="${esc(g.name)}"><ha-icon icon="mdi:office-building-outline"></ha-icon>${esc(g.name)}${many ? ` · ${esc(bshown.name)}${SVG.down}` : ""}</button>${bcur ? `<button class="tabmenu" data-act="tabmenu" data-id="${esc(bcur.id)}" aria-label="Options – ${esc(bcur.name)}" title="Options – ${esc(bcur.name)}">${SVG.dots}</button>` : ""}${bdot}</span>`;
+      };
+      lead = `<span class="tabgroup" role="group" aria-label="${esc(this.property.name || "Property")}">${site ? tabOf(site, `<ha-icon icon="dfp:property"></ha-icon>${esc(this.property.name || site.name)}`) : ""}<span class="tgsep" aria-hidden="true"></span>
+        <span class="tabwrap house ${cur ? "on" : ""}"><button class="tab ${cur ? "on" : ""}" data-act="housemenu" aria-haspopup="true" aria-expanded="${open}" title="The floors of your house"><ha-icon icon="mdi:home-outline"></ha-icon>${esc(this._houseName())} · ${esc(shown.name)}${SVG.down}</button>${cur ? `<button class="tabmenu" data-act="tabmenu" data-id="${esc(cur.id)}" aria-label="Floor options – ${esc(cur.name)}" title="Floor options – ${esc(cur.name)}">${SVG.dots}</button>` : ""}${dot}</span>${this._buildings().map(bchip).join("")}</span><span class="tabsep" aria-hidden="true"></span>`;
+    }
+    const tabs = lead + this.plans
+      .filter((p) => !house || (p.id !== this.property.site_plan && !house.includes(p) && !this._linkedOf(p)))
       .map((p) => {
         const on = p.id === this.s.planId;
         const lvl = p.kind === "floor" && p.level != null ? `<small title="Level ${p.level}">${p.level}</small>` : p.kind === "view" ? `<small>${p.site ? "Site" : "View"}</small>` : "";
@@ -2928,7 +3192,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const placed = this.work ? Object.keys(this.work.positions).length : 0;
     const firstReady = placed && !this._readySeen;
     if (placed) this._readySeen = true;
-    const ready = placed ? `<button class="btn ok ready ${firstReady ? "anim" : ""}" data-act="ready" title="See what you get and add it to a dashboard">${SVG.check}I'm ready</button>` : "";
+    // FEEDBACK-0.14.9.29 #5: "I'm ready" until the plan (or its property) is on a dashboard, then "Dashboards".
+    const onDash = this._dashHas();
+    const ready = onDash ? `<button class="btn ok ready" data-act="ready" title="Your dashboards with this ${this._dashScope().prop ? "property" : "plan"}"><ha-icon icon="mdi:view-dashboard-outline"></ha-icon>Dashboards</button>`
+      : placed ? `<button class="btn ok ready ${firstReady ? "anim" : ""}" data-act="ready" title="See what you get and add it to a dashboard">${SVG.check}I'm ready</button>` : "";
     return `<header>${menu}${title}
       <nav class="tabs" aria-label="Plans">${tabs}<button class="tab new" data-act="newplan">+ New plan</button></nav>
       <button class="iconbtn tabsall ${this.s.menu && this.s.menu.type === "plans" ? "on" : ""}" data-act="planlist" aria-label="All plans" title="All plans">${SVG.down}</button>
@@ -2939,19 +3206,43 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       </div></header>`;
   },
 
+  /** 0.15: the floors of the property's house, top level first (null without a property or a house floor). */
+  _houseFloors() {
+    if (!this.property || !this.property.done) return null;
+    const f = this.plans.filter((p) => this._inHouse(p));
+    return f.length ? f.sort((a, b) => (b.level ?? 0) - (a.level ?? 0)) : null;
+  },
+
+  /** 0.15: the House menu (and a building's): its floors by level (the open one ✓, the main floor named). */
+  _houseMenuHtml(style, b) {
+    const g = b ? this._buildings().find((x) => x.name === b) : null;
+    const fl = g ? g.plans : this._houseFloors() || [];
+    const title = g ? g.name : this._houseName();
+    const rows = fl.map((p) => `<button class="asrow ${p.id === this.s.planId ? "on" : ""}" data-act="plan" data-id="${esc(p.id)}" role="menuitem"><span class="asi lvl">${p.level ?? "–"}</span><span class="ast"><b>${esc(p.name)}</b>${p.id === this.property.main_plan ? "<small>Main floor</small>" : ""}</span><span class="ase">${p.id === this.s.planId ? SVG.check : ""}</span></button>`).join("");
+    return `<div class="menu appset plansmenu" style="${style}" role="menu" aria-label="${esc(title)}"><div class="assec"><div class="ash">${esc(title)} · ${fl.length} floor${fl.length === 1 ? "" : "s"}</div>${rows}</div></div>`;
+  },
+
   /** 0.14.9.9 (John's visual): Settings & tools. Editor settings, the two dashboards as cards, help, version. */
   _appMenuHtml(style) {
     const has = this.plans.length > 0;
     const chev = '<ha-icon icon="mdi:chevron-right"></ha-icon>';
     const item = (act, icon, title, sub, end = chev) => `<button class="asrow" data-act="${act}" role="menuitem"><span class="asi"><ha-icon icon="${icon}"></ha-icon></span><span class="ast"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="ase">${end}</span></button>`;
-    const chip = (on, a, b) => `<span class="aschip ${on ? "ok" : ""}">${on ? a : b}</span>`;
+    // FEEDBACK-0.14.9.29 #4: a status at the end of a row is plain coloured text (green on, grey off), no pill.
+    const chip = (on, a, b) => `<span class="asst ${on ? "ok" : ""}">${on ? a : b}</span>`;
     const card = (act, icon, title, sub) => `<button class="ascard" data-act="${act}" role="menuitem"><span class="asi big"><ha-icon icon="${icon}"></ha-icon></span><span class="ast"><b>${title}</b><small>${sub}</small></span><span class="ase plus">+</span></button>`;
     const sec = (name, body) => (body ? `<div class="assec"><div class="ash">${name}</div>${body}</div>` : "");
     const prop = this.property;
-    const editor = (has ? item("property", "mdi:home-group", "Property", prop ? `${esc(prop.name)} · ${esc((this.plans.find((x) => x.id === prop.site_plan) || {}).name || "site plan")}` : "Site plan and house floors in one place", prop && prop.done ? `${chip(true, "Set up", "")}${chev}` : chev) : "")
-      + (has && this.setupDone ? item("whatplan", "mdi:filter-outline", "Device inclusion", "Configure device inclusion") : "")
+    let propRow = "";
+    if (has && !prop) propRow = item("property", "dfp:property", "Build your property", "Connect your buildings and floorplans", '<span class="asplus">+</span>');
+    else if (has && !prop.done) propRow = item("property", "dfp:property", "Property", `${esc(prop.name || "Your property")} · setup not finished`);
+    else if (has) {
+      const { nb, nf } = this._propCounts();
+      propRow = item("property", "dfp:property", "Property", `${esc(prop.name || "Your property")} · ${nb} building${nb === 1 ? "" : "s"} · ${nf} floor${nf === 1 ? "" : "s"}`);
+    }
+    const editor = propRow
+      + (has && this.setupDone ? item("whatplan", "mdi:filter-outline", "Device inclusion", "Select devices to include") : "")
       + (has ? item("aidlg", "mdi:robot-outline", "AI assistants", "Spatial information and AI access", `${chip(this.aiShare, "Enabled", "Off")}${chev}`) : "");
-    const dash = has ? card("newdash", "mdi:view-dashboard-outline", "Floorplan Dashboard", "For desktops and wall panels") + card("newmob", "mdi:cellphone", "Mobile Dashboard", "Portrait & landscape experience") : "";
+    const dash = has ? card("newdash", "mdi:view-dashboard-outline", "Floorplan Dashboard", "For desktops and wall panels") + card("newmob", "mdi:cellphone", "Mobile dashboard", "Portrait & landscape experience") : "";
     const help = item("showintro", "mdi:play-circle-outline", "Show introduction", "")
       + (has ? item("mkhelp", "mdi:map-legend", "Understanding device markers", "") : "")
       + (has ? item("guide", "mdi:map-marker-path", "Step-by-step guide", "", `${chip(this.s.guide, "On", "Off")}`) : "")
@@ -2972,6 +3263,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!m) return "";
     const style = `left:${Math.round(m.x)}px;top:${Math.round(m.y)}px`;
     if (m.type === "app") return this._appMenuHtml(style);
+    if (m.type === "house") return this._houseMenuHtml(style);
+    if (m.type === "bld") return this._houseMenuHtml(style, m.b);
     if (m.type === "plans") {
       // 0.14.9.13: every plan in one list (the tabs scroll when they don't fit).
       const rows = this.plans.map((p) => `<button class="asrow ${p.id === this.s.planId ? "on" : ""}" data-act="plan" data-id="${esc(p.id)}" role="menuitem"><span class="asi"><ha-icon icon="${p.kind === "view" ? "mdi:map-outline" : "mdi:layers-outline"}"></ha-icon></span><span class="ast"><b>${esc(p.name)}</b><small>${p.kind === "floor" && p.level != null ? `Level ${p.level}` : p.kind === "view" ? "View" : "Floor"}</small></span></button>`).join("");
@@ -2979,6 +3272,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     const p = this.plans.find((x) => x.id === m.id);
     if (!p) return "";
+    const pr = this.property && this.property.done ? this.property : null;
+    if (pr && p.id === pr.site_plan) return this._propMenuHtml(p, style); // FEEDBACK-0.14.9.28 #3
+    const inProp = !!(pr && (this._inHouse(p) || this._linkedOf(p)));
     const isView = p.kind !== "floor";
     const idx = this.plans.indexOf(p);
     const canL = isView && idx > 0 && this.plans[idx - 1].kind !== "floor";
@@ -2992,19 +3288,98 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const sec = (name, body) => (body ? `<div class="assec"><div class="ash">${name}</div>${body}</div>` : "");
     const what = isView ? "plan" : "floor";
     // 0.14.9.12: the image itself is changed in Floor settings only; here only its tools.
+    const isMainP = !!(this.property && this.property.done && p.id === this.property.main_plan);
     const img = p.image_url
-      ? (this._laterFloor(p) ? item("alignplan", "mdi:layers-triple-outline", `Align with ${esc(this._laterFloor(p).name)}`, "Line this floor up with the one below") : item("frameplan", "mdi:crop-free", isView ? "Frame the plan" : "Frame the house", "Space around the plan on the cards"))
+      ? (this._laterFloor(p) && !isMainP ? item("alignplan", "mdi:layers-triple-outline", `Align with ${esc(this._laterFloor(p).name)}`, `Line it up with ${esc(this._laterFloor(p).name)}`) : item("frameplan", "mdi:crop-free", isView ? "Frame the plan" : "Frame the house", "Space around the plan on the cards"))
         + `<div class="asbtns"><button class="btn" data-act="pturn" data-id="${esc(p.id)}" data-q="3" ${this.s.turning ? "disabled" : ""}><ha-icon icon="mdi:rotate-left-variant"></ha-icon>90° left</button><button class="btn" data-act="pturn" data-id="${esc(p.id)}" data-q="1" ${this.s.turning ? "disabled" : ""}><ha-icon icon="mdi:rotate-right-variant"></ha-icon>90° right</button></div>`
       : "";
-    const tools = (p.image_url && this._rbVacuums().length ? `<button class="ascard" data-act="robotdlg" role="menuitem"><span class="asi"><ha-icon icon="mdi:robot-vacuum"></ha-icon></span><span class="ast"><b>Robot vacuums</b><small>Map alignment & cleaning frequency</small></span><span class="ase">${chev}</span></button>` : "")
-      + (p.image_url ? item("dupplan", "mdi:content-copy", `Duplicate ${what}`, "A copy as a new plan, e.g. to turn it") : "")
-      + item("export", "mdi:download-outline", `Export ${what}`, "Image, JSON, CSV or AI description");
-    const mgmt = isView ? `<div class="asbtns"><button class="btn" data-act="moveplan" data-dir="-1" ${canL ? "" : "disabled"}>← Move left</button><button class="btn" data-act="moveplan" data-dir="1" ${canR ? "" : "disabled"}>Move right →</button></div>` : "";
+    const tools = this._planToolsHtml(p, what);
+    const mgmt = isView && !inProp ? `<div class="asbtns"><button class="btn" data-act="moveplan" data-dir="-1" ${canL ? "" : "disabled"}>← Move left</button><button class="btn" data-act="moveplan" data-dir="1" ${canR ? "" : "disabled"}>Move right →</button></div>` : "";
+    // FEEDBACK-0.14.9.28 #4: a floor of the property gets a Property section; #5: another plan can join it.
+    let propSec = "";
+    let crumb = `${isView ? "Plan" : "Floor"} settings & tools${lvl}`;
+    if (inProp) {
+      const isMain = p.id === pr.main_plan;
+      const bname = this._linkedOf(p);
+      const main = this.plans.find((x) => x.id === pr.main_plan) || {};
+      const aligned = isMain ? !!(p.on_site_eff || p.on_site) : null;
+      const follows = !isMain && !bname && p.frame_eff && p.frame_eff.ref;
+      crumb = `${esc(pr.name || "Property")} / ${esc(bname || this._houseName())}${p.level != null ? ` · Level ${p.level}` : ""}`;
+      // FEEDBACK-0.14.9.32 #2: shortcuts into Buildings & floors (the same draft and Save), not a second editor.
+      propSec = (bname ? "" : isMain
+        ? `<div class="asrow asinfo" role="menuitem" aria-disabled="true"><span class="asi"><ha-icon icon="mdi:star"></ha-icon></span><span class="ast"><b>Main floor</b><small>Spatial reference for ${esc(this._houseName())}</small></span><span class="ase"><ha-icon icon="mdi:check-circle-outline"></ha-icon></span></div>`
+        : item("stmainfloor", "mdi:star-outline", "Set as main floor", `Use as ${esc(this._houseName())}'s alignment reference`, `data-id="${esc(p.id)}"`))
+        + (bname ? "" : isMain
+          ? p.cut_from && p.cut_from === pr.site_plan // FEEDBACK-0.14.9.36 #1: cut out of the site plan: nothing to align
+            ? `<div class="asrow asinfo" role="menuitem" aria-disabled="true"><span class="asi"><ha-icon icon="mdi:crop-free"></ha-icon></span><span class="ast"><b>Spatial alignment</b><small>Cut from ${esc(this._siteName())} · lined up automatically</small></span><span class="ase"><ha-icon icon="mdi:check-circle-outline"></ha-icon></span></div>`
+            : item("propstep", "mdi:crop-free", "Spatial alignment", aligned ? `<span class="okt">Aligned to ${esc(this._siteName())}</span>` : "Not aligned yet · line it up on the site plan", 'data-k="align"')
+          : item("alignplan", "mdi:link-variant", "Spatial alignment", p.align_check ? "Check alignment · the main floor changed" : follows ? `<span class="okt">Follows ${esc(main.name || "the main floor")}</span>` : `Not aligned yet · line it up with ${esc(main.name || "the main floor")}`))
+        + item("propstep", "mdi:office-building-outline", "Buildings &amp; floors", "Manage the property's buildings and floors", 'data-k="floors"')
+        + (isMain ? "" : item("propremove", "mdi:link-variant-off", "Remove from property", `Keep it as its own ${what}`));
+    } else if (pr) {
+      propSec = item("propadd", "dfp:property", "Add to property…", `A floor of the house, or another building of ${esc(pr.name || "the property")}`);
+    }
+    const head = `<span class="ast"><b>${esc(p.name)}</b><small>${crumb}</small></span>`; // the main floor says so in its Property row
+    // In the property a floor's own Frame is the house's: shown on the main floor only.
+    const img2 = inProp && p.id !== pr.main_plan && !this._linkedOf(p) ? img.replace(/<button class="asrow" data-act="(alignplan|frameplan)"[\s\S]*?<\/button>/, "") : img;
     return `<div class="menu appset flmenu" style="${style}" role="menu" aria-label="${isView ? "Plan" : "Floor"} options">
-      <div class="ashd"><span class="asi big"><ha-icon icon="${isView ? "mdi:map-outline" : "mdi:layers-outline"}"></ha-icon></span><span class="ast"><b>${esc(p.name)}</b><small>${isView ? "Plan" : "Floor"} settings & tools${lvl}</small></span><button class="small" data-act="menux" aria-label="Close">✕</button></div>
-      ${sec("General", item("settings", "mdi:cog-outline", `${isView ? "Plan" : "Floor"} settings`, isView ? "Name, kind, image, perspective and orientation" : "Name, floor, image, perspective and orientation"))}
-      ${sec("Image tools", img)}${sec(isView ? "Plan tools" : "Floor tools", tools)}${sec("Order", mgmt)}
+      <div class="ashd"><span class="asi big"><ha-icon icon="${isView ? "mdi:map-outline" : "mdi:layers-outline"}"></ha-icon></span>${head}<button class="small" data-act="menux" aria-label="Close">✕</button></div>
+      ${inProp ? sec("Property", propSec) : ""}
+      ${sec("House", this._mainRefRow(p))}
+      ${sec("General", item("settings", "mdi:cog-outline", `${isView ? "Plan" : "Floor"} settings`, isView ? "Name, kind, image, perspective and orientation" : "Name, HA floor, image and perspective"))}
+      ${sec("Image tools", img2)}${sec(isView ? "Plan tools" : "Floor tools", tools)}${sec("Order", mgmt)}
+      ${!inProp && pr ? sec("Property", propSec) : ""}
       <div class="assec"><button class="asrow danger" data-act="askdelete" role="menuitem"><span class="asi"><ha-icon icon="mdi:trash-can-outline"></ha-icon></span><span class="ast"><b>Delete ${what}…</b><small>The ${what}, its image and device positions</small></span><span class="ase">${chev}</span></button></div></div>`;
+  },
+
+  /** Robots, Duplicate and Export: the same rows and words in every plan menu (FEEDBACK-0.14.9.28 #3). */
+  _planToolsHtml(p, what) {
+    const chev = '<ha-icon icon="mdi:chevron-right"></ha-icon>';
+    const item = (act, icon, title, sub) => `<button class="asrow" data-act="${act}" role="menuitem"><span class="asi"><ha-icon icon="${icon}"></ha-icon></span><span class="ast"><b>${title}</b><small>${sub}</small></span><span class="ase">${chev}</span></button>`;
+    return (p.image_url && this._rbVacuums().length ? `<button class="ascard" data-act="robotdlg" role="menuitem"><span class="asi"><ha-icon icon="mdi:robot-outline"></ha-icon></span><span class="ast"><b>Robots</b><small>Map alignment, operating areas &amp; activity</small></span><span class="ase">${chev}</span></button>` : "")
+      + (p.image_url ? item("dupchoice", "mdi:content-copy", `Duplicate ${what}`, `Copy the entire ${what} or a selected region`) : "")
+      + item("export", "mdi:download-outline", `Export ${what}`, p.site ? "Site plan or the complete property · image, JSON, CSV or AI description" : "Image, JSON, CSV or AI description");
+  },
+
+  /** FEEDBACK-0.14.9.29 #4: buildings (House + linked buildings) and floors (house floors + buildings' plans). */
+  _propCounts() {
+    const nb = 1 + this._buildings().length;
+    const nf = (this._houseFloors() || []).length + this._buildings().reduce((t, g) => t + g.plans.length, 0);
+    return { nb, nf };
+  },
+
+  /** The site plan's name (for status texts). */
+  _siteName() {
+    return ((this.property && this.plans.find((x) => x.id === this.property.site_plan)) || {}).name || "the site plan";
+  },
+
+  /** FEEDBACK-0.14.9.30 #3: the property's four screens, one component for the Home ⋮ and the Properties window. */
+  _propRowsHtml() {
+    const chev = '<ha-icon icon="mdi:chevron-right"></ha-icon>';
+    const item = (act, icon, title, sub, extra = "") => `<button class="asrow" data-act="${act}" ${extra} role="menuitem"><span class="asi"><ha-icon icon="${icon}"></ha-icon></span><span class="ast"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="ase">${chev}</span></button>`;
+    return item("propstep", "mdi:cog-outline", "Property settings", "Name and location", 'data-k="name"')
+      + item("propstep", "mdi:office-building-outline", "Buildings &amp; floors", "Manage buildings and their floorplans", 'data-k="floors"')
+      + item("propstep", "mdi:crop-free", "Building alignment", (() => { const m = this.plans.find((x) => x.id === (this.property || {}).main_plan); return m && m.cut_from && m.cut_from === (this.property || {}).site_plan ? `<span class="okt">Cut from ${esc(this._siteName())} · lined up automatically</span>` : "Position and align the house on the site plan"; })(), 'data-k="align"')
+      // FEEDBACK-0.14.9.38 SITEDISP: an Option 1 house (cut from the site picture) has no picture to lay over;
+      // managed on the site plan there is nothing to set at all.
+      + (this._propCut() ? (this.property.manage === "move" ? item("sitedisp", "mdi:layers-outline", "Site plan display", "The house devices on the site plan") : "") : item("sitedisp", "mdi:layers-outline", "Site plan display", "House overlay and the house devices on the site plan"));
+  },
+
+  /** FEEDBACK-0.14.9.28 #3: the property's menu (⋮ next to Home): the property first, then the site plan's tools. */
+  _propMenuHtml(p, style) {
+    const pr = this.property;
+    const chev = '<ha-icon icon="mdi:chevron-right"></ha-icon>';
+    const item = (act, icon, title, sub, extra = "") => `<button class="asrow" data-act="${act}" ${extra} role="menuitem"><span class="asi"><ha-icon icon="${icon}"></ha-icon></span><span class="ast"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="ase">${chev}</span></button>`;
+    const sec = (name, body) => (body ? `<div class="assec"><div class="ash">${name}</div>${body}</div>` : "");
+    const { nb, nf } = this._propCounts();
+    const turn = p.image_url ? `<div class="asbtns"><button class="btn" data-act="pturn" data-id="${esc(p.id)}" data-q="3" ${this.s.turning ? "disabled" : ""}><ha-icon icon="mdi:rotate-left-variant"></ha-icon>90° left</button><button class="btn" data-act="pturn" data-id="${esc(p.id)}" data-q="1" ${this.s.turning ? "disabled" : ""}><ha-icon icon="mdi:rotate-right-variant"></ha-icon>90° right</button></div>` : "";
+    return `<div class="menu appset flmenu" style="${style}" role="menu" aria-label="Property options">
+      <div class="ashd"><span class="asi big"><ha-icon icon="dfp:property"></ha-icon></span><span class="ast"><b>${esc(pr.name || "Property")}</b><small>Property · ${nb} building${nb === 1 ? "" : "s"} · ${nf} floor${nf === 1 ? "" : "s"}</small></span><button class="small" data-act="menux" aria-label="Close">✕</button></div>
+      ${sec("Property", this._propRowsHtml())}
+      ${sec("Site plan tools", item("settings", "mdi:map-outline", "Site plan settings", "Name, image, perspective and orientation")
+        + (p.image_url ? item("frameplan", "mdi:crop-free", "Frame the plan", "Space around the site plan on the cards") : "") + turn
+        + this._planToolsHtml(p, "plan"))}
+      <div class="assec"><button class="asrow danger" data-act="propstartover" role="menuitem"><span class="asi"><ha-icon icon="mdi:link-variant-off"></ha-icon></span><span class="ast"><b>Dissolve property…</b><small>Remove the property grouping; every floorplan stays</small></span><span class="ase">${chev}</span></button></div></div>`;
   },
 
   _saveHtml() {
@@ -3016,6 +3391,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (s.save === "busy") return `<span class="save busy" id="save" role="status"><span>Saving…</span>${keep}</span>`;
     if (s.save === "err") return `<button class="save err" id="save" data-act="saveretry" title="${esc(s.saveErr)} · click to try again">Not saved: ${esc(s.saveErr || "error")} · Retry</button>`;
     return `<span class="save" id="save" role="status" title="All changes saved"><span>${SVG.okring}Saved</span>${keep}</span>`;
+  },
+
+  /** FEEDBACK-0.14.9.38 ALIGN #A: without a property, the house's reference floor is chosen here (as the property's
+   *  main floor): the reference says so, the other floors of the house offer Set as main floor. */
+  _mainRefRow(p) {
+    if (this.property || !p || p.kind !== "floor" || !p.frame_eff || !p.frame_eff.ref) return "";
+    if (p.frame_eff.ref === p.id) return `<div class="asrow asinfo" role="menuitem" aria-disabled="true"><span class="asi"><ha-icon icon="mdi:star"></ha-icon></span><span class="ast"><b>Main floor</b><small>Spatial reference for the house</small></span><span class="ase"><ha-icon icon="mdi:check-circle-outline"></ha-icon></span></div>`;
+    return `<button class="asrow" data-act="setmainref" data-id="${esc(p.id)}" role="menuitem"><span class="asi"><ha-icon icon="mdi:star-outline"></ha-icon></span><span class="ast"><b>Set as main floor</b><small>Use as the house's alignment reference</small></span><span class="ase"><ha-icon icon="mdi:chevron-right"></ha-icon></span></button>`;
   },
 
   _toolbarHtml() {
@@ -3139,15 +3522,36 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<section class="plancard" aria-label="Floorplan">
       <div class="canvas" id="canvas">
         <div class="vscroll" id="vscroll"><div class="viewport ${cross ? "cross" : ""} ${grab} ${names}" data-vp>
-          <div class="stage" id="stage">${src ? `<img src="${esc(src)}" alt="" draggable="false" id="planimg">` : ""}
+          <div class="stage" id="stage">${src ? `<img src="${esc(src)}" alt="" draggable="false" id="planimg">` : ""}${this._houseOvHtml(plan)}
             <svg class="ov ${fadeRefs}" viewBox="0 0 1000 1000" preserveAspectRatio="none" id="ovsvg">${this._svgOverlay()}</svg></div>
           <div class="layer ${this.s.nightPrev && this.s.tool === "place" ? "nightp" : ""}" id="layer">${this._overlayHtml()}</div>
         </div></div>
         ${this._canvasCtlHtml()}${this._shapeBoxHtml()}
       </div>
+      ${this._containerSrc(plan) ? `<div class="contbar"><ha-icon icon="mdi:information-outline"></ha-icon><span>The rooms and devices of ${esc(plan.name)} are placed and edited on ${esc(this._containerSrc(plan).name)}. Its card shows them here, as its own.</span><button class="btn" data-act="plan" data-id="${esc(this._containerSrc(plan).id)}">Open ${esc(this._containerSrc(plan).name)}</button></div>` : ""}
       ${this.s.imgFailed === plan.image_url && plan.image_fallback_url ? `<div class="warnbox" style="margin:0">The original image (${esc(plan.image_url)}) was not found, so the saved copy is shown. <button class="link" data-act="replaceimg">Choose the image again</button></div>` : ""}
       ${this._footHtml()}
     </section>`;
+  },
+
+  /** 0.15: on the site plan, the main floor faintly where it is lined up, with its devices as dots and a
+   *  button to open it: those devices are placed and edited there. */
+  _houseOvHtml(plan) {
+    const pr = this.property;
+    if (!plan.site || !pr || !pr.main_plan) return "";
+    const m = this.plans.find((o) => o.id === pr.main_plan);
+    const b = m && m.on_site_eff;
+    const src = m && this._imgSrc(m);
+    // FEEDBACK-0.14.9.32 #4: a picture drawn on this plan is fetched when needed (it redraws when it arrives).
+    if (m && !src) this._signImage(m);
+    if (!b || !src) return "";
+    // Every floor of the house: its points through its place on the main floor (ref_box, % of the main floor).
+    const dots = this.plans.filter((o) => o === m || (this._inHouse(o) && o.ref_box)).map((o) => {
+      const r = o === m ? { x: 0, y: 0, w: 100, h: 100 } : o.ref_box;
+      return Object.values(o.positions || {}).filter((q) => q && q.x != null).map((q) => `<i class="${o === m ? "" : "up"}" style="left:${r.x + (q.x * r.w) / 100}%;top:${r.y + (q.y * r.h) / 100}%"></i>`).join("");
+    }).join("");
+    if (pr.manage === "site") return ""; // Option 1 container: the house is the site plan itself here
+    return `<div class="houseov" style="left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%;transform:translate(-50%,-50%) rotate(${b.a}deg)"><img src="${esc(src)}" alt="" draggable="false">${dots}</div>`; // FEEDBACK-0.14.9.32 #3: no button (House ▾ goes there)
   },
 
   /** "full" | "faded" | "off" for a layer in the current step. */
@@ -3155,6 +3559,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const own = { measure: "refs", rooms: "rooms", place: "devices" }[this.s.tool] || "devices";
     if (name === own) return "full";
     if (name === "refs" && this._imageType() === "angled") return "off";
+    // FEEDBACK-0.14.9.31 #1: in Mark rooms the Devices layer is its own setting ("Show devices"), off by default.
+    if (name === "devices" && this.s.tool === "rooms") return this.s.layers.roomdev === true ? "faded" : "off";
     return this.s.layers[name] === false ? "off" : "faded";
   },
 
@@ -3173,8 +3579,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const own = { measure: "refs", rooms: "rooms", place: "devices" }[s.tool] || "devices";
     // 0.14.9.6: each step shows only the layers that change something in it; sub-layers sit under their parent.
     // 0.14.9.10 (John's visual): layer icon left, eye right, children with ↳, a count and Reset view; View settings.
-    const ICON = { devices: "mdi:map-marker-outline", bonds: "mdi:link-variant", phantoms: "dfp:phantom", lightshapes: "mdi:lightbulb-outline", others: "mdi:filter-outline", rooms: "mdi:view-grid-outline", roomshapes: "mdi:pentagon-outline", refs: "mdi:ruler", legend: "mdi:map-legend" };
-    const isOn = (key) => key === own || (key === "lightshapes" ? s.layers.lightshapes === true : s.layers[key] !== false);
+    const ICON = { devices: "mdi:map-marker-outline", roomdev: "mdi:map-marker-outline", bonds: "mdi:link-variant", phantoms: "dfp:phantom", lightshapes: "mdi:lightbulb-outline", others: "mdi:filter-outline", rooms: "mdi:view-grid-outline", roomshapes: "mdi:pentagon-outline", refs: "mdi:ruler", legend: "mdi:map-legend" };
+    const OPT_IN = ["lightshapes", "roomdev"]; // off unless switched on
+    const isOn = (key) => key === own || (OPT_IN.includes(key) ? s.layers[key] === true : s.layers[key] !== false);
     let nShown = 0;
     let nOn = 0;
     let dflt = true;
@@ -3183,7 +3590,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const on = isOn(key);
       nShown++;
       if (on && !parentOff) nOn++;
-      if (!locked && on !== (key !== "lightshapes")) dflt = false;
+      if (!locked && on !== !OPT_IN.includes(key)) dflt = false;
       const dis = locked || parentOff;
       return `<button class="lrow ${sub ? "sub" : ""} ${on && !parentOff ? "" : "off"} ${locked ? "locked" : ""}" data-act="layer" data-key="${key}" ${dis ? "disabled" : ""} aria-pressed="${on}">${sub ? '<span class="lcon" aria-hidden="true">↳</span>' : ""}<span class="lico"><ha-icon icon="${ICON[key]}"></ha-icon></span><span class="l">${label}${locked ? "<small>Current editing step · always shown</small>" : ""}</span><span class="eye"><ha-icon icon="${on && !parentOff ? "mdi:eye-outline" : "mdi:eye-off-outline"}"></ha-icon></span></button>`;
     };
@@ -3191,13 +3598,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const hasShapes = Object.keys(w.shapes || {}).length > 0;
     const hasRefs = plan.image_type !== "angled";
     const roomsOff = s.tool !== "rooms" && s.layers.rooms === false;
-    const devOff = s.tool !== "place" && s.layers.devices === false;
+    const devOff = s.tool === "rooms" ? s.layers.roomdev !== true : s.tool !== "place" && s.layers.devices === false;
     const L = [];
     const sec = (rows) => rows.length && L.push(`<div class="lpsec">${rows.join("")}</div>`);
     const refs = () => hasRefs && sec([row("refs", "Measurements")]);
     const rooms = (shapes) => sec([row("rooms", "Rooms"), ...(shapes && hasShapes ? [row("roomshapes", "Room shapes", true, roomsOff)] : [])]);
     const devices = (kids) => {
-      const r = [row("devices", "Devices")];
+      const r = [row(s.tool === "rooms" ? "roomdev" : "devices", "Devices")];
       if (kids) {
         const anyBond = Object.keys(w.bonds || {}).length || this.devices.some((d) => d.parts && d.parts.length && (w.positions || {})[d.id]);
         if (anyBond) r.push(row("bonds", "Bonds", true, devOff));
@@ -3539,7 +3946,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           if (!picCss) parts.push(`<style>${PR.css}</style>`);
           picCss = true;
         }
-        parts.push(`<span class="pici ${PR ? "pr" : ""} ${isSel ? "sel" : ""}" data-x="${p.x}" data-y="${p.y}" data-w="${p.pic.w}" style="aspect-ratio:${p.pic.ar};transform:translate(-50%,-50%) rotate(${p.pic.r || 0}deg)">${inner}</span>`);
+        // FEEDBACK-0.14.9.31 #2: the picture follows the Devices layer like its marker (faded outside Place devices).
+        parts.push(`<span class="pici ${PR ? "pr" : ""} ${isSel ? "sel" : ""} ${fade}" data-x="${p.x}" data-y="${p.y}" data-w="${p.pic.w}" style="aspect-ratio:${p.pic.ar};transform:translate(-50%,-50%) rotate(${p.pic.r || 0}deg)">${inner}</span>`);
         // 0.15 step 2: the selected picture is sized and turned on the plan: a corner resizes (proportions kept),
         // the round handle above it turns it.
         if (isSel && fade === "") for (const h of this._picHandles(p)) parts.push(`<span class="${h.k === "rot" ? "prh" : "pch"}" data-pich="${h.k}" data-x="${h.x}" data-y="${h.y}" title="${h.k === "rot" ? "Drag to turn the picture (Shift: 15° steps)" : "Drag to resize the picture"}"></span>`);
@@ -3783,7 +4191,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (cb === "conn") {
       for (const c of CONN_ORDER) if (used.has(c)) out.push(chip(`c:${c}`, ring(`border-color:${CONN[c].color}`), CONN[c].label));
       if (two) out.push(chip("two", ring("border-color:#2563eb;box-shadow:0 0 0 2px var(--df-card),0 0 0 4px #7c3aed"), "Two connections"));
-    } else if (cb === "status" && placed) out.push(chip("s:placed", ring("border-color:var(--st-ok)"), "Placed"));
+    } else if (cb === "status" && placed) out.push(chip("s:placed", ring("border-color:var(--st-ok)"), "Confirmed"));
     if (approx) out.push(chip("s:approx", ring(`border-style:dashed;border-color:${cb === "status" ? "var(--st-ap)" : "var(--df-sec)"}`), "Approximate"));
     const mk = [];
     if (bond && s.layers.bonds !== false) mk.push(chip("bond", badge("bondc", "×2"), "Bonded"));
@@ -4159,13 +4567,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       else if (st !== "hiddenroom") c.placed++;
       rc.set(d.area_id, c);
     }
+    const devOn = s.layers.roomdev === true;
     const roomRow = (r) => {
       const on = !!r.pos;
       const active = s.placingRoom === r.area_id;
       const shp = !!shapes[r.area_id];
       const state = on ? "On plan" : active ? "Click on the plan" : r.mate ? `On ${esc(r.mate)}` : "Drag to the plan";
       const c = rc.get(r.area_id);
-      const cnt = c && (c.left || c.placed || c.skipped) ? ` · ${this._cntHtml(c.left, c.placed, c.skipped, true)}` : r.count ? "" : " · no devices yet";
+      // FEEDBACK-0.14.9.31 #1: the device counts only with "Show devices" on.
+      const cnt = !devOn ? "" : c && (c.left || c.placed || c.skipped) ? ` · ${this._cntHtml(c.left, c.placed, c.skipped, true)}` : r.count ? "" : " · no devices yet";
       const hl = s.roomHl === r.area_id;
       const menu = s.rmenu === r.area_id ? `<div class="lmenu" role="menu">
           ${on ? `<button role="menuitem" data-act="unpin" data-id="${esc(r.area_id)}"><ha-icon icon="mdi:map-marker-remove-outline"></ha-icon>Take the pin off the plan…</button>` : ""}
@@ -4199,7 +4609,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const lvl = scope === "with devices" && (this.floors || []).length && this._plan().kind === "floor" ? `<p class="lvlhint">Showing all rooms. Link this plan to a Home Assistant floor (⋮ → Floor) to see only its rooms.</p>` : "";
     const head = `<div class="sidehead">
         <div class="shrow"><span class="shico"><ha-icon icon="mdi:view-grid-outline"></ha-icon></span><h2>Rooms ${scope}</h2>${this._tip("rooms", mates.length ? ["Rooms", `${TIP_TEXT.rooms[1]} Rooms already on ${mates.map((p) => p.name).join(", ")} are marked; drag one here too if it is on both.`] : null)}</div>
-        <div class="prog"><span class="${left ? "rem" : "ok"}">${left ? `${left} to place` : "✓ All placed"}</span><span class="cnt2">${allRooms.length} room${allRooms.length === 1 ? "" : "s"}</span></div>${glue}${lvl}</div>`;
+        <div class="prog"><span class="${left ? "rem" : "ok"}">${left ? `${left} to place` : "✓ All placed"}</span><span class="cnt2">${allRooms.length} room${allRooms.length === 1 ? "" : "s"}</span></div>${glue}${lvl}
+        <label class="incsw roomdevsw"><ha-icon icon="mdi:map-marker-outline"></ha-icon><span class="ist"><b>Show devices</b><small>Markers and placement counts</small></span><input type="checkbox" role="switch" data-act="roomdev" ${devOn ? "checked" : ""}><span class="swt" aria-hidden="true"></span></label></div>`;
     const list = sorted.map(roomRow).join("")
       + (hidden.length ? grp("rooms:hidden", "mdi:eye-off-outline", "Hidden rooms", `${hidden.length} · not on this plan`, () => hidden.map(hiddenRow).join("")) : "")
       + (empty.length ? grp("rooms:empty", "mdi:view-grid-outline", "Empty rooms", `${empty.length} · no devices assigned yet`, () => empty.slice().sort((a, b) => a.name.localeCompare(b.name)).map(roomRow).join("")) : "");
@@ -4257,6 +4668,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         ${s.optsHidden ? `<button role="menuitem" data-act="optsshow"><ha-icon icon="mdi:flash"></ha-icon>Show overlay points</button>` : ""}</div>` : "";
     const newBar = newCount && !s.newOnly ? `<button class="newbar" data-act="shownew"><span class="newdot" aria-hidden="true"></span><span class="nb"><b>${newCount} new device${newCount > 1 ? "s" : ""}</b><small>Since your last visit</small></span><span class="nbgo">Review ›</span></button>` : "";
     const grp = `<label class="gby">Group by <select data-act="groupby"><option value="room" ${s.groupBy === "room" ? "selected" : ""}>Room</option><option value="type" ${s.groupBy === "type" ? "selected" : ""}>Type</option><option value="conn" ${s.groupBy === "conn" ? "selected" : ""}>Connection</option></select></label>${plan.kind === "floor" && plan.floor_id ? `<label class="afl"><input type="checkbox" data-act="allfloors" ${s.allFloors ? "checked" : ""}> All floors</label>` : ""}`;
+    // FEEDBACK-0.14.9.29 #1: with search & filters hidden, what is still active shows as removable chips.
+    const hidChips = s.toolsOpen ? "" : this._hiddenChipsHtml(plan);
     const controls = s.toolsOpen ? `<div class="controls">
         <label class="sbox"><ha-icon icon="mdi:magnify"></ha-icon><input class="search" id="q" type="search" placeholder="Name, room, model or entity…" value="${esc(s.q)}" aria-label="Search devices and entities"></label>
         ${searching ? `<div class="sscope">Searching all floors and statuses · includes skipped, hidden rooms and entities without a device</div>` : `<div class="frow3 two">${fbtn("type", "Type", "mdi:shape-outline")}${fbtn("conn", "Connection", "mdi:wifi")}</div>${pop}${achips}<div class="grow">${grp}</div>`}</div>` : "";
@@ -4271,14 +4684,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         <div class="shrow"><span class="shico"><ha-icon icon="mdi:map-marker-outline"></ha-icon></span><h2>Device Explorer</h2>${this._tip("place")}<span style="flex:1"></span>
           <span class="lmwrap"><button class="small" data-act="listmenu" aria-label="More" aria-expanded="${!!s.listMenu}" title="More">⋯</button>${menu}</span>
           <button class="small" data-act="sidehide" title="Hide the side panel" aria-label="Hide the side panel">${SVG.panel}</button>
-          <button class="small tgl ${s.toolsOpen ? "up" : ""}" data-act="tools" title="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-label="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-expanded="${s.toolsOpen}">${SVG.down}</button></div>
+          <button class="small tgl ${s.toolsOpen ? "on" : ""}" data-act="tools" title="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-label="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-pressed="${s.toolsOpen}"><ha-icon icon="mdi:tune-variant"></ha-icon></button></div>
         ${total ? `<div class="prog" title="${total} included devices${s.allFloors ? "" : " on this floor"} · skipped devices and other floors are not counted">${progTxt}<span class="rem">${left ? lk("unplaced", "rem", `${left} to place`) : "all placed"}</span></div><div class="pbar" role="progressbar" aria-valuenow="${Math.round(pc(done))}" aria-valuemin="0" aria-valuemax="100"><i class="pok" style="width:${pc(done - apx)}%"></i>${apx ? `<i class="pap" style="width:${pc(apx)}%"></i>` : ""}</div>` : ""}
         ${searching ? "" : this._viewNavHtml(scoped, statuses, { left, done, apx })}</div>`;
     const ov = this._overlayPts(searching);
     // 0.15 #7: Skipped (with the devices of hidden rooms) is a shortcut to its view, shown in the All view.
     const skippedDevs = searching || s.status.length || s.roomOnly ? [] : scoped.filter((d) => ["skipped", "hiddenroom"].includes(statuses.get(d.id)) && (!d.loose || d.physical));
     return `<aside class="side" aria-label="Device Explorer" data-droptext="Drop to remove from plan">
-      <div class="stick">${head}${newBar}${ov.need}${controls}</div>
+      <div class="stick">${head}${hidChips}${newBar}${ov.need}${controls}</div>
       <div class="list">${this._listHtml(shown, statuses)}${this._doneCard || skippedDevs.length || ov.group ? `<div class="scuts">${this._doneCard || ""}${this._skippedGroupHtml(skippedDevs)}${ov.group}</div>` : ""}</div></aside>`;
   },
 
@@ -4305,7 +4718,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const n = (test) => scoped.filter((d) => (!d.loose || d.physical) && test(statuses.get(d.id))).length;
     const nElse = n((x) => x === "elsewhere");
     const nSkip = n((x) => x === "skipped" || x === "hiddenroom");
-    const more = [["elsewhere", "On another floor", nElse, "mdi:layers-outline"], ["skipped", "Skipped", nSkip, "mdi:eye-off-outline"]].filter((m) => m[2] || v === m[0]);
+    const more = [["elsewhere", this._elseName(), nElse, "mdi:layers-outline"], ["skipped", "Skipped", nSkip, "mdi:eye-off-outline"]].filter((m) => m[2] || v === m[0]);
     const inMore = more.find((m) => m[0] === v);
     const tab = (key, label, cnt, on) => `<button class="vtab ${on ? "on" : ""}" role="tab" aria-selected="${on}" data-act="view" data-v="${key}">${label}${cnt != null ? `<span class="vn">${cnt}</span>` : ""}</button>`;
     const menu = s.vmore ? `<div class="lmenu vmenu" role="menu">${more.map(([k, l, c, ic]) => `<button role="menuitem" data-act="view" data-v="${k}"><ha-icon icon="${ic}"></ha-icon>${l}<span class="vn">${c}</span></button>`).join("")}</div>` : "";
@@ -4328,6 +4741,26 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** A filter menu (handover p. 8, John's image 1): a checkbox per option, its icon or colour, what's left to place
    *  (a green ✓ when all are placed, never a checkbox), Select all / Clear, Done. Empty list = everything. */
+  /** FEEDBACK-0.14.9.29 #1: one chip per active condition while search & filters are hidden (Group by is not a
+   *  filter). × clears that condition; "Clear all" from two. */
+  _hiddenChipsHtml(plan) {
+    const s = this.s;
+    const few = (arr, lab) => {
+      const v = arr.filter((x) => x !== "__none__").map(lab);
+      return v.length > 2 ? `${v.slice(0, 2).join(", ")} +${v.length - 2}` : v.join(", ");
+    };
+    const c = [];
+    const chip = (act, txt) => c.push(`<button class="achip" data-act="${act}" title="Remove this condition">${esc(txt)} ×</button>`);
+    if ((s.q || "").trim()) chip("qx", `\u201c${s.q.trim()}\u201d`);
+    if (s.type.length) chip("typex", `Type: ${few(s.type, (x) => x) || "none"}`);
+    if (s.conn.length) chip("connx", `Connection: ${few(s.conn, (x) => (CONN[x] || {}).label || x) || "none"}`);
+    if (s.allFloors && plan && plan.kind === "floor" && plan.floor_id) chip("allflx", "All floors");
+    if (s.newOnly) chip("newx", "New only");
+    if (s.roomOnly) chip("gonlyx", `Only ${(this.areaById.get(s.roomOnly) || {}).name || "this room"}`);
+    if (!c.length) return "";
+    return `<div class="achips hidchips">${c.join("")}${c.length > 1 ? `<button class="link" data-act="clearall">Clear all</button>` : ""}</div>`;
+  },
+
   _fmenuHtml(key, scoped, statuses) {
     const s = this.s;
     const counted = scoped.filter((d) => !["skipped", "hiddenroom"].includes(statuses.get(d.id)));
@@ -4526,15 +4959,22 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const stOf = (d) => statuses.get(d.id);
       // 0.15 #5 (John): line 2 = ✓ placed (green) · ◌ approximate (amber) · N new (blue) · skipped (grey, opens the
       // Skipped view for this group); right: "N left" (blue pill) or "All placed" (green).
-      const nOk = g.items.filter((d) => ["placed", "elsewhere"].includes(stOf(d))).length;
-      const nAp = g.items.filter((d) => stOf(d) === "approx").length;
+      // FEEDBACK-0.14.9.17 #18: a group row counts every status it holds, in every view (Skipped view too).
+      const cnt = (st) => g.items.filter((d) => stOf(d) === st).length;
+      const nOk = cnt("placed");
+      const nAp = cnt("approx");
+      const nEl = cnt("elsewhere");
+      const nHid = cnt("hiddenroom");
       const nNew = g.items.filter(newOf).length;
-      const nSk = skipN.get(g.k) || 0;
+      const nSk = Math.max(skipN.get(g.k) || 0, cnt("skipped"));
+      const elsN = this._plan() && this._plan().site ? "in the house" : "on another floor";
       const line = [
         nOk ? `<span class="cp">✓ ${nOk}</span>` : "",
         nAp ? `<span class="ca" title="${nAp} approximate"><i class="dsh" aria-hidden="true"></i>${nAp}</span>` : "",
         nNew ? `<span class="cn">${nNew} new</span>` : "",
+        nEl ? `<span class="ce" title="${nEl} ${elsN}"><ha-icon icon="mdi:layers-outline"></ha-icon>${nEl}</span>` : "",
         nSk ? `<span class="cs lk" role="link" tabindex="0" data-act="skipview" data-id="${esc(g.k)}" title="${nSk} skipped · show them"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${nSk}</span>` : "",
+        nHid ? `<span class="cs" title="${nHid} in a hidden room">${nHid} in a hidden room</span>` : "",
       ].filter(Boolean).join("");
       const right = g.todo ? `<span class="lpill">${g.todo} left</span>` : g.items.some((d) => ["placed", "approx"].includes(stOf(d))) ? `<span class="allok">All placed</span>` : "";
       let icon = "";
@@ -4606,7 +5046,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       approx: `<span class="rst ap" title="Approximate: drag it to the exact spot"><i class="dsh"></i></span>`,
       skipped: `<span class="rst sk" title="Skipped · nothing changes in Home Assistant"><ha-icon icon="mdi:eye-off-outline"></ha-icon></span>`,
       hiddenroom: `<span class="rst sk" title="Its room is hidden on this plan"><ha-icon icon="mdi:eye-off-outline"></ha-icon></span>`,
-      elsewhere: `<span class="rst el" title="On ${esc((other || {}).name || "another floor")}"><ha-icon icon="mdi:layers-outline"></ha-icon></span>`,
+      elsewhere: `<span class="rst el" title="${esc(this._plan() && this._plan().site ? `In ${this._houseName()} · ${(other || {}).name || ""}` : `On ${(other || {}).name || "another floor"}`)}"><ha-icon icon="mdi:layers-outline"></ha-icon></span>`,
     }[st] || "";
     const isNew = this._isNew(d) && st !== "skipped" ? `<span class="badge newtag"><i class="newdot"></i>New</span>` : "";
     const done = ["placed", "approx", "elsewhere", "skipped", "hiddenroom"].includes(st);
@@ -4626,7 +5066,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!ep) {
       if (st === "skipped") act = `<button class="small rtxtbtn" data-act="rowunskip" data-id="${esc(d.id)}" title="Put it back on the list">Restore</button>`;
       else if (st === "hiddenroom" && d.area_id) act = `<button class="small rtxtbtn" data-act="unignore" data-id="${esc(d.area_id)}" title="Show its room on this plan again">Show room</button>`;
-      else if (st === "elsewhere" && other) act = `<button class="small rtxtbtn" data-act="plan" data-id="${esc(other.id)}" title="Open ${esc(other.name)}">Go to floor</button>`;
+      else if (st === "elsewhere" && other) act = `<button class="small rtxtbtn" data-act="plan" data-id="${esc(other.id)}" title="Open ${esc(other.name)}">Open ${esc(other.name)}</button>`;
     }
     const faded = st === "skipped" || st === "hiddenroom";
     return `<div class="row ${done ? "done" : "todo"} ${faded ? "faded" : ""} ${s.sel === d.id || s.placing === d.id ? "sel" : ""}" draggable="${drag ? "true" : "false"}" data-dev="${esc(d.id)}">
@@ -4842,7 +5282,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   // ------------------------------------------------------------------ section summaries
   _sumPos(st, pos) {
-    const s = { placed: "Confirmed", approx: "Approximate", unplaced: "Not on the plan", hiddenroom: "Room hidden", skipped: "Skipped", elsewhere: "On another floor" }[st] || "";
+    const s = { placed: "Confirmed", approx: "Approximate", unplaced: "Not on the plan", hiddenroom: "Room hidden", skipped: "Skipped", elsewhere: this._elseName() }[st] || "";
     if (!pos) return s;
     const pre = { 0: "Floor", 0.8: "Desk", 1.5: "Wall", 2.2: "High on the wall", 2.6: "Ceiling" };
     const h = typeof pos.h === "number" ? `${pre[pos.h] ? `${pre[pos.h]} ` : ""}${pos.h} m` : "height not set";
@@ -4960,7 +5400,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const kind = d.split ? "split" : d.loose ? "loose" : "device";
     // Header
     const conns = (d.conns || []).map((c) => `<span class="ichip" style="color:${(CONN[c] || CONN.other).color};background:color-mix(in srgb, ${(CONN[c] || CONN.other).color} 14%, transparent)">${(CONN[c] || CONN.other).label}</span>`).join("");
-    const stChip = { placed: ["✓ Confirmed", "ok"], approx: ["◌ Approximate", "ap"], unplaced: ["Not on the plan yet", "tp"], hiddenroom: ["Its room is hidden on this plan", ""], skipped: ["Skipped · nothing changes in HA", ""], elsewhere: [`On ${(this._otherFloorPlan(d) || {}).name || "another floor"}`, "el"] }[st] || ["", ""];
+    const stChip = { placed: ["✓ Confirmed", "ok"], approx: ["◌ Approximate", "ap"], unplaced: ["Not on the plan yet", "tp"], hiddenroom: ["Its room is hidden on this plan", ""], skipped: ["Skipped · nothing changes in HA", ""], elsewhere: [`${this._plan() && this._plan().site ? "In House ·" : "On"} ${(this._otherFloorPlan(d) || {}).name || "another floor"}`, "el"] }[st] || ["", ""];
     const bnd0 = this._bondOf(d.id);
     const phIn = Object.values((this.work && this.work.phantoms) || {}).filter((ph) => (ph.members || []).includes(d.id));
     // 0.14.9.14: the status in the one status look; the other chips stay tags.
@@ -4981,13 +5421,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (st === "skipped") primary.push(`<button class="btn outline" data-act="unskip">Add to plan</button>`);
     const quick = [`<button class="btn" data-act="info" data-id="${esc(d.id)}">${SVG.info}More info</button>`];
     if (kind === "device") quick.push(`<button class="btn" data-act="devpage">Device page${SVG.ext}</button>`);
-    if (kind === "split") quick.push(`<button class="btn" data-act="selid" data-id="${esc(d.of)}">Go to ${esc((this.byId.get(d.of) || {}).name || "device")}</button>`);
+    // 0.15: a split part whose device is on another plan of the property (switch in the house, light outside).
+    const ofPlan = kind === "split" && !(this.work && this.work.positions[d.of]) ? this.plans.find((p) => p.id !== this.s.planId && p.positions && p.positions[d.of]) : null;
+    if (kind === "split") quick.push(ofPlan ? `<button class="btn" data-act="plan" data-id="${esc(ofPlan.id)}">Open ${esc(ofPlan.name)}</button>` : `<button class="btn" data-act="selid" data-id="${esc(d.of)}">Go to ${esc((this.byId.get(d.of) || {}).name || "device")}</button>`);
     if (onPlan) quick.push(`<button class="btn" data-act="locate" data-id="${esc(d.id)}">${SVG.locate}Locate</button>`);
     if (zmem && !zAll && onPlan) quick.push(`<button class="btn" data-act="zhabond">Bond them as one marker</button>`);
     const bnd = this._bondOf(d.id);
     const back = bnd && onPlan ? `<button class="link back" data-act="bondback">‹ Back to bond “${esc(this._bondName(bnd))}”</button>` : "";
     const dev = kind === "split" ? this.byId.get(d.of) : null;
-    const sub = kind === "split" ? `${esc(d.entity_id)} · part of ${esc(dev ? dev.name : "a device")} ${this._tip("splitpart")}` : kind === "loose" ? `${esc(d.entity_id)} · entity without a device ${this._tip("loose")}` : esc([d.area_name || "No area", d.manufacturer, d.model].filter(Boolean).join(" · "));
+    const sub = kind === "split" ? `${esc(d.entity_id)} · ${ofPlan ? `split from ${esc(dev ? dev.name : "a device")} · on ${esc(ofPlan.name)}` : `part of ${esc(dev ? dev.name : "a device")}`} ${this._tip("splitpart")}` : kind === "loose" ? `${esc(d.entity_id)} · entity without a device ${this._tip("loose")}` : esc([d.area_name || "No area", d.manufacturer, d.model].filter(Boolean).join(" · "));
     const name = d.parts && d.parts.length && onPlan ? `<input class="nmin" id="devlabel" value="${esc(this._pl(d))}" placeholder="${esc(d.name)}" aria-label="Name on the plan" maxlength="60">` : `<div class="nm">${esc(d.name)}</div>`;
     let conn = "";
     if (kind === "device") {
@@ -5620,7 +6062,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // The stage leaves room to move the picture around.
     const padX = (x2 - x1) * 0.15;
     const padY = (y2 - y1) * 0.15;
-    return { type: "align", plan: plan.id, ref: fe.ref, x: b.x, y: b.y, w: b.w, h: b.h, o: { x1: x1 - padX, x2: x2 + padX, y1: y1 - padY, y2: y2 + padY }, aspect: fe.aspect * ((x2 - x1 + 2 * padX) / (x2 - x1)) / ((y2 - y1 + 2 * padY) / (y2 - y1)) };
+    const d = { type: "align", plan: plan.id, ref: fe.ref, x: b.x, y: b.y, w: b.w, h: b.h, vis: !!(plan.align && plan.align.fit === "visual"), o: { x1: x1 - padX, x2: x2 + padX, y1: y1 - padY, y2: y2 + padY }, aspect: fe.aspect * ((x2 - x1 + 2 * padX) / (x2 - x1)) / ((y2 - y1 + 2 * padY) / (y2 - y1)) };
+    // FEEDBACK-0.14.9.41-ALIGNSCALE: measured floors get the property's Adjust scale (same panel, same answers).
+    const ref = this.plans.find((x) => x.id === fe.ref);
+    if (ref && plan.width && ref.width && this._mpp(plan) && this._mpp(ref)) {
+      const nat = this._alNat(plan, ref);
+      const eye = d.vis && Math.abs(b.w / nat.w - 1) >= 0.0005;
+      Object.assign(d, { measured: true, w0: nat.w, h0: nat.h, k: eye ? b.w / nat.w : 1, fit: eye ? "eye" : null, scaleOpen: !!eye, floorsFix: null, measureOther: false });
+      d.scaleSnap = { k: d.k, fit: d.fit, floorsFix: null };
+    }
+    return d;
   },
 
   _alignHtml(d, wrap) {
@@ -5633,15 +6084,37 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // 0.14.9.15 (John, #17): the one dialog shell: header, status, limited preview, real buttons, Cancel / Save.
     const tipTxt = `${ref.name} is shown faintly underneath. Drag ${p.name} until the stairs or the outer walls sit on top of each other. ${this._measuredPlan(p) && this._measuredPlan(ref) ? "Both floors are measured, so one metre is equally long on both." : "Measure both floors to match their scale exactly."}`;
     const aligned = !!(p.align && "x" in p.align);
+    const split = d.measured && d.scaleOpen;
+    const handles = split ? ["tl", "tr", "bl", "br"].map((c) => `<i class="sch ${c}" data-sch="1"></i>`).join("") : "";
+    const nm = (id) => (this.plans.find((x) => x.id === id) || {}).name || "";
+    const why = this._propScaleWhy(d);
     const tb = (q, icon, label, title) => `<button class="btn" data-act="alturn" data-q="${q}" ${this.s.turning ? "disabled" : ""} title="${title}"><ha-icon icon="${icon}"></ha-icon>${label}</button>`;
     return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="mdi:layers-triple-outline"></ha-icon></span><span class="ast"><h2>Align ${esc(p.name)}</h2><small>Line up with ${esc(ref.name)} · drag until the stairs or outer walls match</small></span>${this._tip("align", ["Align floors", tipTxt])}<button class="small" data-act="closedlg" aria-label="Close">✕</button></div>
       <div class="shstat">${aligned ? this._stat("ok", `Aligned with ${ref.name}`) : this._stat("warn", "Not aligned yet (centred)")}</div>
+      ${split ? '<div class="alsplit"><div class="alleft">' : ""}
       <div class="frstage alstage" id="alstage" style="--ar:${d.aspect}">
         <img class="alref" src="${esc(this._imgSrc(ref) || "")}" alt="" style="${rect(0, 0, 100, 100)}" draggable="false">
-        <img class="alimg" data-alimg="1" src="${esc(this._imgSrc(p) || "")}" alt="" style="${rect(d.x, d.y, d.w, d.h)}" draggable="false">
+        <div class="alimgw" data-alimg="1" style="${rect(d.x, d.y, d.w, d.h)}"><img class="alimg" src="${esc(this._imgSrc(p) || "")}" alt="" draggable="false">${handles}</div>
       </div>
-      <div class="alrow"><small class="fhelp">Drag the picture · arrow keys move it a little</small><span style="flex:1"></span>${tb(3, "mdi:rotate-left-variant", "90°", "Turn this floor a quarter to the left, with everything placed on it")}${tb(1, "mdi:rotate-right-variant", "90°", "Turn this floor a quarter to the right, with everything placed on it")}<button class="btn" data-act="alcentre" title="Back to the middle of ${esc(ref.name)}"><ha-icon icon="mdi:restore"></ha-icon>Reset to centre</button></div>
-      <div class="acts"><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="alsave">Save</button></div>`, 820);
+      <div class="stcard alctl">${this._scaleSizeRow(d)}
+      <div class="alrow"><small class="fhelp">Drag the picture · arrow keys move it a little</small><span style="flex:1"></span>${tb(3, "mdi:rotate-left-variant", "90°", "Turn this floor a quarter to the left, with everything placed on it")}${tb(1, "mdi:rotate-right-variant", "90°", "Turn this floor a quarter to the right, with everything placed on it")}<button class="btn" data-act="alcentre" title="Back to the middle of ${esc(ref.name)}"><ha-icon icon="mdi:restore"></ha-icon>Reset to centre</button></div></div>
+      ${split ? `</div>${this._propScaleHtml(d, nm)}</div>` : ""}
+      <div class="acts">${why ? `<span class="alhint">${esc(why)}</span>` : ""}<button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="alsave" ${why ? `disabled title="${esc(why)}"` : ""}>Save</button></div>`, split ? 1040 : 820);
+  },
+
+  /** FEEDBACK-0.14.9.38 ALIGN #B: a floor's natural size on the reference (% of it), as the backend's floor_box
+   *  without a size set by eye: from the metres when both are measured, else fitted, keeping the picture's shape. */
+  _alNat(p, ref) {
+    const mp = this._mpp(p);
+    const mr = this._mpp(ref);
+    const ar = (p.height / p.width) * (ref.width / ref.height);
+    if (mp && mr) {
+      const w = (p.width * mp) / (ref.width * mr) * 100;
+      return { w, h: w * ar };
+    }
+    const af = p.width / p.height;
+    const an = ref.width / ref.height;
+    return af > an ? { w: 100, h: (100 * an) / af } : { w: (100 * af) / an, h: 100 };
   },
 
   // -------------------------------------------------------------- 0.15 Property: metres per pixel (wizard line-up)
@@ -5657,13 +6130,27 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   // -------------------------------------------------------------- 0.10: robot vacuums
   _rbVacuums() {
-    return Object.keys((this._hass && this._hass.states) || {}).filter((e) => e.startsWith("vacuum.")).sort();
+    // FEEDBACK-0.14.9.31 #3: a robot is a vacuum or a lawn mower.
+    return Object.keys((this._hass && this._hass.states) || {}).filter((e) => e.startsWith("vacuum.") || e.startsWith("lawn_mower.")).sort();
+  },
+
+  /** FEEDBACK-0.14.9.32 #1: the frequency tab's name follows the plan's robots. */
+  _rbPaceName(p) {
+    const rb = Object.keys((p && p.robots) || {});
+    const m = rb.filter((e) => e.startsWith("lawn_mower.")).length;
+    if (!m) return "Cleaning frequency";
+    return m === rb.length ? "Mowing frequency" : "Cleaning &amp; mowing frequency";
+  },
+
+  /** A robot's icon: the Editor's own for each kind. */
+  _rbIcon(eid) {
+    return String(eid).startsWith("lawn_mower.") ? "mdi:robot-mower" : "mdi:robot-vacuum";
   },
 
   /** Map entities: anything reporting a robot position or map calibration; the robot's own first. */
   _rbSources(eid) {
     const obj = String(eid || "").split(".")[1] || "";
-    const list = Object.values(this._hass.states).filter((st) => /^(camera|image|sensor|vacuum)\./.test(st.entity_id) && st.attributes && (st.attributes.vacuum_position || st.attributes.robot_position || st.attributes.calibration_points)).map((st) => st.entity_id);
+    const list = Object.values(this._hass.states).filter((st) => /^(camera|image|sensor|vacuum|lawn_mower)\./.test(st.entity_id) && st.attributes && (st.attributes.vacuum_position || st.attributes.robot_position || st.attributes.calibration_points)).map((st) => st.entity_id);
     // The robot's own device first (Valetudo's map sensor sits there), then by name.
     const ents = this._hass.entities || {};
     const dev = (e) => (ents[e] || {}).device_id;
@@ -5954,17 +6441,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (d.eid && !onPlan.includes(d.eid)) onPlan.push(d.eid);
     const others = this._rbVacuums().filter((e) => !onPlan.includes(e));
     // 0.14.9.14 (FEEDBACK-0.14.9.12 #12): the editor's one look: robot chips with the status style, Add as a button.
-    const chips = onPlan.map((e) => `<button class="rbchip ${e === d.eid ? "on" : ""}" data-act="rbpick" data-eid="${esc(e)}"><ha-icon icon="mdi:robot-vacuum"></ha-icon><span>${esc(this._rbName(e))}${robots[e] && robots[e].m ? this._stat("ok", "Aligned") : this._stat("warn", "Not aligned")}</span></button>`).join("");
-    const add = others.length ? `<span class="rbaddw"><button class="btn" data-act="rbaddtog" aria-expanded="${!!d.addOpen}"><ha-icon icon="mdi:plus"></ha-icon>Add robot</button>${d.addOpen ? `<span class="rbaddl" role="menu">${others.map((e) => `<button class="asrow" role="menuitem" data-act="rbaddpick" data-eid="${esc(e)}"><span class="asi"><ha-icon icon="mdi:robot-vacuum"></ha-icon></span><span class="ast"><b>${esc(this._rbName(e))}</b></span></button>`).join("")}</span>` : ""}</span>` : "";
-    const tipTxt = "The card shows each robot where it really is while it cleans, with its path. This needs a map integration that reports the robot's position: Xiaomi Cloud Map Extractor, Dreame Vacuum, Roborock Custom Map, Valetudo (MQTT), AnyVac… Auto-align lines the robot's map up when its rooms match yours. By hand: drag the map into place, drag the sides of its frame to stretch or squeeze it, drag a corner to resize it, and use the buttons to turn or mirror it.";
+    const chips = onPlan.map((e) => `<button class="rbchip ${e === d.eid ? "on" : ""}" data-act="rbpick" data-eid="${esc(e)}"><ha-icon icon="${this._rbIcon(e)}"></ha-icon><span>${esc(this._rbName(e))}${robots[e] && robots[e].m ? this._stat("ok", "Aligned") : this._stat("warn", "Not aligned")}</span></button>`).join("");
+    const add = others.length ? `<span class="rbaddw"><button class="btn" data-act="rbaddtog" aria-expanded="${!!d.addOpen}"><ha-icon icon="mdi:plus"></ha-icon>Add robot</button>${d.addOpen ? `<span class="rbaddl" role="menu">${others.map((e) => `<button class="asrow" role="menuitem" data-act="rbaddpick" data-eid="${esc(e)}"><span class="asi"><ha-icon icon="${this._rbIcon(e)}"></ha-icon></span><span class="ast"><b>${esc(this._rbName(e))}</b></span></button>`).join("")}</span>` : ""}</span>` : "";
+    const tipTxt = "Robot vacuums and robot lawn mowers. The card shows each robot where it really is while it cleans or mows, with its path. This needs an integration that reports the robot's position on its own map: for vacuums Xiaomi Cloud Map Extractor, Dreame Vacuum, Roborock Custom Map, Valetudo (MQTT), AnyVac…; for a mower, any integration that does the same. A mower that only reports GPS (latitude and longitude) can't be lined up here yet: that comes with a map as the site plan's background. Auto-align lines the robot's map up when its rooms or areas match yours. By hand: drag the map into place, drag the sides of its frame to stretch or squeeze it, drag a corner to resize it, and use the buttons to turn or mirror it.";
     const tab = this.s.rbTab === "pace" && d.eid ? "pace" : "align";
-    const head = `<div class="inchd"><span class="asi big"><ha-icon icon="mdi:robot-vacuum"></ha-icon></span><span class="ast"><h2>Robot vacuums</h2><small>${esc(p.name)} · cleaning overlay</small></span>${this._tip("robot", ["Robot vacuums", tipTxt])}<button class="small" data-act="closedlg" aria-label="Close">✕</button></div>`;
+    const head = `<div class="inchd"><span class="asi big"><ha-icon icon="mdi:robot-outline"></ha-icon></span><span class="ast"><h2>Robots</h2><small>${esc(p.name)} · Cleaning overlay</small></span>${this._tip("robot", ["Robots", tipTxt])}<button class="small" data-act="closedlg" aria-label="Close">✕</button></div>`;
     const bar = `<div class="rbbar">${chips}${add}</div>`;
     if (!d.eid) {
-      const none = this._rbVacuums().length ? "No robot on this plan yet. Add one to line its map up with your plan." : "There is no robot vacuum in Home Assistant.";
+      const none = this._rbVacuums().length ? "No robot on this plan yet. Add one to line its map up with your plan." : "There is no robot vacuum or lawn mower in Home Assistant.";
       return wrap(`${head}${bar}<p class="rbempty">${onPlan.length ? "Choose a robot above." : none}</p><div class="acts"><button class="btn" data-act="closedlg">Close</button></div>`, 880);
     }
-    const tabs = `<div class="steps rbtabs" role="tablist"><button role="tab" class="step ${tab === "align" ? "on" : ""}" aria-selected="${tab === "align"}" data-act="rbtab" data-v="align">Map alignment</button><button role="tab" class="step ${tab === "pace" ? "on" : ""}" aria-selected="${tab === "pace"}" data-act="rbtab" data-v="pace">Cleaning frequency</button></div>`;
+    const tabs = `<div class="steps rbtabs" role="tablist"><button role="tab" class="step ${tab === "align" ? "on" : ""}" aria-selected="${tab === "align"}" data-act="rbtab" data-v="align">Map alignment</button><button role="tab" class="step ${tab === "pace" ? "on" : ""}" aria-selected="${tab === "pace"}" data-act="rbtab" data-v="pace">${this._rbPaceName(p)}</button></div>`;
     const foot = `<div class="acts">${robots[d.eid] ? `<button class="btn danger" data-act="rbdel" style="margin-right:auto">Remove from plan</button>` : ""}<button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="rbsave">Save</button></div>`;
     if (tab === "pace") return wrap(`${head}${tabs}${this._rbPaceHtml(d)}${foot}`, 880);
     const data = this._rbData(d);
@@ -6082,9 +6569,106 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         draw.innerHTML = this._rbDraw(d, data);
       };
       const up = () => {
-        this._frUp = Date.now();
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      return;
+    }
+    const hs = e.target.closest && e.target.closest("#housestage");
+    if (hs && this.s.dialog && (this.s.dialog.type === "prop" || this.s.dialog.type === "dupreg")) {
+      // 0.15 Option 1: drag on the picture draws the house box; drag the box to move it (its turn stays).
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const d = this.s.dialog;
+      if (d.type === "prop") this._propRead(d);
+      else if (this.shadowRoot.getElementById("prophname")) d.hname = this.shadowRoot.getElementById("prophname").value;
+      const r = hs.getBoundingClientRect();
+      const px = (ev) => [((ev.clientX - r.left) / r.width) * 100, ((ev.clientY - r.top) / r.height) * 100];
+      const [x0, y0] = px(e);
+      const onBox = e.target.closest("[data-houserect]");
+      const hhd = e.target.closest("[data-hhd]"); // FEEDBACK-0.14.9.34 #4: a side or corner handle
+      if (d.type === "prop") Object.assign(d, { hpad: 0, hw0: null, hh0: null }); // the box drawn is the new base
+      const hx0 = d.hx;
+      const hy0 = d.hy;
+      const st0 = d.type === "prop" && this.plans.find((p) => p.id === d.site);
+      const W = (st0 && st0.width) || r.width;
+      const H = (st0 && st0.height) || r.height;
+      const g0 = { x: (d.hx / 100) * W, y: (d.hy / 100) * H, hw: (d.hw / 200) * W, hh: (d.hh / 200) * H, a: ((d.ha || 0) * Math.PI) / 180 };
+      const move = (ev) => {
+        const [x, y] = px(ev);
+        if (hhd) {
+          // In the box's own (turned) frame: the dragged side moves, the opposite side stays.
+          const c = hhd.dataset.hhd;
+          const sx = c.includes("l") ? -1 : c.includes("r") ? 1 : 0;
+          const sy = c.includes("t") ? -1 : c.includes("b") ? 1 : 0;
+          const dx = (x / 100) * W - g0.x;
+          const dy = (y / 100) * H - g0.y;
+          const lx = dx * Math.cos(g0.a) + dy * Math.sin(g0.a);
+          const ly = -dx * Math.sin(g0.a) + dy * Math.cos(g0.a);
+          const minW = 0.01 * W;
+          const minH = 0.01 * H;
+          let cx = 0;
+          let cy = 0;
+          let hw = g0.hw;
+          let hh = g0.hh;
+          if (sx) {
+            const fix = -sx * g0.hw;
+            const edge = sx > 0 ? Math.max(fix + 2 * minW, lx) : Math.min(fix - 2 * minW, lx);
+            hw = Math.abs(edge - fix) / 2;
+            cx = (edge + fix) / 2;
+          }
+          if (sy) {
+            const fix = -sy * g0.hh;
+            const edge = sy > 0 ? Math.max(fix + 2 * minH, ly) : Math.min(fix - 2 * minH, ly);
+            hh = Math.abs(edge - fix) / 2;
+            cy = (edge + fix) / 2;
+          }
+          const gx = g0.x + cx * Math.cos(g0.a) - cy * Math.sin(g0.a);
+          const gy = g0.y + cx * Math.sin(g0.a) + cy * Math.cos(g0.a);
+          Object.assign(d, { hx: (gx / W) * 100, hy: (gy / H) * 100, hw: ((2 * hw) / W) * 100, hh: ((2 * hh) / H) * 100 });
+        } else if (onBox) {
+          d.hx = Math.min(100, Math.max(0, hx0 + x - x0));
+          d.hy = Math.min(100, Math.max(0, hy0 + y - y0));
+        } else {
+          d.hx = (x0 + x) / 2;
+          d.hy = (y0 + y) / 2;
+          d.hw = Math.abs(x - x0);
+          d.hh = Math.abs(y - y0);
+          d.ha = 0;
+        }
+        const b = hs.querySelector("[data-houserect]");
+        if (b) Object.assign(b.style, { left: `${d.hx}%`, top: `${d.hy}%`, width: `${d.hw}%`, height: `${d.hh}%`, transform: `translate(-50%,-50%) rotate(${d.ha}deg)` });
+        else this._render();
+        if (b && d.type === "prop") this._propHouseLive(d);
+      };
+      const up = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        this._render();
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      return;
+    }
+    const sch = e.target.closest && e.target.closest("[data-sch]");
+    if (sch && this.s.dialog && ["prop", "align"].includes(this.s.dialog.type)) {
+      // FEEDBACK-0.14.9.30 #1: a corner handle resizes in proportion (distance from the centre), never stretches.
+      // 0.14.9.42: the centre of the picture itself (both Align dialogs).
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const d = this.s.dialog;
+      const r = sch.parentElement.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const d0 = Math.hypot(e.clientX - cx, e.clientY - cy) || 1;
+      const k0 = d.k || 1;
+      const move = (ev) => this._propScaleLive((k0 * Math.hypot(ev.clientX - cx, ev.clientY - cy)) / d0, false);
+      const up = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        this._render();
       };
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
@@ -6108,7 +6692,6 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         si.style.top = `${d.y}%`;
       };
       const up = () => {
-        this._frUp = Date.now();
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
       };
@@ -6137,7 +6720,6 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         al.style.top = `${((d.y - d.o.y1) / H) * 100}%`;
       };
       const up = () => {
-        this._frUp = Date.now();
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
       };
@@ -6165,7 +6747,6 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._frShow(d);
     };
     const up = () => {
-      this._frUp = Date.now();
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
     };
@@ -6247,7 +6828,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
     }
     const X = window.__dfcXmas;
-    if (X) {
+    // FEEDBACK-0.14.9.31 #2: Christmas lights are a device's drawing: they follow the Devices layer (off: none;
+    // faded outside Place devices, like the markers).
+    const lDev = this._layer("devices");
+    if (X && lDev !== "off") {
       const R = this._ratio();
       let bulbs = "";
       let xi = 0;
@@ -6256,7 +6840,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         // 0.13.6: always lit and playing its effect here, so the effect can be judged in the Editor.
         if (sh && sh.type === "xmas") bulbs += X.svg(sh, R, { on: true, rooms: X.rooms(this.work.shapes, sh), realW: this._realW(), pxw: ((this._vpW || 800) * (s.z || 1)) / 100, id: `e${xi++}` });
       }
-      if (bulbs) out += `<g class="xmas" transform="scale(10)"><style>${X.css}</style>${bulbs}</g>`;
+      if (bulbs) out += `<g class="xmas ${lDev === "full" ? "" : "fade"}" transform="scale(10)"><style>${X.css}</style>${bulbs}</g>`;
     }
     // 0.14.9.7: with the night on, the work aids (room shapes, light outlines) are drawn above it, like the markers.
     if (this._nightOn()) night += `<svg class="lwork" data-x="0" data-y="0" data-w="100" data-h="100" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">${this._workSvg()}</svg>`;
@@ -6450,7 +7034,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const extra = key === "rooms" ? this._connGuideHtml(true) : "";  // 0.14.9.15: the shared connections guide
     const on = this.s.itip === key;
     // 0.14.9.8: the box itself goes to the top level of the editor (see _html), placed next to this button by _fitPop.
-    if (on && !this._ipop) this._ipop = `<span class="ipop ${extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b>${esc(T[1])}${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>`;
+    if (on && !this._ipop) this._ipop = `<span class="ipop ${extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b><span class="ipb">${esc(T[1])}</span>${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>`;
     return `<span class="itipw"><button class="itip ${on ? "on" : ""}" data-act="itip" data-key="${key}" aria-label="What is ${esc(T[0])}?" aria-expanded="${on}">i</button></span>`;
   },
 });
@@ -6629,15 +7213,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const dlg = this.s.dialog;
     if (!dlg) return "";
     // 0.14.9.14 (#9): one dialog shell: the footer (.acts) stays visible at the bottom, only the middle scrolls.
-    const wrap = (inner, width = 560) => `<div class="modal" data-act="modalbg"><div class="dialog stickyacts" role="dialog" aria-modal="true" style="max-width:${width}px">${inner}</div></div>`;
+    // A step dialog (wiz) has a fixed frame: same height and top on every step; header, stepper and footer stay, only the body scrolls.
+    const wrap = (inner, width = 560, wiz = false) => `<div class="modal${wiz ? " wizm" : ""}" data-act="modalbg"><div class="dialog ${wiz ? "wiz" : "stickyacts"}" role="dialog" aria-modal="true" style="max-width:${width}px">${inner}</div></div>`;
     if (dlg.type === "create" || dlg.type === "settings") return `<div class="modal" data-act="modalbg">${this._planFormHtml(dlg.type, false)}</div>`;
     if (dlg.type === "whatplan") return this._setupHtml(true);
     if (dlg.type === "mkhelp") return this._mkHelpHtml();
     const p = this._plan();
     // 0.14.9.6 (handover pp. 19, 29): a consequential bond action asks first, naming the target and the outcome.
+    if ((dlg.type === "prop" || dlg.type === "sitedisp") && dlg._snap == null) dlg._snap = this._dlgSig(dlg); // #3
     if (dlg.type === "confirm") {
-      return wrap(`<h2>${esc(dlg.title)}</h2><p>${esc(dlg.text)}</p>
-        <div class="acts" style="justify-content:flex-end"><button class="btn" data-act="dlgx">Cancel</button><button class="btn ${dlg.safe ? "primary" : "danger"}" data-act="${esc(dlg.act)}" data-id="${esc(dlg.id || "")}"${dlg.q ? ` data-q="${dlg.q}"` : ""} data-ok="1">${esc(dlg.ok)}</button></div>`, 440);
+      return wrap(`<h2>${esc(dlg.title)}</h2><p>${esc(dlg.text)}</p>${dlg.check ? `<label class="pachoice"><input type="checkbox" id="dlgck"><span><b>${esc(dlg.check.label)}</b></span></label>` : ""}
+        <div class="acts" style="justify-content:flex-end"><button class="btn" data-act="dlgx">${esc(dlg.no || "Cancel")}</button><button class="btn ${dlg.safe ? "primary" : "danger"}" data-act="${esc(dlg.act)}" data-id="${esc(dlg.id || "")}"${dlg.q ? ` data-q="${dlg.q}"` : ""} data-ok="1">${esc(dlg.ok)}</button></div>`, 440);
     }
     if (dlg.type === "ai") return this._aiHtml(dlg);
     if (dlg.type === "delete") {
@@ -6649,6 +7235,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (dlg.type === "frame") return this._frameHtml(dlg, wrap);
     if (dlg.type === "align") return this._alignHtml(dlg, wrap);
     if (dlg.type === "prop") return this._propHtml(dlg, wrap);
+    if (dlg.type === "sitedisp") return this._siteDispHtml(dlg, wrap);
+    if (dlg.type === "props") return this.property && this.property.done ? this._propsHtml(wrap) : "";
+    if (dlg.type === "propadd") return this._propAddHtml(dlg, wrap);
+    if (dlg.type === "dupchoice") return this._dupChoiceHtml(dlg, wrap);
+    if (dlg.type === "dupreg") return this._dupRegHtml(dlg, wrap);
     if (dlg.type === "robot") return this._robotHtml(dlg, wrap);
     if (dlg.type === "rename") {
       return wrap(`<h2>Rename</h2><label class="f">Name<input type="text" id="rname" value="${esc(dlg.name ?? p.name)}" maxlength="60"></label><div class="err" id="formerr"></div>
@@ -6690,6 +7281,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         <button class="opt" data-act="doexport" data-fmt="csv" style="text-align:left;background:transparent"><span><b>CSV spreadsheet</b><span>One row per device: name, area, connection, position (% of the image, and metres if measured), status. For Excel, inventory or network planning.</span></span></button>
         <button class="opt" data-act="doexport" data-fmt="json" style="text-align:left;background:transparent"><span><b>Plan backup (JSON)</b><span>The whole plan: image, measurements, rooms and positions. Restore it with “Import a plan” when creating a new plan, also on another Home Assistant.</span></span></button>
         <button class="opt" data-act="doexport" data-fmt="png" style="text-align:left;background:transparent"><span><b>Picture (PNG)</b><span>The plan with the devices drawn on it and a legend. For printing or handing over to an installer.</span></span></button>
+        ${p && p.site && this.property ? `<button class="opt" data-act="doexport" data-fmt="propjson" style="text-align:left;background:transparent"><span><b>The complete property (JSON)</b><span>Every plan of ${esc(this.property.name || "the property")} as plan backups in one file, with the property's settings. Restore a plan with “Import a plan”.</span></span></button>` : ""}
         <button class="opt" data-act="doexport" data-fmt="md" style="text-align:left;background:transparent"><span><b>AI description (Markdown)</b><span>This floor in plain words: rooms, how they connect (open space, passage, door, wall), left and right at each opening, directions, and where each device is. Paste it into ChatGPT, Claude or another AI agent's instructions.</span></span></button>
         <p style="margin:2px 0 0;opacity:.75;font-size:13px">For Home Assistant's own voice assistants, turn on ⋮ → AI assistants instead: they ask the plan live.</p>
         <div class="box">⚠ These files show your home's layout and where your devices, sensors and cameras are. Share them carefully.</div>
@@ -6699,41 +7291,83 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return "";
   },
 
+  /** FEEDBACK-0.14.9.30 #2/#3: the property as a tree (site plan, House by level, buildings), one function for the
+   *  Dashboards dialog and the Properties window. per: plan id → a count shown at the right (optional);
+   *  mains: name the main floor. */
+  _propTreeHtml(sc, per = null, mains = false) {
+    const pr = this.property || {};
+    const row = (x, ico, sub) => `<div class="rdrow ${x.id === sc.focus ? "on" : ""}">${ico}<span class="rdn">${esc(x.name)}${sub ? `<small>${sub}</small>` : ""}</span>${per ? `<span class="rdc">${per.get(x.id) || 0} placed</span>` : ""}</div>`;
+    return `<div class="rdtree">${sc.groups.filter((g) => g.plans.length).map((g) => {
+      if (!g.label) return g.plans.map((x) => row(x, `<span class="rdlv ic"><ha-icon icon="mdi:map-outline"></ha-icon></span>`)).join("");
+      const ico = g.house ? "mdi:home-outline" : "mdi:office-building-outline";
+      return `<div class="rdh"><ha-icon icon="${ico}"></ha-icon>${esc(g.label)}</div>${g.plans.map((x) => row(x, `<span class="rdlv">${x.level ?? "–"}</span>`, mains && x.id === pr.main_plan ? "Main floor" : "")).join("")}`;
+    }).join("")}</div>`;
+  },
+
+  /** FEEDBACK-0.14.9.29 #5 / 0.14.9.30 #2: "I'm ready" / "Dashboards": the scope (a plan, or the property with its
+   *  plans), its devices (unique), the Floorplan Dashboard and the Mobile dashboard (Open / Create), facts only. */
   _readyHtml() {
     const p = this._plan();
     const dlg = this.s.dialog;
-    const pos = (this.work && this.work.positions) || {};
-    const placed = Object.keys(pos).length;
-    const approx = Object.values(pos).filter((x) => x.approx).length;
-    const notYet = this.devices.filter((d) => this._inScope(d) && this._status(d) === "unplaced").length;
-    const dash = dlg.dash;
-    const preview = `<button class="btn" data-act="preview">Preview live view</button>`;
-    const haBox = `<b>What's in Home Assistant</b><br>📍 <b>${esc(/plan$/i.test(p.name) ? p.name : `${p.name} plan`)}</b>: a device under Settings → Devices${[p.sensor_entity, p.image_entity].filter(Boolean).length ? `, with ${[p.sensor_entity, p.image_entity].filter(Boolean).map((e) => `<code>${esc(e)}</code>`).join(", ")}` : ""}. It holds your plan and the positions of your devices; deleting the plan removes it.
+    const sc = this._dashScope();
+    const ico = `<span class="asi big"><ha-icon icon="${sc.icon}"></ha-icon></span>`;
+    const title = dlg.fresh && sc.prop ? "Your property is ready" : esc(sc.name);
+    let sub;
+    if (sc.prop) {
+      const { nb, nf } = this._propCounts();
+      sub = `${sc.sub ? `${esc(sc.sub)} · ` : ""}Property · ${nb} building${nb === 1 ? "" : "s"} · ${nf} floor${nf === 1 ? "" : "s"}`;
+    } else sub = p.site || p.kind === "view" ? "Site plan" : "Floorplan";
+    // Unique devices: a device placed on two plans of the scope counts once.
+    const seen = new Set();
+    let approx = 0;
+    const per = new Map();
+    for (const pl of sc.plans) {
+      const pos = this._planPos(pl);
+      per.set(pl.id, Object.keys(pos).length);
+      for (const [id, x] of Object.entries(pos)) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+        if (x.approx) approx++;
+      }
+    }
+    const placed = seen.size;
+    // To place: devices of the scope's floors and rooms, placed on none of its plans; skipped ones never count.
+    let left;
+    if (sc.prop) {
+      const fl = new Set(sc.plans.map((x) => x.floor_id).filter(Boolean));
+      const ar = new Set(sc.plans.flatMap((x) => Object.keys((x.id === this.s.planId ? this.work && this.work.shapes : x.shapes) || {})));
+      left = this.devices.filter((d) => !this.skipped.has(d.id) && !d.all_hidden && !seen.has(d.id) && (!d.loose || d.physical) && ((d.floor_id && fl.has(d.floor_id)) || (d.area_id && ar.has(d.area_id)))).length;
+    } else left = this.devices.filter((d) => this._inScope(d) && this._status(d) === "unplaced" && (!d.loose || d.physical)).length;
+    const total = placed + left;
+    const pc = (n) => (total ? (n / total) * 100 : 0);
+    const prog = `<div class="rdprog"><div class="prog"><span><span class="plk ok">${placed - approx} device${placed - approx === 1 ? "" : "s"} placed</span>${approx ? ` · <span class="plk ap">${approx} approximate</span>` : ""}</span><span class="plk rem">${left ? `${left} to place` : "all placed"}</span></div><div class="pbar"><i class="pok" style="width:${pc(placed - approx)}%"></i>${approx ? `<i class="pap" style="width:${pc(approx)}%"></i>` : ""}</div></div>`;
+    const df = dlg.diff;
+    let fact = "";
+    if (df) {
+      const parts = [df.added ? `${df.added} device${df.added === 1 ? "" : "s"} placed` : "", df.moved ? `${df.moved} moved` : "", df.removed ? `${df.removed} removed` : ""].filter(Boolean);
+      fact = parts.length ? `${parts.join(" · ")} since last time` : "No changes since last time";
+    }
+    // A plan whose sensor is missing can't be shown by any card: say so, never "all is well".
+    const st = (this._hass && this._hass.states) || {};
+    const missing = sc.plans.filter((x) => x.sensor_entity && !st[x.sensor_entity]);
+    const err = missing.length ? `<div class="err"><ha-icon icon="mdi:alert-outline"></ha-icon> ${missing.length === 1 ? `The sensor of ${esc(missing[0].name)} is missing in Home Assistant, so cards can't show it.` : `The sensors of ${missing.map((x) => esc(x.name)).join(", ")} are missing in Home Assistant, so cards can't show them.`} Restart Home Assistant; if it stays missing, check the log for Device Floorplan.</div>` : "";
+    const tree = sc.prop ? this._propTreeHtml(sc, per) : "";
+    const idx = dlg.idx;
+    const dash = (mobile) => {
+      const hit = idx ? idx.find((e) => e.mobile === mobile && this._dashCovers(e, sc)) : null;
+      const kind = mobile ? "Portrait &amp; landscape" : "Desktop &amp; wall panels";
+      const end = idx === undefined ? `<span class="asst">Checking…</span>` : hit ? `<button class="btn primary" data-act="opendash" data-path="${esc(hit.path)}">Open<ha-icon icon="mdi:open-in-new"></ha-icon></button>` : `<button class="btn" data-act="dbcreate" data-m="${mobile ? 1 : 0}">Create</button>`;
+      return `<div class="rddash"><span class="asi big"><ha-icon icon="${mobile ? "mdi:cellphone" : "mdi:view-dashboard-outline"}"></ha-icon></span><span class="ast"><b>${mobile ? "Mobile dashboard" : "Floorplan Dashboard"}</b><small>${hit ? `${esc(hit.title)} · ` : ""}${kind}</small></span>${end}</div>`;
+    };
+    const haBox = `📍 <b>${esc(/plan$/i.test(p.name) ? p.name : `${p.name} plan`)}</b>: a device under Settings → Devices${[p.sensor_entity, p.image_entity].filter(Boolean).length ? `, with ${[p.sensor_entity, p.image_entity].filter(Boolean).map((e) => `<code>${esc(e)}</code>`).join(", ")}` : ""}. It holds your plan and the positions of your devices; deleting the plan removes it.
         ${p.device_id ? `<br><button class="link" style="padding:4px 0" data-act="opendevice">Open device</button> · ` : "<br>"}<button class="link" style="padding:4px 0" data-act="export">Export…</button>`;
-    const later = `You can come back anytime to add, move or remove devices, or add floors. Everything is saved automatically, and new devices you add to Home Assistant show up here marked <b>New</b>.${approx ? ` ${approx} device${approx > 1 ? "s are" : " is"} still approximate: confirm ${approx > 1 ? "them" : "it"} whenever you like.` : ""}`;
-    if (dash === undefined) {
-      return `<h2 class="okttl">${SVG.okcircle}Your ${esc(p.name)} plan</h2><p>Checking your dashboards…</p>`;
-    }
-    if (dash) {
-      // Already on a dashboard: the card reads the plan live, nothing to "send".
-      const df = dlg.diff;
-      const parts = df ? [df.added ? `<b>+${df.added}</b> placed` : "", df.moved ? `<b>${df.moved}</b> moved` : "", df.removed ? `<b>${df.removed}</b> removed` : ""].filter(Boolean) : [];
-      const changes = parts.length ? `Since last time: ${parts.join(" · ")}` : "No changes since last time.";
-      return `<h2 class="okttl">${SVG.okcircle}Your dashboard is up to date</h2>
-        <p>The ${esc(p.name)} card on <b>${esc(dash.title)}</b> shows your plan live, so every change you make here is already there.</p>
-        <div class="sumrow"><span>${changes}</span></div>
-        <div class="sumrow"><span><b>${placed}</b> placed</span>${approx ? `<span><b>${approx}</b> approximate</span>` : ""}<span style="color:var(--df-sec)">${notYet} not placed yet</span></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="opendash" data-path="${esc(dash.path)}">Open dashboard (${esc(dash.title)})</button>${preview}<button class="btn" data-act="toadddash">+ Add to another dashboard</button></div>
-        <details class="box"><summary style="cursor:pointer">What's in Home Assistant</summary>${haBox.replace("<b>What's in Home Assistant</b><br>", "")}</details>
-        <p>${later}</p>
-        <div class="acts"><button class="btn" data-act="closedlg">Done</button></div>`;
-    }
-    return `<h2 class="okttl">${SVG.okcircle}Your ${esc(p.name)} plan is ready to use</h2>
-      <div class="sumrow"><span><b>${placed}</b> device${placed === 1 ? "" : "s"} placed</span>${approx ? `<span><b>${approx}</b> approximate</span>` : ""}<span style="color:var(--df-sec)">${notYet} not placed yet</span></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="toadddash">Add to dashboard</button>${preview}</div>
-      <div style="font-size:13px;color:var(--df-sec)">Already have a floorplan card? Edit it and tick this floor under <b>Floors</b>.</div>
-      <div class="box">${haBox}</div>
-      <p>${later}</p>
+    return `<div class="ashd rdhd">${ico}<span class="ast"><b>${title}</b><small>${sub}</small></span></div>
+      ${prog}${tree}${fact ? `<p class="rdfact">${fact}</p>` : ""}${err}
+      <div class="ash">Your dashboards</div>
+      <div class="rddashes">${dash(false)}${dash(true)}</div>
+      <div class="rdbtns"><button class="btn" data-act="preview"><ha-icon icon="mdi:eye-outline"></ha-icon>Preview live view</button><button class="btn" data-act="toadddash"><ha-icon icon="mdi:plus"></ha-icon>Add to dashboard</button></div>
+      <details class="box"><summary style="cursor:pointer">What's in Home Assistant</summary>${haBox}</details>
+      <p class="rdfact">Changes in the Editor are saved automatically and your dashboards show them.</p>
       <div class="acts"><button class="btn" data-act="closedlg">Done</button></div>`;
   },
 
@@ -6754,10 +7388,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       ? `<span style="opacity:.7">Looking for your Floorplan cards…</span>`
       : `<select id="nd_src" style="padding:8px 10px;border-radius:8px;font:inherit"><option value="">${d.cards.length ? "The first Floorplan card found" : "The plan's own settings"}</option>${d.cards.map((c) => `<option value="${esc(c.key)}">${esc(c.label)}</option>`).join("")}</select>`;
     return `<h2>${d.mobile ? "Create a new mobile dashboard" : "Create a new dashboard"}</h2>
-      <p style="margin-top:0">${d.mobile ? "A dashboard made for the phone, built from your floorplans. The floors come from the Floorplan card you pick below: its look, rooms and overlays." : "A new dashboard with one Floorplan card showing all your floorplans."}</p>
+      <p style="margin-top:0">${d.mobile ? "A dashboard made for the phone, built from your floorplans. It takes its look, overlays and people from the Floorplan card you pick below." : "A new dashboard with one Floorplan card showing all your floorplans."}</p>
       ${row("Name", inp("nd_name", d.name))}
       ${row(`Icon <ha-icon icon="${esc(d.icon)}" style="--mdc-icon-size:18px;vertical-align:middle"></ha-icon>`, inp("nd_icon", d.icon))}
-      ${d.mobile ? row("Settings from", src) : ""}
+      ${d.mobile ? row(`Settings from ${this._tip("setfrom", ["Settings from", "The mobile dashboard has no Layer settings of its own. It uses one of your Floorplan cards: its overlays and what each one shows, device names, icons and what a tap does, people, light scenes and look (never its layout).\nTo change them, edit that Floorplan card; the phone picks them up the next time it opens.\nThe first Floorplan card found: whichever card comes first on your dashboards. With no Floorplan card yet, each plan's own defaults are used. Create a Floorplan dashboard first if you want to choose.\nYou can pick another card later in the mobile dashboard's settings."])}`, src) : ""}
+      ${this._dashScopeHtml(d)}
       <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:12px 0"><input type="checkbox" id="nd_side" checked> Show in sidebar</label>
       ${d.err ? `<p style="color:var(--df-err, #c62828)">${esc(d.err)}</p>` : ""}
       <div class="acts"><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="donewdash" ${d.busy || (d.mobile && d.cards == null) ? "disabled" : ""}>${d.busy ? "Creating…" : "Create"}</button></div>`;
@@ -6782,7 +7417,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         ${d.where === "view" ? `<label class="f">View<select id="dview" data-act="dashview">${vopts}</select></label>` : ""}`;
     }
     // 0.15 #8: the plans on the card, and a new dashboard's name / icon / sidebar.
-    const plansBox = this.plans.length > 1 ? `<div class="f"><span>Plans on the card</span><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px">${this.plans.map((x) => `<label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" data-act="dashplan" value="${esc(x.id)}" ${d.plans.includes(x.id) ? "checked" : ""}>${esc(x.name)}</label>`).join("")}</div></div>` : "";
+    const plansBox = this._dashScopeHtml(d); // FEEDBACK-0.14.9.35 #9
     const isNewDash = (d.dashboards.find((x) => x.key === d.key) || {}).mode === "new";
     const newBox = isNewDash ? `<label class="f">Name<input data-act="dashname" value="${esc(d.name || "")}"></label>
       <div class="f"><span>Icon</span>${customElements.get("ha-icon-picker") ? `<ha-icon-picker data-dlgicon="1" style="display:block;margin-top:4px"></ha-icon-picker>` : `<input data-act="dashicon" value="${esc(d.icon)}">`}</div>
@@ -7110,6 +7745,21 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._change(() => pts.splice(Number(c.dataset.shc), 1));
     });
     root.addEventListener("input", (e) => this._onInput(e));
+    // FEEDBACK-0.14.9.35 #3: a row of "Rooms across the edge" highlights its room on the picture.
+    const hxHi = (aid) => {
+      for (const el of root.querySelectorAll("[data-hroom]")) el.classList.toggle("hi", el.dataset.hroom === aid);
+      for (const el of root.querySelectorAll(".hrooms")) el.classList.toggle("hion", !!aid);
+    };
+    root.addEventListener("pointerover", (e) => {
+      const r = e.target.closest && e.target.closest("[data-hxrow]");
+      if (r) hxHi(r.dataset.hxrow);
+    });
+    root.addEventListener("pointerout", (e) => {
+      const r = e.target.closest && e.target.closest("[data-hxrow]");
+      if (r && !(e.relatedTarget && r.contains(e.relatedTarget))) hxHi(null);
+    });
+    // FEEDBACK-0.14.9.38 DIALOG: where a press starts; a dialog closes only on a press AND release on its backdrop.
+    root.addEventListener("pointerdown", (e) => { this._downBg = !!(e.target && e.target.dataset && e.target.dataset.act === "modalbg"); }, true);
     root.addEventListener("pointerdown", (e) => this._dzDown(e)); // 0.13.3: two-finger pinch in the plan dialogs
     root.addEventListener("pointerdown", (e) => this._spinDown(e)); // 0.13.8: the Spin centre picker
     root.addEventListener("pointerdown", (e) => this._frDown(e)); // 0.8.2: frame lines (before the plan's own handler)
@@ -7221,6 +7871,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _onInput(e) {
     const t = e.target;
+    if (t.id === "scalek") return this._propScaleLive(Number(t.value) / 100, false);
     if (t.id === "rbpicop") return this._onChange(e);
     if (t.dataset && t.dataset.hfor && t.type === "number") return this._setHeight(t, false); // live, one delayed save
     if (t.id === "q") {
@@ -7548,12 +8199,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       return;
     }
     if (t.id === "file") return this._uploadFile(this._plan(), t.files && t.files[0]);
+    if (t.id === "propfile" && this.s.dialog && this.s.dialog.type === "prop") {
+      this.s.dialog.file = (t.files && t.files[0]) || null;
+      return this._render();
+    }
     if (t.id === "pickfile") return this._formPickFile(t.files && t.files[0]);
     if (t.id === "importfile") return this._importPlan(t.files && t.files[0]);
     if (act === "dashkey") return this._loadDashCfg(t.value);
     if (act === "dashplan") {
       const d = this.s.dialog;
-      const inp = this.shadowRoot.querySelector('[data-act="dashname"]');
+      const inp = this.shadowRoot.querySelector('[data-act="dashname"]') || this.shadowRoot.getElementById("nd_name");
       if (inp) d.name = inp.value;
       const set = new Set(d.plans);
       if (t.checked) set.add(t.value);
@@ -7561,6 +8216,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const autoName = d.name === this._dashName();
       d.plans = [...set];
       if (autoName) d.name = this._dashName(); // the name follows the plans until it is typed
+      return this._render();
+    }
+    if (act === "dashscope") { // #9
+      const d = this.s.dialog;
+      const inp = this.shadowRoot.querySelector('[data-act="dashname"]') || this.shadowRoot.getElementById("nd_name");
+      if (inp) d.name = inp.value;
+      const auto = d.type !== "adddash" || d.name === this._dashName();
+      d.scope = t.value;
+      if (d.type === "adddash" && auto) d.name = this._dashName();
+      else if (d.type === "newdash" && !d.mobile && d.name === d.autoName) d.name = d.autoName = d.scope === "prop" && this._dashProp() ? this._dashProp().name : "Floorplan";
       return this._render();
     }
     if (act === "dashside") {
@@ -7626,6 +8291,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     } else if (act === "setupauto") {
       this.s.setup[t.dataset.key] = t.checked;
       this._render();
+    } else if (act === "roomdev") {
+      // FEEDBACK-0.14.9.31 #1: Show devices (Mark rooms) = the Devices layer of this step.
+      this.s.layers = { ...this.s.layers, roomdev: t.checked };
+      lsSet("layers", this.s.layers);
+      this._render();
     }
   },
 });
@@ -7650,30 +8320,36 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   async _onClickAct(e) {
     const el = e.target.closest("[data-act]");
+    // FEEDBACK-0.14.9.35 #5: a click inside a dialog finds its backdrop (modalbg) first: that is a click on nothing.
+    const inert = !el || el.dataset.act === "modalbg";
     // Any click outside an open menu / layer list closes it.
     if (this.s.menu && !e.target.closest(".menu") && !(el && ["appmenu", "tabmenu"].includes(el.dataset.act))) {
       this.s.menu = null;
-      if (!el) return this._render();
+      if (inert) return this._render();
     }
     // 0.14.9.6: the list's ⋯ menus close on any click outside them.
-    if ((this.s.listMenu || this.s.gmenu || this.s.rmenu || this.s.vmore) && !e.target.closest(".lmwrap")) {
+    // FEEDBACK-0.14.9.33 #1: the Buildings & floors row menu (held on the dialog) closes the same way.
+    const dm = this.s.dialog && this.s.dialog.stMenu;
+    if ((this.s.listMenu || this.s.gmenu || this.s.rmenu || this.s.vmore || dm) && !e.target.closest(".lmwrap")) {
+      if (dm) this.s.dialog.stMenu = null;
       this.s.listMenu = false;
       this.s.vmore = false;
       this.s.gmenu = null;
       this.s.rmenu = null;
-      if (!el) return this._render();
+      if (inert) return this._render();
     }
     if (this.s.layersOpen && !e.target.closest(".layerctl")) {
       this.s.layersOpen = false;
-      if (!el) return this._render();
+      if (inert) return this._render();
     }
     if (!el) return;
     const act = el.dataset.act;
     if (this.s.menu && e.target.closest(".menu")) this.s.menu = null;
-    if (["colorby", "names", "groupby", "allfloors", "queue", "guidebox", "setupchk", "setupauto", "formimg", "dashkey", "dashwhere", "dashview", "dashplan", "dashside", "replacedev", "bondtap", "bondshow", "phvalue", "phone", "what", "lighttypes", "dashsrc", "aishare"].includes(act)) return;
+    if (["colorby", "names", "groupby", "allfloors", "queue", "guidebox", "setupchk", "setupauto", "formimg", "dashkey", "dashwhere", "dashview", "dashplan", "dashscope", "dashside", "replacedev", "bondtap", "bondshow", "phvalue", "phone", "what", "lighttypes", "dashsrc", "aishare", "roomdev"].includes(act)) return;
     if (act === "modalbg") {
-      // A frame line dragged out of the dialog ends with a click on the background: keep the dialog.
-      if (e.target === el && !(this.s.dialog && this.s.dialog.type === "bondask") && !(this._frUp && Date.now() - this._frUp < 400)) this._closeDialog();
+      // FEEDBACK-0.14.9.38 DIALOG: only a press that also started on the backdrop closes it (a drag from inside
+      // the dialog, selecting text or moving a line, ends here too).
+      if (e.target === el && this._downBg && !(this.s.dialog && this.s.dialog.type === "bondask")) this._closeDialog();
       return;
     }
     const s = this.s;
@@ -7730,6 +8406,256 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.dialog = { type: "settings" };
         this._render();
         break;
+      case "bldmenu": {
+        const r = el.getBoundingClientRect();
+        const b = el.dataset.b;
+        s.menu = s.menu && s.menu.type === "bld" && s.menu.b === b ? null : { type: "bld", b, x: Math.max(8, Math.min(r.left, window.innerWidth - 330)), y: r.bottom + 6 };
+        this._render();
+        break;
+      }
+      case "propstep": { // FEEDBACK-0.14.9.28 #3: one wizard step from the property menu (or the Properties window)
+        const from = s.dialog && s.dialog.type === "props" ? { type: "props" } : null;
+        this._propOpenStep(el.dataset.k);
+        if (from && s.dialog) s.dialog.ret = from;
+        this._render();
+        break;
+      }
+      case "propsave1": {
+        const d = s.dialog;
+        if (!d || d.type !== "prop") break;
+        this._propRead(d);
+        const sum = this._stSummary(d);
+        if (await this._propSave(d, true)) {
+          s.dialog = d.ret || null; // back to the Manage property window when it came from there
+          this._toast(sum.length ? `Saved · ${sum.join(" · ")}` : "Saved", false);
+          await this._load();
+        }
+        this._render();
+        break;
+      }
+      case "proplink": {
+        const d = s.dialog;
+        if (!d || d.type !== "prop") break;
+        const pid = (this.shadowRoot.getElementById("proplinkplan") || {}).value;
+        const p = this.plans.find((x) => x.id === pid);
+        if (!p) break;
+        const nm = ((this.shadowRoot.getElementById("proplinkname") || {}).value || "").trim() || p.name;
+        d.linked = [...(d.linked || []), { plan_id: p.id, building: nm.slice(0, 40) }];
+        this._render();
+        break;
+      }
+      case "propunlink": {
+        const d = s.dialog;
+        if (!d || d.type !== "prop") break;
+        d.linked = (d.linked || []).filter((_, i) => i !== Number(el.dataset.v));
+        this._render();
+        break;
+      }
+      case "sitedisp": {
+        const pr = this.property || {};
+        s.menu = null;
+        const ret = s.dialog && s.dialog.type === "props" ? { type: "props" } : null;
+        s.dialog = { type: "sitedisp", overlay: pr.house_overlay !== false, opacity: pr.house_opacity ?? 70, devices: pr.site_devices !== false, ret };
+        this._render();
+        break;
+      }
+      case "setmainref": { // FEEDBACK-0.14.9.38 ALIGN #A: the house's reference floor; every floor keeps its place
+        const p = this.plans.find((x) => x.id === el.dataset.id);
+        if (!p) break;
+        s.menu = null;
+        try {
+          await this._ws("plan/update", { plan_id: p.id, main_ref: true });
+          await this._load();
+          this._toast(`${p.name} is the main floor · the other floors keep their place`, false);
+        } catch (err) {
+          this._saveError(err);
+        }
+        this._render();
+        break;
+      }
+      case "sitedispsave": {
+        const g = (id) => this.shadowRoot.getElementById(id);
+        const pr0 = this.property || {};
+        // A control not shown (an Option 1 house has no overlay) keeps its stored value.
+        const body = { house_overlay: g("sdover") ? g("sdover").checked : pr0.house_overlay !== false, house_opacity: Number((g("sdop") || {}).value) || pr0.house_opacity || 70, site_devices: !!(g("sddev") && g("sddev").checked) };
+        if (await this._propPut(body)) {
+          s.dialog = (s.dialog && s.dialog.ret) || null;
+          this._toast("Saved · the site plan's cards follow", false);
+        }
+        this._render();
+        break;
+      }
+      // ---- FEEDBACK-0.14.9.32 #2: the structure editor (Buildings & floors); a draft until Save / Finish.
+      case "stmainfloor": { // floor ⋮ → Set as main floor: the editor, with that change in its draft
+        const id = el.dataset.id;
+        this._propOpenStep("floors");
+        if (s.dialog && s.dialog.type === "prop") s.dialog.stMain = id;
+        this._render();
+        break;
+      }
+      case "stmenu":
+      case "stsetmain":
+      case "stout":
+      case "stform":
+      case "stformx":
+      case "stformok":
+      case "strepmove":
+      case "stcreate": {
+        const d = s.dialog;
+        if (!d || d.type !== "prop") break;
+        const id = el.dataset.id;
+        const val = (k) => (this.shadowRoot.getElementById(k) || {}).value;
+        if (act === "stmenu") d.stMenu = d.stMenu === id ? null : id;
+        else d.stMenu = null;
+        if (act === "stsetmain") d.stMain = id;
+        if (act === "stout") {
+          d.stOut = [...new Set([...(d.stOut || []), id])];
+          d.stIn = (d.stIn || []).filter((x) => x.id !== id);
+        }
+        // A floor's form opens in its own card: the building it belongs to in the draft ("" = the house).
+        if (act === "stform") d.stForm = { k: el.dataset.k, id, b: el.dataset.b != null ? el.dataset.b : ((d.linked || []).find((x) => x.plan_id === id) || {}).building || "" };
+        if (act === "stformx") d.stForm = null;
+        if (act === "strepmove" && d.stForm) d.stForm.move = el.dataset.v;
+        if (act === "stcreate") {
+          // Create new plan: the New plan dialog, then back here with it assigned (FEEDBACK-0.14.9.32 #2).
+          this._structRet = { d, b: el.dataset.b || "" };
+          s.dialog = { type: "create" };
+          s.form = null;
+          this._render();
+          break;
+        }
+        if (act === "stformok" && d.stForm) {
+          const f = d.stForm;
+          if (f.k === "replace") {
+            const nw = val("strepnw");
+            if (nw) {
+              d.stRep = [...(d.stRep || []).filter((r) => r.old !== f.id), { old: f.id, nw, move: f.move || "stay" }];
+              if (d.stMain === f.id) d.stMain = nw;
+            }
+          } else if (f.k === "assign") {
+            const pid = val("stasg");
+            if (pid) {
+              d.stIn = [...(d.stIn || []).filter((x) => x.id !== pid), { id: pid, b: f.b }];
+              if (f.b) d.linked = [...(d.linked || []).filter((x) => x.plan_id !== pid), { plan_id: pid, building: f.b }];
+            }
+          } else if (f.k === "rename") {
+            const nm = (val("strn") || "").trim().slice(0, 40);
+            if (nm && !f.b) d.houseName = nm;
+            else if (nm) d.linked = (d.linked || []).map((x) => (x.building === f.b ? { ...x, building: nm } : x));
+          } else if (f.k === "addb") {
+            const nm = (val("stbn") || "").trim().slice(0, 40);
+            const pid = val("stbp");
+            if (nm && pid) {
+              d.linked = [...(d.linked || []), { plan_id: pid, building: nm }];
+              d.stIn = [...(d.stIn || []), { id: pid, b: nm }];
+            }
+          }
+          d.stForm = null;
+        }
+        this._render();
+        break;
+      }
+      case "propremove": {
+        const p = this._plan();
+        if (!p) break;
+        s.menu = null;
+        const b = this._linkedOf(p);
+        s.dialog = { type: "confirm", safe: true, act: "propremovedo", ok: "Remove from property", title: `Remove “${p.name}” from ${(this.property || {}).name || "the property"}?`, text: b ? `It's no longer part of ${b}; it stays a plan with its rooms and devices.` : `It leaves the house and stays its own plan, with its rooms and devices. It's no longer lined up with the main floor, so the site plan doesn't show its devices.` };
+        this._render();
+        break;
+      }
+      case "propremovedo": {
+        const p = this._plan();
+        const pr = this.property;
+        if (!p || !pr) break;
+        s.dialog = null;
+        if (this._linkedOf(p)) await this._propPut({ linked: (pr.linked || []).filter((x) => x.plan_id !== p.id) });
+        else {
+          try {
+            await this._ws("plan/update", { plan_id: p.id, own: true });
+          } catch (err) {
+            this._saveError(err);
+          }
+        }
+        this._toast(`${p.name} is its own plan now`, false);
+        await this._load();
+        this._render();
+        break;
+      }
+      case "propadd": {
+        const p = this._plan();
+        if (!p) break;
+        s.menu = null;
+        s.dialog = { type: "propadd", plan: p.id, as: null };
+        this._render();
+        break;
+      }
+      case "padd":
+        if (s.dialog && s.dialog.type === "propadd") {
+          const nm = this.shadowRoot.getElementById("paddname");
+          if (nm) s.dialog.newName = nm.value;
+          s.dialog.as = el.dataset.v;
+          this._render();
+        }
+        break;
+      case "propaddsave": {
+        const d = s.dialog;
+        const p = d && this.plans.find((x) => x.id === d.plan);
+        const pr = this.property;
+        if (!p || !pr || !d.as) break;
+        try {
+          if (d.as === "house") {
+            const ch = { plan_id: p.id, own: false };
+            if (p.kind !== "floor") {
+              let lv = 0;
+              while (this.plans.some((x) => x.kind === "floor" && x.level === lv)) lv++;
+              Object.assign(ch, { kind: "floor", level: lv });
+            }
+            await this._ws("plan/update", ch);
+            s.dialog = null;
+            this._toast(`${p.name} is a floor of the house · line it up in ⋮ → Spatial alignment`, false);
+          } else {
+            const nm = ((this.shadowRoot.getElementById("paddname") || {}).value || "").trim() || p.name;
+            if (!(await this._propPut({ linked: [...(pr.linked || []).filter((x) => x.plan_id !== p.id), { plan_id: p.id, building: nm.slice(0, 40) }] }))) break;
+            s.dialog = null;
+            this._toast(`${p.name} is part of ${pr.name || "the property"} as ${nm}`, false);
+          }
+          await this._load();
+        } catch (err) {
+          this._saveError(err);
+        }
+        this._render();
+        break;
+      }
+      case "dupchoice":
+        s.menu = null;
+        s.dialog = { type: "dupchoice" };
+        this._render();
+        break;
+      case "dupreg": {
+        const p = this._plan();
+        if (!p) break;
+        this._signImage(p);
+        s.dialog = { type: "dupreg", plan: p.id, hname: `${p.name} – region`.slice(0, 60), hw: 0, hh: 0, ha: 0, err: null };
+        this._render();
+        break;
+      }
+      case "dupregdo": {
+        const d = s.dialog;
+        if (!d || d.type !== "dupreg") break;
+        this._propRead(d);
+        const nm = this.shadowRoot.getElementById("prophname");
+        if (nm) d.hname = nm.value.trim();
+        if (await this._dupRegion(d)) s.dialog = null;
+        this._render();
+        break;
+      }
+      case "housemenu": {
+        const r = el.getBoundingClientRect();
+        s.menu = s.menu && s.menu.type === "house" ? null : { type: "house", x: Math.max(8, Math.min(r.left, window.innerWidth - 330)), y: r.bottom + 6 };
+        this._render();
+        break;
+      }
       case "appmenu":
       case "tabmenu": {
         if (act === "tabmenu" && id !== s.planId) this._openPlan(id);
@@ -7844,14 +8770,82 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._dzTo(st, el.dataset.v === "in" ? v.z * 1.4 : el.dataset.v === "out" ? v.z / 1.4 : 1);
         break;
       }
+      // FEEDBACK-0.14.9.30 #3: a finished property is managed in the Properties window; the Property Builder only
+      // creates one (or continues where it stopped).
       case "property":
-        this._propOpen();
+        if (this.property && this.property.done) {
+          s.menu = null;
+          s.dialog = { type: "props" };
+        } else this._propOpen();
         this._render();
         break;
+      case "propbuilder": {
+        const ret = s.dialog;
+        this._propOpen();
+        Object.assign(s.dialog, { step: 0, ret });
+        this._render();
+        break;
+      }
       case "propopt":
         if (s.dialog && s.dialog.type === "prop") s.dialog.opt = Number(el.dataset.v);
         this._render();
         break;
+      case "propmk": // Option 3: how the site plan is made
+        if (s.dialog && s.dialog.type === "prop" && !e.target.closest("input,label.btn")) {
+          this._propRead(s.dialog);
+          s.dialog.mk = el.dataset.v;
+          this._render();
+        }
+        break;
+      case "propman": // Option 1: where the house is managed
+        if (s.dialog && s.dialog.type === "prop") s.dialog.manage = el.dataset.v;
+        this._render();
+        break;
+      case "hpad": { // FEEDBACK-0.14.9.36 #1: space around the house (before the cut): the box grows evenly on every side
+        const d = s.dialog;
+        const sp = d && this.plans.find((p) => p.id === d.site);
+        if (!sp || !(d.hw > 0)) break;
+        const mpp = this._mpp(sp);
+        const step = mpp ? 0.5 : 2; // metres, or % of the box
+        const max = mpp ? 3 : 10;
+        const nv = Math.min(max, Math.max(0, (d.hpad || 0) + Number(el.dataset.v) * step));
+        const dv = nv - (d.hpad || 0);
+        if (!dv) break;
+        if (d.hw0 == null) Object.assign(d, { hw0: d.hw, hh0: d.hh });
+        if (mpp) {
+          d.hw += ((2 * dv) / (sp.width * mpp)) * 100;
+          d.hh += ((2 * dv) / (sp.height * mpp)) * 100;
+        } else {
+          d.hw = d.hw0 * (1 + (2 * nv) / 100);
+          d.hh = d.hh0 * (1 + (2 * nv) / 100);
+        }
+        d.hpad = nv;
+        this._render();
+        break;
+      }
+      case "hsel": // FEEDBACK-0.14.9.34 #4: highlight the rooms of one count
+      case "hcross": {
+        const d = s.dialog;
+        if (!d || d.type !== "prop") break;
+        this._propRead(d);
+        if (act === "hsel") d.hsel = d.hsel === el.dataset.v ? "" : el.dataset.v;
+        else {
+          d.hcross = { ...(d.hcross || {}), [el.dataset.id]: el.dataset.v };
+          d.hgrew = null;
+          if (el.dataset.v === "house" && this._propHouseGrow(d, el.dataset.id)) d.hgrew = (this.areaById.get(el.dataset.id) || {}).name || el.dataset.id;
+        }
+        this._render();
+        break;
+      }
+      case "hnudge": {
+        const d = s.dialog;
+        if (!d || (d.type !== "prop" && d.type !== "dupreg")) break;
+        if (d.type === "prop") this._propRead(d);
+        else if (this.shadowRoot.getElementById("prophname")) d.hname = this.shadowRoot.getElementById("prophname").value;
+        d.ha = Math.round(((((d.ha || 0) + Number(el.dataset.v)) % 360) + 360) % 360 * 10) / 10;
+        this._render();
+        break;
+      }
       case "propnext":
       case "propback":
       case "propgo": {
@@ -7860,11 +8854,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         await this._propGo(d, act === "propgo" ? Number(el.dataset.v) : d.step + (act === "propnext" ? 1 : -1));
         break;
       }
+      case "propsitechange":
+        if (s.dialog && s.dialog.type === "prop") s.dialog.siteOpen = true;
+        this._render();
+        break;
       case "propsite":
       case "propmain": {
         const d = s.dialog;
         if (!d || d.type !== "prop") break;
         d[act === "propsite" ? "site" : "main"] = el.dataset.id;
+        if (act === "propsite") d.siteOpen = false;
         if (d.site === d.main) d[act === "propsite" ? "main" : "site"] = null;
         d.max = Math.min(d.max, 1);
         this._render();
@@ -7876,6 +8875,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         break;
       case "propalignfloor": {
         const d = s.dialog;
+        if (d) d.stMenu = null; // FEEDBACK-0.14.9.33 #1: every item closes the row menu
         const p = d && this.plans.find((x) => x.id === el.dataset.id);
         if (!p) break;
         this._signImage(p);
@@ -7890,21 +8890,40 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         if (!d || d.type !== "prop") break;
         if (await this._propSave(d, true)) {
           const n = (d.moved || []).reduce((t, m) => t + m.moved, 0);
-          this._toast(`${d.name || "Property"} is ready${n ? ` · ${n} device${n === 1 ? "" : "s"} moved with their rooms` : ""}`, false);
+          if (n) this._toast(`${n} device${n === 1 ? "" : "s"} moved with their rooms`, false);
           s.dialog = null;
           await this._load();
+          // FEEDBACK-0.14.9.29 #5: Finish opens the Dashboards dialog on the property ("Your property is ready").
+          if (this.property && this.property.site_plan && this.plans.some((x) => x.id === this.property.site_plan)) {
+            await this._openPlan(this.property.site_plan);
+            await this._openReady(true);
+            break;
+          }
         }
         this._render();
         break;
       }
       case "propstartover":
-        s.dialog = { type: "confirm", safe: true, act: "propdelete", ok: "Start over", title: "Start over?", text: "The property is removed. Your plans, rooms and device positions stay as they are.", ret: s.dialog };
+        { // FEEDBACK-0.14.9.34 #1: what will happen, before it happens; red (it can't be undone)
+          const pr = this.property || {};
+          const site = (this.plans.find((x) => x.id === pr.site_plan) || {}).name;
+          // FEEDBACK-0.14.9.37 #6: a house cut out of the site plan with nothing on it yet can go too (a tidy-up).
+          const cut = this.plans.find((x) => x.cut_from && x.cut_from === pr.site_plan && !Object.keys(x.positions || {}).length && !Object.keys(x.anchors || {}).some((k) => !k.startsWith("__")));
+          s.dialog = { type: "confirm", act: "propdelete", ok: "Start over", title: "Start over?", text: `The property ${pr.name || ""} will be removed${site ? `, including where the house sits on ${site}` : ""}. Your plans, rooms and device positions stay as they are.`.replace("property  will", "property will"), ret: s.dialog, ...(cut ? { check: { id: cut.id, label: `Also delete ${cut.name}, the floorplan cut out of ${site || "the site plan"} (nothing is placed on it)` } } : {}) };
+        }
         this._render();
         break;
       case "propdelete":
         try {
+          const ck = s.dialog && s.dialog.check && this.shadowRoot.getElementById("dlgck");
+          const drop = ck && ck.checked ? s.dialog.check.id : null;
           const res = await this._ws("property/delete");
           this._applyState(res.state);
+          if (drop) {
+            await this._ws("plan/delete", { plan_id: drop });
+            this.plans = this.plans.filter((p) => p.id !== drop);
+            if (s.planId === drop) this._openPlan(this.plans[0] ? this.plans[0].id : null, true);
+          }
           this._toast("The property was removed; your plans are unchanged", false);
         } catch (err) {
           this._saveError(err);
@@ -7912,8 +8931,39 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.dialog = null;
         this._render();
         break;
+      // FEEDBACK-0.14.9.30 #1: Adjust scale in the Align step.
+      case "scaleopen":
+      case "scaleclose":
+      case "scalereset":
+      case "scalefit":
+      case "scalefl":
+      case "scalemeasure": {
+        const d = s.dialog;
+        if (!d || !["prop", "align"].includes(d.type)) break;
+        // FEEDBACK-0.14.9.32 #5: the panel's ✕ (and Esc) goes back to the size and answers it opened with.
+        if (act === "scaleopen") Object.assign(d, { scaleOpen: true, scaleSnap: { k: d.k, fit: d.fit, floorsFix: d.floorsFix } });
+        if (act === "scaleclose") Object.assign(d, { scaleOpen: false }, d.scaleSnap || { k: 1, fit: null, floorsFix: null });
+        if (act === "scalereset") d.k = 1;
+        if (act === "scalefit") d.fit = el.dataset.v;
+        if (act === "scalefl") d.floorsFix = el.dataset.v;
+        if (act === "scalemeasure") d.measureOther = !!el.checked;
+        this._scaleSet(d);
+        this._render();
+        // On a narrow window the panel is under the stage: bring it into view.
+        if (act === "scaleopen") setTimeout(() => { const sp = this.shadowRoot.querySelector(".scalepanel"); if (sp && sp.scrollIntoView) sp.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 0);
+        break;
+      }
       case "sitenudge": {
         const d = s.dialog;
+        if (d && d.type === "align") { // 0.14.9.42: an unmeasured floor: larger / smaller around its centre, by eye
+          const v = Number(el.dataset.v);
+          const cx = d.x + d.w / 2;
+          const cy = d.y + d.h / 2;
+          Object.assign(d, { w: d.w * v, h: d.h * v, sized: true });
+          Object.assign(d, { x: cx - d.w / 2, y: cy - d.h / 2 });
+          this._render();
+          break;
+        }
         if (!d || d.type !== "prop") break;
         const v = Number(el.dataset.v);
         if (el.dataset.k === "a") d.a = Math.round((((d.a + v) % 360) + 360) % 360 * 10) / 10;
@@ -7926,7 +8976,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const d = s.dialog;
         const p = d && this.plans.find((x) => x.id === d.plan);
         if (!p) break;
-        const align = act === "alcentre" ? {} : { x: +d.x.toFixed(3), y: +d.y.toFixed(3) };
+        // FEEDBACK-0.14.9.41-ALIGNSCALE: measured: the Adjust scale answer decides (measurements changed on Save, or a
+        // size by eye); unmeasured: a size set with − / + goes with the position (Reset to centre keeps it).
+        if (act === "alsave" && d.measured && this._propScaleWhy(d)) break;
+        const eye = d.measured ? d.fit === "eye" && Math.abs((d.k || 1) - 1) >= 0.0005 : d.vis || d.sized;
+        if (act === "alsave" && d.measured && this._propScaleChanges(d).length) {
+          try {
+            await this._propScaleApply(d);
+            this._applyState(await this._ws("state")); // other floors follow new measurements
+          } catch (err) {
+            this._saveError(err);
+            break;
+          }
+        }
+        const align = { ...(act === "alcentre" ? {} : { x: +d.x.toFixed(3), y: +d.y.toFixed(3) }), ...(eye ? { w: +d.w.toFixed(3), fit: "visual" } : {}) };
         try {
           const res = await this._ws("plan/update", { plan_id: p.id, align });
           Object.assign(p, { align: res.align, frame_eff: res.frame_eff });
@@ -8056,9 +9119,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       }
-      case "toadddash":
-        await this._openAddDash(s.dialog && ["ready", "preview"].includes(s.dialog.type) ? s.dialog : null);
+      case "toadddash": {
+        const from = s.dialog && ["ready", "preview"].includes(s.dialog.type) ? s.dialog : null;
+        await this._openAddDash(from, false, from ? this._dashScope().plans.map((x) => x.id) : null);
         break;
+      }
+      // FEEDBACK-0.14.9.29 #5: Create in the Dashboards dialog: a new dashboard with the scope (a property: all its plans).
+      case "dbcreate": {
+        const from = s.dialog;
+        if (el.dataset.m === "1") await this._openNewDash(true);
+        else await this._openAddDash(from, true, this._dashScope().plans.map((x) => x.id));
+        break;
+      }
       case "dlgback":
         s.dialog = s.dialog && s.dialog.from ? s.dialog.from : null;
         this._render();
@@ -8104,7 +9176,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       case "layer":
-        if (el.dataset.key === "lightshapes") s.layers = { ...s.layers, lightshapes: s.layers.lightshapes !== true };
+        if (["lightshapes", "roomdev"].includes(el.dataset.key)) s.layers = { ...s.layers, [el.dataset.key]: s.layers[el.dataset.key] !== true };
         else s.layers = { ...s.layers, [el.dataset.key]: s.layers[el.dataset.key] === false };
         lsSet("layers", s.layers);
         s.layersOpen = true;
@@ -8682,7 +9754,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         break;
       case "clearall":
         this._fresh = null;
-        Object.assign(s, { conn: [], type: [], newOnly: false, q: "", pop: null, roomOnly: null });
+        Object.assign(s, { conn: [], type: [], newOnly: false, q: "", pop: null, roomOnly: null, allFloors: false });
         this._render();
         break;
       // 0.15 #3: the Explorer's views (one at a time, remembered per plan); Type / Connection stay.
@@ -8707,6 +9779,23 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         break;
       case "newx":
         s.newOnly = false;
+        this._render();
+        break;
+      // FEEDBACK-0.14.9.29 #1: the hidden-filters chips.
+      case "qx":
+        s.q = "";
+        this._render();
+        break;
+      case "typex":
+        s.type = [];
+        this._render();
+        break;
+      case "connx":
+        s.conn = [];
+        this._render();
+        break;
+      case "allflx":
+        s.allFloors = false;
         this._render();
         break;
       case "shownew":
@@ -8980,6 +10069,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       case "dlgx":
         this._closeDialog();
         break;
+      case "dlgleave": { // FEEDBACK-0.14.9.34 #3: leave the dialog behind the question, changes and all
+        const back = s.dialog && s.dialog.ret;
+        if (back) {
+          back._leave = true;
+          s.dialog = back;
+        }
+        this._closeDialog();
+        break;
+      }
       case "bout": {
         const b = this._bondOf(id);
         const d = this.byId.get(id);
@@ -9473,8 +10571,40 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     this._render();
   },
 
+  /** FEEDBACK-0.14.9.34 #3: a dialog with a draft (the property wizard and its single steps, Site plan display)
+   *  remembers how it opened; leaving it changed asks first. Its fields (text, choices) and its draft count. */
+  _dlgSig(d) {
+    const skip = new Set(["step", "max", "stMenu", "stForm", "scaleOpen", "scaleSnap", "chk", "chkFor", "err", "ret", "back", "_snap", "_leave", "saved", "moved", "busy", "w0", "measured", "hl", "hsel"]);
+    return JSON.stringify(Object.keys(d).filter((k) => !skip.has(k) && typeof d[k] !== "function").sort().map((k) => [k, d[k]]));
+  },
+
+  _dlgDirty(d) {
+    if (d._snap != null && this._dlgSig(d) !== d._snap) return true;
+    const box = this.shadowRoot && this.shadowRoot.querySelector(".dialog");
+    for (const f of box ? box.querySelectorAll("input, select, textarea") : []) {
+      if (f.type === "checkbox" || f.type === "radio" ? f.checked !== f.defaultChecked : f.type !== "file" && f.type !== "range" && f.value !== (f.tagName === "SELECT" ? ([...f.options].find((o) => o.defaultSelected) || f.options[0] || {}).value : f.defaultValue)) return true;
+    }
+    return false;
+  },
+
   _closeDialog() {
+    const dlg = this.s.dialog;
+    if (dlg && !dlg._leave && (dlg.type === "prop" || dlg.type === "sitedisp") && this._dlgDirty(dlg)) {
+      const wiz = dlg.type === "prop" && !dlg.single && !(this.property && this.property.done);
+      const title = { name: "Property settings", floors: "Buildings & floors", align: "Building alignment" }[dlg.single] || (dlg.type === "sitedisp" ? "Site plan display" : "Build your property");
+      this.s.dialog = wiz
+        ? { type: "confirm", act: "dlgleave", ok: "Leave", no: "Keep editing", title: "Leave without finishing?", text: `Your property isn't set up until you press Finish.${dlg.cut ? ` ${dlg.hname || "House"} stays as its own floorplan.` : ""}`, ret: dlg }
+        : { type: "confirm", act: "dlgleave", ok: "Discard", no: "Keep editing", title: "Discard changes?", text: `Your changes in ${title} aren't saved.`, ret: dlg };
+      return this._render();
+    }
     // 0.14.9.12: back to the menu the dialog came from (Save and done close everything: they set dialog = null).
+    // FEEDBACK-0.14.9.32 #2: New plan opened from Buildings & floors: Cancel goes back there.
+    if (this.s.dialog && this.s.dialog.type === "create" && this._structRet) {
+      this.s.dialog = this._structRet.d;
+      this._structRet = null;
+      this.s.form = null;
+      return this._render();
+    }
     const back = this.s.dialog && this.s.dialog.back;
     const ret = this.s.dialog && this.s.dialog.ret; // 0.15: a step opened from the Property wizard goes back to it
     this.s.dialog = ret || null;
@@ -10592,7 +11722,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!this.isConnected || !this.work) return;
     const path = e.composedPath ? e.composedPath() : [];
     const t = path[0] || e.target;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) {
+      // FEEDBACK-0.14.9.33 #1: Esc in a field leaves the field (typed text kept); the next Esc goes on as below.
+      if (e.key === "Escape" && t.blur) t.blur();
+      return;
+    }
     const s = this.s;
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === "z") {
@@ -10613,7 +11747,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       } else if (s.menu) s.menu = null;
       else if (s.layersOpen) s.layersOpen = false;
       else if (s.refSel !== null && s.refSel !== undefined) s.refSel = null;
-      else if (s.dialog) return this._closeDialog();
+      else if (s.dialog && s.dialog.stMenu) s.dialog.stMenu = null; // FEEDBACK-0.14.9.33 #1: the row menu first
+      else if (s.dialog && ["prop", "align"].includes(s.dialog.type) && s.dialog.scaleOpen && s.dialog.measured) {
+        // FEEDBACK-0.14.9.32 #5: the first Esc closes the Adjust scale panel, the next one the dialog.
+        Object.assign(s.dialog, { scaleOpen: false }, s.dialog.scaleSnap || { k: 1, fit: null, floorsFix: null });
+        this._scaleSet(s.dialog);
+      } else if (s.dialog) return this._closeDialog();
       else if (s.placing || s.placingRoom || s.placingBox) Object.assign(s, { placing: null, placingRoom: null, placingBox: null, hover: null });
       else if (s.tool === "measure" && s.m1) Object.assign(s, { m1: null, m2: null, mh: null, ask: false });
       else if (s.pop) s.pop = null;
@@ -10751,6 +11890,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       // 0.8.2: a new image: frame it right away (space around the plan, or trim its margin).
       // Later floors follow the house frame: no frame dialog (measure them, then align).
       this.s.dialog = f.image && !this._laterFloor(plan) ? this._frameDialog(plan) : null;
+      // FEEDBACK-0.14.9.32 #2: made from Buildings & floors: back there, the new plan assigned in its draft.
+      if (this._structRet && mode !== "settings") {
+        const { d, b } = this._structRet;
+        this._structRet = null;
+        d.stIn = [...(d.stIn || []), { id: plan.id, b }];
+        if (b) d.linked = [...(d.linked || []), { plan_id: plan.id, building: b }];
+        this.s.dialog = d;
+      }
       if (f.image && this._laterFloor(plan)) this._toast(`This floor follows the house frame of ${this._laterFloor(plan).name}. Measure it to match the scale, then align it.`, false);
       this.s.form = null;
       if (mode !== "settings") this.s.tool = this._firstOpenStep();
@@ -10953,9 +12100,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   // ---------------------------------------------------------------- ready + dashboards
-  async _openReady() {
+  async _openReady(fresh = false) {
     await this._flushSave();
-    this.s.dialog = { type: "ready", dash: undefined };
+    this.s.dialog = { type: "ready", idx: undefined, fresh };
     this._render();
     try {
       const st = await this._ws("state");
@@ -10966,9 +12113,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     } catch (_e) {
       /* keep what we have */
     }
-    const dash = await this._findDash(this.s.planId).catch(() => null);
-    // What changed since the last time "I'm ready" was opened (per browser).
-    const key = `readysnap_${this.s.planId}`;
+    const idx = await this._dashIndex(true).catch(() => []);
+    // What changed since the last time this dialog was opened for this scope (per browser).
+    const key = `readysnap_${this._dashScope().key}`;
     const before = lsGet(key, null);
     const now = this._readySnap();
     let diff = null;
@@ -10983,14 +12130,21 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     lsSet(key, now);
     if (this.s.dialog && this.s.dialog.type === "ready") {
-      Object.assign(this.s.dialog, { dash, diff });
+      Object.assign(this.s.dialog, { idx, diff });
       this._render();
     }
   },
 
+  /** FEEDBACK-0.14.9.29 #5: a plan's placed devices (the open plan from the Editor's working copy). */
+  _planPos(p) {
+    return (p.id === this.s.planId ? this.work && this.work.positions : p.positions) || {};
+  },
+
   _readySnap() {
     const out = {};
-    for (const [id, p] of Object.entries((this.work && this.work.positions) || {})) out[id] = [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10];
+    for (const pl of this._dashScope().plans) {
+      for (const [id, p] of Object.entries(this._planPos(pl))) out[`${pl.id}|${id}`] = [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10];
+    }
     return out;
   },
 });
@@ -11010,6 +12164,80 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _dashPath(dash, view, index) {
     return `/${dash.url_path || "lovelace"}/${view && view.path ? view.path : index}`;
+  },
+
+  /** FEEDBACK-0.14.9.29 #5: what the Dashboards dialog is about. A plan of a finished property: the property
+   *  (named after the property on the site plan, after the floor elsewhere); any other plan: that plan alone.
+   *  groups: [{label, plans}] (the site plan, the House, each building), plans: all of them in that order. */
+  _dashScope(p = this._plan()) {
+    const pr = this.property;
+    if (!p) return { key: "none", name: "", icon: "mdi:floor-plan", prop: false, plans: [], groups: [], focus: null };
+    const site = pr && pr.done ? this.plans.find((x) => x.id === pr.site_plan) : null;
+    if (!site || !(p.id === site.id || this._inHouse(p) || this._linkedOf(p))) {
+      return { key: p.id, name: p.name, icon: p.kind === "view" ? "mdi:map-outline" : "mdi:floor-plan", prop: false, plans: [p], groups: [{ label: "", plans: [p] }], focus: p.id };
+    }
+    const lv = (a, b) => (b.level ?? 0) - (a.level ?? 0);
+    const groups = [{ label: "", plans: [site] }, { label: this._houseName(), house: true, plans: this.plans.filter((x) => this._inHouse(x)).sort(lv) }];
+    for (const g of this._buildings()) groups.push({ label: g.name, plans: g.plans });
+    const plans = groups.flatMap((g) => g.plans);
+    const onSite = p.id === site.id;
+    return { key: `prop_${site.id}`, name: onSite ? pr.name || site.name : p.name, sub: onSite ? "" : `In ${pr.name || site.name}`, icon: onSite ? "dfp:property" : this._linkedOf(p) ? "mdi:office-building-outline" : "mdi:home-outline", prop: true, plans, groups, focus: p.id };
+  },
+
+  /** FEEDBACK-0.14.9.29 #5: every Floorplan card and mobile dashboard on the user's dashboards (cached a minute):
+   *  {mobile, title, path, plans (ids or names; null = the mobile dashboard's own choice), whole (the card shows
+   *  the whole property)}. */
+  async _dashIndex(force = false) {
+    if (!force && this._dIdx && Date.now() - this._dIdx.t < 60000) return this._dIdx.v;
+    const out = [];
+    for (const dash of await this._dashboards()) {
+      if (dash.mode === "yaml" || dash.mode === "new") continue;
+      const cfg = await this._hass.callWS({ type: "lovelace/config", ...(dash.url_path ? { url_path: dash.url_path } : {}) }).catch(() => null);
+      if (!cfg) continue;
+      if (cfg.strategy && cfg.strategy.type === "custom:device-floorplan-mobile") {
+        const st = cfg.strategy;
+        out.push({ mobile: true, title: dash.title, path: `/${dash.url_path}/home`, plans: Array.isArray(st.plans) && st.plans.length ? st.plans : null, whole: st.property !== false });
+        continue;
+      }
+      (cfg.views || []).forEach((v, i) => {
+        const walk = (x) => {
+          if (!x || typeof x !== "object") return;
+          if (Array.isArray(x)) return x.forEach(walk);
+          if (x.type === "custom:device-floorplan-card") {
+            out.push({ mobile: false, title: dash.title, path: this._dashPath(dash, v, i), plans: (Array.isArray(x.plans) && x.plans.length ? x.plans : [x.plan]).filter(Boolean), whole: x.property !== false });
+            return;
+          }
+          for (const y of Object.values(x)) if (y && typeof y === "object") walk(y);
+        };
+        walk(v);
+      });
+    }
+    this._dIdx = { t: Date.now(), v: out };
+    return out;
+  },
+
+  /** Does a dashboard entry show (part of) the scope? A property: a card on any of its plans that shows the whole
+   *  property; else the scope's plan itself. */
+  _dashCovers(e, sc) {
+    if (!e.plans) return true;
+    const has = (p) => e.plans.includes(p.id) || e.plans.includes(p.name);
+    if (sc.prop && e.whole) return sc.plans.some(has);
+    return sc.plans.some((p) => p.id === sc.focus && has(p));
+  },
+
+  /** FEEDBACK-0.14.9.29 #5: is the scope on a dashboard yet? (the button: I'm ready / Dashboards). Loads the index
+   *  in the background the first time. */
+  _dashHas() {
+    if (!this._dIdx && !this._dIdxBusy && this._hass) {
+      this._dIdxBusy = true;
+      this._dashIndex().catch(() => null).then(() => {
+        this._dIdxBusy = false;
+        this._render();
+      });
+    }
+    if (!this._dIdx) return false;
+    const sc = this._dashScope();
+    return this._dIdx.v.some((e) => this._dashCovers(e, sc));
   },
 
   /** Is there already a Device Floorplan card for this plan on a dashboard? */
@@ -11035,13 +12263,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** 0.15 #8: one dialog for both ways in (I'm ready → Add to dashboard, ⋮ → Create a new dashboard): which plans
    *  the card shows, and for a new dashboard its name, icon and sidebar. */
-  async _openAddDash(from = null, fresh = false) {
+  async _openAddDash(from = null, fresh = false, scoped = null) {
     await this._flushSave();
     this.s.menu = null;
     const p = this._plan();
     // The plan open in the Editor; a floor brings all floors along (a separate view stays on its own).
-    const plans = p && p.kind !== "view" ? this.plans.filter((x) => x.kind !== "view").map((x) => x.id) : p ? [p.id] : this.plans.map((x) => x.id);
-    this.s.dialog = { type: "adddash", where: "new", key: "", from, plans, icon: "mdi:floor-plan", sidebar: true };
+    // FEEDBACK-0.14.9.29 #5: from the Dashboards dialog, its scope (a property: all its plans, site plan first).
+    const plans = scoped || (p && p.kind !== "view" ? this.plans.filter((x) => x.kind !== "view").map((x) => x.id) : p ? [p.id] : this.plans.map((x) => x.id));
+    const P = this._dashProp(); // #9: with a property the whole property is the default
+    this.s.dialog = { type: "adddash", where: "new", key: "", from, plans, ordered: !!scoped, scope: P ? "prop" : "sel", icon: P || (scoped && this._dashScope().prop) ? "dfp:property" : "mdi:floor-plan", sidebar: true };
     this._render();
     const dashboards = await this._dashboards();
     if (!this.s.dialog || this.s.dialog.type !== "adddash") return;
@@ -11091,10 +12321,50 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   /** A new dashboard's name: the plan's when the card shows one plan, else "Floorplan"; never one already used. */
+  /** FEEDBACK-0.14.9.35 #9: the property a dashboard can show whole (its site plan and groups), else null. */
+  _dashProp() {
+    const pr = this.property;
+    const site = pr && pr.done ? this.plans.find((x) => x.id === pr.site_plan) : null;
+    if (!site) return null;
+    const sc = this._dashScope(site);
+    const ids = new Set(sc.plans.map((x) => x.id));
+    const floors = sc.groups.filter((g) => g.house).reduce((n, g) => n + g.plans.length, 0);
+    const blds = sc.groups.filter((g) => g.label && !g.house).map((g) => g.label);
+    return { name: pr.name || site.name, site, groups: sc.groups, ids, sub: [`Site plan`, `${this._houseName()} (${floors} floor${floors === 1 ? "" : "s"})`, ...blds].join(", ") };
+  },
+
+  /** #9: "What should the dashboard include?": the whole property (it follows the property) or only the plans ticked
+   *  (grouped like the property). Without a property: the plan list as before. */
+  _dashScopeHtml(d) {
+    const P = this._dashProp();
+    const tick = (x, icon) => `<label class="dsrow"><input type="checkbox" data-act="dashplan" value="${esc(x.id)}" ${d.plans.includes(x.id) ? "checked" : ""}><ha-icon icon="${icon}"></ha-icon>${esc(x.name)}</label>`;
+    if (!P) return this.plans.length > 1 ? `<div class="f"><span>Plans on the card</span><div class="dsflat">${this.plans.map((x) => tick(x, x.kind === "view" ? "mdi:map-outline" : "mdi:layers-outline")).join("")}</div></div>` : "";
+    const opt = (k, icon, title, sub, extra = "") => `<label class="pachoice dsopt ${d.scope === k ? "on" : ""}"><input type="radio" name="dscope" data-act="dashscope" value="${k}" ${d.scope === k ? "checked" : ""}><ha-icon class="dsic" icon="${icon}"></ha-icon><span><b>${title}</b><small>${sub}</small>${extra}</span></label>`;
+    let list = "";
+    if (d.scope === "sel") {
+      const grp = (title, rows) => (rows ? `<div class="dsgrp"><span class="ash">${esc(title)}</span>${rows}</div>` : "");
+      const ic = (g, x) => (x.id === P.site.id ? "mdi:map-outline" : g.house ? "mdi:home-outline" : "mdi:office-building-outline");
+      const others = this.plans.filter((x) => !P.ids.has(x.id));
+      list = `<div class="dslist">${grp(P.name, P.groups.map((g) => g.plans.map((x) => tick(x, ic(g, x))).join("")).join(""))}${grp("Other plans", others.map((x) => tick(x, x.kind === "view" ? "mdi:map-outline" : "mdi:layers-outline")).join(""))}</div>`;
+    }
+    return `<div class="f"><span class="dshd">What should the dashboard include?</span>
+      ${opt("prop", "dfp:property", `The whole property · ${esc(P.name)}`, esc(P.sub), `<small class="dsfollow"><ha-icon icon="mdi:sync"></ha-icon>Automatically follows changes to your property.</small>`)}
+      ${opt("sel", "mdi:format-list-checks", "Only selected plans", "Choose exactly which floorplans appear on this dashboard.")}${list}</div>`;
+  },
+
+  /** #9: what the card / mobile strategy gets for the scope chosen. */
+  _dashPlansCfg(d, ids) {
+    const P = this._dashProp();
+    if (P && d.scope === "prop") return { plan: P.site.id };
+    const base = ids.length > 1 ? { plans: ids } : { plan: ids[0] };
+    return P ? { ...base, property: false } : base;
+  },
+
   _dashName() {
     const d = this.s.dialog;
-    const one = d.plans.length === 1 && this.plans.find((x) => x.id === d.plans[0]);
-    const base = one ? one.name : "Floorplan";
+    const P = d.scope === "prop" && this._dashProp();
+    const one = !P && d.plans.length === 1 && this.plans.find((x) => x.id === d.plans[0]);
+    const base = P ? P.name : one ? one.name : "Floorplan";
     const taken = new Set((d.dashboards || []).map((x) => String(x.title).toLowerCase()));
     let name = base;
     for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} ${n}`;
@@ -11118,16 +12388,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (iconEl && iconEl.value.trim()) d.icon = iconEl.value.trim();
     const cfg = clone(d.config);
     cfg.views = cfg.views || [];
-    const ids = this.plans.map((x) => x.id).filter((id) => d.plans.includes(id)); // in the plans' own order
-    if (!ids.length) {
+    // In the plans' own order; a scope from the Dashboards dialog keeps its order (site plan first).
+    const ids = d.ordered ? d.plans.filter((id) => this.plans.some((x) => x.id === id)) : this.plans.map((x) => x.id).filter((id) => d.plans.includes(id));
+    if (!ids.length && d.scope !== "prop") {
       d.err = "Tick at least one plan.";
       return this._render();
     }
     // The chosen card's look and settings come along; never its plans, its id or where it sat in its view.
     const src = d.src && (d.srcCards || []).find((x) => x.key === d.src);
     const { type: _t, plan: _p, plans: _ps, card_id: _c, grid_options: _g, view_layout: _v, ...look } = (src && src.cfg) || {};
-    const card = { type: "custom:device-floorplan-card", ...look, ...(ids.length > 1 ? { plans: ids } : { plan: ids[0] }) };
-    const viewName = ids.length === 1 ? (this.plans.find((x) => x.id === ids[0]) || plan).name : d.name || "Floorplan";
+    const card = { type: "custom:device-floorplan-card", ...look, ...this._dashPlansCfg(d, ids) };
+    const viewName = d.scope !== "prop" && ids.length === 1 ? (this.plans.find((x) => x.id === ids[0]) || plan).name : d.name || "Floorplan";
     const title = (d.name || "").trim() || "Floorplan";
     let index;
     let urlPath = dash.url_path;
@@ -11181,7 +12452,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         viewNew: d.where !== "view",
         newDash: dash.mode === "new",
       };
-      lsSet(`readysnap_${plan.id}`, this._readySnap());
+      lsSet(`readysnap_${this._dashScope().key}`, this._readySnap());
+      this._dIdx = null; // the dashboards changed
       this._render();
     } catch (err) {
       d.busy = false;
@@ -11205,8 +12477,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           if (x.type === "custom:device-floorplan-card") {
             const id = x.card_id ? `id:${x.card_id}` : `n:${n}`;
             n += 1;
-            const what = x.card_id || x.title || (Array.isArray(x.plans) ? x.plans.join(", ") : x.plan) || "Floorplan";
-            out.push({ key: `${bd.url_path || ""}|${id}`, label: `${bd.title || bd.url_path || "Overview"} › ${v.title || v.path || vi + 1} · ${what}`, cfg: x });
+            out.push({ key: `${bd.url_path || ""}|${id}`, label: `${bd.title || bd.url_path || "Overview"} › ${v.title || v.path || vi + 1} · ${this._cardShows(x)}`, cfg: x });
             return;
           }
           for (const y of Object.values(x)) if (y && typeof y === "object") walk(y);
@@ -11214,7 +12485,22 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         walk(v);
       });
     }
+    // Two entries that read the same are numbered.
+    const seen = {};
+    for (const c of out) {
+      seen[c.label] = (seen[c.label] || 0) + 1;
+      if (seen[c.label] > 1) c.label += ` (${seen[c.label]})`;
+    }
     return out;
+  },
+
+  /** FEEDBACK-0.14.9.37 #2: what a Floorplan card shows, in words: "{property} (whole property)" or its plans' names. */
+  _cardShows(x) {
+    const ids = (Array.isArray(x.plans) && x.plans.length ? x.plans : [x.plan]).filter(Boolean);
+    const pr = this.property;
+    const inPr = (id) => { const p = this.plans.find((q) => q.id === id); return p && pr && (p.id === pr.site_plan || this._inHouse(p) || this._linkedOf(p)); };
+    if (pr && pr.done && x.property !== false && ids.some(inPr)) return `${pr.name || this._siteName()} (whole property)`;
+    return ids.map((id) => (this.plans.find((q) => q.id === id || q.name === id) || {}).name || id).join(" + ") || "Floorplan";
   },
 
   async _openNewDash(mobile) {
@@ -11222,7 +12508,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const lang = String((this._hass && this._hass.language) || "en").slice(0, 2);
     const name = mobile ? { el: "Κινητό", de: "Mobil" }[lang] || "Mobile" : "Floorplan";
     this.s.menu = null;
-    this.s.dialog = { type: "newdash", mobile, name, icon: mobile ? "dfp:mobile" : "mdi:floor-plan", cards: null };
+    const P = this._dashProp(); // #9: the same scope choice
+    this.s.dialog = { type: "newdash", mobile, name: !mobile && P ? P.name : name, autoName: !mobile && P ? P.name : name, icon: mobile ? "dfp:mobile" : P ? "dfp:property" : "mdi:floor-plan", cards: null, scope: P ? "prop" : "sel", plans: this.plans.map((x) => x.id) };
     this._render();
     const list = await this._hass.callWS({ type: "lovelace/dashboards/list" }).catch(() => []);
     const d = this.s.dialog;
@@ -11243,10 +12530,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const slug = title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || (d.mobile ? "mobile" : "floorplan");
     let urlPath = `floorplan-${slug}`.replace(/^floorplan-floorplan$/, "home-floorplan"); // HA wants a "-" in the address
     for (let n = 2; d.taken && d.taken.has(urlPath); n++) urlPath = `floorplan-${slug}-${n}`;
-    const ids = this.plans.map((p) => p.id);
-    const card = { type: "custom:device-floorplan-card", ...(ids.length > 1 ? { plans: ids } : { plan: ids[0] }) };
+    const ids = this.plans.map((p) => p.id).filter((id) => d.plans.includes(id));
+    if (!ids.length && d.scope !== "prop") {
+      Object.assign(d, { err: "Tick at least one plan." });
+      return this._render();
+    }
+    const pc = this._dashPlansCfg(d, ids);
+    const card = { type: "custom:device-floorplan-card", ...pc };
+    const mob = d.scope === "prop" ? {} : { plans: ids, ...(pc.property === false ? { scope: "selected" } : {}) };
     const config = d.mobile
-      ? { strategy: { type: "custom:device-floorplan-mobile", ...(source ? { source } : {}) } }
+      ? { strategy: { type: "custom:device-floorplan-mobile", ...(source ? { source } : {}), ...mob } }
       : { views: [{ title, path: "floorplan", type: "panel", cards: [card] }] };
     Object.assign(d, { busy: true, err: null });
     this._render();
@@ -11254,6 +12547,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       await this._hass.callWS({ type: "lovelace/dashboards/create", url_path: urlPath, title, icon, mode: "storage", show_in_sidebar: sidebar, require_admin: false });
       await this._hass.callWS({ type: "lovelace/config/save", url_path: urlPath, config });
       this.s.dialog = { type: "newdone", mobile: d.mobile, title, path: `/${urlPath}/${d.mobile ? "home" : "floorplan"}` };
+      this._dIdx = null; // the dashboards changed
     } catch (err) {
       Object.assign(d, { busy: false, err: errText(err) });
     }
@@ -11337,6 +12631,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       } else if (fmt === "json") {
         const out = await this._planJsonData();
         download(`device-floorplan-${slug}.json`, new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
+      } else if (fmt === "propjson") {
+        // 0.14.9.29: every plan of the property, each as its own plan backup, plus the property's settings.
+        const ids = this.plans.filter((x) => x.id === this.property.site_plan || this._inHouse(x) || this._linkedOf(x)).map((x) => x.id);
+        const back = this.s.planId;
+        const plans = [];
+        for (const id of ids) {
+          const pl = this.plans.find((x) => x.id === id);
+          if (pl && pl.image_url && !this.s.img[pl.image_url]) this.s.img[pl.image_url] = await signUrl(this._hass, pl.image_url);
+          if (this.s.planId !== id) this._openPlan(id);
+          plans.push(await this._planJsonData());
+        }
+        if (this.s.planId !== back) this._openPlan(back);
+        const out = { format: "device_floorplan_property", version: 1, exported: new Date().toISOString(), property: this.property, plans };
+        download(`device-floorplan-property-${slug}.json`, new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
       } else if (fmt === "png") {
         download(`device-floorplan-${slug}.png`, await this._renderPng());
       } else if (fmt === "md") {
@@ -11346,7 +12654,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
       this.s.dialog = null;
       this._render();
-      this._toast(`Exported ${fmt === "md" ? "AI description" : fmt.toUpperCase()}`, false);
+      this._toast(`Exported ${fmt === "md" ? "AI description" : fmt === "propjson" ? "the property" : fmt.toUpperCase()}`, false);
     } catch (err) {
       this.s.dialog.err = `Export failed: ${errText(err)}`;
       this._render();
@@ -11564,24 +12872,43 @@ window.__DEVICE_FLOORPLAN_VERSION__ = VERSION;
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   // -------------------------------------------------------------- 0.15 Property wizard (SPEC-PROPERTY-WIZARD,
-  // FEEDBACK-SPEC-PROPERTY-1..4). Option 2: an existing site plan + the main house floorplan, lined up; every HA
-  // area on one plan of the property; the other floors follow the main floor. Options 1 and 3 come later.
-  _propSteps: ["Property", "Select", "Align", "Areas", "Floors", "Review"],
+  // FEEDBACK-SPEC-PROPERTY-1..4). Option 1: a detailed plan of the whole property; the house is cut out of it as its
+  // own floorplan. Option 2: an existing site plan + the main house floorplan, lined up; every HA area on one plan
+  // of the property. Option 3: house floorplans only; a site plan is made first. The other floors follow the main.
+  _propFlows: {
+    1: [["name", "Property"], ["site", "Site plan"], ["house", "House"], ["manage", "Manage"], ["floors", "Floors"], ["review", "Review"]],
+    2: [["name", "Property"], ["select", "Select"], ["align", "Align"], ["areas", "Areas"], ["floors", "Floors"], ["review", "Review"]],
+    3: [["name", "Property"], ["create", "Site plan"], ["select", "Main floor"], ["align", "Align"], ["floors", "Floors"], ["review", "Review"]],
+  },
+
+  _propFlow(d) {
+    return this._propFlows[d.opt] || this._propFlows[2];
+  },
+
+  /** The key of a step ("start" before the first). */
+  _propKey(d, i = d.step) {
+    return i < 0 ? "start" : (this._propFlow(d)[i] || [])[0];
+  },
 
   /** Open the wizard (Settings & tools → Property). With a property it opens at Review, every step reachable. */
   _propOpen() {
     const pr = this.property;
     const cfg = (this._hass && this._hass.config) || {};
+    const opt = pr ? pr.option || 2 : null; // no option chosen for you
+    const last = (this._propFlows[opt || 2] || []).length - 1;
     const d = {
       type: "prop",
-      step: pr ? 5 : -1,
-      max: pr ? 5 : -1,
-      opt: 2,
+      step: pr ? last : -1,
+      max: pr ? last : -1,
+      opt,
+      manage: pr ? pr.manage || null : null,
+      hname: "House",
       name: pr ? pr.name : cfg.location_name || "Home",
       location: pr ? pr.location : cfg.latitude != null ? { lat: cfg.latitude, lon: cfg.longitude } : null,
       site: pr ? pr.site_plan : null, // the user picks (no guess: FEEDBACK-0.14.9.22 #4)
       main: pr ? pr.main_plan : null,
       areas: {},
+      linked: pr && pr.linked ? pr.linked.map((b) => ({ ...b })) : [],
       chk: null,
       saved: !!pr,
       err: null,
@@ -11589,7 +12916,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     for (const p of this.plans) this._signImage(p);
     if (pr) {
       this._propAlignInit(d);
+      const m = this.plans.find((p) => p.id === pr.main_plan);
+      const st = this.plans.find((p) => p.id === pr.site_plan);
+      if (pr.option === 1 && m && st && d.w) Object.assign(d, { hx: d.x, hy: d.y, hw: d.w, ha: d.a, hh: d.w * (m.height / m.width) * (st.width / st.height), hname: m.name });
       this._propCheck(d);
+      // FEEDBACK-0.14.9.30 #3: an unfinished property continues at the first step that isn't complete.
+      if (!pr.done) {
+        let i = 0;
+        for (; i < last; i++) if (!this._propCanNext({ ...d, step: i })) break;
+        Object.assign(d, { step: i, max: i });
+      }
     }
     this.s.menu = null;
     this.s.dialog = d;
@@ -11605,9 +12941,167 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     d.measured = !!(ms && mr);
     d.x = on ? on.x : 50;
     d.y = on ? on.y : 50;
-    d.w = d.measured ? ((main.width * ms) / (site.width * mr)) * 100 : on ? on.w : 30;
+    // FEEDBACK-0.14.9.30 #1: the size from the metres (w0); Adjust scale multiplies it by k. "house": the house's
+    // measurements are right (the site plan's are corrected), "site": the other way round, "eye": lined up by eye,
+    // each keeps its own (stored as on_site.fit = "visual").
+    d.w0 = d.measured ? ((main.width * ms) / (site.width * mr)) * 100 : null;
+    const eye = d.measured && on && on.fit === "visual" && on.w;
+    // FEEDBACK-0.14.9.31 #4: nothing pre-chosen; once the size differs from 100 % the user must answer.
+    Object.assign(d, { k: eye ? on.w / d.w0 : 1, fit: eye ? "eye" : null, scaleOpen: !!eye, floorsFix: null, measureOther: false });
+    d.scaleSnap = { k: d.k, fit: d.fit, floorsFix: null }; // what ✕ / Esc on the panel goes back to (#5)
+    d.w = d.measured ? d.w0 * d.k : on ? on.w : 30;
     d.a = on ? on.a || 0 : 0;
     d.alignFor = `${d.site}|${d.main}`;
+  },
+
+  /** FEEDBACK-0.14.9.41-ALIGNSCALE: Adjust scale is one panel for two dialogs: the property's Align step (the main
+   *  floor on the site plan) and a floor's Align (the floor on its reference floor). T = the plan being sized, B = the
+   *  plan under it. The answers keep T's measurements ("house"), B's ("site") or both ("eye", a size by eye). */
+  _scaleCtx(d) {
+    const al = d.type === "align";
+    return { T: this.plans.find((p) => p.id === (al ? d.plan : d.main)), B: this.plans.find((p) => p.id === (al ? d.ref : d.site)) };
+  },
+
+  /** The size from k (the floor dialog keeps its centre; the property's x / y are the centre already). */
+  _scaleSet(d) {
+    if (!d.measured) return;
+    if (d.type !== "align") {
+      d.w = d.w0 * d.k;
+      return;
+    }
+    const cx = d.x + d.w / 2;
+    const cy = d.y + d.h / 2;
+    Object.assign(d, { w: d.w0 * d.k, h: d.h0 * d.k });
+    Object.assign(d, { x: cx - d.w / 2, y: cy - d.h / 2 });
+  },
+
+  /** FEEDBACK-0.14.9.30 #1: a new size (slider or corner handle): moves the picture and the numbers at once;
+   *  render = redraw the panel (the answers that depend on it). */
+  _propScaleLive(k, render) {
+    const d = this.s.dialog;
+    if (!d || !["prop", "align"].includes(d.type) || !d.measured) return;
+    d.k = Math.min(1.25, Math.max(0.75, k));
+    this._scaleSet(d);
+    const root = this.shadowRoot;
+    const w = root.querySelector(".alimgw");
+    const { T, B } = this._scaleCtx(d);
+    if (w && d.type === "align") {
+      const W = d.o.x2 - d.o.x1;
+      const H = d.o.y2 - d.o.y1;
+      Object.assign(w.style, { left: `${((d.x - d.o.x1) / W) * 100}%`, top: `${((d.y - d.o.y1) / H) * 100}%`, width: `${(d.w / W) * 100}%`, height: `${(d.h / H) * 100}%` });
+    } else if (w && T && B) {
+      w.style.width = `${d.w}%`;
+      w.style.height = `${d.w * (T.height / T.width) * (B.width / B.height)}%`;
+    }
+    const pc = root.getElementById("scalepc");
+    if (pc) pc.textContent = `${Math.round(d.k * 1000) / 10} %`;
+    const sl = root.getElementById("scalek");
+    if (sl && Number(sl.value) !== Math.round(d.k * 200) / 2) sl.value = Math.round(d.k * 200) / 2;
+    if (render) this._render();
+    else clearTimeout(this._scaleT), (this._scaleT = setTimeout(() => this._render(), 400));
+  },
+
+  /** The main floor is lined up by eye today (kept on the in-between saves until Finish decides). */
+  _mainOnSiteFit(d) {
+    const main = this.plans.find((p) => p.id === d.main);
+    return !!(main && main.on_site && main.on_site.fit === "visual");
+  },
+
+  /** FEEDBACK-0.14.9.30 #1: the house floors lined up to the main floor in metres (they follow a house correction
+   *  only with the user's approval), and the ones that can't (not measured or not aligned). */
+  _propScaleFloors(d) {
+    const { T, B } = this._scaleCtx(d);
+    const tid = T && T.id;
+    const fl = this.plans.filter((p) => p.id !== tid && p.id !== (B && B.id) && (d.type === "align" ? (p.frame_eff || {}).ref === tid : this._inHouse(p)));
+    const ok = fl.filter((p) => this._mpp(p) && p.align && "x" in p.align);
+    return { ok, other: fl.filter((p) => !ok.includes(p)) };
+  },
+
+  /** FEEDBACK-0.14.9.30 #1: what Finish (or Save) changes in the plans' measurements: [{plan, f}] (reference
+   *  lengths × f) or [{plan, refs}] (a new measurement, C). Nothing for a fit by eye. */
+  _propScaleChanges(d) {
+    const { T: main, B: site } = this._scaleCtx(d);
+    if (!main || !site) return [];
+    if (!d.measured) {
+      if (!d.measureOther) return [];
+      const ms = this._mpp(main);
+      const mr = this._mpp(site);
+      if (ms && !mr) return [{ plan: site, refs: [{ ax: 0, ay: 50, bx: 100, by: 50, length: +((main.width * ms) / (d.w / 100)).toFixed(2), dir: "h" }] }];
+      if (mr && !ms) return [{ plan: main, refs: [{ ax: 0, ay: 50, bx: 100, by: 50, length: +((site.width * mr * d.w) / 100).toFixed(2), dir: "h" }] }];
+      return [];
+    }
+    const k = d.k || 1;
+    if (Math.abs(k - 1) < 0.0005 || !d.fit || d.fit === "eye") return [];
+    if (d.fit === "house") return [{ plan: site, f: 1 / k }];
+    return [{ plan: main, f: k }, ...(d.floorsFix === "fix" ? this._propScaleFloors(d).ok.map((p) => ({ plan: p, f: k })) : [])];
+  },
+
+  /** Commit the measurement changes (Finish / Save only): the reference lengths, nothing else. */
+  async _propScaleApply(d) {
+    for (const c of this._propScaleChanges(d)) {
+      const refs = c.refs || (c.plan.refs || []).map((r) => ({ ...r, length: +Math.min(10000, Math.max(0.01, r.length * c.f)).toFixed(3) }));
+      const res = await this._ws("plan/update", { plan_id: c.plan.id, refs });
+      Object.assign(c.plan, { refs: res.refs || refs });
+    }
+  },
+
+  /** The widths in metres for the result lines: the house (its own measurements) and the site plan. */
+  _propWidths(d) {
+    const { T: main, B: site } = this._scaleCtx(d);
+    const ms = this._mpp(main);
+    const mr = this._mpp(site);
+    return { house: ms ? main.width * ms : null, site: mr ? site.width * mr : null };
+  },
+
+  /** The Adjust scale panel / the one-measured offer (FEEDBACK-0.14.9.30 #1 A–C). */
+  _propScaleHtml(d, name) {
+    const W = this._propWidths(d);
+    const { T, B } = this._scaleCtx(d);
+    if (!T || !B) return "";
+    const tid = T.id;
+    const bid = B.id;
+    const m = (v) => `${v.toFixed(1)} m`;
+    if (!d.measured) {
+      if (!W.house === !W.site) return "";
+      const known = W.house ? tid : bid;
+      const other = W.house ? bid : tid;
+      const ch = this._propScaleChanges({ ...d, measureOther: true })[0];
+      const wide = ch ? ch.refs[0].length : 0;
+      return `<label class="pachoice"><input type="checkbox" data-act="scalemeasure" ${d.measureOther ? "checked" : ""}><span><b>Measure ${esc(name(other))} from ${esc(name(known))}</b><small>With the size you set here, ${esc(name(other))} is ${m(wide)} wide. Its measurement is saved when you finish.</small></span></label>`;
+    }
+    if (!d.scaleOpen) return "";
+    // FEEDBACK-0.14.9.32 #6 (John's wording): the question only once the size differs from 100 %; each answer says
+    // what it does, with the real widths. Both measurements can be right (a garage needn't fill the roof's outline).
+    const k = d.k || 1;
+    const changed = Math.abs(k - 1) >= 0.0005;
+    // FEEDBACK-0.14.9.42-ALIGNSCALE: a floor adapts to its reference, never the other way round (the reference's
+    // size also places the house on the site and the other floors): two answers in a floor's Align.
+    const fl0 = d.type === "align";
+    const opt = (v, title, sub) => `<label class="pachoice ${d.fit === v ? "on" : ""}"><input type="radio" name="scalefit" data-act="scalefit" data-v="${v}" ${d.fit === v ? "checked" : ""}><span><b>${title}</b><small>${sub}</small></span></label>`;
+    const fl = changed && d.fit === "site" ? this._propScaleFloors(d) : { ok: [], other: [] };
+    const names = (arr) => arr.map((p) => esc(p.name)).join(", ");
+    const floorsQ = fl.ok.length ? `<div class="scaleq"><b>${names(fl.ok)} ${fl.ok.length === 1 ? "is" : "are"} lined up to ${esc(name(tid))} in metres.</b>
+        <label class="pachoice ${d.floorsFix === "fix" ? "on" : ""}"><input type="radio" name="scalefl" data-act="scalefl" data-v="fix" ${d.floorsFix === "fix" ? "checked" : ""}><span><b>Recalibrate ${fl.ok.length === 1 ? "it" : "them"} too (× ${k.toFixed(2)})</b><small>${fl.ok.length === 1 ? "It stays" : "They stay"} lined up.</small></span></label>
+        <label class="pachoice ${d.floorsFix === "keep" ? "on" : ""}"><input type="radio" name="scalefl" data-act="scalefl" data-v="keep" ${d.floorsFix === "keep" ? "checked" : ""}><span><b>Keep their measurements</b><small>${fl.ok.length === 1 ? "It no longer lines" : "They no longer line"} up with ${esc(name(tid))}; align ${fl.ok.length === 1 ? "it" : "them"} again in Floors.</small></span></label></div>` : "";
+    const warn = fl.other.length ? `<p class="fhelp">${names(fl.other)}: not measured or not aligned, so ${fl.other.length === 1 ? "it isn't" : "they aren't"} changed.</p>` : "";
+    const q = changed ? `<p class="scaleqt">Which measurements should we keep?</p>
+      ${fl0 ? "" : opt("house", `Keep ${esc(name(tid))}'s measurements`, `${esc(name(bid))} will be recalibrated (${m(W.site)} → ${m(W.site / k)} wide).<span class="rectag">Recommended if your floorplan was measured more accurately.</span>`)}
+      ${opt("site", `Keep ${esc(name(bid))}'s measurements`, `${esc(name(tid))} will be recalibrated (${m(W.house)} → ${m(W.house * k)} wide).${fl0 ? `<span class="rectag">Recommended: ${esc(name(bid))} is the reference.</span>` : ""}`)}
+      ${opt("eye", "Keep both measurements: visual alignment only", `Each plan keeps its own measurements; ${esc(name(tid))} is drawn at this size on ${esc(name(bid))} (${m(W.house * k)} there, ${m(W.house)} on its own plan).`)}
+      ${floorsQ}${warn}<p class="fhelp">Your existing room boundaries and device positions remain unchanged relative to their floorplan images.</p>` : `<p class="fhelp">Drag the slider or a corner if the plans don't match.</p>`;
+    return `<div class="scalepanel">
+      <div class="scalehd"><ha-icon icon="mdi:ruler"></ha-icon><b>Adjust scale</b><span style="flex:1"></span><button class="link" data-act="scalereset" ${changed ? "" : "disabled"}>Reset scale</button><button class="small" data-act="scaleclose" title="Close: back to the size before" aria-label="Close Adjust scale">✕</button></div>
+      <div class="scaleinfo"><ha-icon icon="mdi:information-outline"></ha-icon><div><p>Each floorplan has its own physical dimensions, defined in the <b>Measure</b> step of the Floorplan Editor.</p><p>When overlaying two floorplans, their images are scaled according to these dimensions. Differences in measurement or image accuracy may cause them not to match perfectly.</p><p>If you need to resize the floorplan image to achieve a better alignment, adjust its scale and choose which plan's original measurements you want to preserve.</p></div></div>
+      <label class="scalesl"><span>Size: <b id="scalepc">${Math.round(k * 1000) / 10} %</b></span><input type="range" id="scalek" min="75" max="125" step="0.5" value="${Math.round(k * 200) / 2}" aria-label="Size of ${esc(name(tid))} on ${esc(name(bid))}"><small class="fhelp">100% represents the size calculated from your existing measurements.</small></label>
+      ${q}</div>`;
+  },
+
+  /** The Size row of both Align dialogs: measured plans open Adjust scale; unmeasured ones are sized with − / +. */
+  _scaleSizeRow(d) {
+    const size = d.measured
+      ? `<span class="alhint">Plans scaled to their measured dimensions. Images don't match?</span>${d.scaleOpen ? "" : `<button class="btn" data-act="scaleopen"><ha-icon icon="mdi:ruler"></ha-icon>Adjust scale</button>`}`
+      : `<button class="btn" data-act="sitenudge" data-k="w" data-v="0.97" title="Smaller" aria-label="Smaller">−</button><button class="btn" data-act="sitenudge" data-k="w" data-v="1.03" title="Larger" aria-label="Larger">+</button><span class="alhint">Measure both plans and the size is set for you.</span>`;
+    return `<div class="alrow"><span class="ash">Size</span>${size}</div>`;
   },
 
   /** Property step: Home Assistant's own map card at the home zone (falls back to the coordinates). */
@@ -11653,27 +13147,69 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   _propCanNext(d) {
-    if (d.step === -1) return d.opt === 2;
-    if (d.step === 0) return !!(d.name || "").trim();
-    if (d.step === 1) return !!(d.site && d.main && d.site !== d.main);
-    if (d.step === 3) return !!d.chk && !this._propOpenAreas(d).length;
+    const k = this._propKey(d);
+    if (k === "start") return !!d.opt;
+    if (k === "name") return !!(d.name || "").trim();
+    if (k === "select") return !!(d.site && d.main && d.site !== d.main);
+    if (k === "site") return !!d.site;
+    if (k === "create") return !!(d.site || d.mk);
+    if (k === "house") return !!(d.main || (d.hw > 0.5 && d.hh > 0.5 && !this._propHouseWhy(d)));
+    if (k === "manage") return !!d.manage;
+    if (k === "areas") return !!d.chk && !this._propOpenAreas(d).length;
+    if (k === "align" && this._propScaleWhy(d)) return false;
     return true;
   },
 
-  async _propGo(d, step) {
-    if (step === 1 && d.step === 0) {
-      const inp = this.shadowRoot.getElementById("propname");
-      if (inp) d.name = inp.value.trim();
+  /** FEEDBACK-0.14.9.30 #1 / 0.14.9.31 #4: what the scale still needs from the user ("" = nothing). */
+  _propScaleWhy(d) {
+    if (!d.measured || Math.abs((d.k || 1) - 1) < 0.0005) return "";
+    if (!d.fit) return "Choose which measurements to keep";
+    if (d.fit === "site" && this._propScaleFloors(d).ok.length && !d.floorsFix) return "Choose what happens to the other floors";
+    return "";
+  },
+
+  /** Read what the current step typed (fields are read when leaving the step). */
+  _propRead(d) {
+    const v = (id) => {
+      const el = this.shadowRoot.getElementById(id);
+      return el ? el.value : null;
+    };
+    const k = this._propKey(d);
+    if (k === "name" && v("propname") != null) d.name = v("propname").trim();
+    if (k === "create") {
+      if (v("propw") != null) d.pw = Number(v("propw"));
+      if (v("propd") != null) d.pd = Number(v("propd"));
     }
-    if (step > d.step && !this._propCanNext(d)) return;
-    if (step === 2 && d.alignFor !== `${d.site}|${d.main}`) this._propAlignInit(d);
-    if (step === 3 && (!d.chk || d.chkFor !== `${d.site}|${d.main}`)) {
+    if (k === "house") {
+      if (v("prophname") != null) d.hname = v("prophname").trim();
+    }
+  },
+
+  async _propGo(d, step) {
+    this._propRead(d);
+    const from = this._propKey(d);
+    const to = this._propKey(d, step);
+    const fwd = step > d.step;
+    if (fwd && !this._propCanNext(d)) return;
+    d.err = null;
+    if (from === "start" && fwd) {
+      // The option sets the steps: start the option's flow from the first step.
+      if (d.flowFor !== d.opt) {
+        d.flowFor = d.opt;
+        d.max = 0;
+      }
+    }
+    if (from === "create" && fwd && !d.site && !(await this._propMakeSite(d))) return this._render();
+    if (to === "align" && d.alignFor !== `${d.site}|${d.main}`) this._propAlignInit(d);
+    if (to === "areas" && (!d.chk || d.chkFor !== `${d.site}|${d.main}`)) {
       d.chkFor = `${d.site}|${d.main}`;
       d.areas = {};
       await this._propCheck(d);
     }
-    if (step === 4 && d.step === 3) {
-      // The main floor becomes the house reference now, so its floors can be lined up to it in this step.
+    if (to === "floors" && fwd && from !== "floors") {
+      // Option 1: the house floorplan is cut out of the site plan now (once). Every option: the main floor
+      // becomes the house reference now, so the other floors can be lined up to it in this step.
+      if (from === "manage" && !d.main && !(await this._propExtract(d))) return this._render();
       if (!(await this._propSave(d, false))) return;
       await this._propCheck(d);
     }
@@ -11682,23 +13218,261 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     this._render();
   },
 
+  /** Option 3: make the site plan: a plain background of the plot's size, or the user's own image. */
+  async _propMakeSite(d) {
+    let file = null;
+    let mpp = null;
+    if (d.mk === "plain") {
+      if (!(d.pw >= 2 && d.pw <= 2000 && d.pd >= 2 && d.pd <= 2000)) {
+        d.err = "Enter the width and the depth of the plot in metres (2 to 2000).";
+        return false;
+      }
+      const W = 1600;
+      const H = Math.max(100, Math.round((W * d.pd) / d.pw));
+      const c = document.createElement("canvas");
+      c.width = W;
+      c.height = H;
+      const g = c.getContext("2d");
+      g.fillStyle = "#eeebe3";
+      g.fillRect(0, 0, W, H);
+      g.strokeStyle = "rgba(0,0,0,.08)";
+      g.lineWidth = 1;
+      const step = (W / d.pw) * 5; // a line every 5 m
+      for (let x = step; x < W; x += step) g.strokeRect(Math.round(x) + 0.5, -1, 0, H + 2);
+      for (let y = step; y < H; y += step) g.strokeRect(-1, Math.round(y) + 0.5, W + 2, 0);
+      const blob = await new Promise((res) => c.toBlob(res, "image/png"));
+      file = new File([blob], "site.png", { type: "image/png" });
+      mpp = d.pw / W;
+    } else if (d.mk === "image") {
+      file = d.file;
+      if (!file) {
+        d.err = "Choose an image of your plot.";
+        return false;
+      }
+    }
+    try {
+      const plan = await this._ws("plan/create", { name: "Site plan", kind: "view" });
+      this.plans.push(plan);
+      await this._uploadFile(plan, file, true);
+      if (mpp) {
+        const res = await this._ws("plan/update", { plan_id: plan.id, refs: [{ ax: 0, ay: 50, bx: 100, by: 50, length: d.pw, dir: "h" }, { ax: 50, ay: 0, bx: 50, by: 100, length: d.pd, dir: "v" }] });
+        Object.assign(plan, res);
+      }
+      this._signImage(plan);
+      d.site = plan.id;
+      return true;
+    } catch (err) {
+      d.err = (err && err.message) || "Couldn't make the site plan";
+      return false;
+    }
+  },
+
+  /** Option 1: cut the house out of the site plan at full resolution (the drawn box, turned), as a new floor
+   *  plan lined up exactly where it was cut; its scale comes from the site plan's. */
+  async _propExtract(d) {
+    const site = this.plans.find((p) => p.id === d.site);
+    const src = site && this._imgSrc(site);
+    if (!src) {
+      d.err = "The site plan's picture isn't loaded yet. Try again in a moment.";
+      return false;
+    }
+    try {
+      const img = await new Promise((res, rej) => {
+        const im = new Image();
+        im.crossOrigin = "anonymous";
+        im.onload = () => res(im);
+        im.onerror = () => rej(new Error("Couldn't read the site plan's picture"));
+        im.src = src;
+      });
+      const IW = img.naturalWidth;
+      const IH = img.naturalHeight;
+      const w = Math.max(16, Math.round((d.hw / 100) * IW));
+      const h = Math.max(16, Math.round((d.hh / 100) * IH));
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const g = c.getContext("2d");
+      g.translate(w / 2, h / 2);
+      g.rotate((-d.ha * Math.PI) / 180);
+      g.drawImage(img, -(d.hx / 100) * IW, -(d.hy / 100) * IH);
+      const png = /\.png(\?|$)/i.test(site.image_url || "");
+      const type = png ? "image/png" : "image/jpeg";
+      const blob = await new Promise((res) => c.toBlob(res, type, 0.92));
+      // FEEDBACK-0.14.9.35 #4: no choice here; the site plan's HA floor (if any) moves to the house on save.
+      const body = { name: (d.hname || "House").slice(0, 60), kind: "floor" };
+      if (!site.floor_id) Object.assign(body, { floor_id: null, level: 0 });
+      const plan = await this._ws("plan/create", body);
+      this.plans.push(plan);
+      await this._uploadFile(plan, new File([blob], png ? "house.png" : "house.jpg", { type }), true);
+      const mpp = this._mpp(site);
+      if (mpp) {
+        const m = mpp * (site.width / IW); // metres per pixel of the full picture
+        const res = await this._ws("plan/update", { plan_id: plan.id, refs: [{ ax: 0, ay: 50, bx: 100, by: 50, length: +(w * m).toFixed(3), dir: "h" }, { ax: 50, ay: 0, bx: 50, by: 100, length: +(h * m).toFixed(3), dir: "v" }] });
+        Object.assign(plan, res);
+      }
+      // FEEDBACK-0.14.9.36 #1: remembered as cut out of the site plan: its line-up is exact, nothing to align.
+      Object.assign(plan, await this._ws("plan/update", { plan_id: plan.id, cut_from: site.id }));
+      this._signImage(plan);
+      Object.assign(d, { main: plan.id, x: d.hx, y: d.hy, w: d.hw, a: d.ha, alignFor: `${d.site}|${plan.id}`, cut: true });
+      return true;
+    } catch (err) {
+      d.err = (err && err.message) || "Couldn't make the house floorplan";
+      return false;
+    }
+  },
+
+  /** Option 1: what lies inside the drawn house box on the site plan (rooms by their pin, and devices). */
+  _propInside(d) {
+    const site = this.plans.find((p) => p.id === d.site);
+    if (!site || !(d.hw > 0) || !(d.hh > 0)) return { rooms: [], devices: 0 };
+    const a = (d.ha * Math.PI) / 180;
+    const inBox = (q) => {
+      const dx = ((q.x - d.hx) / 100) * site.width;
+      const dy = ((q.y - d.hy) / 100) * site.height;
+      const rx = dx * Math.cos(a) + dy * Math.sin(a);
+      const ry = -dx * Math.sin(a) + dy * Math.cos(a);
+      return Math.abs(rx) <= (d.hw / 200) * site.width && Math.abs(ry) <= (d.hh / 200) * site.height;
+    };
+    const rooms = Object.entries(site.anchors || {}).filter(([k, q]) => !k.startsWith("__") && inBox(q)).map(([k]) => (this.areaById.get(k) || {}).name || k);
+    const devices = Object.values(site.positions || {}).filter(inBox).length;
+    return { rooms, devices };
+  },
+
+  /** FEEDBACK-0.14.9.34 #4: the site plan's rooms against the house box: "in" (goes with the house), "x" (across
+   *  the edge: you choose) or "out". An outline decides; without one, its pin. Overlaps under 0.5 m (measured)
+   *  or 2 % of the box (wall thickness) don't count as across. */
+  _propHouseRooms(d) {
+    const site = this.plans.find((p) => p.id === d.site);
+    if (!site || !(d.hw > 0) || !(d.hh > 0)) return [];
+    const W = site.width;
+    const H = site.height;
+    const a = ((d.ha || 0) * Math.PI) / 180;
+    const hw = (d.hw / 200) * W;
+    const hh = (d.hh / 200) * H;
+    const mpp = this._mpp(site);
+    const tol = mpp ? 0.5 / mpp : 0.02 * Math.min(hw, hh) * 2;
+    const out = (x, y) => { // > 0 outside the box (px), < 0 inside
+      const dx = ((x - d.hx) / 100) * W;
+      const dy = ((y - d.hy) / 100) * H;
+      const rx = dx * Math.cos(a) + dy * Math.sin(a);
+      const ry = -dx * Math.sin(a) + dy * Math.cos(a);
+      return Math.max(Math.abs(rx) - hw, Math.abs(ry) - hh);
+    };
+    const inPoly = (P, x, y) => P.reduce((c, p, i) => {
+      const q = P[(i + 1) % P.length];
+      return (p[1] > y) !== (q[1] > y) && x < ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1]) + p[0] ? !c : c;
+    }, false);
+    const res = [];
+    for (const [aid, pin] of Object.entries(site.anchors || {})) {
+      if (aid.startsWith("__")) continue;
+      const shape = (site.shapes || {})[aid];
+      let cls;
+      if (shape && shape.length > 2) {
+        const o = shape.map((q) => out(q[0], q[1]));
+        const mx = Math.max(...o);
+        const mn = Math.min(...o);
+        cls = mx <= tol ? "in" : mn < -tol || inPoly(shape, d.hx, d.hy) ? "x" : "out";
+      } else cls = out(pin.x, pin.y) <= 0 ? "in" : "out";
+      res.push({ aid, name: (this.areaById.get(aid) || {}).name || aid, cls, pin, shape: shape && shape.length > 2 ? shape : null });
+    }
+    return res;
+  },
+
+  /** FEEDBACK-0.14.9.35 #3: a room put on the house: the box grows along its own sides (keeping its turn) just
+   *  enough to take in the room's whole outline, so nothing of it is cut away. Never shrinks. */
+  _propHouseGrow(d, aid) {
+    const site = this.plans.find((p) => p.id === d.site);
+    const shape = site && (site.shapes || {})[aid];
+    if (!shape || shape.length < 3) return false;
+    const W = site.width;
+    const H = site.height;
+    const a = ((d.ha || 0) * Math.PI) / 180;
+    const cx = (d.hx / 100) * W;
+    const cy = (d.hy / 100) * H;
+    let x1 = -(d.hw / 200) * W;
+    let x2 = -x1;
+    let y1 = -(d.hh / 200) * H;
+    let y2 = -y1;
+    const m = 0.004 * Math.max(W, H); // a hair outside the outline
+    let grew = false;
+    for (const q of shape) {
+      const dx = (q[0] / 100) * W - cx;
+      const dy = (q[1] / 100) * H - cy;
+      const lx = dx * Math.cos(a) + dy * Math.sin(a);
+      const ly = -dx * Math.sin(a) + dy * Math.cos(a);
+      if (lx - m < x1) { x1 = lx - m; grew = true; }
+      if (lx + m > x2) { x2 = lx + m; grew = true; }
+      if (ly - m < y1) { y1 = ly - m; grew = true; }
+      if (ly + m > y2) { y2 = ly + m; grew = true; }
+    }
+    if (!grew) return false;
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2;
+    Object.assign(d, { hx: ((cx + mx * Math.cos(a) - my * Math.sin(a)) / W) * 100, hy: ((cy + mx * Math.sin(a) + my * Math.cos(a)) / H) * 100, hw: ((x2 - x1) / W) * 100, hh: ((y2 - y1) / H) * 100 });
+    return true;
+  },
+
+  /** #4: what the House step still needs ("" = nothing). */
+  _propHouseWhy(d) {
+    if (d.main) return "";
+    const hc = d.hcross || {};
+    return this._propHouseRooms(d).some((r) => (r.cls === "x" && hc[r.aid] !== "site") || (hc[r.aid] === "house" && r.cls !== "in")) ? "Choose where each room across the edge belongs" : "";
+  },
+
+  /** #4: redraw the room colours and the counts while the box moves (no full render mid-drag). */
+  _propHouseLive(d) {
+    const root = this.shadowRoot;
+    const rooms = this._propHouseRooms(d);
+    const n = { in: 0, x: 0, out: 0 };
+    for (const r of rooms) {
+      n[r.cls]++;
+      for (const el of root.querySelectorAll(`[data-hroom="${CSS.escape(r.aid)}"]`)) el.setAttribute("class", `${el.dataset.base} ${r.cls}`);
+    }
+    for (const k of Object.keys(n)) {
+      const b = root.querySelector(`[data-hcnt="${k}"]`);
+      if (b) {
+        b.textContent = String(n[k]);
+        b.closest(".fbtn").hidden = k === "x" && !n.x;
+      }
+    }
+  },
+
   /** Save the property. done = Finish (the areas are applied); otherwise only the plans and the line-up. */
   async _propSave(d, done) {
+    const was = this.property && this.property.done ? this.property : null;
     const body = {
       property: {
         name: (d.name || "Home").trim().slice(0, 40),
         location: d.location || null,
         site_plan: d.site,
-        main_plan: d.main,
-        on_site: d.x != null ? { x: +d.x.toFixed(3), y: +d.y.toFixed(3), w: +d.w.toFixed(3), a: +(d.a || 0).toFixed(2) } : {},
-        option: 2,
-        done,
+        main_plan: done ? this._stState(d).main : d.main,
+        // FEEDBACK-0.14.9.30 #1: a fit by eye is kept as such (only on Finish / Save, like the measurements).
+        // A new main floor (Buildings & floors) takes over the house's place: the backend carries it (no on_site).
+        ...(done && this._stState(d).main !== d.main ? {} : { on_site: d.x != null ? { x: +d.x.toFixed(3), y: +d.y.toFixed(3), w: +d.w.toFixed(3), a: +(d.a || 0).toFixed(2), ...(done && d.measured && d.fit === "eye" && Math.abs((d.k || 1) - 1) >= 0.0005 ? { fit: "visual" } : !done && this._mainOnSiteFit(d) ? { fit: "visual" } : {}) } : {} }),
+        option: d.opt || 2,
+        // A finished property stays finished on the in-between save (0.14.9.29): only Finish applies a new
+        // choice of where the house is managed, and only Start over removes the property.
+        ...(d.opt === 1 && (done || !was ? d.manage : was.manage) ? { manage: done || !was ? d.manage : was.manage } : {}),
+        linked: (d.linked || []).map((b) => { const r = done && (d.stRep || []).find((x) => x.old === b.plan_id); return r ? { ...b, plan_id: r.nw } : b; }).filter((b) => b.plan_id !== d.site && b.plan_id !== d.main && !(done && (d.stOut || []).includes(b.plan_id))),
+        ...(d.houseName ? { house_name: d.houseName } : {}),
+        // FEEDBACK-0.14.9.37 #7: the house's floors are exactly the ones Buildings & floors / Review show.
+        ...(done ? { house: this._stState(d).house.map((p) => p.id) } : {}),
+        // Display choices of the site plan (Site plan display) are kept as they are.
+        ...(was ? { site_devices: was.site_devices !== false, house_overlay: was.house_overlay !== false, house_opacity: was.house_opacity ?? 70 } : {}),
+        done: done || !!was,
       },
-      ...(done ? { areas: d.areas } : {}),
+      ...(done ? { areas: { ...(d.opt === 1 && d.manage === "move" ? Object.fromEntries(Object.entries(d.hcross || {}).map(([aid, v]) => [aid, v === "house" ? d.main : d.site])) : {}), ...d.areas, ...this._stMoves(d) } } : {}),
     };
     try {
+      if (done) await this._stApply(d, "pre");
       const res = await this._ws("property/save", body);
       this._applyState(res.state);
+      if (done && ((d.stOut || []).length || (d.stRep || []).length)) {
+        await this._stApply(d, "post");
+        const st = await this._ws("state");
+        this._applyState(st);
+      }
+      if (done) await this._propScaleApply(d); // FEEDBACK-0.14.9.30 #1: measurements only on Finish / Save
       d.saved = true;
       d.moved = res.moved || [];
       return true;
@@ -11708,38 +13482,110 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
   },
 
+  /** FEEDBACK-0.14.9.28 #3: one wizard step opened alone from the property menu (Save returns to the menu). */
+  _propOpenStep(k) {
+    this._propOpen();
+    const d = this.s.dialog;
+    const i = this._propFlow(d).findIndex((f) => f[0] === k);
+    if (i < 0) return;
+    Object.assign(d, { step: i, max: i, single: k });
+    if (k === "align" && d.opt === 1) d.alignFor = null; // Option 1: the cut-out house is lined up like Option 2's
+    if (k === "align") this._propAlignInit(d);
+  },
+
+  /** FEEDBACK-0.14.9.30 #3: Settings & tools → Property for a finished property: the property (picture, counts, tree)
+   *  and its four screens; each returns here. The Property Builder only for a complete restructure. */
+  _propsHtml(wrap) {
+    const pr = this.property;
+    const site = this.plans.find((x) => x.id === pr.site_plan);
+    const sc = { ...this._dashScope(site), focus: null };
+    const { nb, nf } = this._propCounts();
+    const img = site && this._imgSrc(site);
+    const chev = '<ha-icon icon="mdi:chevron-right"></ha-icon>';
+    return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="dfp:property"></ha-icon></span><span class="ast"><h2>Manage property</h2><small>Your property, its buildings and floors</small></span><button class="small" data-act="closedlg" aria-label="Close">✕</button></div>
+      <div class="pmcard">
+        <div class="pmhd">${img ? `<img class="pmimg" src="${esc(img)}" alt="">` : `<span class="pmimg"><ha-icon icon="dfp:property"></ha-icon></span>`}<span class="ast"><b>${esc(pr.name || "Property")}</b><small>${nb} building${nb === 1 ? "" : "s"} · ${nf} floor${nf === 1 ? "" : "s"}</small></span></div>
+        ${this._propTreeHtml(sc, null, true)}
+        <div class="appset pmrows">${this._propRowsHtml()}</div>
+        <div class="appset pmrows"><button class="asrow" data-act="propbuilder" role="menuitem"><span class="asi"><ha-icon icon="mdi:map-marker-path"></ha-icon></span><span class="ast"><b>Property Builder</b><small>Go through all the steps again</small></span><span class="ase">${chev}</span></button>
+        <button class="asrow danger" data-act="propstartover" role="menuitem"><span class="asi"><ha-icon icon="mdi:link-variant-off"></ha-icon></span><span class="ast"><b>Dissolve property…</b><small>Remove the property grouping; every floorplan stays</small></span><span class="ase">${chev}</span></button></div>
+      </div>
+      <div class="acts"><span style="flex:1"></span><button class="btn" data-act="closedlg">Done</button></div>`, 600);
+  },
+
   _propHtml(d, wrap) {
-    const steps = this._propSteps;
+    if (d.single) {
+      const key = d.single;
+      const title = { name: "Property settings", floors: "Buildings & floors", align: "Building alignment" }[key];
+      const name = (id) => (this.plans.find((p) => p.id === id) || {}).name || "—";
+      const R = { name: this._propStepName, floors: this._propStepFloors, align: this._propStepAlign };
+      const body = (d.err ? `<p class="err">${esc(d.err)}</p>` : "") + R[key].call(this, d, name);
+      const head = `<div class="inchd"><span class="asi big"><ha-icon icon="dfp:property"></ha-icon></span><span class="ast"><h2>${title}</h2><small>${esc(d.name || "Property")}</small></span><button class="small" data-act="closedlg" aria-label="Close">✕</button></div>`;
+      const sw1 = key === "align" ? this._propScaleWhy(d) : "";
+      return wrap(`${head}<div class="propbody">${body}</div><div class="acts"><span style="flex:1"></span>${sw1 ? this._stat("warn", sw1) : ""}<button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="propsave1" ${(key === "name" && !(d.name || "").trim()) || sw1 ? "disabled" : ""}>Save</button></div>`, 900, true);
+    }
+    const flow = this._propFlow(d);
+    const steps = flow.map((f) => f[1]);
+    const key = this._propKey(d);
+    const last = steps.length - 1;
     const name = (id) => (this.plans.find((p) => p.id === id) || {}).name || "—";
-    const head = `<div class="inchd"><span class="asi big"><ha-icon icon="mdi:home-group"></ha-icon></span><span class="ast"><h2>${d.saved && d.step === 5 ? esc(d.name || "Property") : "Build your property"}</h2><small>${d.step < 0 ? "Choose how to start" : `Step ${d.step + 1} of ${steps.length} · ${steps[d.step]}`}</small></span><button class="small" data-act="closedlg" aria-label="Close">✕</button></div>`;
+    const head = `<div class="inchd"><span class="asi big"><ha-icon icon="dfp:property"></ha-icon></span><span class="ast"><h2>${d.saved && key === "review" ? esc(d.name || "Property") : "Build your property"}</h2><small>${d.step < 0 ? "Choose how to start" : `Step ${d.step + 1} of ${steps.length} · ${steps[d.step]}`}</small></span><button class="small" data-act="closedlg" aria-label="Close">✕</button></div>`;
     const bar = d.step < 0 ? "" : `<div class="steps propsteps" role="tablist">${steps.map((t, i) => `<button role="tab" class="step ${i === d.step ? "on" : ""}" data-act="propgo" data-v="${i}" ${i > d.max ? "disabled" : ""}><span class="num ${i < d.step || (d.saved && i !== d.step) ? "done" : ""}">${i < d.step || (d.saved && i !== d.step) ? "✓" : i + 1}</span>${t}</button>`).join("")}</div>`;
-    const body = [this._propStart, this._propStepName, this._propStepSelect, this._propStepAlign, this._propStepAreas, this._propStepFloors, this._propStepReview][d.step + 1].call(this, d, name);
+    const R = { start: this._propStart, name: this._propStepName, select: this._propStepSelect, site: this._propStepSite, create: this._propStepCreate, house: this._propStepHouse, manage: this._propStepManage, align: this._propStepAlign, areas: this._propStepAreas, floors: this._propStepFloors, review: this._propStepReview };
+    const body = (d.err && key !== "areas" ? `<p class="err">${esc(d.err)}</p>` : "") + R[key].call(this, d, name);
     const can = this._propCanNext(d);
-    const open = d.step === 3 ? this._propOpenAreas(d).length : 0;
-    const next = d.step === 5
+    const open = key === "areas" ? this._propOpenAreas(d).length : 0;
+    const next = d.step === last
       ? `<button class="btn primary" data-act="propfinish">${d.saved && this.property && this.property.done ? "Save" : "Finish"}</button>`
       : `<button class="btn primary" data-act="propnext" ${can ? "" : "disabled"}>Next</button>`;
     const left = d.step === -1 ? `<button class="btn" data-act="closedlg">Not now</button>`
-      : d.step === 5 && this.property ? `<button class="btn" data-act="propstartover">Start over…</button>`
+      : d.step === last && this.property ? `<button class="btn" data-act="propstartover">Start over…</button>`
         : `<button class="btn" data-act="propback">Back</button>`;
-    const why = open ? this._stat("warn", `${open} room${open === 1 ? "" : "s"} on two floorplans · choose one for ${open === 1 ? "it" : "each"}`) : "";
-    return wrap(`${head}${bar}<div class="propbody">${body}</div><div class="acts">${left}<span style="flex:1"></span>${why}${d.step === -1 ? "" : `<button class="btn" data-act="closedlg">Cancel</button>`}${next}</div>`, 900);
+    const sw = key === "align" ? this._propScaleWhy(d) : key === "house" ? this._propHouseWhy(d) : "";
+    const why = open ? this._stat("warn", `${open} room${open === 1 ? "" : "s"} on two floorplans · choose one for ${open === 1 ? "it" : "each"}`) : sw ? this._stat("warn", sw) : "";
+    return wrap(`${head}${bar}<div class="propbody">${body}</div><div class="acts">${left}<span style="flex:1"></span>${why}${d.step === -1 ? "" : `<button class="btn" data-act="closedlg">Cancel</button>`}${next}</div>`, 900, true);
   },
 
+  /** FEEDBACK-0.14.9.34 #2 (John's mock-up): each option with a small drawing, the situation in your words and
+   *  what we'll do; a benefits row under it. Drawings are plain shapes in theme colours (light and dark). */
   _propStart(d) {
-    const card = (n, title, sub, a, b, on) => `<button class="propopt ${d.opt === n ? "on" : ""}" data-act="propopt" data-v="${n}" ${on ? "" : "disabled"}>
-      <span class="pok">Option ${n}</span><b>${title}</b><small>${sub}</small><span>${a}</span><span>${b}</span>${on ? "" : `<span class="soon">Coming soon</span>`}</button>`;
-    return `<p class="prolead">Bring your site plan and your house floors together into one property. Each room and device then has one place, and the site plan's card shows what's happening inside the house.</p>
-      <div class="propopts">${card(1, "Detailed property plan", "House interior included", "I already have a floorplan of my entire property, including the interior of my house, in Floorplan Editor.", "Extract the house as a separate floorplan, retaining existing rooms and devices.", false)}
-      ${card(2, "Property overview + house floorplans", "Separate existing plans", "I have already a plan of the plot and separate plans of the house, as separate floorplans in Floorplan Editor.", "Connect and align my house floorplans to the property overview.", true)}
-      ${card(3, "House floorplans only", "No site plan yet", "I already have one or more house floorplans in the Floorplan Editor.", "Create a site plan from a map, an image or a blank canvas.", false)}</div>
+    const P = "var(--df-primary)";
+    const plot = (x, w) => `<rect x="${x}" y="6" width="${w}" height="60" rx="6" fill="color-mix(in srgb, var(--df-ok) 14%, var(--df-card))" stroke="color-mix(in srgb, var(--df-ok) 35%, transparent)"/>`;
+    const tree = (x, y) => `<circle cx="${x}" cy="${y}" r="5" fill="color-mix(in srgb, var(--df-ok) 45%, var(--df-card))"/>`;
+    const rooms = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="var(--df-card)" stroke="var(--df-sec)" stroke-width="1.2"/><path d="M${x + w * 0.45} ${y}v${h}M${x} ${y + h * 0.55}h${w * 0.45}M${x + w * 0.45} ${y + h * 0.5}h${w * 0.55}" stroke="var(--df-sec)" stroke-width="1"/>`;
+    const sheet = (x, y) => `<rect x="${x + 6}" y="${y - 5}" width="44" height="34" rx="3" fill="var(--df-card)" stroke="color-mix(in srgb, ${P} 40%, transparent)"/><rect x="${x}" y="${y}" width="44" height="34" rx="3" fill="var(--df-card)" stroke="${P}" stroke-width="1.2"/><path d="M${x + 20} ${y}v34M${x} ${y + 18}h20" stroke="color-mix(in srgb, ${P} 50%, transparent)"/>`;
+    const link = (x1, x2) => `<path d="M${x1} 36H${x2}" stroke="${P}" stroke-width="1.2" stroke-dasharray="3 3"/>`;
+    const svg = (inner) => `<svg class="pdraw" viewBox="0 0 160 72" aria-hidden="true">${inner}</svg>`;
+    const art = {
+      1: svg(`${plot(4, 152)}${tree(16, 18)}${tree(16, 54)}${tree(144, 18)}${tree(144, 54)}${rooms(44, 18, 72, 36)}<rect x="38" y="13" width="84" height="46" rx="3" fill="none" stroke="${P}" stroke-width="1.4" stroke-dasharray="4 3"/>`),
+      2: svg(`${plot(4, 80)}${tree(14, 16)}${tree(14, 56)}<path d="M28 22h40v28H28z" fill="var(--df-card)" stroke="var(--df-sec)"/><path d="M28 22l20 14 20-14M48 36v14" stroke="var(--df-sec)" fill="none"/>${link(84, 104)}${sheet(106, 22)}`),
+      3: svg(`<rect x="4" y="6" width="80" height="60" rx="6" fill="color-mix(in srgb, var(--df-sec) 12%, var(--df-card))" stroke="var(--df-div)" stroke-dasharray="4 3"/><path d="M4 48L84 26M30 6l14 60" stroke="color-mix(in srgb, var(--df-sec) 30%, transparent)" stroke-width="5"/><path d="M44 24c-6 0-9 4-9 8 0 6 9 14 9 14s9-8 9-14c0-4-3-8-9-8z" fill="${P}"/><circle cx="44" cy="32" r="3" fill="var(--df-card)"/>${link(84, 104)}${sheet(106, 22)}`),
+    };
+    const mark = (on) => `<span class="pradio ${on ? "on" : ""}" aria-hidden="true">${on ? '<ha-icon icon="mdi:check"></ha-icon>' : ""}</span>`;
+    const card = (n, title, sub, said, todo) => `<button class="propopt pstart ${d.opt === n ? "on" : ""}" data-act="propopt" data-v="${n}" aria-pressed="${d.opt === n}">
+      <span class="pohd"><span class="pok">Option ${n}</span>${mark(d.opt === n)}</span>${art[n]}<b>${title}</b><small>${sub}</small>
+      <q>${said}</q><span class="potodo"><span class="ash">What we'll do</span>${todo}</span></button>`;
+    const ben = (draw, title, line) => `<div class="pben"><svg class="pdraw" viewBox="0 0 160 64" aria-hidden="true">${draw}</svg><b>${title}</b><small>${line}</small></div>`;
+    const dot = (x, y, c = P) => `<circle cx="${x}" cy="${y}" r="3.5" fill="var(--df-card)" stroke="${c}" stroke-width="1.6"/>`;
+    const layer = (y, on) => `<path d="M40 ${y}l40-10 40 10-40 10z" fill="${on ? `color-mix(in srgb, ${P} 18%, var(--df-card))` : "var(--df-card)"}" stroke="${on ? P : "var(--df-sec)"}" stroke-width="1.1"/>`;
+    return `<p class="prolead">Bring your site plan, buildings and floors together into one property. Your rooms, devices and floorplans then work together in the Floorplan Editor, the Floorplan Card and the Mobile card.</p>
+      <div class="propopts">${card(1, "Detailed property plan", "House interior included", "I already have a floorplan of my entire property, including the interior of my house.", "Simply outline your house and we'll automatically extract it as a separate floorplan, keeping its existing rooms and devices.")}
+      ${card(2, "Property overview + house floorplans", "Separate existing plans", "I already have a site plan and separate house floorplans in Floorplan Editor.", "Connect and align your house floorplans to the site plan.")}
+      ${card(3, "House floorplans only", "No site plan yet", "I already have one or more house floorplans, but no site plan.", "Make a site plan from an image or a plain background, and connect your floors.")}</div>
+      <span class="ash pbenh">Your cards &amp; dashboards</span>
+      <div class="pbens">${ben(`<rect x="4" y="4" width="152" height="56" rx="6" fill="color-mix(in srgb, var(--df-ok) 14%, var(--df-card))"/>${tree(14, 14)}${tree(146, 50)}${rooms(40, 14, 80, 36)}${dot(54, 24)}${dot(104, 40)}${dot(132, 22, "var(--df-ok)")}${dot(22, 46, "var(--df-ok)")}`, "Your property at a glance", "Indoor and outdoor devices together on the site plan.")}
+      ${ben(`${layer(46)}${layer(34)}${layer(22, true)}<rect x="134" y="8" width="18" height="48" rx="9" fill="var(--df-card)" stroke="var(--df-div)"/><circle cx="143" cy="20" r="5" fill="${P}"/><circle cx="143" cy="32" r="5" fill="none" stroke="var(--df-sec)"/><circle cx="143" cy="44" r="5" fill="none" stroke="var(--df-sec)"/>`, "Seamless navigation", "Switch between the site, the house floors and other buildings from the card.")}
+      ${ben(`<rect x="14" y="8" width="92" height="50" rx="4" fill="var(--df-card)" stroke="var(--df-sec)" stroke-width="1.2"/>${rooms(22, 16, 50, 34)}<rect x="78" y="16" width="20" height="14" rx="2" fill="color-mix(in srgb, ${P} 20%, var(--df-card))"/><rect x="78" y="34" width="20" height="16" rx="2" fill="color-mix(in srgb, ${P} 12%, var(--df-card))"/><rect x="118" y="6" width="30" height="54" rx="5" fill="var(--df-card)" stroke="var(--df-sec)" stroke-width="1.2"/>${rooms(122, 14, 22, 18)}<rect x="122" y="36" width="22" height="4" rx="2" fill="color-mix(in srgb, ${P} 25%, var(--df-card))"/><rect x="122" y="44" width="22" height="4" rx="2" fill="color-mix(in srgb, ${P} 15%, var(--df-card))"/>`, "Connected dashboards", "One connected property across desktops, wall panels and mobile devices.")}</div>
       <p class="fhelp">You can change any of this later in Settings &amp; tools → Property.</p>`;
   },
 
   _propStepName(d) {
+    // FEEDBACK-0.14.9.35 #2: always Home Assistant's current home location (it can change in the other tab).
+    const cfg = (this._hass && this._hass.config) || {};
+    if (cfg.latitude != null) d.location = { lat: cfg.latitude, lon: cfg.longitude };
     const loc = d.location;
     const where = loc ? `${Number(loc.lat).toFixed(5)}, ${Number(loc.lon).toFixed(5)}` : null;
-    const link = `<a class="link" href="/config/general" target="_top">Change in Home Assistant</a>`;
+    const link = `<a class="link" href="/config/general" target="_blank" rel="noopener">Change in Home Assistant</a>`; // FEEDBACK-0.14.9.35 #2
     const map = loc && !this._propMapFail ? `<div class="propmap" id="propmap"></div>` : "";
     return `<label class="f">Name of your property<input type="text" id="propname" maxlength="40" value="${esc(d.name || "")}"></label>
       ${map}<div class="proprow fhelp">${loc ? `Your home location in Home Assistant · ${where}` : "No home location set in Home Assistant"}<span style="flex:1"></span>${link}</div>`;
@@ -11747,37 +13593,163 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _propStepSelect(d) {
     const tile = (p, act, on) => `<button class="proptile ${on ? "on" : ""}" data-act="${act}" data-id="${esc(p.id)}">
-      <span class="ptimg">${this._imgSrc(p) ? `<img src="${esc(this._imgSrc(p))}" alt="" draggable="false">` : ""}</span>
+      <span class="ptimg">${this._imgSrc(p) ? `<img src="${esc(this._imgSrc(p))}" alt="" draggable="false">` : ""}${on ? `<span class="ptok"><ha-icon icon="mdi:check"></ha-icon></span>` : ""}</span>
       <b>${esc(p.name)}</b><small>${p.kind === "floor" ? `Floor · Level ${p.level ?? "–"}` : "View"} · ${Object.keys(p.positions || {}).length} placed</small></button>`;
     const withImg = this.plans.filter((p) => p.image_url && p.width);
     const sites = withImg.map((p) => tile(p, "propsite", p.id === d.site)).join("");
     const mains = withImg.filter((p) => p.kind === "floor" && p.id !== d.site).map((p) => tile(p, "propmain", p.id === d.main)).join("");
     const nm = (id) => esc((this.plans.find((p) => p.id === id) || {}).name || "");
-    return `<h3 class="proph">Which floorplan shows your whole property?</h3><p class="fhelp">Usually an aerial view or a plan of the plot. It becomes your site plan: the overview of the house, the garden and anything else on it.</p>
-      <div class="proptiles">${sites}</div>
-      <h3 class="proph">Which floorplan is the main floor of your house?</h3><p class="fhelp">Usually the ground floor. You'll line it up on the site plan in the next step, and your other floors stay aligned to it.</p>
-      <div class="proptiles">${mains || `<p class="fhelp">No floor with a picture yet.</p>`}</div>
+    // One question at a time: once the site plan is chosen it folds into one line (Change opens it again).
+    const sp = this.plans.find((p) => p.id === d.site);
+    const q1 = `<h3 class="proph">Which floorplan shows your whole property?</h3>`;
+    if (d.opt === 3) d.siteOpen = false;
+    const siteQ = sp && !d.siteOpen
+      ? `${q1}<div class="propchosen"><span class="ptimg">${this._imgSrc(sp) ? `<img src="${esc(this._imgSrc(sp))}" alt="" draggable="false">` : ""}</span><span><b>${esc(sp.name)}</b><small>Your site plan</small></span><span style="flex:1"></span>${d.opt === 3 ? "" : `<button class="btn" data-act="propsitechange">Change</button>`}</div>`
+      : `${q1}<p class="fhelp">Usually an aerial view or a plan of the plot. It becomes your site plan: the overview of the house, the garden and anything else on it.</p><div class="proptiles">${sites}</div>`;
+    const mainQ = sp && !d.siteOpen ? `<h3 class="proph">Which floorplan is the main floor of your house?</h3><p class="fhelp">Usually the ground floor. You'll line it up on the site plan in the next step, and your other floors stay aligned to it.</p>
+      <div class="proptiles">${mains || `<p class="fhelp">No floor with a picture yet.</p>`}</div>` : "";
+    return `${siteQ}${mainQ}
       ${d.site && d.main && d.site !== d.main ? `<div class="propinfo">${this._stat("ok", `${nm(d.site)} is your site plan · ${nm(d.main)} is the main floor of your house`)}</div>` : ""}`;
+  },
+
+  /** Option 1: the detailed plan of the whole property, house interior included. */
+  _propStepSite(d) {
+    const tiles = this.plans.filter((p) => p.image_url && p.width).map((p) => `<button class="proptile ${p.id === d.site ? "on" : ""}" data-act="propsite" data-id="${esc(p.id)}" ${d.main ? "disabled" : ""}>
+      <span class="ptimg">${this._imgSrc(p) ? `<img src="${esc(this._imgSrc(p))}" alt="" draggable="false">` : ""}${p.id === d.site ? `<span class="ptok"><ha-icon icon="mdi:check"></ha-icon></span>` : ""}</span>
+      <b>${esc(p.name)}</b><small>${p.kind === "floor" ? `Floor · Level ${p.level ?? "–"}` : "View"} · ${Object.keys(p.positions || {}).length} placed</small></button>`).join("");
+    return `<h3 class="proph">Which floorplan shows your whole property, with the inside of your house?</h3>
+      <p class="fhelp">It becomes your site plan. In the next step you mark the house on it, and the house becomes its own floorplan.</p>
+      <div class="proptiles">${tiles}</div>`;
+  },
+
+  /** Option 3: make the site plan. */
+  _propStepCreate(d) {
+    const sp = this.plans.find((p) => p.id === d.site);
+    if (sp) {
+      return `<div class="propchosen"><span class="ptimg">${this._imgSrc(sp) ? `<img src="${esc(this._imgSrc(sp))}" alt="" draggable="false">` : ""}</span><span><b>${esc(sp.name)}</b><small>Your site plan · made in this wizard</small></span></div>
+        <p class="fhelp">Next, choose the main floor of your house and line it up on it.</p>`;
+    }
+    const card = (k, icon, title, body) => `<div class="propopt pmk ${d.mk === k ? "on" : ""}" data-act="propmk" data-v="${k}" role="button" tabindex="0"><span class="pok"><ha-icon icon="${icon}"></ha-icon></span><b>${title}</b>${body}</div>`;
+    return `<p class="prolead">Your site plan is the overview of the whole plot: the house, the garden and anything else on it. Make it from an image of the plot, or from a plain background of its size.</p>
+      <div class="propopts two">
+      ${card("image", "mdi:image-outline", "An image of your plot", `<span>An aerial photo, a screenshot of a map or a drawing of the plot.</span>${d.mk === "image" ? `<label class="btn"><input type="file" id="propfile" accept="image/png,image/jpeg,image/webp" hidden>${d.file ? esc(d.file.name) : "Choose an image…"}</label>` : ""}`)}
+      ${card("plain", "mdi:texture-box", "A plain background", `<span>A light background of the plot's size, with a line every 5 m. Its size is set, so the house fits in at the right size if it's measured.</span>${d.mk === "plain" ? `<span class="proprow"><label class="f">Width (m)<input type="number" id="propw" min="2" max="2000" step="0.5" value="${d.pw || ""}"></label><label class="f">Depth (m)<input type="number" id="propd" min="2" max="2000" step="0.5" value="${d.pd || ""}"></label></span>` : ""}`)}
+      </div>
+      <p class="fhelp">It's added to your plans as “Site plan” when you press Next. You can rename it later.</p>`;
+  },
+
+  /** Option 1: mark the house on the site plan (drag a box, then turn it); name it and choose its HA floor. */
+  _propStepHouse(d, _name) {
+    const site = this.plans.find((p) => p.id === d.site);
+    if (!site) return "";
+    const main = d.main && this.plans.find((p) => p.id === d.main);
+    if (main) {
+      return `<div class="propchosen"><span class="ptimg">${this._imgSrc(main) ? `<img src="${esc(this._imgSrc(main))}" alt="" draggable="false">` : ""}</span><span><b>${esc(main.name)}</b><small>Your house floorplan · cut out of ${esc(site.name)}</small></span></div>
+        <p class="fhelp">To cut it out again, start over from the Review step.</p>`;
+    }
+    const ar = site.width / site.height;
+    // #4: 8 handles (corners and sides) resize the box along its own turn; the rooms show where they go.
+    const hdl = ["tl", "t", "tr", "r", "br", "b", "bl", "l"].map((c) => `<i class="hhd ${c}" data-hhd="${c}"></i>`).join("");
+    const box = d.hw > 0 ? `<div class="hbox" data-houserect="1" style="left:${d.hx}%;top:${d.hy}%;width:${d.hw}%;height:${d.hh}%;transform:translate(-50%,-50%) rotate(${d.ha}deg)">${hdl}</div>` : "";
+    const rooms = this._propHouseRooms(d);
+    const sel = d.hsel || "";
+    const shapes = rooms.map((r) => (r.shape ? `<polygon data-hroom="${esc(r.aid)}" data-base="hrm${sel && sel !== r.cls ? " fade" : ""}" class="hrm${sel && sel !== r.cls ? " fade" : ""} ${r.cls}" points="${r.shape.map((q) => q.join(",")).join(" ")}"/>` : `<circle data-hroom="${esc(r.aid)}" data-base="hrm pin${sel && sel !== r.cls ? " fade" : ""}" class="hrm pin${sel && sel !== r.cls ? " fade" : ""} ${r.cls}" cx="${r.pin.x}" cy="${r.pin.y}" r="0.8"/>`)).join("");
+    const labels = rooms.map((r) => `<span class="hrl${sel && sel !== r.cls ? " fade" : ""}" style="left:${r.pin.x}%;top:${r.pin.y}%">${esc(r.name)}</span>`).join("");
+    const n = { in: 0, x: 0, out: 0 };
+    for (const r of rooms) n[r.cls]++;
+    const cnt = (k, label) => `<button class="fbtn hcnt ${k} ${sel === k ? "act" : ""}" data-act="hsel" data-v="${k}" ${k === "x" && !n.x ? "hidden" : ""}><i class="hdot"></i>${label}<span class="cnt" data-hcnt="${k}">${n[k]}</span></button>`;
+    const counts = d.hw > 0 && rooms.length ? `<div class="hcnts">${cnt("in", "Inside")}${cnt("x", "Across the edge")}${cnt("out", "Outside")}</div>` : "";
+    const hn = esc(d.hname || "House");
+    // FEEDBACK-0.14.9.35 #3 (John's mock-up): one compact panel beside the picture: a House | site switch per room.
+    const xs = rooms.filter((r) => r.cls === "x" || (d.hcross || {})[r.aid]);
+    const done = (r) => { const v = (d.hcross || {})[r.aid]; return v === "site" || (v === "house" && r.cls === "in"); };
+    const nDone = xs.filter(done).length;
+    const seg = (r, k, t) => `<button class="${(d.hcross || {})[r.aid] === k ? "on" : ""}" data-act="hcross" data-id="${esc(r.aid)}" data-v="${k}">${t}</button>`;
+    const xpanel = xs.length ? `<aside class="hxpanel">
+        <div class="hxhd">${this._stat(nDone === xs.length ? "ok" : "warn", "Rooms across the edge")}<span class="hxst ${nDone === xs.length ? "ok" : ""}">${nDone} of ${xs.length} resolved</span></div>
+        <p class="fhelp">Choose which floorplan each room belongs to.</p>
+        ${xs.map((r) => `<div class="hxrow ${done(r) ? "" : "open"}" data-hxrow="${esc(r.aid)}"><span class="hxn">${esc(r.name)}</span><span class="hxseg">${seg(r, "house", hn)}${seg(r, "site", esc(site.name))}</span><ha-icon icon="${done(r) ? "mdi:check-circle-outline" : "mdi:alert-circle-outline"}"></ha-icon></div>`).join("")}
+        ${d.hgrew ? `<p class="fhelp">The box grew to take in ${esc(d.hgrew)}.</p>` : ""}
+        ${nDone < xs.length ? `<p class="hxfoot">${xs.length - nDone} room${xs.length - nDone === 1 ? "" : "s"} still need${xs.length - nDone === 1 ? "s" : ""} a decision.</p>` : ""}
+      </aside>` : "";
+    const turn = (v, label) => `<button class="btn" data-act="hnudge" data-v="${v}" title="Turn ${Math.abs(v)}° ${v < 0 ? "left" : "right"}" ${d.hw > 0 ? "" : "disabled"}>${label}</button>`;
+    const sfl = site.floor_id && this.floors.find((x) => x.floor_id === site.floor_id);
+    const hn0 = esc(d.hname || "House");
+    const floorLine = `${sfl ? `${hn0} takes ${esc(sfl.name)} (Home Assistant) from ${esc(site.name)}, which becomes your site plan without a floor.` : `${hn0} has no Home Assistant floor (level 0).`} You can change it later in the floor's settings.`;
+    return `<div class="proprow"><span>Drag a box around the house on <b>${esc(site.name)}</b>, then fit it: drag its sides or corners, turn it until it sits along the outer walls, and drag inside it to move it.</span></div>
+      <div class="${xpanel ? "alsplit" : ""}"><div class="alleft">
+      <div class="frstage alstage hstage" id="housestage" style="--ar:${ar};--sh:34vh">
+        <img class="alref" src="${esc(this._imgSrc(site) || "")}" alt="" style="left:0;top:0;width:100%;height:100%" draggable="false"><svg class="hrooms" viewBox="0 0 100 100" preserveAspectRatio="none">${shapes}</svg>${labels}${box}
+      </div>${counts}
+      <div class="hctl"><div class="alrow"><span class="ash">Rotation</span>${turn(-15, "−15°")}${turn(-1, "−1°")}<b class="siteang">${Math.round((d.ha || 0) * 10) / 10}°</b>${turn(1, "+1°")}${turn(15, "+15°")}</div><div class="hfields"><label class="f">Name of the house floorplan<input type="text" id="prophname" maxlength="60" value="${esc(d.hname || "House")}"></label>
+      </div></div>
+      <p class="fhelp">${floorLine}</p></div>${xpanel}</div>`;
+  },
+
+  /** Option 1: where the house's rooms and devices are managed from now on (no default: John 19:06). */
+  /** Option 1: rooms and devices now on the house floorplan (after "move"). */
+  _propOnHouse(d) {
+    const m = this.plans.find((p) => p.id === d.main);
+    return { rooms: Object.keys((m && m.anchors) || {}).filter((k) => !k.startsWith("__")).map((k) => (this.areaById.get(k) || {}).name || k), devices: Object.keys((m && m.positions) || {}).length };
+  },
+
+  _propStepManage(d, name) {
+    const now = this.property && this.property.done ? this.property.manage : null; // the saved choice
+    const ins = now === "move" ? this._propOnHouse(d) : this._propInside(d);
+    const what = `${ins.rooms.length} room${ins.rooms.length === 1 ? "" : "s"} and ${ins.devices} device${ins.devices === 1 ? "" : "s"}`;
+    const house = esc(d.hname || "House");
+    const site = esc(name(d.site));
+    const card = (k, title, a, b) => `<label class="pachoice propman ${d.manage === k ? "on" : ""}"><input type="radio" name="propman" data-act="propman" data-v="${k}" ${d.manage === k ? "checked" : ""}><span><b>${title}</b><small>${a}</small><small>${b}</small></span></label>`;
+    const intro = now === "move" ? `On ${house} now: ${what}` : `Inside the house you marked: ${what}`;
+    const back = now === "move"; // switching back from "move"
+    const stay = now === "site";
+    // FEEDBACK-0.14.9.35 #6: the house floorplan as it will be cut (the box's centre, size and turn), before it's made.
+    let prev = "";
+    const sp = this.plans.find((p) => p.id === d.site);
+    if (d.opt === 1 && !d.main && d.hw > 0 && d.hh > 0 && sp && sp.width) {
+      const ar = (d.hw * sp.width) / (d.hh * sp.height);
+      const mpp = this._mpp(sp);
+      const size = mpp ? ` · ${((d.hw / 100) * sp.width * mpp).toFixed(1)} × ${((d.hh / 100) * sp.height * mpp).toFixed(1)} m` : " · from your box";
+      prev = `<div class="hprevw"><div class="hprev" style="aspect-ratio:${ar};width:min(100%, calc(200px * ${ar.toFixed(4)}))"><img src="${esc(this._imgSrc(sp) || "")}" alt="" draggable="false" style="width:${(10000 / d.hw).toFixed(4)}%;height:${(10000 / d.hh).toFixed(4)}%;transform-origin:${d.hx}% ${d.hy}%;transform:translate(-${d.hx}%,-${d.hy}%) rotate(${-(d.ha || 0)}deg)"></div>
+        <small class="fhelp">${house}${size} · <button class="link" data-act="propback">Change the box</button></small>
+        <div class="alrow"><span class="ash">Space around the house</span><button class="btn" data-act="hpad" data-v="-1" ${(d.hpad || 0) > 0 ? "" : "disabled"} aria-label="Less">−</button><b class="siteang">${mpp ? `${(d.hpad || 0).toFixed(1)} m` : `${Math.round(d.hpad || 0)} %`}</b><button class="btn" data-act="hpad" data-v="1" ${(d.hpad || 0) < (mpp ? 3 : 10) ? "" : "disabled"} aria-label="More">+</button><small class="fhelp">More of the real picture around the walls, on the floorplan and its cards.</small></div></div>`;
+    }
+    return `${prev}<p class="prolead">${intro}${ins.rooms.length ? ` (${ins.rooms.map(esc).join(", ")})` : ""}. Choose where you place and edit them from now on.</p>
+      ${card("site", back ? `Manage them on ${site} again` : `Keep managing them on ${site}`, back ? `They move back to ${site} when you finish, and you place and edit them there. ${house}'s card shows the ones inside the house as its own, live.` : `Nothing moves. ${house}'s card shows the rooms and devices inside the house as its own, live.`, `Best when the house has no other floors, or you like working on the whole property at once.`)}
+      ${card("move", stay || !now ? `Move them to ${house}` : `Keep managing them on ${house}`, stay || !now ? `They move to ${house} when you finish, and you place and edit them there. ${site} still shows them, in their place on the house.` : `Nothing moves. ${site} shows them, in their place on the house.`, `Best when you'll add more floors: they line up to ${house}.`)}
+      <p class="fhelp">${d.main ? "You can switch again later in Settings &amp; tools → Property." : `${house} is made when you press Next. You can switch later in Settings &amp; tools → Property.`}</p>`;
   },
 
   _propStepAlign(d, name) {
     const main = this.plans.find((p) => p.id === d.main);
     const site = this.plans.find((p) => p.id === d.site);
     if (!main || !site) return "";
+    if (main.cut_from && main.cut_from === site.id) {
+      return `<div class="asrow asinfo"><span class="asi"><ha-icon icon="mdi:check-circle-outline"></ha-icon></span><span class="ast"><b>${esc(main.name)} was cut out of ${esc(site.name)}</b><small>It's lined up automatically, exactly where you cut it, at ${esc(site.name)}'s scale. There's nothing to align. To cut it again, start over from the Review step.</small></span></div>`;
+    }
     const ar = site.width / site.height;
     const h = d.w * (main.height / main.width) * ar;
     const pos = `left:${d.x}%;top:${d.y}%;width:${d.w}%;height:${h}%;transform:translate(-50%,-50%) rotate(${d.a}deg)`;
     const turn = (v, label) => `<button class="btn" data-act="sitenudge" data-k="a" data-v="${v}" title="Turn ${Math.abs(v)}° ${v < 0 ? "left" : "right"}">${label}</button>`;
-    const size = d.measured
-      ? `<small class="fhelp">Size from your measurements</small>`
-      : `<small class="fhelp">Size</small><button class="btn" data-act="sitenudge" data-k="w" data-v="0.97" title="Smaller" aria-label="Smaller">−</button><button class="btn" data-act="sitenudge" data-k="w" data-v="1.03" title="Larger" aria-label="Larger">+</button>`;
-    return `<div class="proprow"><span>Drag <b>${esc(name(d.main))}</b> onto the house on <b>${esc(name(d.site))}</b>, then turn it until the outer walls match.</span></div>
+    // FEEDBACK-0.14.9.33 #5: two labelled rows (Rotation, Size) in one card; John's wording for the size line.
+    const handles = d.measured && d.scaleOpen ? ["tl", "tr", "bl", "br"].map((c) => `<i class="sch ${c}" data-sch="1"></i>`).join("") : "";
+    // FEEDBACK-0.14.9.31 #4: with Adjust scale open, the panel sits beside the stage (under it on a narrow window).
+    const split = d.measured && d.scaleOpen;
+    const hn = esc(d.houseName || this._houseName());
+    // FEEDBACK-0.14.9.33 #4 B: what the step is.
+    const lead = `<p class="fhelp allead">Building alignment places <b>${hn}</b> on <b>${esc(name(d.site))}</b>: where it stands and which way it faces. <b>${esc(name(d.main))}</b>, the main floor, is the reference. Floors lined up to ${esc(name(d.main))} follow it.</p>`;
+    return `${lead}<div class="proprow"><span>Drag <b>${esc(name(d.main))}</b> onto the house on <b>${esc(name(d.site))}</b>, then turn it until the outer walls match.</span></div>
+      <div class="${split ? "alsplit" : ""}"><div class="alleft">
       <div class="frstage alstage" id="sitestage" style="--ar:${ar}">
         <img class="alref" src="${esc(this._imgSrc(site) || "")}" alt="" style="left:0;top:0;width:100%;height:100%" draggable="false">
-        <img class="alimg" data-siteimg="1" src="${esc(this._imgSrc(main) || "")}" alt="" style="${pos}" draggable="false">
+        <div class="alimgw" data-siteimg="1" style="${pos}"><img class="alimg" src="${esc(this._imgSrc(main) || "")}" alt="" draggable="false">${handles}</div>
       </div>
-      <div class="alrow"><small class="fhelp">Turn</small>${turn(-15, "−15°")}${turn(-1, "−1°")}<b class="siteang">${Math.round(d.a * 10) / 10}°</b>${turn(1, "+1°")}${turn(15, "+15°")}<span style="flex:1"></span>${size}</div>
-      <p class="fhelp">It turns around its centre, so it stays on the house.${d.measured ? "" : " Measure both plans and the size is set for you."}</p>`;
+      <div class="stcard alctl">
+        <div class="alrow"><span class="ash">Rotation</span>${turn(-15, "−15°")}${turn(-1, "−1°")}<b class="siteang">${Math.round(d.a * 10) / 10}°</b>${turn(1, "+1°")}${turn(15, "+15°")}<span class="alhint">Turns around its centre, so it stays on the house.</span></div>
+        ${this._scaleSizeRow(d)}
+      </div>
+      <p class="fhelp">Easiest order: place it roughly, turn it, set the size, then drag it the last bit.</p></div>
+      ${this._propScaleHtml(d, name)}</div>`;
   },
 
   /** Areas (John's mock-up, 30 Nov 21:50): a card per floorplan with its rooms (✓ only there, ⚠ on two),
@@ -11812,31 +13784,363 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       ${dup.length ? `<h3 class="proph">${WARN}Rooms on two floorplans</h3><div class="paconf">${conflicts}</div>` : `<div class="propinfo">${this._stat("ok", "Every room has one floorplan")}</div>`}`;
   },
 
-  _propStepFloors(d, name) {
-    const fl = (d.chk && d.chk.floors) || [];
-    const rows = fl.map((f) => `<div class="proparea"><span class="pan">${esc(f.name)}</span><small class="fhelp">Level ${f.level ?? "–"}</small><span style="flex:1"></span>${f.aligned ? this._stat("ok", `Follows ${esc(name(d.main))}`) : `${this._stat("warn", "Not aligned")}<button class="btn" data-act="propalignfloor" data-id="${esc(f.id)}">Align</button>`}</div>`).join("");
-    return `<p class="prolead">Your other floors are aligned to ${esc(name(d.main))}. When you move or turn it on the site plan, they follow.</p>
-      ${rows ? `<div class="proparealist">${rows}</div>` : `<p class="fhelp">No other floors yet. A floor you add later can be aligned to ${esc(name(d.main))}.</p>`}`;
+  // -------------------------------------------------------------- FEEDBACK-0.14.9.32 #2: the structure editor
+  // Buildings & floors: the house and the other buildings, their floors, the main floor, levels, replace, remove,
+  // assign / create, rename. Everything is a draft on the dialog (st*) and is applied on Save / Finish only.
+
+  /** The draft's floors: { house: [plans], buildings: [{name, plans}], main }. */
+  _stState(d) {
+    const out = new Set(d.stOut || []);
+    const rep = new Map((d.stRep || []).map((r) => [r.old, r]));
+    const swap = (p) => (rep.has(p.id) ? this.plans.find((x) => x.id === rep.get(p.id).nw) || p : p);
+    const ins = d.stIn || [];
+    const linkedIds = new Set((d.linked || []).map((b) => b.plan_id));
+    let house = this.plans.filter((p) => p.id !== d.site && !out.has(p.id) && !linkedIds.has(p.id) && (p.id === d.main || this._inHouse(p)));
+    for (const x of ins) if (x.b === "" && !house.some((p) => p.id === x.id)) house.push(this.plans.find((p) => p.id === x.id));
+    house = house.filter(Boolean).map(swap);
+    const blds = [];
+    for (const b of d.linked || []) {
+      if (out.has(b.plan_id)) continue;
+      const p = this.plans.find((x) => x.id === b.plan_id);
+      if (!p) continue;
+      let g = blds.find((x) => x.name === b.building);
+      if (!g) blds.push((g = { name: b.building, plans: [] }));
+      g.plans.push(swap(p));
+    }
+    const lv = (p) => this._stLevel(d, p);
+    const by = (x, y) => (lv(y) ?? -99) - (lv(x) ?? -99);
+    house.sort(by);
+    for (const g of blds) g.plans.sort(by);
+    const main = (rep.get(d.stMain || d.main) || {}).nw || d.stMain || d.main;
+    return { house, buildings: blds, main };
+  },
+
+  /** A floor's level: from its Home Assistant floor, else its own (FEEDBACK-0.14.9.33 #2: read-only here). */
+  _stLevel(d, p) {
+    return p.level;
+  },
+
+  /** Plans that are in no part of the property (they can be assigned). */
+  _stFree(d) {
+    const st = this._stState(d);
+    const used = new Set([d.site, ...st.house.map((p) => p.id), ...st.buildings.flatMap((g) => g.plans.map((p) => p.id)), ...(d.stRep || []).map((r) => r.old)]);
+    return this.plans.filter((p) => !used.has(p.id));
+  },
+
+  /** Buildings & floors; ro (FEEDBACK-0.14.9.35 #8): the same cards read-only, for the Review step. */
+  _propStepFloors(d, name, ro = false) {
+    const st = this._stState(d);
+    const main = this.plans.find((p) => p.id === st.main) || {};
+    const hn = d.houseName || this._houseName();
+    const chev = '<ha-icon icon="mdi:dots-vertical"></ha-icon>';
+    const repOf = (id) => (d.stRep || []).find((r) => r.nw === id);
+    const status = (p, inHouse) => {
+      if (!inHouse) return "";
+      if (p.id === st.main) return `<span class="stst main"><ha-icon icon="mdi:star"></ha-icon>Main floor</span>`;
+      if (repOf(p.id) || (d.stIn || []).some((x) => x.id === p.id) || p.align_check || (d.stMain && d.stMain !== d.main)) return this._stat("warn", "Check alignment");
+      return p.align && "x" in p.align ? this._stat("ok", `Follows ${esc(main.name || "the main floor")}`) : this._stat("warn", "Not aligned");
+    };
+    const menu = (p, inHouse, bname) => {
+      if (d.stMenu !== p.id) return "";
+      const it = (act, label, extra = "") => `<button role="menuitem" data-act="${act}" data-id="${esc(p.id)}" ${extra}>${label}</button>`;
+      return `<div class="lmenu" role="menu">
+        ${inHouse && p.id !== st.main ? it("stsetmain", '<ha-icon icon="mdi:star-outline"></ha-icon>Set as main floor') : ""}
+        ${inHouse && p.id !== st.main && this.property && this._inHouse(p) ? it("propalignfloor", '<ha-icon icon="mdi:link-variant"></ha-icon>Align…') : ""}
+        ${it("stform", '<ha-icon icon="mdi:swap-horizontal"></ha-icon>Replace floorplan…', 'data-k="replace"')}
+        ${p.id === st.main ? "" : it("stout", `<ha-icon icon="mdi:link-variant-off"></ha-icon>Remove from ${esc(bname || hn)}`)}</div>`;
+    };
+    const row = (p, inHouse, bname) => {
+      const r = repOf(p.id);
+      return `<div class="strow ${p.id === st.main ? "main" : ""}"><span class="rdlv">${this._stLevel(d, p) ?? "–"}</span><span class="stn"><b>${esc(p.name)}</b>${r ? `<small>Replaces ${esc(name(r.old))}</small>` : ""}</span>${status(p, inHouse)}${ro ? "" : `<span class="lmwrap"><button class="small" data-act="stmenu" data-id="${esc(p.id)}" aria-label="More for ${esc(p.name)}" aria-expanded="${d.stMenu === p.id}">${chev}</button>${menu(p, inHouse, bname)}</span>`}</div>`;
+    };
+    const free = this._stFree(d);
+    const adders = (b) => `<div class="stadd">${free.length ? `<button class="btn" data-act="stform" data-k="assign" data-b="${esc(b)}"><ha-icon icon="mdi:plus"></ha-icon>Assign existing plan</button>` : ""}<button class="btn" data-act="stcreate" data-b="${esc(b)}"><ha-icon icon="mdi:plus"></ha-icon>Create new plan</button></div>`;
+    const card = (title, icon, plans, inHouse, b) => `<div class="stcard">
+        <div class="sthd"><span class="asi big"><ha-icon icon="${icon}"></ha-icon></span><span class="ast"><b>${esc(title)}</b><small>${plans.length} floor${plans.length === 1 ? "" : "s"}</small></span>${ro ? "" : `<button class="small" data-act="stform" data-k="rename" data-b="${esc(b)}" title="Rename ${esc(title)}" aria-label="Rename ${esc(title)}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button>`}</div>
+        ${plans.map((p) => row(p, inHouse, inHouse ? "" : title)).join("")}${ro ? "" : this._stFormHtml(d, b) + adders(b)}</div>`;
+    const site = this.plans.find((p) => p.id === d.site);
+    const siteRooms = ro && site ? Object.keys(site.anchors || {}).filter((k) => !k.startsWith("__")).map((k) => (this.areaById.get(k) || {}).name || k) : [];
+    const siteRow = site ? `<div class="strow site"><span class="rdlv ic"><ha-icon icon="mdi:map-outline"></ha-icon></span><span class="stn"><b>${esc(site.name)}</b><small>Site plan${siteRooms.length ? ` · ${siteRooms.length} room${siteRooms.length === 1 ? "" : "s"}: ${siteRooms.map(esc).join(", ")}` : ""}</small></span></div>` : "";
+    const cards = `${siteRow}${card(hn, "mdi:home-outline", st.house, true, "")}${st.buildings.map((g) => card(g.name, "mdi:office-building-outline", g.plans, false, g.name)).join("")}`;
+    if (ro) return `<div class="stro">${cards}</div>`;
+    return `<p class="prolead">Your property's buildings and their floors. Changes are applied when you press ${d.single ? "Save" : "Finish"}.</p>
+      ${cards}
+      ${(d.stForm || {}).k === "addb" ? this._stFormHtml(d, "*") : `<button class="btn stnewb" data-act="stform" data-k="addb" data-b="*"><ha-icon icon="mdi:plus"></ha-icon>Add another building</button>`}
+      <p class="fhelp">Another building belongs to the property and has its own floors; it isn't drawn on the site plan. On the cards it's reached through the floor rail.</p>`;
+  },
+
+  /** The inline form of the structure editor (one at a time): level, replace, assign, rename, a new building. */
+  _stFormHtml(d, b) {
+    const f = d.stForm;
+    if (!f || f.b !== b) return "";
+    const p = f.id ? this.plans.find((x) => x.id === f.id) : null;
+    const acts = (ok, dis = false) => `<div class="stfacts"><button class="btn" data-act="stformx">Cancel</button><button class="btn primary" data-act="stformok" ${dis ? "disabled" : ""}>${ok}</button></div>`;
+    const free = this._stFree(d);
+    const sel = (id, list) => `<select id="${id}">${list.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select>`;
+    if (f.k === "replace" && p) {
+      if (!free.length) return `<div class="stform"><b>Replace ${esc(p.name)}</b><p class="fhelp">Every plan is already part of the property. Create the new plan first (Create new plan), then replace.</p>${acts("Replace", true)}</div>`;
+      const inHouse = this._inHouse(p) || p.id === d.main;
+      const mv = (v, t, sub) => `<label class="pachoice ${f.move === v ? "on" : ""}"><input type="radio" name="strepmv" data-act="strepmove" data-v="${v}" ${f.move === v ? "checked" : ""}><span><b>${t}</b><small>${sub}</small></span></label>`;
+      const q = inHouse ? `<p class="scaleqt">Its rooms and devices</p>${mv("move", "Move them to the new plan", `They keep their place in ${esc(d.houseName || this._houseName())} (through the alignment). Light shapes drawn on ${esc(p.name)} start again.`)}${mv("stay", `Leave them on ${esc(p.name)}`, `${esc(p.name)} keeps them as an independent plan.`)}` : "";
+      return `<div class="stform"><b>Replace ${esc(p.name)}</b><small class="fhelp">${esc(inHouse ? d.houseName || this._houseName() : this._linkedOf(p) || "")}${p.level != null ? ` · Level ${p.level}` : ""}</small>
+        <label class="f">Replacement floorplan${sel("strepnw", free)}</label>
+        <p class="fhelp">The new plan takes ${esc(p.name)}'s level and place${p.id === d.main ? " and becomes the main floor" : ""}. ${esc(p.name)} stays as an independent plan.</p>${q}${acts("Replace", inHouse && !f.move)}</div>`;
+    }
+    if (f.k === "assign") {
+      return `<div class="stform"><b>Assign a plan to ${esc(b ? b : d.houseName || this._houseName())}</b><label class="f">Floorplan${sel("stasg", free)}</label>${acts("Assign")}</div>`;
+    }
+    if (f.k === "rename") {
+      const cur = b ? b : d.houseName || this._houseName();
+      return `<div class="stform"><b>Rename ${esc(cur)}</b><label class="f">Name<input type="text" id="strn" maxlength="40" value="${esc(cur)}"></label>${acts("Rename")}</div>`;
+    }
+    if (f.k === "addb") {
+      return `<div class="stform"><b>Add another building</b><label class="f">Building name<input type="text" id="stbn" maxlength="40" placeholder="Garage, Warehouse, Guest house…"></label>${free.length ? `<label class="f">Its first floorplan${sel("stbp", free)}</label>` : `<p class="fhelp">Create its floorplan first: every plan is already part of the property.</p>`}${acts("Add", !free.length)}</div>`;
+    }
+    return "";
+  },
+
+  /** Replace with "Move them": every room of the old plan goes to the new one (the Areas rule, through the alignment). */
+  _stMoves(d) {
+    const out = {};
+    for (const r of d.stRep || []) {
+      if (r.move !== "move") continue;
+      const old = this.plans.find((p) => p.id === r.old);
+      for (const aid of Object.keys((old && old.anchors) || {})) if (!aid.startsWith("__")) out[aid] = r.nw;
+    }
+    return out;
+  },
+
+  /** FEEDBACK-0.14.9.32 #2: what Save / Finish changes, in words (the toast). */
+  _stSummary(d) {
+    const nm = (id) => (this.plans.find((p) => p.id === id) || {}).name || id;
+    const out = [];
+    if (d.stMain && d.stMain !== d.main) out.push(`Main floor: ${nm(d.stMain)}`);
+    for (const r of d.stRep || []) out.push(`${nm(r.nw)} replaces ${nm(r.old)}`);
+    for (const id of d.stOut || []) out.push(`${nm(id)} removed`);
+    for (const x of d.stIn || []) out.push(`${nm(x.id)} added`);
+    if (d.houseName && d.houseName !== this._houseName()) out.push(`${this._houseName()} renamed ${d.houseName}`);
+    return out;
+  },
+
+  /** Apply the structural draft (before the property save: plans that must be in place for it; after: the rest). */
+  async _stApply(d, phase) {
+    const up = (id, body) => this._ws("plan/update", { plan_id: id, ...body });
+    if (phase === "pre") {
+      for (const x of d.stIn || []) await up(x.id, x.b === "" ? { kind: "floor", own: false } : {});
+      for (const r of d.stRep || []) {
+        const old = this.plans.find((p) => p.id === r.old);
+        if (!old) continue;
+        const inHouse = this._inHouse(old) || old.id === d.main;
+        await up(r.nw, { kind: old.kind === "view" ? "view" : "floor", ...(old.floor_id ? { floor_id: old.floor_id } : { level: old.level ?? 0 }), ...(inHouse ? { own: false, align: old.align || {} } : {}) });
+      }
+      return;
+    }
+    for (const id of d.stOut || []) if (!(d.linked || []).some((b) => b.plan_id === id)) await up(id, { own: true });
+    for (const r of d.stRep || []) await up(r.old, { own: true });
+  },
+
+  /** FEEDBACK-0.14.9.38 SITEDISP: the house is cut out of the site picture (Option 1). */
+  _propCut() {
+    const pr = this.property || {};
+    const m = this.plans.find((x) => x.id === pr.main_plan);
+    return !!(m && m.cut_from && m.cut_from === pr.site_plan);
+  },
+
+  /** Site plan display: the house overlay on the site plan's cards and the house devices on the site plan. */
+  _siteDispHtml(d, wrap) {
+    const pr = this.property || {};
+    const main = this.plans.find((x) => x.id === pr.main_plan) || {};
+    const site = this._siteName();
+    return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="mdi:layers-outline"></ha-icon></span><span class="ast"><h2>Site plan display</h2><small>${esc(site)}</small></span><button class="small" data-act="closedlg" aria-label="Close">✕</button></div>
+      ${this._propCut() ? "" : `<label class="pachoice"><input type="checkbox" id="sdover" ${d.overlay ? "checked" : ""}><span><b>Show ${esc(main.name || "the main floor")} on the house</b><small>Its picture lies over the house on ${esc(site)}'s cards, lined up. A card's own Look setting wins.</small></span></label>
+      <label class="f"><span>Opacity of the house picture · <span id="sdopv">${d.opacity}</span> %</span><input type="range" id="sdop" min="10" max="100" step="5" value="${d.opacity}"></label>`}
+      <label class="pachoice"><input type="checkbox" id="sddev" ${d.devices ? "checked" : ""}><span><b>Show ${esc(main.name || "the main floor")}'s devices on ${esc(site)}</b><small>Live, in their place on the house. You place and edit them on ${esc(main.name || "the main floor")}.</small></span></label>
+      <div class="acts"><span style="flex:1"></span><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="sitedispsave">Save</button></div>`, 560);
+  },
+
+
+
+  /** Add to property… (a plan outside it): a floor of the house, or another building. */
+  _propAddHtml(d, wrap) {
+    const p = this.plans.find((x) => x.id === d.plan) || {};
+    const pr = this.property || {};
+    const names = [...new Set(((pr.linked || []).map((b) => b.building)))];
+    const card = (v, title, sub) => `<label class="pachoice propman ${d.as === v ? "on" : ""}"><input type="radio" name="padd" data-act="padd" data-v="${v}" ${d.as === v ? "checked" : ""}><span><b>${title}</b><small>${sub}</small></span></label>`;
+    return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="dfp:property"></ha-icon></span><span class="ast"><h2>Add “${esc(p.name || "")}” to ${esc(pr.name || "the property")}</h2><small>Choose what it is</small></span><button class="small" data-act="closedlg" aria-label="Close">✕</button></div>
+      ${card("house", "A floor of the house", `It joins the House tab and lines up with ${esc(((this.plans.find((x) => x.id === pr.main_plan)) || {}).name || "the main floor")}. ${p.kind === "floor" ? "" : "It becomes a floor; set its Home Assistant floor in Floor settings."}`)}
+      ${card("bld", "Another building", "It gets its own tab next to House and isn't drawn on the site plan.")}
+      ${d.as === "bld" ? `<label class="f">Building<input type="text" id="paddname" maxlength="40" value="${esc(d.newName || p.name || "")}" list="paddnames"><datalist id="paddnames">${names.map((n) => `<option value="${esc(n)}">`).join("")}</datalist></label>` : ""}
+      <div class="acts"><span style="flex:1"></span><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="propaddsave" ${d.as ? "" : "disabled"}>Add</button></div>`, 560);
+  },
+
+  /** Duplicate: the entire plan, or a selected region. */
+  _dupChoiceHtml(d, wrap) {
+    const p = this._plan() || {};
+    const what = p.site ? "plan" : p.kind === "floor" ? "floor" : "plan";
+    return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="mdi:content-copy"></ha-icon></span><span class="ast"><h2>Duplicate “${esc(p.name || "")}”</h2><small>A copy as a new plan (a view), independent of this one</small></span><button class="small" data-act="closedlg" aria-label="Close">✕</button></div>
+      <button class="opt" data-act="dupplan" data-ok="1" style="text-align:left;background:transparent"><span><b>The entire ${what}</b><span>Same image, frame, measurements, rooms, device positions, bonds and phantoms. Robot alignment and cleaning history are not copied.</span></span></button>
+      <button class="opt" data-act="dupreg" style="text-align:left;background:transparent"><span><b>A selected region</b><span>Drag a box around a part of it, e.g. one building. The copy gets that part of the picture, the rooms whose pin is inside and the devices inside, at the same places.</span></span></button>
+      <div class="acts"><span style="flex:1"></span><button class="btn" data-act="closedlg">Cancel</button></div>`, 560);
+  },
+
+  /** Duplicate a region: the same box as Option 1's house (drag, move, turn). */
+  _dupRegHtml(d, wrap) {
+    const p = this.plans.find((x) => x.id === d.plan) || {};
+    const ar = p.width / p.height;
+    const box = d.hw > 0 ? `<div class="hbox" data-houserect="1" style="left:${d.hx}%;top:${d.hy}%;width:${d.hw}%;height:${d.hh}%;transform:translate(-50%,-50%) rotate(${d.ha}deg)"></div>` : "";
+    const turn = (v, label) => `<button class="btn" data-act="hnudge" data-v="${v}" ${d.hw > 0 ? "" : "disabled"}>${label}</button>`;
+    return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="mdi:content-copy"></ha-icon></span><span class="ast"><h2>Duplicate a region of “${esc(p.name || "")}”</h2><small>Drag a box around the part to copy, then turn it until it sits along the walls</small></span><button class="small" data-act="closedlg" aria-label="Close">✕</button></div>
+      <div class="propbody">${d.err ? `<p class="err">${esc(d.err)}</p>` : ""}
+      <div class="frstage alstage hstage" id="housestage" style="--ar:${ar};--sh:34vh"><img class="alref" src="${esc(this._imgSrc(p) || "")}" alt="" style="left:0;top:0;width:100%;height:100%" draggable="false">${box}</div>
+      <div class="alrow"><span class="ash">Rotation</span>${turn(-15, "−15°")}${turn(-1, "−1°")}<b class="siteang">${Math.round((d.ha || 0) * 10) / 10}°</b>${turn(1, "+1°")}${turn(15, "+15°")}</div>
+      <label class="f">Name of the new plan<input type="text" id="prophname" maxlength="60" value="${esc(d.hname)}"></label>
+      <p class="fhelp">“${esc(p.name || "")}” doesn't change. The copy is a view; you can line it up or add it to the property later.</p></div>
+      <div class="acts"><span style="flex:1"></span><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="dupregdo" ${d.hw > 0.5 && d.hh > 0.5 ? "" : "disabled"}>Duplicate</button></div>`, 900, true);
+  },
+
+  /** Cut a turned box out of a plan's picture at full size: {blob, type, w, h, IW}. */
+  async _cropBox(p, d) {
+    const src = p && this._imgSrc(p);
+    if (!src) throw new Error("The picture isn't loaded yet. Try again in a moment.");
+    const img = await new Promise((res, rej) => {
+      const im = new Image();
+      im.crossOrigin = "anonymous";
+      im.onload = () => res(im);
+      im.onerror = () => rej(new Error("Couldn't read the picture"));
+      im.src = src;
+    });
+    const IW = img.naturalWidth;
+    const IH = img.naturalHeight;
+    const w = Math.max(16, Math.round((d.hw / 100) * IW));
+    const h = Math.max(16, Math.round((d.hh / 100) * IH));
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const g = c.getContext("2d");
+    g.translate(w / 2, h / 2);
+    g.rotate((-d.ha * Math.PI) / 180);
+    g.drawImage(img, -(d.hx / 100) * IW, -(d.hy / 100) * IH);
+    const png = /\.png(\?|$)/i.test(p.image_url || "");
+    const type = png ? "image/png" : "image/jpeg";
+    const blob = await new Promise((res) => c.toBlob(res, type, 0.92));
+    return { blob, type, w, h, IW, png };
+  },
+
+  /** A point of the plan (%) in the box's own coordinates (%), or null outside it. */
+  _boxPoint(p, d, x, y) {
+    const a = (d.ha * Math.PI) / 180;
+    const dx = ((x - d.hx) / 100) * p.width;
+    const dy = ((y - d.hy) / 100) * p.height;
+    const rx = dx * Math.cos(a) + dy * Math.sin(a);
+    const ry = -dx * Math.sin(a) + dy * Math.cos(a);
+    const bw = (d.hw / 100) * p.width;
+    const bh = (d.hh / 100) * p.height;
+    const nx = (rx / bw + 0.5) * 100;
+    const ny = (ry / bh + 0.5) * 100;
+    return nx >= 0 && nx <= 100 && ny >= 0 && ny <= 100 ? [nx, ny] : null;
+  },
+
+  /** Duplicate a region: a new view with that part of the picture, its rooms and devices at the same places. */
+  async _dupRegion(d) {
+    const p = this.plans.find((x) => x.id === d.plan);
+    if (!p) return false;
+    try {
+      await this._flushSave();
+      const cut = await this._cropBox(p, d);
+      const data = await this._planJsonData();
+      const P = data.plan;
+      const at = (q) => this._boxPoint(p, d, q.x, q.y);
+      P.devices = P.devices.map((dv) => ({ dv, q: at(dv) })).filter((r) => r.q).map(({ dv, q }) => {
+        const out = { ...dv, x: +q[0].toFixed(3), y: +q[1].toFixed(3) };
+        for (const k of ["box", "light", "air", "opening"]) delete out[k]; // sizes in % of the old picture
+        return out;
+      });
+      P.anchors = P.anchors.map((a) => ({ a, q: at(a) })).filter((r) => r.q).map(({ a, q }) => ({ ...a, x: +q[0].toFixed(3), y: +q[1].toFixed(3) }));
+      const keep = new Set(P.anchors.map((a) => a.area_id));
+      P.shapes = P.shapes.filter((sh) => keep.has(sh.area_id)).map((sh) => ({ ...sh, points: sh.points.map((pt) => {
+        const q = this._boxPointFree(p, d, pt[0], pt[1]);
+        return [+Math.min(100, Math.max(0, q[0])).toFixed(3), +Math.min(100, Math.max(0, q[1])).toFixed(3), ...(pt.length > 2 ? [pt[2]] : [])];
+      }) }));
+      P.bonds = [];
+      P.phantoms = [];
+      P.frame = null;
+      const mpp = this._mpp(p);
+      P.refs = mpp ? [{ ax: 0, ay: 50, bx: 100, by: 50, length: +(cut.w * mpp * (p.width / cut.IW)).toFixed(3), dir: "h" }, { ax: 50, ay: 0, bx: 50, by: 100, length: +(cut.h * mpp * (p.width / cut.IW)).toFixed(3), dir: "v" }] : [];
+      Object.assign(P, { kind: "view", floor_id: null, name: (d.hname || `${p.name} – region`).slice(0, 60), width: cut.w, height: cut.h });
+      data.image = await new Promise((res) => {
+        const fr = new FileReader();
+        fr.onload = () => res(fr.result);
+        fr.readAsDataURL(cut.blob);
+      });
+      const r = await this._importData(data);
+      this._toast(`“${r.name}” created from a region of “${p.name}”`, false);
+      return true;
+    } catch (err) {
+      d.err = (err && err.message) || "Couldn't duplicate the region";
+      return false;
+    }
+  },
+
+  /** Like _boxPoint, without the inside check (room corners may stick out a little). */
+  _boxPointFree(p, d, x, y) {
+    const a = (d.ha * Math.PI) / 180;
+    const dx = ((x - d.hx) / 100) * p.width;
+    const dy = ((y - d.hy) / 100) * p.height;
+    const rx = dx * Math.cos(a) + dy * Math.sin(a);
+    const ry = -dx * Math.sin(a) + dy * Math.cos(a);
+    return [(rx / ((d.hw / 100) * p.width) + 0.5) * 100, (ry / ((d.hh / 100) * p.height) + 0.5) * 100];
+  },
+
+  /** Save the stored property with changes (menus); returns true when saved. */
+  async _propPut(changes) {
+    const pr = this.property;
+    const body = { property: { name: pr.name, location: pr.location || null, site_plan: pr.site_plan, main_plan: pr.main_plan, option: pr.option || 2, ...(pr.manage ? { manage: pr.manage } : {}), linked: pr.linked || [], site_devices: pr.site_devices !== false, house_overlay: pr.house_overlay !== false, house_opacity: pr.house_opacity ?? 70, done: true, ...changes } };
+    try {
+      const res = await this._ws("property/save", body);
+      if (res.state) this._applyState(res.state);
+      else this.property = res.property;
+      return true;
+    } catch (err) {
+      this._saveError(err);
+      return false;
+    }
+  },
+
+  /** FEEDBACK-0.14.9.30 #1: the measurement lines of Review (what Finish changes, or the fit by eye). */
+  _propScaleReview(d, name) {
+    const W = this._propWidths(d);
+    const m = (v) => `${v.toFixed(1)} m`;
+    if (d.measured && d.fit === "eye" && Math.abs((d.k || 1) - 1) >= 0.0005) return `<li>Visual alignment only: on ${esc(name(d.site))} the house is ${m(W.house * (d.k || 1))} wide; its own plans say ${m(W.house)}. Each keeps its measurements.</li>`;
+    const ch = this._propScaleChanges(d);
+    const lines = ch.filter((c) => c.refs).map((c) => `<li>${esc(c.plan.name)} is measured: ${m(c.refs[0].length)} wide</li>`);
+    const fs = ch.filter((c) => c.f);
+    if (fs.length) {
+      const w0 = (c) => (c.plan.id === d.site ? W.site : c.plan.id === d.main ? W.house : null);
+      lines.push(`<li>${fs.map((c) => esc(c.plan.name)).join(", ")}: measurements × ${fs[0].f.toFixed(2)}${fs.length === 1 && w0(fs[0]) ? ` (${m(w0(fs[0]))} → ${m(w0(fs[0]) * fs[0].f)} wide)` : ""}</li>`);
+    }
+    if (d.measured && d.fit === "site" && d.floorsFix === "keep" && fs.length) lines.push(`<li>${this._propScaleFloors(d).ok.map((p) => esc(p.name)).join(", ")}: measurements kept; align again in Floors</li>`);
+    return lines.join("");
   },
 
   _propStepReview(d, name) {
     const chk = d.chk || { areas: [], floors: [] };
-    const areasOf = (pid) => chk.areas.filter((a) => (a.plans.length > 1 ? d.areas[a.id] === pid : a.plans[0].id === pid)).map((a) => esc(a.name));
     const moves = chk.areas.filter((a) => a.plans.length > 1 && d.areas[a.id]).map((a) => {
       const n = a.plans.filter((pp) => pp.id !== d.areas[a.id]).reduce((s, pp) => s + pp.devices, 0);
       return `<li>${esc(a.name)}: room${n ? ` and ${n} device${n === 1 ? "" : "s"}` : ""} → ${esc(name(d.areas[a.id]))}</li>`;
     }).join("");
-    const siteRooms = areasOf(d.site);
-    const mainRooms = areasOf(d.main);
-    const floors = chk.floors.map((f) => `<div class="ptn l2"><b>${esc(f.name)}</b><small>Level ${f.level ?? "–"} · ${f.aligned ? `follows ${esc(name(d.main))}` : "not aligned"}</small></div>`).join("");
-    return `<p class="prolead">Check your property, then finish. Your plans don't change until you press Finish.</p>
-      <div class="proptree">
-      <div class="ptn"><b>${esc(d.name || "Property")}</b><small>Property</small></div>
-      <div class="ptn l1"><b>${esc(name(d.site))}</b><small>Site plan${siteRooms.length ? ` · ${siteRooms.join(", ")}` : ""}</small></div>
-      <div class="ptn l1"><b>House</b><small>Lined up on ${esc(name(d.site))}</small></div>
-      <div class="ptn l2"><b>${esc(name(d.main))}</b><small>Main floor${mainRooms.length ? ` · ${mainRooms.join(", ")}` : ""}</small></div>
-      ${floors}</div>
-      ${moves ? `<h3 class="proph">On Finish</h3><ul class="ptl">${moves}</ul>` : ""}
-      <p class="fhelp">${esc(name(d.site))}'s card will show ${esc(name(d.main))}'s devices live, in their place on the house.</p>`;
+    const now = this.property && this.property.done ? this.property.manage : null;
+    const back = d.opt === 1 && now === "move" && d.manage === "site";
+    const go = d.opt === 1 && d.manage === "move" && now !== "move";
+    const ins = back ? this._propOnHouse(d) : go ? this._propInside(d) : null;
+    const n = (k, v) => `${v} ${k}${v === 1 ? "" : "s"}`;
+    const take = ins && (ins.rooms.length || ins.devices) ? `<li>${n("room", ins.rooms.length)} and ${n("device", ins.devices)} → ${esc(name(back ? d.site : d.main))}</li>` : "";
+    const made = d.opt !== 2 && !now ? `${esc(name(d.opt === 1 ? d.main : d.site))} is made. ` : "";
+    const lead = `Check your property, then finish. ${made}${take || d.opt === 2 ? "Rooms and devices move only when you press Finish." : "Nothing else changes."}`;
+    const tail = d.opt === 1 && d.manage === "site" ? `${esc(name(d.main))}'s card shows the rooms and devices inside the house from ${esc(name(d.site))}, live. You keep placing and editing them on ${esc(name(d.site))}.`
+      : `${esc(name(d.site))}'s card will show ${esc(name(d.main))}'s devices live, in their place on the house.`;
+    return `<p class="prolead">${lead}</p>
+      ${this._propStepFloors(d, name, true)}
+      ${moves || take || this._propScaleReview(d, name) ? `<h3 class="proph">On Finish</h3><ul class="ptl">${moves}${take}${this._propScaleReview(d, name)}</ul>` : ""}
+      <p class="fhelp">${tail}</p>`;
   },
 });

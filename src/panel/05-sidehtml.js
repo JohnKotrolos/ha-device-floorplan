@@ -79,13 +79,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       else if (st !== "hiddenroom") c.placed++;
       rc.set(d.area_id, c);
     }
+    const devOn = s.layers.roomdev === true;
     const roomRow = (r) => {
       const on = !!r.pos;
       const active = s.placingRoom === r.area_id;
       const shp = !!shapes[r.area_id];
       const state = on ? "On plan" : active ? "Click on the plan" : r.mate ? `On ${esc(r.mate)}` : "Drag to the plan";
       const c = rc.get(r.area_id);
-      const cnt = c && (c.left || c.placed || c.skipped) ? ` · ${this._cntHtml(c.left, c.placed, c.skipped, true)}` : r.count ? "" : " · no devices yet";
+      // FEEDBACK-0.14.9.31 #1: the device counts only with "Show devices" on.
+      const cnt = !devOn ? "" : c && (c.left || c.placed || c.skipped) ? ` · ${this._cntHtml(c.left, c.placed, c.skipped, true)}` : r.count ? "" : " · no devices yet";
       const hl = s.roomHl === r.area_id;
       const menu = s.rmenu === r.area_id ? `<div class="lmenu" role="menu">
           ${on ? `<button role="menuitem" data-act="unpin" data-id="${esc(r.area_id)}"><ha-icon icon="mdi:map-marker-remove-outline"></ha-icon>Take the pin off the plan…</button>` : ""}
@@ -119,7 +121,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const lvl = scope === "with devices" && (this.floors || []).length && this._plan().kind === "floor" ? `<p class="lvlhint">Showing all rooms. Link this plan to a Home Assistant floor (⋮ → Floor) to see only its rooms.</p>` : "";
     const head = `<div class="sidehead">
         <div class="shrow"><span class="shico"><ha-icon icon="mdi:view-grid-outline"></ha-icon></span><h2>Rooms ${scope}</h2>${this._tip("rooms", mates.length ? ["Rooms", `${TIP_TEXT.rooms[1]} Rooms already on ${mates.map((p) => p.name).join(", ")} are marked; drag one here too if it is on both.`] : null)}</div>
-        <div class="prog"><span class="${left ? "rem" : "ok"}">${left ? `${left} to place` : "✓ All placed"}</span><span class="cnt2">${allRooms.length} room${allRooms.length === 1 ? "" : "s"}</span></div>${glue}${lvl}</div>`;
+        <div class="prog"><span class="${left ? "rem" : "ok"}">${left ? `${left} to place` : "✓ All placed"}</span><span class="cnt2">${allRooms.length} room${allRooms.length === 1 ? "" : "s"}</span></div>${glue}${lvl}
+        <label class="incsw roomdevsw"><ha-icon icon="mdi:map-marker-outline"></ha-icon><span class="ist"><b>Show devices</b><small>Markers and placement counts</small></span><input type="checkbox" role="switch" data-act="roomdev" ${devOn ? "checked" : ""}><span class="swt" aria-hidden="true"></span></label></div>`;
     const list = sorted.map(roomRow).join("")
       + (hidden.length ? grp("rooms:hidden", "mdi:eye-off-outline", "Hidden rooms", `${hidden.length} · not on this plan`, () => hidden.map(hiddenRow).join("")) : "")
       + (empty.length ? grp("rooms:empty", "mdi:view-grid-outline", "Empty rooms", `${empty.length} · no devices assigned yet`, () => empty.slice().sort((a, b) => a.name.localeCompare(b.name)).map(roomRow).join("")) : "");
@@ -177,6 +180,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         ${s.optsHidden ? `<button role="menuitem" data-act="optsshow"><ha-icon icon="mdi:flash"></ha-icon>Show overlay points</button>` : ""}</div>` : "";
     const newBar = newCount && !s.newOnly ? `<button class="newbar" data-act="shownew"><span class="newdot" aria-hidden="true"></span><span class="nb"><b>${newCount} new device${newCount > 1 ? "s" : ""}</b><small>Since your last visit</small></span><span class="nbgo">Review ›</span></button>` : "";
     const grp = `<label class="gby">Group by <select data-act="groupby"><option value="room" ${s.groupBy === "room" ? "selected" : ""}>Room</option><option value="type" ${s.groupBy === "type" ? "selected" : ""}>Type</option><option value="conn" ${s.groupBy === "conn" ? "selected" : ""}>Connection</option></select></label>${plan.kind === "floor" && plan.floor_id ? `<label class="afl"><input type="checkbox" data-act="allfloors" ${s.allFloors ? "checked" : ""}> All floors</label>` : ""}`;
+    // FEEDBACK-0.14.9.29 #1: with search & filters hidden, what is still active shows as removable chips.
+    const hidChips = s.toolsOpen ? "" : this._hiddenChipsHtml(plan);
     const controls = s.toolsOpen ? `<div class="controls">
         <label class="sbox"><ha-icon icon="mdi:magnify"></ha-icon><input class="search" id="q" type="search" placeholder="Name, room, model or entity…" value="${esc(s.q)}" aria-label="Search devices and entities"></label>
         ${searching ? `<div class="sscope">Searching all floors and statuses · includes skipped, hidden rooms and entities without a device</div>` : `<div class="frow3 two">${fbtn("type", "Type", "mdi:shape-outline")}${fbtn("conn", "Connection", "mdi:wifi")}</div>${pop}${achips}<div class="grow">${grp}</div>`}</div>` : "";
@@ -191,14 +196,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         <div class="shrow"><span class="shico"><ha-icon icon="mdi:map-marker-outline"></ha-icon></span><h2>Device Explorer</h2>${this._tip("place")}<span style="flex:1"></span>
           <span class="lmwrap"><button class="small" data-act="listmenu" aria-label="More" aria-expanded="${!!s.listMenu}" title="More">⋯</button>${menu}</span>
           <button class="small" data-act="sidehide" title="Hide the side panel" aria-label="Hide the side panel">${SVG.panel}</button>
-          <button class="small tgl ${s.toolsOpen ? "up" : ""}" data-act="tools" title="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-label="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-expanded="${s.toolsOpen}">${SVG.down}</button></div>
+          <button class="small tgl ${s.toolsOpen ? "on" : ""}" data-act="tools" title="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-label="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-pressed="${s.toolsOpen}"><ha-icon icon="mdi:tune-variant"></ha-icon></button></div>
         ${total ? `<div class="prog" title="${total} included devices${s.allFloors ? "" : " on this floor"} · skipped devices and other floors are not counted">${progTxt}<span class="rem">${left ? lk("unplaced", "rem", `${left} to place`) : "all placed"}</span></div><div class="pbar" role="progressbar" aria-valuenow="${Math.round(pc(done))}" aria-valuemin="0" aria-valuemax="100"><i class="pok" style="width:${pc(done - apx)}%"></i>${apx ? `<i class="pap" style="width:${pc(apx)}%"></i>` : ""}</div>` : ""}
         ${searching ? "" : this._viewNavHtml(scoped, statuses, { left, done, apx })}</div>`;
     const ov = this._overlayPts(searching);
     // 0.15 #7: Skipped (with the devices of hidden rooms) is a shortcut to its view, shown in the All view.
     const skippedDevs = searching || s.status.length || s.roomOnly ? [] : scoped.filter((d) => ["skipped", "hiddenroom"].includes(statuses.get(d.id)) && (!d.loose || d.physical));
     return `<aside class="side" aria-label="Device Explorer" data-droptext="Drop to remove from plan">
-      <div class="stick">${head}${newBar}${ov.need}${controls}</div>
+      <div class="stick">${head}${hidChips}${newBar}${ov.need}${controls}</div>
       <div class="list">${this._listHtml(shown, statuses)}${this._doneCard || skippedDevs.length || ov.group ? `<div class="scuts">${this._doneCard || ""}${this._skippedGroupHtml(skippedDevs)}${ov.group}</div>` : ""}</div></aside>`;
   },
 
@@ -225,7 +230,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const n = (test) => scoped.filter((d) => (!d.loose || d.physical) && test(statuses.get(d.id))).length;
     const nElse = n((x) => x === "elsewhere");
     const nSkip = n((x) => x === "skipped" || x === "hiddenroom");
-    const more = [["elsewhere", "On another floor", nElse, "mdi:layers-outline"], ["skipped", "Skipped", nSkip, "mdi:eye-off-outline"]].filter((m) => m[2] || v === m[0]);
+    const more = [["elsewhere", this._elseName(), nElse, "mdi:layers-outline"], ["skipped", "Skipped", nSkip, "mdi:eye-off-outline"]].filter((m) => m[2] || v === m[0]);
     const inMore = more.find((m) => m[0] === v);
     const tab = (key, label, cnt, on) => `<button class="vtab ${on ? "on" : ""}" role="tab" aria-selected="${on}" data-act="view" data-v="${key}">${label}${cnt != null ? `<span class="vn">${cnt}</span>` : ""}</button>`;
     const menu = s.vmore ? `<div class="lmenu vmenu" role="menu">${more.map(([k, l, c, ic]) => `<button role="menuitem" data-act="view" data-v="${k}"><ha-icon icon="${ic}"></ha-icon>${l}<span class="vn">${c}</span></button>`).join("")}</div>` : "";
@@ -248,6 +253,26 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** A filter menu (handover p. 8, John's image 1): a checkbox per option, its icon or colour, what's left to place
    *  (a green ✓ when all are placed, never a checkbox), Select all / Clear, Done. Empty list = everything. */
+  /** FEEDBACK-0.14.9.29 #1: one chip per active condition while search & filters are hidden (Group by is not a
+   *  filter). × clears that condition; "Clear all" from two. */
+  _hiddenChipsHtml(plan) {
+    const s = this.s;
+    const few = (arr, lab) => {
+      const v = arr.filter((x) => x !== "__none__").map(lab);
+      return v.length > 2 ? `${v.slice(0, 2).join(", ")} +${v.length - 2}` : v.join(", ");
+    };
+    const c = [];
+    const chip = (act, txt) => c.push(`<button class="achip" data-act="${act}" title="Remove this condition">${esc(txt)} ×</button>`);
+    if ((s.q || "").trim()) chip("qx", `\u201c${s.q.trim()}\u201d`);
+    if (s.type.length) chip("typex", `Type: ${few(s.type, (x) => x) || "none"}`);
+    if (s.conn.length) chip("connx", `Connection: ${few(s.conn, (x) => (CONN[x] || {}).label || x) || "none"}`);
+    if (s.allFloors && plan && plan.kind === "floor" && plan.floor_id) chip("allflx", "All floors");
+    if (s.newOnly) chip("newx", "New only");
+    if (s.roomOnly) chip("gonlyx", `Only ${(this.areaById.get(s.roomOnly) || {}).name || "this room"}`);
+    if (!c.length) return "";
+    return `<div class="achips hidchips">${c.join("")}${c.length > 1 ? `<button class="link" data-act="clearall">Clear all</button>` : ""}</div>`;
+  },
+
   _fmenuHtml(key, scoped, statuses) {
     const s = this.s;
     const counted = scoped.filter((d) => !["skipped", "hiddenroom"].includes(statuses.get(d.id)));
@@ -446,15 +471,22 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const stOf = (d) => statuses.get(d.id);
       // 0.15 #5 (John): line 2 = ✓ placed (green) · ◌ approximate (amber) · N new (blue) · skipped (grey, opens the
       // Skipped view for this group); right: "N left" (blue pill) or "All placed" (green).
-      const nOk = g.items.filter((d) => ["placed", "elsewhere"].includes(stOf(d))).length;
-      const nAp = g.items.filter((d) => stOf(d) === "approx").length;
+      // FEEDBACK-0.14.9.17 #18: a group row counts every status it holds, in every view (Skipped view too).
+      const cnt = (st) => g.items.filter((d) => stOf(d) === st).length;
+      const nOk = cnt("placed");
+      const nAp = cnt("approx");
+      const nEl = cnt("elsewhere");
+      const nHid = cnt("hiddenroom");
       const nNew = g.items.filter(newOf).length;
-      const nSk = skipN.get(g.k) || 0;
+      const nSk = Math.max(skipN.get(g.k) || 0, cnt("skipped"));
+      const elsN = this._plan() && this._plan().site ? "in the house" : "on another floor";
       const line = [
         nOk ? `<span class="cp">✓ ${nOk}</span>` : "",
         nAp ? `<span class="ca" title="${nAp} approximate"><i class="dsh" aria-hidden="true"></i>${nAp}</span>` : "",
         nNew ? `<span class="cn">${nNew} new</span>` : "",
+        nEl ? `<span class="ce" title="${nEl} ${elsN}"><ha-icon icon="mdi:layers-outline"></ha-icon>${nEl}</span>` : "",
         nSk ? `<span class="cs lk" role="link" tabindex="0" data-act="skipview" data-id="${esc(g.k)}" title="${nSk} skipped · show them"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${nSk}</span>` : "",
+        nHid ? `<span class="cs" title="${nHid} in a hidden room">${nHid} in a hidden room</span>` : "",
       ].filter(Boolean).join("");
       const right = g.todo ? `<span class="lpill">${g.todo} left</span>` : g.items.some((d) => ["placed", "approx"].includes(stOf(d))) ? `<span class="allok">All placed</span>` : "";
       let icon = "";
@@ -526,7 +558,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       approx: `<span class="rst ap" title="Approximate: drag it to the exact spot"><i class="dsh"></i></span>`,
       skipped: `<span class="rst sk" title="Skipped · nothing changes in Home Assistant"><ha-icon icon="mdi:eye-off-outline"></ha-icon></span>`,
       hiddenroom: `<span class="rst sk" title="Its room is hidden on this plan"><ha-icon icon="mdi:eye-off-outline"></ha-icon></span>`,
-      elsewhere: `<span class="rst el" title="On ${esc((other || {}).name || "another floor")}"><ha-icon icon="mdi:layers-outline"></ha-icon></span>`,
+      elsewhere: `<span class="rst el" title="${esc(this._plan() && this._plan().site ? `In ${this._houseName()} · ${(other || {}).name || ""}` : `On ${(other || {}).name || "another floor"}`)}"><ha-icon icon="mdi:layers-outline"></ha-icon></span>`,
     }[st] || "";
     const isNew = this._isNew(d) && st !== "skipped" ? `<span class="badge newtag"><i class="newdot"></i>New</span>` : "";
     const done = ["placed", "approx", "elsewhere", "skipped", "hiddenroom"].includes(st);
@@ -546,7 +578,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!ep) {
       if (st === "skipped") act = `<button class="small rtxtbtn" data-act="rowunskip" data-id="${esc(d.id)}" title="Put it back on the list">Restore</button>`;
       else if (st === "hiddenroom" && d.area_id) act = `<button class="small rtxtbtn" data-act="unignore" data-id="${esc(d.area_id)}" title="Show its room on this plan again">Show room</button>`;
-      else if (st === "elsewhere" && other) act = `<button class="small rtxtbtn" data-act="plan" data-id="${esc(other.id)}" title="Open ${esc(other.name)}">Go to floor</button>`;
+      else if (st === "elsewhere" && other) act = `<button class="small rtxtbtn" data-act="plan" data-id="${esc(other.id)}" title="Open ${esc(other.name)}">Open ${esc(other.name)}</button>`;
     }
     const faded = st === "skipped" || st === "hiddenroom";
     return `<div class="row ${done ? "done" : "todo"} ${faded ? "faded" : ""} ${s.sel === d.id || s.placing === d.id ? "sel" : ""}" draggable="${drag ? "true" : "false"}" data-dev="${esc(d.id)}">

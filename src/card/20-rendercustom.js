@@ -139,7 +139,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
   /** 0.10: Overlay actions (buttons under the plan), per overlay and per floor. */
   /** The floor picked in the tabs (its plan id). */
   _curFloor() {
-    const ids = this._planIds();
+    const ids = this._floorIds();
     return ids[Math.min(this._ftab || 0, Math.max(0, ids.length - 1))] || null;
   },
 
@@ -468,7 +468,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
   // ---- rooms (#53)
   /** The areas of the floor picked in the tabs (0.8.1: Rooms are set per floor). */
   _floorAreas() {
-    const ids = this._planIds();
+    const ids = this._floorIds();
     const id = ids[Math.min(this._ftab || 0, Math.max(0, ids.length - 1))];
     const sen = planSensors(this._hass).find((x) => x.attributes.plan_id === id);
     return sen ? sen.attributes.areas || {} : {};

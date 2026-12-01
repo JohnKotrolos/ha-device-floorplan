@@ -5,7 +5,7 @@
  */
 
 const WS = "device_floorplan";
-const VERSION = "0.14.9.23";
+const VERSION = "0.14.9.44";
 
 /** Colour temperature (K) → rgb (Tanner Helland approximation), for light colours (#112). */
 function kelvinRgb(k) {
@@ -211,8 +211,8 @@ const CAT_AS = { lights: "light", plugs_switches: "switch", climate: "fan" };
 
 const STATUSES = [
   ["unplaced", "To place"],
-  ["approx", "Approx"],
-  ["placed", "Placed"],
+  ["approx", "Approximate"],
+  ["placed", "Confirmed"],
   ["elsewhere", "On another floor"],
   ["new", "New"],
   ["skipped", "Skipped"],
@@ -387,9 +387,9 @@ header.two .tabsall { order:11; }
 header.cut .tabsall { display:flex; }
 .tabs > * { flex:none; }
 
-.tab { border:0; background:transparent; border-radius:8px; padding:7px 12px; cursor:pointer; font-size:14px; }
+.tab { border:0; background:transparent; border-radius:8px; padding:7px 12px; cursor:pointer; font-size:14px; display:inline-flex; align-items:center; gap:6px; line-height:20px; }
 .tab.on { background: var(--df-tint); color: var(--df-primary); font-weight:500; }
-.tab small { color: var(--df-sec); margin-left: 4px; font-size: 11px; }
+.tab small { color: var(--df-sec); margin-left:-2px; font-size: 11px; }
 .tab.new { border: 1px dashed var(--df-div); }
 .hdr-right { margin-left:auto; display:flex; align-items:center; gap:8px; flex:none; white-space:nowrap; }
 .iconbtn { width:38px; height:38px; border:0; background:transparent; border-radius:8px; display:flex; align-items:center; justify-content:center; cursor:pointer; color: var(--primary-text-color); }
@@ -491,7 +491,7 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .siteang { min-width:44px; text-align:center; font-variant-numeric: tabular-nums; }
 /* 0.15 Property wizard: one dialog, the editor's stepper, cards and rows in the 4/8/12/16 rhythm. */
 .propsteps { width:fit-content; margin:0 0 4px; }
-.propbody { display:flex; flex-direction:column; gap:12px; flex-shrink:0; } /* the dialog scrolls, not this */
+.propbody { display:flex; flex-direction:column; gap:12px; }
 .prolead { margin:0; font-size:14px; line-height:1.5; }
 .proph { margin:4px 0 0; font-size:15px; font-weight:500; }
 .propopts { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:12px; }
@@ -502,14 +502,70 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .propopt small { color: var(--df-sec); font-size:13px; }
 .propopt .pok { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color: var(--df-primary); }
 .propopt .soon { align-self:flex-start; font-size:11px; font-weight:500; color: var(--df-sec); border:1px solid var(--df-div); border-radius:999px; padding:2px 8px; }
-.proptiles { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:12px; }
+.proptiles { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:8px; }
 .proptile { position:relative; display:flex; flex-direction:column; gap:4px; text-align:left; padding:8px; border:1px solid var(--df-div); border-radius:12px; background: var(--df-card); color: var(--primary-text-color); font: inherit; cursor:pointer; }
 .proptile.on { border:2px solid var(--df-primary); padding:7px; }
-.proptile .ptimg { display:block; height:170px; border-radius:8px; overflow:hidden; background: var(--primary-background-color); }
+.proptile .ptimg { position:relative; display:block; height:110px; border-radius:8px; overflow:hidden; background: var(--primary-background-color); }
 .proptile .ptimg img { width:100%; height:100%; object-fit:cover; display:block; }
-.proptile b { font-size:15px; font-weight:500; margin-top:4px; }
+.proptile .ptok { position:absolute; top:6px; right:6px; width:22px; height:22px; border-radius:50%; background: var(--df-primary); color:#fff; display:flex; align-items:center; justify-content:center; --mdc-icon-size:16px; }
+.propchosen { display:flex; align-items:center; gap:12px; padding:8px; border:1px solid var(--df-div); border-radius:12px; }
+.propchosen .ptimg { width:96px; height:56px; border-radius:8px; overflow:hidden; flex:none; background: var(--primary-background-color); }
+.propchosen .ptimg img { width:100%; height:100%; object-fit:cover; display:block; }
+.propchosen small { display:block; font-size:12px; color: var(--df-sec); }
+.proptile b { font-size:14px; font-weight:500; margin-top:4px; }
 .proptile small { font-size:12px; color: var(--df-sec); }
 .propinfo { margin-top:12px; }
+.contbar { display:flex; align-items:center; gap:8px; padding:8px 12px; border:1px solid var(--df-div); border-radius:10px; font-size:13px; --mdc-icon-size:18px; }
+.contbar span { flex:1; }
+.propopts.two { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.propopt.pstart { gap:4px; padding:12px; } .propopt.pstart .pdraw { height:60px; } .propopt.pstart.on { padding:11px; background: var(--df-tint); }
+.pohd { display:flex; align-items:center; justify-content:space-between; }
+.pradio { width:18px; height:18px; border-radius:50%; border:2px solid var(--df-div); display:flex; align-items:center; justify-content:center; --mdc-icon-size:12px; color:#fff; }
+.pradio.on { border-color: var(--df-primary); background: var(--df-primary); }
+.pdraw { width:100%; height:72px; margin:4px 0; display:block; }
+.propopt.pstart b { font-size:14px; } .propopt.pstart small { font-size:12px; }
+.propopt.pstart q { font-style:italic; color: var(--df-sec); font-size:12px; line-height:1.4; quotes:"“" "”"; margin-top:4px; }
+.potodo { display:flex; flex-direction:column; gap:2px; border-top:1px solid var(--df-div); padding-top:6px; margin-top:auto; font-size:12px; line-height:1.4; }
+.potodo .ash { color: var(--df-primary); }
+.pbenh { font-weight:600; margin-top:4px; }
+.pbens { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:12px; }
+.pben { display:flex; flex-direction:column; gap:2px; font-size:12px; line-height:1.4; } .pben .pdraw { height:64px; margin:0 0 4px; } .pben b { font-size:13px; font-weight:500; } .pben small { color: var(--df-sec); font-size:12px; }
+.propopt.pmk { cursor:pointer; }
+.propopt.pmk .proprow { gap:12px; }
+.propopt.pmk label.btn { align-self:flex-start; cursor:pointer; }
+.hstage { cursor:crosshair; }
+.hstage .hhd { position:absolute; width:12px; height:12px; margin:-6px; background: var(--df-card); border:2px solid var(--df-primary); border-radius:3px; box-sizing:border-box; }
+.hhd.tl { left:0; top:0; cursor:nwse-resize; } .hhd.t { left:50%; top:0; cursor:ns-resize; } .hhd.tr { left:100%; top:0; cursor:nesw-resize; } .hhd.r { left:100%; top:50%; cursor:ew-resize; }
+.hhd.br { left:100%; top:100%; cursor:nwse-resize; } .hhd.b { left:50%; top:100%; cursor:ns-resize; } .hhd.bl { left:0; top:100%; cursor:nesw-resize; } .hhd.l { left:0; top:50%; cursor:ew-resize; }
+.hrooms { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+.hrm { fill: color-mix(in srgb, var(--df-sec) 10%, transparent); stroke: var(--df-sec); stroke-width:1.5; vector-effect:non-scaling-stroke; opacity:.6; }
+.hrm.in { fill: color-mix(in srgb, var(--df-primary) 22%, transparent); stroke: var(--df-primary); opacity:1; } .hrm.x { fill: color-mix(in srgb, var(--df-warn) 25%, transparent); stroke: var(--df-warn); stroke-width:2; opacity:1; }
+.hrm.pin { stroke-width:2; } .hrm.fade, .hrl.fade { opacity:.15; }
+.hrl { position:absolute; transform:translate(-50%,-50%); font-size:11px; font-weight:600; padding:1px 5px; border-radius:6px; background: color-mix(in srgb, var(--df-card) 80%, transparent); pointer-events:none; white-space:nowrap; }
+.hrooms.hion .hrm:not(.hi) { opacity:.15; } .hrm.hi { stroke-width:3; opacity:1; }
+.hxpanel { display:flex; flex-direction:column; gap:6px; border:1px solid var(--df-div); border-radius:12px; padding:12px; background: var(--df-card); }
+.hxhd { display:flex; align-items:center; justify-content:space-between; gap:8px; font-weight:600; } .hxst { font-size:12px; color: var(--df-warn); } .hxst.ok { color: var(--df-ok); }
+.hxpanel .fhelp { margin:0; }
+.hxrow { display:flex; align-items:center; gap:8px; padding:6px 0; border-top:1px solid var(--df-div); font-size:13px; --mdc-icon-size:18px; } .hxrow .hxn { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hxrow.open .hxn { color: var(--df-warn); } .hxrow ha-icon { color: var(--df-ok); } .hxrow.open ha-icon { color: var(--df-warn); }
+.hxseg { display:inline-flex; background: color-mix(in srgb, var(--df-sec) 12%, transparent); border-radius:999px; padding:2px; }
+.hxseg button { border:0; background:none; color: var(--df-sec); font: inherit; font-size:12px; padding:3px 10px; border-radius:999px; cursor:pointer; max-width:96px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hxseg button.on { background: var(--df-card); color: var(--df-primary); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.18); }
+.hxfoot { margin:0; font-size:12px; color: var(--df-warn); border-top:1px solid var(--df-div); padding-top:6px; }
+.hprevw { display:flex; flex-direction:column; align-items:center; gap:4px; }
+.hprev { position:relative; overflow:hidden; border-radius:8px; border:1px solid var(--df-div); background: var(--df-card); }
+.hprev img { position:absolute; left:50%; top:50%; max-width:none; }
+.dshd { font-weight:600; } .dsopt { align-items:flex-start; } .dsopt .dsic { --mdc-icon-size:20px; color: var(--df-primary); flex:none; margin-top:2px; }
+.dsfollow { display:flex; align-items:center; gap:4px; color: var(--df-primary) !important; --mdc-icon-size:14px; margin-top:4px; }
+.dslist { display:flex; flex-direction:column; gap:8px; border:1px solid var(--df-div); border-radius:12px; padding:10px 12px; }
+.dsgrp { display:flex; flex-direction:column; gap:4px; } .dsflat { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:4px; }
+.dsrow { display:flex; align-items:center; gap:8px; font-size:14px; --mdc-icon-size:18px; } .dsrow ha-icon { color: var(--df-sec); }
+.hcnts { display:flex; gap:6px; flex-wrap:wrap; } .hcnt .hdot { width:8px; height:8px; border-radius:50%; background: var(--df-sec); } .hcnt.in .hdot, .hcnt.in .cnt { background: var(--df-primary); } .hcnt.x .hdot, .hcnt.x .cnt { background: var(--df-warn); } .hcnt.out .cnt { background: var(--df-sec); }
+.hctl { display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap; } .hfields { display:flex; gap:8px; flex:1; min-width:280px; } .hfields .f { flex:1; }
+.hstage .hbox { position:absolute; border:2px solid var(--df-primary); background: color-mix(in srgb, var(--df-primary) 14%, transparent); box-shadow:0 0 0 9999px rgba(0,0,0,.22); cursor:move; }
+.pachoice.propman { border:1px solid var(--df-div); border-radius:12px; padding:12px; margin-bottom:8px; }
+.pachoice.propman.on { border-color: var(--df-primary); }
+.pachoice.propman small + small { margin-top:4px; }
 .propmap { height:180px; border-radius:var(--df-r,8px); overflow:hidden; margin:12px 0 4px; }
 .propmap > * { display:block; height:100%; }
 .pasum { display:flex; gap:16px; flex-wrap:wrap; font-size:13px; margin:8px 0 12px; }
@@ -542,7 +598,7 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .proptree .ptn small, .ptl { color: var(--df-sec); font-size:13px; }
 .proptree .l1 { padding-left:16px; } .proptree .l2 { padding-left:32px; }
 .ptl { margin:0; padding-left:48px; display:flex; flex-direction:column; gap:4px; }
-@media (max-width: 760px) { .propopts, .proptiles { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .propopts, .pbens { grid-template-columns: 1fr; } .proptiles { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 .sreset { display:inline-flex; align-items:center; gap:4px; color: var(--df-sec); --mdc-icon-size:15px; } .sreset:hover { color: var(--df-primary); }
 .alrow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; } .alrow .btn { --mdc-icon-size:16px; }
 .frvals { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:8px; font-size:13px; }
@@ -638,6 +694,10 @@ header h1 .logo { width:28px; height:28px; }
 .stage img { position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none; }
 .stage svg.ov { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
 .layer { position:absolute; inset:0; pointer-events:none; }
+.stage .houseov { position:absolute; pointer-events:none; }
+.stage .houseov img { opacity:.45; }
+.stage .houseov i { position:absolute; width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:50%; background: var(--df-primary); opacity:.6; }
+.stage .houseov i.up { background:transparent; border:1.5px solid var(--df-primary); }
 .mk { position:absolute; width:40px; height:40px; margin:-20px 0 0 -20px; padding:0; border:0; background:transparent; display:flex; align-items:center; justify-content:center; cursor:grab; pointer-events:auto; touch-action:none; }
 .mk .ring { width:28px; height:28px; border-radius:50%; background: var(--df-card); display:flex; align-items:center; justify-content:center; border: 2.5px solid var(--c1); box-shadow: 0 1px 3px rgba(0,0,0,.25); --mdc-icon-size: 16px; color: var(--primary-text-color); }
 .mk.two .ring { box-shadow: 0 0 0 2px var(--df-card), 0 0 0 4px var(--c2); }
@@ -696,6 +756,7 @@ header h1 .logo { width:28px; height:28px; }
 .itip.on, .itip:hover { border-color: var(--df-primary); color: var(--df-primary); }
 .ipop { position:fixed; top:-999px; left:-999px; width:260px; z-index:var(--z-tip); background: var(--df-card); color: var(--primary-text-color); border:1px solid var(--df-div); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.22); padding:10px 12px; font-size:12.5px; line-height:1.45; font-style:normal; font-weight:400; text-align:left; white-space:normal; }
 .ipop b { display:block; font-size:13px; margin-bottom:4px; }
+.ipop .ipb { white-space: pre-line; }
 .ipop a { color: var(--df-primary); }
 .ipop .x { position:absolute; top:4px; right:4px; border:0; background:transparent; color: var(--df-sec); cursor:pointer; font-size:13px; }
 .ovctl.layerctl { display:flex; gap:6px; align-items:flex-start; }
@@ -726,6 +787,8 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .ptile .pdel { position:absolute; top:2px; right:4px; font-size:14px; line-height:1; color:var(--df-sec); }
 .pici.sel { outline: 2px dashed #f59e0b; outline-offset:2px; }
 .pici.pr { opacity:1; }
+.pici.fade, .pici.pr.fade { opacity:.2; } /* FEEDBACK-0.14.9.31 #2: as .mk.fade */
+.lfx g.xmas.fade { opacity:.2; }
 .pici.pr .pic { pointer-events:none; cursor:default; }
 .pvsw { display:flex; gap:4px; flex-wrap:wrap; }
 .pvsw.iseg { gap:0; flex-wrap:nowrap; }
@@ -995,7 +1058,19 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .welcome { flex:1; min-height:0; display:flex; align-items:flex-start; justify-content:center; padding:24px; overflow:auto; }
 .welcome .dialog { box-shadow:none; border:1px solid var(--df-div); max-height:none; overflow:visible; }
 .tabwrap { position:relative; display:flex; align-items:center; border-radius:8px; }
+/* FEEDBACK-0.14.9.28 #1: the property's tabs as one group (Home | House | other buildings). */
+.tabgroup { display:flex; align-items:center; gap:4px; padding:4px; border-radius:12px; background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); flex:none; }
+.tabgroup .tgsep { width:1px; height:20px; background: var(--df-div); flex:none; }
+.flmenu .asnote { font-size:12px; color: var(--df-sec); padding:4px 12px 8px 52px; }
+.flmenu .okt { color: var(--success-color, #2e7d32); }
+.flmenu .ashd .aschip { display:inline-flex; align-self:flex-start; width:auto; align-items:center; gap:4px; margin-top:4px; --mdc-icon-size:14px; }
 .tabwrap.on { background: var(--df-tint); }
+/* FEEDBACK-0.14.9.29 #3: icon and text centred on one line (the .tab is an inline flex row). */
+.tabwrap .tab ha-icon { --mdc-icon-size:18px; display:flex; flex:none; }
+.tabwrap.house .tab svg { width:12px; height:12px; flex:none; }
+.tabsep { flex:none; width:1px; height:20px; background: var(--df-div); margin:0 4px; }
+.plansmenu .asi.lvl { font-weight:600; font-size:13px; }
+.plansmenu .asrow .ase svg { width:16px; height:16px; color: var(--df-primary); fill:none; stroke:currentColor; stroke-width:2.5; }
 .tabwrap.on .tab { background: transparent; }
 .tabmenu { width:28px; height:30px; border:0; background:transparent; border-radius:6px; cursor:pointer; display:flex; align-items:center; justify-content:center; color: var(--df-sec); margin-left:-6px; margin-right:2px; }
 .tabmenu:hover { background: var(--df-hover); color: var(--primary-text-color); }
@@ -1049,6 +1124,98 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .backlink { align-self:flex-start; text-decoration:none; padding:0; margin-bottom:-6px; font-size:14px; }
 .okttl { display:flex; align-items:center; gap:10px; }
 .okttl > svg { width:28px; height:28px; flex:none; }
+/* FEEDBACK-0.14.9.29 #5 / 0.14.9.33 #2: the Dashboards dialog */
+.rdhd { display:flex; align-items:center; gap:12px; }
+.rdhd .ast { display:flex; flex-direction:column; }
+.rdhd .ast b { font-size:20px; font-weight:600; }
+.rdhd .ast small { font-size:13px; color: var(--df-sec); }
+.rdhd .asi.big { --mdc-icon-size:26px; color: var(--df-primary); }
+.rdprog { display:flex; flex-direction:column; gap:6px; }
+.rdtree .rdh { display:flex; align-items:center; gap:8px; --mdc-icon-size:18px; color: var(--primary-text-color); font-size:14px; }
+.rdtree .rdh ~ .rdrow { padding-left:24px; }
+.rdtree .rdn small { display:block; font-size:12px; color: var(--df-sec); }
+.rdbtns { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.rdbtns .btn, .rddash .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; --mdc-icon-size:16px; }
+.okttl .rdico { --mdc-icon-size:28px; color: var(--df-primary); flex:none; }
+.okttl .rdt { display:flex; flex-direction:column; }
+.okttl .rdt small { font-size:13px; font-weight:400; color: var(--df-sec); }
+.rdfact { margin:0; font-size:13px; color: var(--df-sec); }
+.rdtree { display:flex; flex-direction:column; gap:2px; border:1px solid var(--df-div); border-radius:12px; padding:8px; }
+.rdtree .rdh { font-weight:600; padding:8px 8px 4px; }
+/* FEEDBACK-0.14.9.31 #1: Show devices in Mark rooms (the editor's one switch look, .incsw) */
+.roomdevsw { margin-top:8px; padding-top:8px !important; border-top:1px solid var(--df-div); --mdc-icon-size:20px; }
+.roomdevsw > ha-icon { color: var(--df-sec); }
+/* FEEDBACK-0.14.9.30 #1: Adjust scale in the Align step */
+.alstage .alimgw { position:absolute; cursor:move; touch-action:none; }
+.alstage .alimgw .alimg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.alimgw .sch { position:absolute; width:12px; height:12px; margin:-6px; background: var(--df-card); border:2px solid var(--df-primary); border-radius:3px; box-sizing:border-box; cursor:nwse-resize; }
+.alimgw .sch.tl { left:0; top:0; } .alimgw .sch.tr { left:100%; top:0; cursor:nesw-resize; } .alimgw .sch.bl { left:0; top:100%; cursor:nesw-resize; } .alimgw .sch.br { left:100%; top:100%; }
+.alsplit { display:grid; grid-template-columns: minmax(0,1fr) 300px; gap:16px; align-items:start; }
+.alsplit .alleft { min-width:0; display:flex; flex-direction:column; gap:8px; }
+@media (max-width: 760px) { .alsplit { grid-template-columns: 1fr; } }
+#sitestage .dzctl { right:auto; bottom:auto; left:8px; top:8px; } /* the view zoom away from Adjust scale */
+.rectag { display:block; font-size:12px; color: var(--df-ok); margin-top:2px; }
+.scaleqt { margin:4px 0 0; font-size:14px; font-weight:500; }
+.scalehd .small { width:28px; height:28px; }
+.scalepanel { display:flex; flex-direction:column; gap:8px; border:1px solid var(--df-div); border-radius:12px; padding:12px; }
+.scalehd { display:flex; align-items:center; gap:8px; --mdc-icon-size:18px; color: var(--df-primary); }
+.scalehd b { color: var(--primary-text-color); }
+.scalesl { display:flex; flex-direction:column; gap:4px; font-size:13px; }
+.scalesl input { width:100%; }
+.scaleinfo { display:flex; gap:8px; font-size:12px; color: var(--df-sec); --mdc-icon-size:16px; } .scaleinfo ha-icon { color: var(--df-primary); flex:none; margin-top:1px; } .scaleinfo p { margin:0 0 6px; }
+
+.alctl { gap:8px; } .alctl .alrow .ash { width:72px; flex:none; } .alhint { margin-left:auto; font-size:12px; color: var(--df-sec); text-align:right; } .allead { margin:0 0 6px; }
+.scaleres { margin:0; font-size:13px; font-weight:500; }
+.scaleq { display:flex; flex-direction:column; gap:8px; padding-top:8px; border-top:1px solid var(--df-div); }
+/* FEEDBACK-0.14.9.32 #2: Buildings & floors (the structure editor) */
+.stcard { display:flex; flex-direction:column; gap:4px; border:1px solid var(--df-div); border-radius:12px; padding:12px; margin-top:12px; }
+.sthd { display:flex; align-items:center; gap:12px; padding-bottom:8px; border-bottom:1px solid var(--df-div); margin-bottom:4px; }
+.sthd .ast { flex:1; display:flex; flex-direction:column; }
+.sthd .ast b { font-size:16px; font-weight:600; }
+.sthd .ast small { font-size:12px; color: var(--df-sec); }
+.sthd .asi.big { --mdc-icon-size:22px; color: var(--df-primary); }
+.strow { display:flex; align-items:center; gap:12px; padding:8px; border-radius:8px; }
+.strow.main { background: var(--df-tint); }
+.strow.site { border:1px solid var(--df-div); border-radius:12px; padding:12px; }
+.strow .rdlv { width:24px; height:24px; flex:none; display:flex; align-items:center; justify-content:center; border:1px solid var(--df-div); border-radius:4px; font-size:12px; font-weight:600; box-sizing:border-box; }
+.strow .rdlv.ic { border:0; --mdc-icon-size:20px; color: var(--df-primary); }
+.strow .stn { flex:1; min-width:0; display:flex; flex-direction:column; }
+.strow .stn b { font-weight:500; }
+.strow .stn small { font-size:12px; color: var(--df-sec); }
+.stst.main { display:inline-flex; align-items:center; gap:4px; font-size:13px; color: var(--df-primary); --mdc-icon-size:16px; }
+.stadd { display:flex; gap:8px; flex-wrap:wrap; padding-top:8px; }
+.stadd .btn, .stnewb { display:inline-flex; align-items:center; gap:6px; --mdc-icon-size:16px; }
+.stnewb { width:100%; justify-content:center; margin-top:12px; }
+.stform { display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:12px; background: var(--primary-background-color); margin-top:4px; }
+.stfacts { display:flex; justify-content:flex-end; gap:8px; }
+.asrow.asinfo { cursor:default; }
+.asrow.asinfo .asi, .asrow.asinfo b { color: var(--df-primary); }
+.asrow.asinfo .ase { color: var(--df-ok); }
+/* FEEDBACK-0.14.9.30 #3: the Properties window */
+.pmcard { display:flex; flex-direction:column; gap:12px; border:1px solid var(--df-div); border-radius:12px; padding:12px; }
+.pmhd { display:flex; align-items:center; gap:12px; }
+.pmhd .ast { display:flex; flex-direction:column; }
+.pmhd .ast b { font-size:18px; font-weight:600; }
+.pmhd .ast small { font-size:13px; color: var(--df-sec); }
+.pmimg { width:72px; height:56px; border-radius:8px; object-fit:cover; flex:none; background: var(--df-tint); display:flex; align-items:center; justify-content:center; --mdc-icon-size:28px; color: var(--df-primary); }
+.pmrows { display:flex; flex-direction:column; border-top:1px solid var(--df-div); padding-top:8px; }
+.pmrows .asrow { display:flex; align-items:center; gap:10px; width:100%; padding:8px; border:0; background:transparent; border-radius:8px; font:inherit; font-size:14px; cursor:pointer; text-align:left; color: var(--primary-text-color); }
+.pmrows .asrow:hover { background: var(--df-hover); }
+.pmrows .asrow.danger { color: var(--error-color, #b3261e); }
+/* A section heading (Settings & tools, the Dashboards dialog, the Properties window): one look. */
+.ash { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); }
+.rdtree .rdrow { display:flex; align-items:center; gap:8px; padding:4px 8px; border-radius:8px; font-size:14px; }
+.rdtree .rdrow.on { background: var(--df-tint); }
+.rdtree .rdlv { width:22px; height:22px; flex:none; display:flex; align-items:center; justify-content:center; border:1px solid var(--df-div); border-radius:4px; font-size:12px; font-weight:600; box-sizing:border-box; }
+.rdtree .rdlv.ic { border:0; --mdc-icon-size:18px; color: var(--df-primary); }
+.rdtree .rdn { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rdtree .rdc { font-size:13px; color: var(--df-sec); }
+.rddashes { display:flex; flex-direction:column; gap:8px; }
+.rddash { display:flex; align-items:center; gap:12px; border:1px solid var(--df-div); border-radius:12px; padding:8px 12px; }
+.rddash .ast { flex:1; display:flex; flex-direction:column; }
+.rddash .ast small { font-size:12px; color: var(--df-sec); }
+.rddash .asi.big { --mdc-icon-size:22px; color: var(--df-primary); }
+.ready ha-icon { --mdc-icon-size:16px; }
 .live { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; letter-spacing:.06em; color:#fff; background:#e53935; border-radius:12px; padding:3px 10px 3px 8px; }
 .live i { width:8px; height:8px; border-radius:50%; background:#fff; animation: livepulse 1.4s ease-in-out infinite; }
 @keyframes livepulse { 0%,100% { opacity:1; } 50% { opacity:.25; } }
@@ -1074,10 +1241,10 @@ details.box summary { font-weight:500; }
 .toolsum { margin: 6px 12px 8px; display:flex; align-items:center; gap:8px; width: calc(100% - 24px); border:1px solid var(--df-div); background: var(--primary-background-color); border-radius:8px; padding:7px 10px; font-size:13px; cursor:pointer; text-align:left; }
 .toolsum span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .toolsum svg { width:14px; height:14px; color: var(--df-sec); }
-.sidehead h2 .tgl { margin-left:auto; width:30px; height:30px; border:0; background:transparent; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; color: var(--df-sec); align-self:center; }
-.sidehead h2 .tgl:hover { background: var(--df-hover); }
-.sidehead h2 .tgl svg { width:16px; height:16px; transition: transform .15s; }
-.sidehead h2 .tgl.up svg { transform: rotate(180deg); }
+/* FEEDBACK-0.14.9.29 #1: search & filters toggle — a sliders icon, tinted while they show. */
+.small.tgl { border-radius:8px; --mdc-icon-size:20px; }
+.small.tgl.on { background: var(--df-tint); color: var(--df-primary); }
+.hidchips { padding:4px 0 2px; }
 .rmeta .hit { color: var(--df-primary); }
 .details .chk { display:flex; align-items:center; gap:8px; font-size:13px; }
 .details input.ent { font: inherit; font-size:13px; border:1px solid var(--df-div); border-radius:8px; padding:6px 8px; background: var(--df-card); color: inherit; width:100%; }
@@ -1087,6 +1254,12 @@ details.box summary { font-weight:500; }
 .setgrid h3.big { font-size:14px; font-weight:700; color: var(--primary-text-color); }
 .setgrid h3.u { text-decoration: underline; text-underline-offset: 3px; }
 .dialog.stickyacts { padding-bottom:0; }
+/* Step dialogs (wizards): fixed frame. Same top and height on every step; only the body scrolls. */
+.modal.wizm { align-items:flex-start; padding-top:max(16px, 5vh); }
+.dialog.wiz { height:min(700px, 90vh); max-height:none; overflow:hidden; padding-bottom:0; }
+.dialog.wiz > :not(.propbody) { flex:none; }
+.dialog.wiz > .propbody { flex:1; min-height:0; overflow:auto; margin:0 -20px; padding:0 20px 12px; }
+.dialog.wiz > .acts { margin:0 -20px; padding:12px 20px 16px; border-top:1px solid var(--df-div); }
 .dialog.stickyacts > .acts { position: sticky; bottom: 0; margin: 0 -20px; padding: 12px 20px 16px; background: var(--df-card); border-top: 1px solid var(--df-div); z-index: 2; }
 
 /* 0.14.9.6: the right sidebar (sidebar handover, John's images) */
@@ -1229,7 +1402,9 @@ button.newbar ha-icon { color: var(--df-primary); }
 .cnt3 { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; font-size:13px; }
 .cnt3 > i { font-style:normal; color: var(--df-sec); }
 /* 0.15 #3 / #5–#8: Device Explorer — views, progress, room rows, sections, shortcut cards */
-.vnav { display:grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap:4px; padding:3px; border-radius:12px; background: color-mix(in srgb, var(--df-sec) 10%, var(--df-card)); }
+.vnav { display:flex; gap:4px; padding:3px; border-radius:12px; background: color-mix(in srgb, var(--df-sec) 10%, var(--df-card)); }
+.vnav > .vtab, .vnav > .vmwrap { flex:1 1 0; min-width:0; }
+.vnav > .vmwrap:has(.vtab.on) { flex:0 0 auto; } /* the open More view keeps its whole label */
 .vtab { min-width:0; height:32px; display:flex; align-items:center; justify-content:center; gap:5px; border:0; border-radius:9px; background:transparent; font: inherit; font-size:13px; font-weight:500; color: var(--primary-text-color); cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 6px; }
 .vtab:hover { background: var(--df-hover); }
 .vtab.on { background: var(--df-card); color: var(--df-primary); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
@@ -1262,6 +1437,7 @@ button.newbar ha-icon { color: var(--df-primary); }
 .cline .ca { color: var(--st-ap); display:inline-flex; align-items:center; gap:4px; }
 .cline .cn { color: var(--df-primary); }
 .cline .cs { color: var(--st-skip); display:inline-flex; align-items:center; gap:3px; --mdc-icon-size:14px; }
+.cline .ce { color: var(--st-else); display:inline-flex; align-items:center; gap:3px; --mdc-icon-size:14px; }
 .cline .lk { cursor:pointer; border-radius:4px; }
 .cline .lk:hover { text-decoration: underline; }
 .lpill { font-size:12.5px; font-weight:500; color: var(--st-todo); background: color-mix(in srgb, var(--st-todo) 14%, transparent); border-radius:8px; padding:3px 8px; white-space:nowrap; }
@@ -1436,6 +1612,9 @@ button.lgchip:hover { border-color: var(--df-primary); }
 .appset .ase.plus { color: var(--df-primary); font-size:22px; font-weight:300; }
 .aschip { font-size:12px; padding:2px 8px; border-radius:999px; background: var(--primary-background-color); color: var(--df-sec); }
 .aschip.ok { background: color-mix(in srgb, var(--df-ok) 16%, transparent); color: var(--df-ok); }
+.asst { font-size:13px; color: var(--df-sec); }
+.asst.ok { color: var(--df-ok); }
+.asplus { font-size:22px; font-weight:300; line-height:1; color: var(--df-primary); }
 .appset .asft { display:flex; align-items:center; gap:8px; padding:10px 16px 12px; font-size:12px; color: var(--df-sec); --mdc-icon-size:16px; }
 .appset .asft span { flex:1; }
 .appset .asft a { color: var(--df-sec); display:flex; }

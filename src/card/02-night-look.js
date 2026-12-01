@@ -799,8 +799,12 @@ ha-card.dock-right { flex-direction: row; }
 @keyframes dfcBarAlert { 0%, 100% { box-shadow:0 0 4px rgba(255,87,34,.5); opacity:.75; } 50% { box-shadow:0 0 14px rgba(255,87,34,1); opacity:1; } }
 @media (prefers-reduced-motion: reduce) { .obar.alert { animation:none; } }
 .box svg.focus { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; fill: var(--dfc-focus-dim, var(--primary-background-color, #f2f2f2)); fill-opacity:.6; }
-.box .m, .box .chip, .box .applbl, .box .rdock, .box .epin, .box .gdev { scale: var(--dfc-ui, 1); }
-.box .room { scale: var(--dfc-ui-room, var(--dfc-ui, 1)); } /* 0.13.9.19 #95: room names shrink less than icons */
+.box .m, .box .chip, .box .applbl, .box .rdock, .box .epin, .box .gdev { scale: calc(var(--dfc-ui, 1) / var(--dfz, 1)); }
+.box .room { scale: calc(var(--dfc-ui-room, var(--dfc-ui, 1)) / var(--dfz, 1)); }
+/* 0.14.9.41 zoom: the plan grows inside its frame; markers keep their size (/ --dfz); Fit while zoomed. */
+.fr.zoomable { touch-action: pan-x pan-y; } .fr.zoomable.zd { overflow: hidden; touch-action: none; }
+.fr .zfit { display: none; position: absolute; right: 8px; bottom: 8px; z-index: 6; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--divider-color, rgba(0,0,0,.12)); background: color-mix(in srgb, var(--card-background-color, #fff) 92%, transparent); color: var(--primary-text-color); box-shadow: 0 2px 8px rgba(0,0,0,.2); align-items: center; justify-content: center; padding: 0; cursor: pointer; --mdc-icon-size: 20px; }
+.fr.zd .zfit { display: flex; } /* 0.13.9.19 #95: room names shrink less than icons */
 .room .rv { font-weight: 600; display:inline-flex; align-items:center; gap: 3px; }
 .room.rvw { flex-direction: column; gap: 0; line-height: 1.15; text-align: center; }
 .room.rvw .rv { font-size: .85em; }
@@ -837,6 +841,7 @@ ${PIC_CSS}
 .m.person .ic img { width:100%; height:100%; object-fit:cover; border-radius:50%; }
 .m.person.low .ic { opacity:.55; border-style: dashed; }
 .m.person.pd .ic { opacity:.85; }
+.m.person.pd { transition: left 1.2s ease, top 1.2s ease; } /* 0.14.9.43: a placed person glides (Sextant) */
 svg.pdr { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
 svg.pdr ellipse { fill:none; stroke:var(--dfc-accent, #2196f3); stroke-opacity:.3; stroke-width:1.5; stroke-dasharray:4 4; vector-effect:non-scaling-stroke; }
 svg.pdr ellipse.near { stroke-opacity:.75; stroke-dasharray:none; }
@@ -846,6 +851,7 @@ svg.pdr ellipse.near { stroke-opacity:.75; stroke-dasharray:none; }
 .prow .av { width:26px; height:26px; border-radius:50%; background: var(--dfc-accent); color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; overflow:hidden; }
 .prow .av img { width:100%; height:100%; object-fit:cover; }
 .box img.plan { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; display:block; user-select:none; -webkit-user-drag:none; }
+.box .hclip { position:absolute; inset:0; overflow:hidden; pointer-events:none; border-radius:inherit; }
 .box img.hplan { position:absolute; max-width:none; object-fit:fill; pointer-events:none; user-select:none; -webkit-user-drag:none; } /* 0.15: the main floor on the site plan */
 svg.rpath { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 svg.rpath polyline { fill:none; stroke: rgb(33,150,243); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; opacity:.55; vector-effect: non-scaling-stroke; }
@@ -1407,6 +1413,9 @@ canvas.heat { position:absolute; inset:0; width:100%; height:100%; pointer-event
 .rail .pill { position:absolute; right: calc(100% + 8px); top:50%; transform: translateY(-50%); white-space:nowrap; font-size:12px; font-weight:500; padding: 4px 10px; border-radius: 12px; background: rgba(28,28,28,.88); color:#fff; pointer-events:none; opacity:0; transition: opacity .2s; }
 .lcorner.top-left .rail .pill, .lcorner.bottom-left .rail .pill { right:auto; left: calc(100% + 8px); }
 .rail button.fl:hover .pill { opacity:1; }
+/* FEEDBACK-0.14.9.30 #4: a building's part of the floor rail starts after a divider, with its own button. */
+.rail .rsep { width:20px; height:1px; background: var(--divider-color); flex:none; }
+.rail button.fl.bhead { border-style:dashed; }
 /* climate chip v2 */
 .chip.cl2 { flex-direction:row; align-items:center; gap: 7px; padding: 5px 9px 5px 7px; border: 2px solid var(--dfc-c); text-align:left; }
 .chip.cl2 > ha-icon { --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .56); color: var(--dfc-c); flex:none; }

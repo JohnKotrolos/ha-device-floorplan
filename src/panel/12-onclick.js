@@ -19,30 +19,36 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   async _onClickAct(e) {
     const el = e.target.closest("[data-act]");
+    // FEEDBACK-0.14.9.35 #5: a click inside a dialog finds its backdrop (modalbg) first: that is a click on nothing.
+    const inert = !el || el.dataset.act === "modalbg";
     // Any click outside an open menu / layer list closes it.
     if (this.s.menu && !e.target.closest(".menu") && !(el && ["appmenu", "tabmenu"].includes(el.dataset.act))) {
       this.s.menu = null;
-      if (!el) return this._render();
+      if (inert) return this._render();
     }
     // 0.14.9.6: the list's ⋯ menus close on any click outside them.
-    if ((this.s.listMenu || this.s.gmenu || this.s.rmenu || this.s.vmore) && !e.target.closest(".lmwrap")) {
+    // FEEDBACK-0.14.9.33 #1: the Buildings & floors row menu (held on the dialog) closes the same way.
+    const dm = this.s.dialog && this.s.dialog.stMenu;
+    if ((this.s.listMenu || this.s.gmenu || this.s.rmenu || this.s.vmore || dm) && !e.target.closest(".lmwrap")) {
+      if (dm) this.s.dialog.stMenu = null;
       this.s.listMenu = false;
       this.s.vmore = false;
       this.s.gmenu = null;
       this.s.rmenu = null;
-      if (!el) return this._render();
+      if (inert) return this._render();
     }
     if (this.s.layersOpen && !e.target.closest(".layerctl")) {
       this.s.layersOpen = false;
-      if (!el) return this._render();
+      if (inert) return this._render();
     }
     if (!el) return;
     const act = el.dataset.act;
     if (this.s.menu && e.target.closest(".menu")) this.s.menu = null;
-    if (["colorby", "names", "groupby", "allfloors", "queue", "guidebox", "setupchk", "setupauto", "formimg", "dashkey", "dashwhere", "dashview", "dashplan", "dashside", "replacedev", "bondtap", "bondshow", "phvalue", "phone", "what", "lighttypes", "dashsrc", "aishare"].includes(act)) return;
+    if (["colorby", "names", "groupby", "allfloors", "queue", "guidebox", "setupchk", "setupauto", "formimg", "dashkey", "dashwhere", "dashview", "dashplan", "dashscope", "dashside", "replacedev", "bondtap", "bondshow", "phvalue", "phone", "what", "lighttypes", "dashsrc", "aishare", "roomdev"].includes(act)) return;
     if (act === "modalbg") {
-      // A frame line dragged out of the dialog ends with a click on the background: keep the dialog.
-      if (e.target === el && !(this.s.dialog && this.s.dialog.type === "bondask") && !(this._frUp && Date.now() - this._frUp < 400)) this._closeDialog();
+      // FEEDBACK-0.14.9.38 DIALOG: only a press that also started on the backdrop closes it (a drag from inside
+      // the dialog, selecting text or moving a line, ends here too).
+      if (e.target === el && this._downBg && !(this.s.dialog && this.s.dialog.type === "bondask")) this._closeDialog();
       return;
     }
     const s = this.s;
@@ -99,6 +105,256 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.dialog = { type: "settings" };
         this._render();
         break;
+      case "bldmenu": {
+        const r = el.getBoundingClientRect();
+        const b = el.dataset.b;
+        s.menu = s.menu && s.menu.type === "bld" && s.menu.b === b ? null : { type: "bld", b, x: Math.max(8, Math.min(r.left, window.innerWidth - 330)), y: r.bottom + 6 };
+        this._render();
+        break;
+      }
+      case "propstep": { // FEEDBACK-0.14.9.28 #3: one wizard step from the property menu (or the Properties window)
+        const from = s.dialog && s.dialog.type === "props" ? { type: "props" } : null;
+        this._propOpenStep(el.dataset.k);
+        if (from && s.dialog) s.dialog.ret = from;
+        this._render();
+        break;
+      }
+      case "propsave1": {
+        const d = s.dialog;
+        if (!d || d.type !== "prop") break;
+        this._propRead(d);
+        const sum = this._stSummary(d);
+        if (await this._propSave(d, true)) {
+          s.dialog = d.ret || null; // back to the Manage property window when it came from there
+          this._toast(sum.length ? `Saved · ${sum.join(" · ")}` : "Saved", false);
+          await this._load();
+        }
+        this._render();
+        break;
+      }
+      case "proplink": {
+        const d = s.dialog;
+        if (!d || d.type !== "prop") break;
+        const pid = (this.shadowRoot.getElementById("proplinkplan") || {}).value;
+        const p = this.plans.find((x) => x.id === pid);
+        if (!p) break;
+        const nm = ((this.shadowRoot.getElementById("proplinkname") || {}).value || "").trim() || p.name;
+        d.linked = [...(d.linked || []), { plan_id: p.id, building: nm.slice(0, 40) }];
+        this._render();
+        break;
+      }
+      case "propunlink": {
+        const d = s.dialog;
+        if (!d || d.type !== "prop") break;
+        d.linked = (d.linked || []).filter((_, i) => i !== Number(el.dataset.v));
+        this._render();
+        break;
+      }
+      case "sitedisp": {
+        const pr = this.property || {};
+        s.menu = null;
+        const ret = s.dialog && s.dialog.type === "props" ? { type: "props" } : null;
+        s.dialog = { type: "sitedisp", overlay: pr.house_overlay !== false, opacity: pr.house_opacity ?? 70, devices: pr.site_devices !== false, ret };
+        this._render();
+        break;
+      }
+      case "setmainref": { // FEEDBACK-0.14.9.38 ALIGN #A: the house's reference floor; every floor keeps its place
+        const p = this.plans.find((x) => x.id === el.dataset.id);
+        if (!p) break;
+        s.menu = null;
+        try {
+          await this._ws("plan/update", { plan_id: p.id, main_ref: true });
+          await this._load();
+          this._toast(`${p.name} is the main floor · the other floors keep their place`, false);
+        } catch (err) {
+          this._saveError(err);
+        }
+        this._render();
+        break;
+      }
+      case "sitedispsave": {
+        const g = (id) => this.shadowRoot.getElementById(id);
+        const pr0 = this.property || {};
+        // A control not shown (an Option 1 house has no overlay) keeps its stored value.
+        const body = { house_overlay: g("sdover") ? g("sdover").checked : pr0.house_overlay !== false, house_opacity: Number((g("sdop") || {}).value) || pr0.house_opacity || 70, site_devices: !!(g("sddev") && g("sddev").checked) };
+        if (await this._propPut(body)) {
+          s.dialog = (s.dialog && s.dialog.ret) || null;
+          this._toast("Saved · the site plan's cards follow", false);
+        }
+        this._render();
+        break;
+      }
+      // ---- FEEDBACK-0.14.9.32 #2: the structure editor (Buildings & floors); a draft until Save / Finish.
+      case "stmainfloor": { // floor ⋮ → Set as main floor: the editor, with that change in its draft
+        const id = el.dataset.id;
+        this._propOpenStep("floors");
+        if (s.dialog && s.dialog.type === "prop") s.dialog.stMain = id;
+        this._render();
+        break;
+      }
+      case "stmenu":
+      case "stsetmain":
+      case "stout":
+      case "stform":
+      case "stformx":
+      case "stformok":
+      case "strepmove":
+      case "stcreate": {
+        const d = s.dialog;
+        if (!d || d.type !== "prop") break;
+        const id = el.dataset.id;
+        const val = (k) => (this.shadowRoot.getElementById(k) || {}).value;
+        if (act === "stmenu") d.stMenu = d.stMenu === id ? null : id;
+        else d.stMenu = null;
+        if (act === "stsetmain") d.stMain = id;
+        if (act === "stout") {
+          d.stOut = [...new Set([...(d.stOut || []), id])];
+          d.stIn = (d.stIn || []).filter((x) => x.id !== id);
+        }
+        // A floor's form opens in its own card: the building it belongs to in the draft ("" = the house).
+        if (act === "stform") d.stForm = { k: el.dataset.k, id, b: el.dataset.b != null ? el.dataset.b : ((d.linked || []).find((x) => x.plan_id === id) || {}).building || "" };
+        if (act === "stformx") d.stForm = null;
+        if (act === "strepmove" && d.stForm) d.stForm.move = el.dataset.v;
+        if (act === "stcreate") {
+          // Create new plan: the New plan dialog, then back here with it assigned (FEEDBACK-0.14.9.32 #2).
+          this._structRet = { d, b: el.dataset.b || "" };
+          s.dialog = { type: "create" };
+          s.form = null;
+          this._render();
+          break;
+        }
+        if (act === "stformok" && d.stForm) {
+          const f = d.stForm;
+          if (f.k === "replace") {
+            const nw = val("strepnw");
+            if (nw) {
+              d.stRep = [...(d.stRep || []).filter((r) => r.old !== f.id), { old: f.id, nw, move: f.move || "stay" }];
+              if (d.stMain === f.id) d.stMain = nw;
+            }
+          } else if (f.k === "assign") {
+            const pid = val("stasg");
+            if (pid) {
+              d.stIn = [...(d.stIn || []).filter((x) => x.id !== pid), { id: pid, b: f.b }];
+              if (f.b) d.linked = [...(d.linked || []).filter((x) => x.plan_id !== pid), { plan_id: pid, building: f.b }];
+            }
+          } else if (f.k === "rename") {
+            const nm = (val("strn") || "").trim().slice(0, 40);
+            if (nm && !f.b) d.houseName = nm;
+            else if (nm) d.linked = (d.linked || []).map((x) => (x.building === f.b ? { ...x, building: nm } : x));
+          } else if (f.k === "addb") {
+            const nm = (val("stbn") || "").trim().slice(0, 40);
+            const pid = val("stbp");
+            if (nm && pid) {
+              d.linked = [...(d.linked || []), { plan_id: pid, building: nm }];
+              d.stIn = [...(d.stIn || []), { id: pid, b: nm }];
+            }
+          }
+          d.stForm = null;
+        }
+        this._render();
+        break;
+      }
+      case "propremove": {
+        const p = this._plan();
+        if (!p) break;
+        s.menu = null;
+        const b = this._linkedOf(p);
+        s.dialog = { type: "confirm", safe: true, act: "propremovedo", ok: "Remove from property", title: `Remove “${p.name}” from ${(this.property || {}).name || "the property"}?`, text: b ? `It's no longer part of ${b}; it stays a plan with its rooms and devices.` : `It leaves the house and stays its own plan, with its rooms and devices. It's no longer lined up with the main floor, so the site plan doesn't show its devices.` };
+        this._render();
+        break;
+      }
+      case "propremovedo": {
+        const p = this._plan();
+        const pr = this.property;
+        if (!p || !pr) break;
+        s.dialog = null;
+        if (this._linkedOf(p)) await this._propPut({ linked: (pr.linked || []).filter((x) => x.plan_id !== p.id) });
+        else {
+          try {
+            await this._ws("plan/update", { plan_id: p.id, own: true });
+          } catch (err) {
+            this._saveError(err);
+          }
+        }
+        this._toast(`${p.name} is its own plan now`, false);
+        await this._load();
+        this._render();
+        break;
+      }
+      case "propadd": {
+        const p = this._plan();
+        if (!p) break;
+        s.menu = null;
+        s.dialog = { type: "propadd", plan: p.id, as: null };
+        this._render();
+        break;
+      }
+      case "padd":
+        if (s.dialog && s.dialog.type === "propadd") {
+          const nm = this.shadowRoot.getElementById("paddname");
+          if (nm) s.dialog.newName = nm.value;
+          s.dialog.as = el.dataset.v;
+          this._render();
+        }
+        break;
+      case "propaddsave": {
+        const d = s.dialog;
+        const p = d && this.plans.find((x) => x.id === d.plan);
+        const pr = this.property;
+        if (!p || !pr || !d.as) break;
+        try {
+          if (d.as === "house") {
+            const ch = { plan_id: p.id, own: false };
+            if (p.kind !== "floor") {
+              let lv = 0;
+              while (this.plans.some((x) => x.kind === "floor" && x.level === lv)) lv++;
+              Object.assign(ch, { kind: "floor", level: lv });
+            }
+            await this._ws("plan/update", ch);
+            s.dialog = null;
+            this._toast(`${p.name} is a floor of the house · line it up in ⋮ → Spatial alignment`, false);
+          } else {
+            const nm = ((this.shadowRoot.getElementById("paddname") || {}).value || "").trim() || p.name;
+            if (!(await this._propPut({ linked: [...(pr.linked || []).filter((x) => x.plan_id !== p.id), { plan_id: p.id, building: nm.slice(0, 40) }] }))) break;
+            s.dialog = null;
+            this._toast(`${p.name} is part of ${pr.name || "the property"} as ${nm}`, false);
+          }
+          await this._load();
+        } catch (err) {
+          this._saveError(err);
+        }
+        this._render();
+        break;
+      }
+      case "dupchoice":
+        s.menu = null;
+        s.dialog = { type: "dupchoice" };
+        this._render();
+        break;
+      case "dupreg": {
+        const p = this._plan();
+        if (!p) break;
+        this._signImage(p);
+        s.dialog = { type: "dupreg", plan: p.id, hname: `${p.name} – region`.slice(0, 60), hw: 0, hh: 0, ha: 0, err: null };
+        this._render();
+        break;
+      }
+      case "dupregdo": {
+        const d = s.dialog;
+        if (!d || d.type !== "dupreg") break;
+        this._propRead(d);
+        const nm = this.shadowRoot.getElementById("prophname");
+        if (nm) d.hname = nm.value.trim();
+        if (await this._dupRegion(d)) s.dialog = null;
+        this._render();
+        break;
+      }
+      case "housemenu": {
+        const r = el.getBoundingClientRect();
+        s.menu = s.menu && s.menu.type === "house" ? null : { type: "house", x: Math.max(8, Math.min(r.left, window.innerWidth - 330)), y: r.bottom + 6 };
+        this._render();
+        break;
+      }
       case "appmenu":
       case "tabmenu": {
         if (act === "tabmenu" && id !== s.planId) this._openPlan(id);
@@ -213,14 +469,82 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._dzTo(st, el.dataset.v === "in" ? v.z * 1.4 : el.dataset.v === "out" ? v.z / 1.4 : 1);
         break;
       }
+      // FEEDBACK-0.14.9.30 #3: a finished property is managed in the Properties window; the Property Builder only
+      // creates one (or continues where it stopped).
       case "property":
-        this._propOpen();
+        if (this.property && this.property.done) {
+          s.menu = null;
+          s.dialog = { type: "props" };
+        } else this._propOpen();
         this._render();
         break;
+      case "propbuilder": {
+        const ret = s.dialog;
+        this._propOpen();
+        Object.assign(s.dialog, { step: 0, ret });
+        this._render();
+        break;
+      }
       case "propopt":
         if (s.dialog && s.dialog.type === "prop") s.dialog.opt = Number(el.dataset.v);
         this._render();
         break;
+      case "propmk": // Option 3: how the site plan is made
+        if (s.dialog && s.dialog.type === "prop" && !e.target.closest("input,label.btn")) {
+          this._propRead(s.dialog);
+          s.dialog.mk = el.dataset.v;
+          this._render();
+        }
+        break;
+      case "propman": // Option 1: where the house is managed
+        if (s.dialog && s.dialog.type === "prop") s.dialog.manage = el.dataset.v;
+        this._render();
+        break;
+      case "hpad": { // FEEDBACK-0.14.9.36 #1: space around the house (before the cut): the box grows evenly on every side
+        const d = s.dialog;
+        const sp = d && this.plans.find((p) => p.id === d.site);
+        if (!sp || !(d.hw > 0)) break;
+        const mpp = this._mpp(sp);
+        const step = mpp ? 0.5 : 2; // metres, or % of the box
+        const max = mpp ? 3 : 10;
+        const nv = Math.min(max, Math.max(0, (d.hpad || 0) + Number(el.dataset.v) * step));
+        const dv = nv - (d.hpad || 0);
+        if (!dv) break;
+        if (d.hw0 == null) Object.assign(d, { hw0: d.hw, hh0: d.hh });
+        if (mpp) {
+          d.hw += ((2 * dv) / (sp.width * mpp)) * 100;
+          d.hh += ((2 * dv) / (sp.height * mpp)) * 100;
+        } else {
+          d.hw = d.hw0 * (1 + (2 * nv) / 100);
+          d.hh = d.hh0 * (1 + (2 * nv) / 100);
+        }
+        d.hpad = nv;
+        this._render();
+        break;
+      }
+      case "hsel": // FEEDBACK-0.14.9.34 #4: highlight the rooms of one count
+      case "hcross": {
+        const d = s.dialog;
+        if (!d || d.type !== "prop") break;
+        this._propRead(d);
+        if (act === "hsel") d.hsel = d.hsel === el.dataset.v ? "" : el.dataset.v;
+        else {
+          d.hcross = { ...(d.hcross || {}), [el.dataset.id]: el.dataset.v };
+          d.hgrew = null;
+          if (el.dataset.v === "house" && this._propHouseGrow(d, el.dataset.id)) d.hgrew = (this.areaById.get(el.dataset.id) || {}).name || el.dataset.id;
+        }
+        this._render();
+        break;
+      }
+      case "hnudge": {
+        const d = s.dialog;
+        if (!d || (d.type !== "prop" && d.type !== "dupreg")) break;
+        if (d.type === "prop") this._propRead(d);
+        else if (this.shadowRoot.getElementById("prophname")) d.hname = this.shadowRoot.getElementById("prophname").value;
+        d.ha = Math.round(((((d.ha || 0) + Number(el.dataset.v)) % 360) + 360) % 360 * 10) / 10;
+        this._render();
+        break;
+      }
       case "propnext":
       case "propback":
       case "propgo": {
@@ -229,11 +553,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         await this._propGo(d, act === "propgo" ? Number(el.dataset.v) : d.step + (act === "propnext" ? 1 : -1));
         break;
       }
+      case "propsitechange":
+        if (s.dialog && s.dialog.type === "prop") s.dialog.siteOpen = true;
+        this._render();
+        break;
       case "propsite":
       case "propmain": {
         const d = s.dialog;
         if (!d || d.type !== "prop") break;
         d[act === "propsite" ? "site" : "main"] = el.dataset.id;
+        if (act === "propsite") d.siteOpen = false;
         if (d.site === d.main) d[act === "propsite" ? "main" : "site"] = null;
         d.max = Math.min(d.max, 1);
         this._render();
@@ -245,6 +574,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         break;
       case "propalignfloor": {
         const d = s.dialog;
+        if (d) d.stMenu = null; // FEEDBACK-0.14.9.33 #1: every item closes the row menu
         const p = d && this.plans.find((x) => x.id === el.dataset.id);
         if (!p) break;
         this._signImage(p);
@@ -259,21 +589,40 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         if (!d || d.type !== "prop") break;
         if (await this._propSave(d, true)) {
           const n = (d.moved || []).reduce((t, m) => t + m.moved, 0);
-          this._toast(`${d.name || "Property"} is ready${n ? ` · ${n} device${n === 1 ? "" : "s"} moved with their rooms` : ""}`, false);
+          if (n) this._toast(`${n} device${n === 1 ? "" : "s"} moved with their rooms`, false);
           s.dialog = null;
           await this._load();
+          // FEEDBACK-0.14.9.29 #5: Finish opens the Dashboards dialog on the property ("Your property is ready").
+          if (this.property && this.property.site_plan && this.plans.some((x) => x.id === this.property.site_plan)) {
+            await this._openPlan(this.property.site_plan);
+            await this._openReady(true);
+            break;
+          }
         }
         this._render();
         break;
       }
       case "propstartover":
-        s.dialog = { type: "confirm", safe: true, act: "propdelete", ok: "Start over", title: "Start over?", text: "The property is removed. Your plans, rooms and device positions stay as they are.", ret: s.dialog };
+        { // FEEDBACK-0.14.9.34 #1: what will happen, before it happens; red (it can't be undone)
+          const pr = this.property || {};
+          const site = (this.plans.find((x) => x.id === pr.site_plan) || {}).name;
+          // FEEDBACK-0.14.9.37 #6: a house cut out of the site plan with nothing on it yet can go too (a tidy-up).
+          const cut = this.plans.find((x) => x.cut_from && x.cut_from === pr.site_plan && !Object.keys(x.positions || {}).length && !Object.keys(x.anchors || {}).some((k) => !k.startsWith("__")));
+          s.dialog = { type: "confirm", act: "propdelete", ok: "Start over", title: "Start over?", text: `The property ${pr.name || ""} will be removed${site ? `, including where the house sits on ${site}` : ""}. Your plans, rooms and device positions stay as they are.`.replace("property  will", "property will"), ret: s.dialog, ...(cut ? { check: { id: cut.id, label: `Also delete ${cut.name}, the floorplan cut out of ${site || "the site plan"} (nothing is placed on it)` } } : {}) };
+        }
         this._render();
         break;
       case "propdelete":
         try {
+          const ck = s.dialog && s.dialog.check && this.shadowRoot.getElementById("dlgck");
+          const drop = ck && ck.checked ? s.dialog.check.id : null;
           const res = await this._ws("property/delete");
           this._applyState(res.state);
+          if (drop) {
+            await this._ws("plan/delete", { plan_id: drop });
+            this.plans = this.plans.filter((p) => p.id !== drop);
+            if (s.planId === drop) this._openPlan(this.plans[0] ? this.plans[0].id : null, true);
+          }
           this._toast("The property was removed; your plans are unchanged", false);
         } catch (err) {
           this._saveError(err);
@@ -281,8 +630,39 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.dialog = null;
         this._render();
         break;
+      // FEEDBACK-0.14.9.30 #1: Adjust scale in the Align step.
+      case "scaleopen":
+      case "scaleclose":
+      case "scalereset":
+      case "scalefit":
+      case "scalefl":
+      case "scalemeasure": {
+        const d = s.dialog;
+        if (!d || !["prop", "align"].includes(d.type)) break;
+        // FEEDBACK-0.14.9.32 #5: the panel's ✕ (and Esc) goes back to the size and answers it opened with.
+        if (act === "scaleopen") Object.assign(d, { scaleOpen: true, scaleSnap: { k: d.k, fit: d.fit, floorsFix: d.floorsFix } });
+        if (act === "scaleclose") Object.assign(d, { scaleOpen: false }, d.scaleSnap || { k: 1, fit: null, floorsFix: null });
+        if (act === "scalereset") d.k = 1;
+        if (act === "scalefit") d.fit = el.dataset.v;
+        if (act === "scalefl") d.floorsFix = el.dataset.v;
+        if (act === "scalemeasure") d.measureOther = !!el.checked;
+        this._scaleSet(d);
+        this._render();
+        // On a narrow window the panel is under the stage: bring it into view.
+        if (act === "scaleopen") setTimeout(() => { const sp = this.shadowRoot.querySelector(".scalepanel"); if (sp && sp.scrollIntoView) sp.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 0);
+        break;
+      }
       case "sitenudge": {
         const d = s.dialog;
+        if (d && d.type === "align") { // 0.14.9.42: an unmeasured floor: larger / smaller around its centre, by eye
+          const v = Number(el.dataset.v);
+          const cx = d.x + d.w / 2;
+          const cy = d.y + d.h / 2;
+          Object.assign(d, { w: d.w * v, h: d.h * v, sized: true });
+          Object.assign(d, { x: cx - d.w / 2, y: cy - d.h / 2 });
+          this._render();
+          break;
+        }
         if (!d || d.type !== "prop") break;
         const v = Number(el.dataset.v);
         if (el.dataset.k === "a") d.a = Math.round((((d.a + v) % 360) + 360) % 360 * 10) / 10;
@@ -295,7 +675,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const d = s.dialog;
         const p = d && this.plans.find((x) => x.id === d.plan);
         if (!p) break;
-        const align = act === "alcentre" ? {} : { x: +d.x.toFixed(3), y: +d.y.toFixed(3) };
+        // FEEDBACK-0.14.9.41-ALIGNSCALE: measured: the Adjust scale answer decides (measurements changed on Save, or a
+        // size by eye); unmeasured: a size set with − / + goes with the position (Reset to centre keeps it).
+        if (act === "alsave" && d.measured && this._propScaleWhy(d)) break;
+        const eye = d.measured ? d.fit === "eye" && Math.abs((d.k || 1) - 1) >= 0.0005 : d.vis || d.sized;
+        if (act === "alsave" && d.measured && this._propScaleChanges(d).length) {
+          try {
+            await this._propScaleApply(d);
+            this._applyState(await this._ws("state")); // other floors follow new measurements
+          } catch (err) {
+            this._saveError(err);
+            break;
+          }
+        }
+        const align = { ...(act === "alcentre" ? {} : { x: +d.x.toFixed(3), y: +d.y.toFixed(3) }), ...(eye ? { w: +d.w.toFixed(3), fit: "visual" } : {}) };
         try {
           const res = await this._ws("plan/update", { plan_id: p.id, align });
           Object.assign(p, { align: res.align, frame_eff: res.frame_eff });
@@ -425,9 +818,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       }
-      case "toadddash":
-        await this._openAddDash(s.dialog && ["ready", "preview"].includes(s.dialog.type) ? s.dialog : null);
+      case "toadddash": {
+        const from = s.dialog && ["ready", "preview"].includes(s.dialog.type) ? s.dialog : null;
+        await this._openAddDash(from, false, from ? this._dashScope().plans.map((x) => x.id) : null);
         break;
+      }
+      // FEEDBACK-0.14.9.29 #5: Create in the Dashboards dialog: a new dashboard with the scope (a property: all its plans).
+      case "dbcreate": {
+        const from = s.dialog;
+        if (el.dataset.m === "1") await this._openNewDash(true);
+        else await this._openAddDash(from, true, this._dashScope().plans.map((x) => x.id));
+        break;
+      }
       case "dlgback":
         s.dialog = s.dialog && s.dialog.from ? s.dialog.from : null;
         this._render();
@@ -473,7 +875,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       case "layer":
-        if (el.dataset.key === "lightshapes") s.layers = { ...s.layers, lightshapes: s.layers.lightshapes !== true };
+        if (["lightshapes", "roomdev"].includes(el.dataset.key)) s.layers = { ...s.layers, [el.dataset.key]: s.layers[el.dataset.key] !== true };
         else s.layers = { ...s.layers, [el.dataset.key]: s.layers[el.dataset.key] === false };
         lsSet("layers", s.layers);
         s.layersOpen = true;
@@ -1051,7 +1453,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         break;
       case "clearall":
         this._fresh = null;
-        Object.assign(s, { conn: [], type: [], newOnly: false, q: "", pop: null, roomOnly: null });
+        Object.assign(s, { conn: [], type: [], newOnly: false, q: "", pop: null, roomOnly: null, allFloors: false });
         this._render();
         break;
       // 0.15 #3: the Explorer's views (one at a time, remembered per plan); Type / Connection stay.
@@ -1076,6 +1478,23 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         break;
       case "newx":
         s.newOnly = false;
+        this._render();
+        break;
+      // FEEDBACK-0.14.9.29 #1: the hidden-filters chips.
+      case "qx":
+        s.q = "";
+        this._render();
+        break;
+      case "typex":
+        s.type = [];
+        this._render();
+        break;
+      case "connx":
+        s.conn = [];
+        this._render();
+        break;
+      case "allflx":
+        s.allFloors = false;
         this._render();
         break;
       case "shownew":
@@ -1349,6 +1768,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       case "dlgx":
         this._closeDialog();
         break;
+      case "dlgleave": { // FEEDBACK-0.14.9.34 #3: leave the dialog behind the question, changes and all
+        const back = s.dialog && s.dialog.ret;
+        if (back) {
+          back._leave = true;
+          s.dialog = back;
+        }
+        this._closeDialog();
+        break;
+      }
       case "bout": {
         const b = this._bondOf(id);
         const d = this.byId.get(id);

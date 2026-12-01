@@ -11,15 +11,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const dlg = this.s.dialog;
     if (!dlg) return "";
     // 0.14.9.14 (#9): one dialog shell: the footer (.acts) stays visible at the bottom, only the middle scrolls.
-    const wrap = (inner, width = 560) => `<div class="modal" data-act="modalbg"><div class="dialog stickyacts" role="dialog" aria-modal="true" style="max-width:${width}px">${inner}</div></div>`;
+    // A step dialog (wiz) has a fixed frame: same height and top on every step; header, stepper and footer stay, only the body scrolls.
+    const wrap = (inner, width = 560, wiz = false) => `<div class="modal${wiz ? " wizm" : ""}" data-act="modalbg"><div class="dialog ${wiz ? "wiz" : "stickyacts"}" role="dialog" aria-modal="true" style="max-width:${width}px">${inner}</div></div>`;
     if (dlg.type === "create" || dlg.type === "settings") return `<div class="modal" data-act="modalbg">${this._planFormHtml(dlg.type, false)}</div>`;
     if (dlg.type === "whatplan") return this._setupHtml(true);
     if (dlg.type === "mkhelp") return this._mkHelpHtml();
     const p = this._plan();
     // 0.14.9.6 (handover pp. 19, 29): a consequential bond action asks first, naming the target and the outcome.
+    if ((dlg.type === "prop" || dlg.type === "sitedisp") && dlg._snap == null) dlg._snap = this._dlgSig(dlg); // #3
     if (dlg.type === "confirm") {
-      return wrap(`<h2>${esc(dlg.title)}</h2><p>${esc(dlg.text)}</p>
-        <div class="acts" style="justify-content:flex-end"><button class="btn" data-act="dlgx">Cancel</button><button class="btn ${dlg.safe ? "primary" : "danger"}" data-act="${esc(dlg.act)}" data-id="${esc(dlg.id || "")}"${dlg.q ? ` data-q="${dlg.q}"` : ""} data-ok="1">${esc(dlg.ok)}</button></div>`, 440);
+      return wrap(`<h2>${esc(dlg.title)}</h2><p>${esc(dlg.text)}</p>${dlg.check ? `<label class="pachoice"><input type="checkbox" id="dlgck"><span><b>${esc(dlg.check.label)}</b></span></label>` : ""}
+        <div class="acts" style="justify-content:flex-end"><button class="btn" data-act="dlgx">${esc(dlg.no || "Cancel")}</button><button class="btn ${dlg.safe ? "primary" : "danger"}" data-act="${esc(dlg.act)}" data-id="${esc(dlg.id || "")}"${dlg.q ? ` data-q="${dlg.q}"` : ""} data-ok="1">${esc(dlg.ok)}</button></div>`, 440);
     }
     if (dlg.type === "ai") return this._aiHtml(dlg);
     if (dlg.type === "delete") {
@@ -31,6 +33,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (dlg.type === "frame") return this._frameHtml(dlg, wrap);
     if (dlg.type === "align") return this._alignHtml(dlg, wrap);
     if (dlg.type === "prop") return this._propHtml(dlg, wrap);
+    if (dlg.type === "sitedisp") return this._siteDispHtml(dlg, wrap);
+    if (dlg.type === "props") return this.property && this.property.done ? this._propsHtml(wrap) : "";
+    if (dlg.type === "propadd") return this._propAddHtml(dlg, wrap);
+    if (dlg.type === "dupchoice") return this._dupChoiceHtml(dlg, wrap);
+    if (dlg.type === "dupreg") return this._dupRegHtml(dlg, wrap);
     if (dlg.type === "robot") return this._robotHtml(dlg, wrap);
     if (dlg.type === "rename") {
       return wrap(`<h2>Rename</h2><label class="f">Name<input type="text" id="rname" value="${esc(dlg.name ?? p.name)}" maxlength="60"></label><div class="err" id="formerr"></div>
@@ -72,6 +79,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         <button class="opt" data-act="doexport" data-fmt="csv" style="text-align:left;background:transparent"><span><b>CSV spreadsheet</b><span>One row per device: name, area, connection, position (% of the image, and metres if measured), status. For Excel, inventory or network planning.</span></span></button>
         <button class="opt" data-act="doexport" data-fmt="json" style="text-align:left;background:transparent"><span><b>Plan backup (JSON)</b><span>The whole plan: image, measurements, rooms and positions. Restore it with “Import a plan” when creating a new plan, also on another Home Assistant.</span></span></button>
         <button class="opt" data-act="doexport" data-fmt="png" style="text-align:left;background:transparent"><span><b>Picture (PNG)</b><span>The plan with the devices drawn on it and a legend. For printing or handing over to an installer.</span></span></button>
+        ${p && p.site && this.property ? `<button class="opt" data-act="doexport" data-fmt="propjson" style="text-align:left;background:transparent"><span><b>The complete property (JSON)</b><span>Every plan of ${esc(this.property.name || "the property")} as plan backups in one file, with the property's settings. Restore a plan with “Import a plan”.</span></span></button>` : ""}
         <button class="opt" data-act="doexport" data-fmt="md" style="text-align:left;background:transparent"><span><b>AI description (Markdown)</b><span>This floor in plain words: rooms, how they connect (open space, passage, door, wall), left and right at each opening, directions, and where each device is. Paste it into ChatGPT, Claude or another AI agent's instructions.</span></span></button>
         <p style="margin:2px 0 0;opacity:.75;font-size:13px">For Home Assistant's own voice assistants, turn on ⋮ → AI assistants instead: they ask the plan live.</p>
         <div class="box">⚠ These files show your home's layout and where your devices, sensors and cameras are. Share them carefully.</div>
@@ -81,41 +89,83 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return "";
   },
 
+  /** FEEDBACK-0.14.9.30 #2/#3: the property as a tree (site plan, House by level, buildings), one function for the
+   *  Dashboards dialog and the Properties window. per: plan id → a count shown at the right (optional);
+   *  mains: name the main floor. */
+  _propTreeHtml(sc, per = null, mains = false) {
+    const pr = this.property || {};
+    const row = (x, ico, sub) => `<div class="rdrow ${x.id === sc.focus ? "on" : ""}">${ico}<span class="rdn">${esc(x.name)}${sub ? `<small>${sub}</small>` : ""}</span>${per ? `<span class="rdc">${per.get(x.id) || 0} placed</span>` : ""}</div>`;
+    return `<div class="rdtree">${sc.groups.filter((g) => g.plans.length).map((g) => {
+      if (!g.label) return g.plans.map((x) => row(x, `<span class="rdlv ic"><ha-icon icon="mdi:map-outline"></ha-icon></span>`)).join("");
+      const ico = g.house ? "mdi:home-outline" : "mdi:office-building-outline";
+      return `<div class="rdh"><ha-icon icon="${ico}"></ha-icon>${esc(g.label)}</div>${g.plans.map((x) => row(x, `<span class="rdlv">${x.level ?? "–"}</span>`, mains && x.id === pr.main_plan ? "Main floor" : "")).join("")}`;
+    }).join("")}</div>`;
+  },
+
+  /** FEEDBACK-0.14.9.29 #5 / 0.14.9.30 #2: "I'm ready" / "Dashboards": the scope (a plan, or the property with its
+   *  plans), its devices (unique), the Floorplan Dashboard and the Mobile dashboard (Open / Create), facts only. */
   _readyHtml() {
     const p = this._plan();
     const dlg = this.s.dialog;
-    const pos = (this.work && this.work.positions) || {};
-    const placed = Object.keys(pos).length;
-    const approx = Object.values(pos).filter((x) => x.approx).length;
-    const notYet = this.devices.filter((d) => this._inScope(d) && this._status(d) === "unplaced").length;
-    const dash = dlg.dash;
-    const preview = `<button class="btn" data-act="preview">Preview live view</button>`;
-    const haBox = `<b>What's in Home Assistant</b><br>📍 <b>${esc(/plan$/i.test(p.name) ? p.name : `${p.name} plan`)}</b>: a device under Settings → Devices${[p.sensor_entity, p.image_entity].filter(Boolean).length ? `, with ${[p.sensor_entity, p.image_entity].filter(Boolean).map((e) => `<code>${esc(e)}</code>`).join(", ")}` : ""}. It holds your plan and the positions of your devices; deleting the plan removes it.
+    const sc = this._dashScope();
+    const ico = `<span class="asi big"><ha-icon icon="${sc.icon}"></ha-icon></span>`;
+    const title = dlg.fresh && sc.prop ? "Your property is ready" : esc(sc.name);
+    let sub;
+    if (sc.prop) {
+      const { nb, nf } = this._propCounts();
+      sub = `${sc.sub ? `${esc(sc.sub)} · ` : ""}Property · ${nb} building${nb === 1 ? "" : "s"} · ${nf} floor${nf === 1 ? "" : "s"}`;
+    } else sub = p.site || p.kind === "view" ? "Site plan" : "Floorplan";
+    // Unique devices: a device placed on two plans of the scope counts once.
+    const seen = new Set();
+    let approx = 0;
+    const per = new Map();
+    for (const pl of sc.plans) {
+      const pos = this._planPos(pl);
+      per.set(pl.id, Object.keys(pos).length);
+      for (const [id, x] of Object.entries(pos)) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+        if (x.approx) approx++;
+      }
+    }
+    const placed = seen.size;
+    // To place: devices of the scope's floors and rooms, placed on none of its plans; skipped ones never count.
+    let left;
+    if (sc.prop) {
+      const fl = new Set(sc.plans.map((x) => x.floor_id).filter(Boolean));
+      const ar = new Set(sc.plans.flatMap((x) => Object.keys((x.id === this.s.planId ? this.work && this.work.shapes : x.shapes) || {})));
+      left = this.devices.filter((d) => !this.skipped.has(d.id) && !d.all_hidden && !seen.has(d.id) && (!d.loose || d.physical) && ((d.floor_id && fl.has(d.floor_id)) || (d.area_id && ar.has(d.area_id)))).length;
+    } else left = this.devices.filter((d) => this._inScope(d) && this._status(d) === "unplaced" && (!d.loose || d.physical)).length;
+    const total = placed + left;
+    const pc = (n) => (total ? (n / total) * 100 : 0);
+    const prog = `<div class="rdprog"><div class="prog"><span><span class="plk ok">${placed - approx} device${placed - approx === 1 ? "" : "s"} placed</span>${approx ? ` · <span class="plk ap">${approx} approximate</span>` : ""}</span><span class="plk rem">${left ? `${left} to place` : "all placed"}</span></div><div class="pbar"><i class="pok" style="width:${pc(placed - approx)}%"></i>${approx ? `<i class="pap" style="width:${pc(approx)}%"></i>` : ""}</div></div>`;
+    const df = dlg.diff;
+    let fact = "";
+    if (df) {
+      const parts = [df.added ? `${df.added} device${df.added === 1 ? "" : "s"} placed` : "", df.moved ? `${df.moved} moved` : "", df.removed ? `${df.removed} removed` : ""].filter(Boolean);
+      fact = parts.length ? `${parts.join(" · ")} since last time` : "No changes since last time";
+    }
+    // A plan whose sensor is missing can't be shown by any card: say so, never "all is well".
+    const st = (this._hass && this._hass.states) || {};
+    const missing = sc.plans.filter((x) => x.sensor_entity && !st[x.sensor_entity]);
+    const err = missing.length ? `<div class="err"><ha-icon icon="mdi:alert-outline"></ha-icon> ${missing.length === 1 ? `The sensor of ${esc(missing[0].name)} is missing in Home Assistant, so cards can't show it.` : `The sensors of ${missing.map((x) => esc(x.name)).join(", ")} are missing in Home Assistant, so cards can't show them.`} Restart Home Assistant; if it stays missing, check the log for Device Floorplan.</div>` : "";
+    const tree = sc.prop ? this._propTreeHtml(sc, per) : "";
+    const idx = dlg.idx;
+    const dash = (mobile) => {
+      const hit = idx ? idx.find((e) => e.mobile === mobile && this._dashCovers(e, sc)) : null;
+      const kind = mobile ? "Portrait &amp; landscape" : "Desktop &amp; wall panels";
+      const end = idx === undefined ? `<span class="asst">Checking…</span>` : hit ? `<button class="btn primary" data-act="opendash" data-path="${esc(hit.path)}">Open<ha-icon icon="mdi:open-in-new"></ha-icon></button>` : `<button class="btn" data-act="dbcreate" data-m="${mobile ? 1 : 0}">Create</button>`;
+      return `<div class="rddash"><span class="asi big"><ha-icon icon="${mobile ? "mdi:cellphone" : "mdi:view-dashboard-outline"}"></ha-icon></span><span class="ast"><b>${mobile ? "Mobile dashboard" : "Floorplan Dashboard"}</b><small>${hit ? `${esc(hit.title)} · ` : ""}${kind}</small></span>${end}</div>`;
+    };
+    const haBox = `📍 <b>${esc(/plan$/i.test(p.name) ? p.name : `${p.name} plan`)}</b>: a device under Settings → Devices${[p.sensor_entity, p.image_entity].filter(Boolean).length ? `, with ${[p.sensor_entity, p.image_entity].filter(Boolean).map((e) => `<code>${esc(e)}</code>`).join(", ")}` : ""}. It holds your plan and the positions of your devices; deleting the plan removes it.
         ${p.device_id ? `<br><button class="link" style="padding:4px 0" data-act="opendevice">Open device</button> · ` : "<br>"}<button class="link" style="padding:4px 0" data-act="export">Export…</button>`;
-    const later = `You can come back anytime to add, move or remove devices, or add floors. Everything is saved automatically, and new devices you add to Home Assistant show up here marked <b>New</b>.${approx ? ` ${approx} device${approx > 1 ? "s are" : " is"} still approximate: confirm ${approx > 1 ? "them" : "it"} whenever you like.` : ""}`;
-    if (dash === undefined) {
-      return `<h2 class="okttl">${SVG.okcircle}Your ${esc(p.name)} plan</h2><p>Checking your dashboards…</p>`;
-    }
-    if (dash) {
-      // Already on a dashboard: the card reads the plan live, nothing to "send".
-      const df = dlg.diff;
-      const parts = df ? [df.added ? `<b>+${df.added}</b> placed` : "", df.moved ? `<b>${df.moved}</b> moved` : "", df.removed ? `<b>${df.removed}</b> removed` : ""].filter(Boolean) : [];
-      const changes = parts.length ? `Since last time: ${parts.join(" · ")}` : "No changes since last time.";
-      return `<h2 class="okttl">${SVG.okcircle}Your dashboard is up to date</h2>
-        <p>The ${esc(p.name)} card on <b>${esc(dash.title)}</b> shows your plan live, so every change you make here is already there.</p>
-        <div class="sumrow"><span>${changes}</span></div>
-        <div class="sumrow"><span><b>${placed}</b> placed</span>${approx ? `<span><b>${approx}</b> approximate</span>` : ""}<span style="color:var(--df-sec)">${notYet} not placed yet</span></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="opendash" data-path="${esc(dash.path)}">Open dashboard (${esc(dash.title)})</button>${preview}<button class="btn" data-act="toadddash">+ Add to another dashboard</button></div>
-        <details class="box"><summary style="cursor:pointer">What's in Home Assistant</summary>${haBox.replace("<b>What's in Home Assistant</b><br>", "")}</details>
-        <p>${later}</p>
-        <div class="acts"><button class="btn" data-act="closedlg">Done</button></div>`;
-    }
-    return `<h2 class="okttl">${SVG.okcircle}Your ${esc(p.name)} plan is ready to use</h2>
-      <div class="sumrow"><span><b>${placed}</b> device${placed === 1 ? "" : "s"} placed</span>${approx ? `<span><b>${approx}</b> approximate</span>` : ""}<span style="color:var(--df-sec)">${notYet} not placed yet</span></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="toadddash">Add to dashboard</button>${preview}</div>
-      <div style="font-size:13px;color:var(--df-sec)">Already have a floorplan card? Edit it and tick this floor under <b>Floors</b>.</div>
-      <div class="box">${haBox}</div>
-      <p>${later}</p>
+    return `<div class="ashd rdhd">${ico}<span class="ast"><b>${title}</b><small>${sub}</small></span></div>
+      ${prog}${tree}${fact ? `<p class="rdfact">${fact}</p>` : ""}${err}
+      <div class="ash">Your dashboards</div>
+      <div class="rddashes">${dash(false)}${dash(true)}</div>
+      <div class="rdbtns"><button class="btn" data-act="preview"><ha-icon icon="mdi:eye-outline"></ha-icon>Preview live view</button><button class="btn" data-act="toadddash"><ha-icon icon="mdi:plus"></ha-icon>Add to dashboard</button></div>
+      <details class="box"><summary style="cursor:pointer">What's in Home Assistant</summary>${haBox}</details>
+      <p class="rdfact">Changes in the Editor are saved automatically and your dashboards show them.</p>
       <div class="acts"><button class="btn" data-act="closedlg">Done</button></div>`;
   },
 
@@ -136,10 +186,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       ? `<span style="opacity:.7">Looking for your Floorplan cards…</span>`
       : `<select id="nd_src" style="padding:8px 10px;border-radius:8px;font:inherit"><option value="">${d.cards.length ? "The first Floorplan card found" : "The plan's own settings"}</option>${d.cards.map((c) => `<option value="${esc(c.key)}">${esc(c.label)}</option>`).join("")}</select>`;
     return `<h2>${d.mobile ? "Create a new mobile dashboard" : "Create a new dashboard"}</h2>
-      <p style="margin-top:0">${d.mobile ? "A dashboard made for the phone, built from your floorplans. The floors come from the Floorplan card you pick below: its look, rooms and overlays." : "A new dashboard with one Floorplan card showing all your floorplans."}</p>
+      <p style="margin-top:0">${d.mobile ? "A dashboard made for the phone, built from your floorplans. It takes its look, overlays and people from the Floorplan card you pick below." : "A new dashboard with one Floorplan card showing all your floorplans."}</p>
       ${row("Name", inp("nd_name", d.name))}
       ${row(`Icon <ha-icon icon="${esc(d.icon)}" style="--mdc-icon-size:18px;vertical-align:middle"></ha-icon>`, inp("nd_icon", d.icon))}
-      ${d.mobile ? row("Settings from", src) : ""}
+      ${d.mobile ? row(`Settings from ${this._tip("setfrom", ["Settings from", "The mobile dashboard has no Layer settings of its own. It uses one of your Floorplan cards: its overlays and what each one shows, device names, icons and what a tap does, people, light scenes and look (never its layout).\nTo change them, edit that Floorplan card; the phone picks them up the next time it opens.\nThe first Floorplan card found: whichever card comes first on your dashboards. With no Floorplan card yet, each plan's own defaults are used. Create a Floorplan dashboard first if you want to choose.\nYou can pick another card later in the mobile dashboard's settings."])}`, src) : ""}
+      ${this._dashScopeHtml(d)}
       <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:12px 0"><input type="checkbox" id="nd_side" checked> Show in sidebar</label>
       ${d.err ? `<p style="color:var(--df-err, #c62828)">${esc(d.err)}</p>` : ""}
       <div class="acts"><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="donewdash" ${d.busy || (d.mobile && d.cards == null) ? "disabled" : ""}>${d.busy ? "Creating…" : "Create"}</button></div>`;
@@ -164,7 +215,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         ${d.where === "view" ? `<label class="f">View<select id="dview" data-act="dashview">${vopts}</select></label>` : ""}`;
     }
     // 0.15 #8: the plans on the card, and a new dashboard's name / icon / sidebar.
-    const plansBox = this.plans.length > 1 ? `<div class="f"><span>Plans on the card</span><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px">${this.plans.map((x) => `<label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" data-act="dashplan" value="${esc(x.id)}" ${d.plans.includes(x.id) ? "checked" : ""}>${esc(x.name)}</label>`).join("")}</div></div>` : "";
+    const plansBox = this._dashScopeHtml(d); // FEEDBACK-0.14.9.35 #9
     const isNewDash = (d.dashboards.find((x) => x.key === d.key) || {}).mode === "new";
     const newBox = isNewDash ? `<label class="f">Name<input data-act="dashname" value="${esc(d.name || "")}"></label>
       <div class="f"><span>Icon</span>${customElements.get("ha-icon-picker") ? `<ha-icon-picker data-dlgicon="1" style="display:block;margin-top:4px"></ha-icon-picker>` : `<input data-act="dashicon" value="${esc(d.icon)}">`}</div>

@@ -11,7 +11,7 @@ const DFM_GICON = { lights: "mdi:lightbulb-group-outline", comfort: "mdi:thermom
 const DFM_GOV = { lights: "lights", comfort: "comfort", security: "security", appl: "live", media: "live", other: "live" };
 const DFM_TOGGLE = new Set(["light", "switch", "fan", "input_boolean", "humidifier", "media_player", "cover", "siren"]);
 // Settings of a Floorplan card that the mobile card takes over (how things look and who the people are), never its layout.
-const DFM_COPY = ["plans", "plan", "card_id", "people", "people_in", "rooms", "look", "live", "lights", "comfort", "security", "network", "health", "energy", "cleaning", "night", "custom_overlays", "overlays", "overlay_names", "devices", "markers", "overlay_actions"];
+const DFM_COPY = ["plans", "plan", "property", "default_floor", "card_id", "people", "people_in", "rooms", "look", "live", "lights", "comfort", "security", "network", "health", "energy", "cleaning", "night", "custom_overlays", "overlays", "overlay_names", "devices", "markers", "overlay_actions"];
 // The overlays' colours on the mobile card (tiles, badges).
 const DFM_OVC = { security: "#e5534b", lights: "#e8b923", comfort: "#3b9ad9", energy: "#f0a030", network: "#7e8ea3", health: "#d08a2c", cleaning: "#26a69a", people: "#8e7cc3", live: "#5c9ded" };
 // #51: air quality: one rating per reading (good / moderate / poor), the worst wins.
@@ -53,8 +53,7 @@ async function dfmFloorplanCards(hass, firstOnly = false) {
         if (x.type === "custom:device-floorplan-card") {
           const id = x.card_id ? `id:${x.card_id}` : `n:${n}`;
           n += 1;
-          const what = x.card_id || x.title || (Array.isArray(x.plans) ? x.plans.join(", ") : x.plan) || "Floorplan";
-          out.push({ key: `${bd.url_path || ""}|${id}`, label: `${bd.title || bd.url_path || "Overview"} › ${v.title || v.path || vi + 1} · ${what}`, cfg: x });
+          out.push({ key: `${bd.url_path || ""}|${id}`, label: `${bd.title || bd.url_path || "Overview"} › ${v.title || v.path || vi + 1} · ${dfmCardShows(hass, x)}`, cfg: x });
           return;
         }
         for (const y of Object.values(x)) if (y && typeof y === "object") walk(y);
@@ -63,7 +62,33 @@ async function dfmFloorplanCards(hass, firstOnly = false) {
     });
     if (firstOnly && out.length) return out;
   }
+  const seen = {};
+  for (const c of out) {
+    seen[c.label] = (seen[c.label] || 0) + 1;
+    if (seen[c.label] > 1) c.label += ` (${seen[c.label]})`;
+  }
   return out;
+}
+
+/** FEEDBACK-0.14.9.37 #2: what a Floorplan card shows, in words: "{property} (whole property)" or its plans' names. */
+function dfmCardShows(hass, x) {
+  const ids = (Array.isArray(x.plans) && x.plans.length ? x.plans : [x.plan]).filter(Boolean);
+  const all = planSensors(hass);
+  const st = (id) => all.find((s) => s.attributes.plan_id === id || s.attributes.plan_name === id);
+  const pr = x.property === false ? null : ids.map((id) => (st(id) || { attributes: {} }).attributes.property).find(Boolean);
+  if (pr) return dfT("mob.whole_property", { name: pr.name });
+  return ids.map((id) => (st(id) || { attributes: {} }).attributes.plan_name || id).join(" + ") || "Floorplan";
+}
+
+/** FEEDBACK-0.14.9.37 #4: the "Opens on" choices, with the main floor's real name when there is a property. */
+function dfmOpenOpts(hass) {
+  const pr = (planSensors(hass).find((x) => x.attributes.property) || { attributes: {} }).attributes.property;
+  const main = pr && (pr.plans || []).find((r) => r.main);
+  return [
+    { value: "main", label: main ? `${dfT("mob.open_main")} (${main.name})` : dfT("mob.open_main") },
+    { value: "card", label: dfT("mob.open_card") },
+    { value: "devices", label: dfT("mob.open_devices") },
+  ];
 }
 
 // #92-13: which room badges matter most (alarms / open, then problems, lights, comfort, energy, the rest).
@@ -242,14 +267,20 @@ class DeviceFloorplanMobile extends HTMLElement {
     return {
       schema: [
         { name: "source", selector: { select: { mode: "dropdown", options: [{ value: "", label: dfT("mob.cfg_source_auto") }, ...cards.map((c) => ({ value: c.key, label: c.label }))] } } },
+        // #9: the whole property (it follows the property) or only the floorplans picked here.
+        ...(planSensors(ha && ha.hass).some((x) => x.attributes.property) ? [{ name: "scope", selector: { select: { mode: "dropdown", options: [{ value: "property", label: dfT("mob.scope_property") }, { value: "selected", label: dfT("mob.scope_selected") }] } } }] : []),
+        { name: "plans", selector: { select: { multiple: true, reorder: true, options: planSensors(ha && ha.hass).map((x) => ({ value: x.attributes.plan_id, label: x.attributes.plan_name || x.attributes.plan_id })) } } },
+        // FEEDBACK-0.14.9.37 #4: which floor the Home page starts on.
+        { name: "open_floor", selector: { select: { mode: "dropdown", options: dfmOpenOpts(ha && ha.hass) } } },
         { name: "layout", selector: { select: { mode: "dropdown", options: ["auto", "portrait", "landscape"].map((v) => ({ value: v, label: dfT(`mob.layout_${v}`) })) } } },
         { name: "room_order", selector: { select: { mode: "dropdown", options: ["active", "alpha", "plan"].map((v) => ({ value: v, label: dfT(`mob.order_${v}`) })) } } },
         { name: "sections", selector: { select: { multiple: true, reorder: true, options: DFM_SECTIONS.map((v) => ({ value: v, label: dfT(`mob.sec_${v}`) })) } } },
         { name: "people", selector: { entity: { domain: "person", multiple: true } } },
+        { name: "zoom", selector: { select: { mode: "dropdown", options: [{ value: "on", label: dfT("mob.zoom_on") }, { value: "off", label: dfT("mob.zoom_off") }] } } },
         { name: "hide_header", selector: { boolean: {} } },
       ],
       computeLabel: (s) => dfT(`mob.cfg_${s.name}`),
-      computeHelper: (s) => (s.name === "source" ? dfT("mob.cfg_source_help") : s.name === "hide_header" ? dfT("mob.cfg_hide_help") : s.name === "layout" ? dfT("mob.cfg_layout_help") : s.name === "sections" ? dfT("mob.cfg_sections_help") : s.name === "people" ? dfT("mob.cfg_people_help") : undefined),
+      computeHelper: (s) => (s.name === "zoom" ? dfT("mob.cfg_zoom_help") : s.name === "open_floor" ? dfT("mob.cfg_open_floor_help") : s.name === "scope" ? dfT("mob.cfg_scope_help") : s.name === "plans" ? dfT("mob.cfg_plans_help") : s.name === "source" ? dfT("mob.cfg_source_help") : s.name === "hide_header" ? dfT("mob.cfg_hide_help") : s.name === "layout" ? dfT("mob.cfg_layout_help") : s.name === "sections" ? dfT("mob.cfg_sections_help") : s.name === "people" ? dfT("mob.cfg_people_help") : undefined),
     };
   }
 
@@ -313,9 +344,7 @@ class DeviceFloorplanMobile extends HTMLElement {
     if (!this._tick) this._tick = setInterval(() => this._kick(), 60000);
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
-      this.shadowRoot.addEventListener("click", (e) => this._click(e));
-      this.shadowRoot.addEventListener("change", (e) => this._change(e));
-      this.shadowRoot.addEventListener("input", (e) => this._input(e));
+      this._bindRoot(this.shadowRoot);
       this.shadowRoot.addEventListener("pointerdown", (e) => this._pdown(e), true);
       this.shadowRoot.addEventListener("pointerup", (e) => this._pup(e), true);
       this.shadowRoot.addEventListener("pointercancel", () => (this._ptr = null), true);
@@ -406,16 +435,34 @@ class DeviceFloorplanMobile extends HTMLElement {
     // #121: the card's own plans; else, when a Floorplan card was picked in "Settings from", the plans that card
     // shows (any plan, a view too); else every plan with a level.
     const b0 = this._config.source ? this._base || {} : {};
-    const want = Array.isArray(this._config.plans) && this._config.plans.length ? this._config.plans
+    let want = Array.isArray(this._config.plans) && this._config.plans.length ? this._config.plans
       : Array.isArray(b0.plans) && b0.plans.length ? b0.plans : b0.plan ? [b0.plan] : null;
     const all = planSensors(hass);
+    // FEEDBACK-0.14.9.29 #7: a finished property gives the plans and their order (site plan first, the House by
+    // level, then each building), as on the Floorplan card; property: false (here or in the source card) keeps them.
+    // FEEDBACK-0.14.9.35 #9: "Only selected plans" in the editor (scope: selected) is the same as property: false.
+    const pAny = (want ? all.filter((x) => want.includes(x.attributes.plan_id) || want.includes(x.attributes.plan_name)) : all).find((x) => x.attributes.property);
+    const prAny = pAny ? pAny.attributes.property : null;
+    const pr = (this._config.property === false || this._config.scope === "selected" || b0.property === false) ? null : prAny;
+    // FEEDBACK-0.14.9.37 #6: a plan's place in the property, also with Only selected plans (a plan outside it never
+    // joins a house level; it comes after the property's plans).
+    const pgrp = (id) => {
+      const r = prAny && prAny.plans.find((x) => x.id === id);
+      return r ? (r.group === "building" ? `b:${r.building}` : r.group) : prAny ? "out" : "";
+    };
+    // FEEDBACK-0.14.9.37 #6: the whole property = the property's plans only.
+    if (pr) want = pr.plans.map((r) => r.id);
     const leveled = all.filter((x) => Number.isFinite(x.attributes.level));
     const sens = want ? all.filter((x) => want.includes(x.attributes.plan_id)) : leveled.length ? leveled : all;
     const floors = sens.map((s, i) => {
       const a = s.attributes;
       return { id: a.plan_id, a, i, level: a.level, name: a.plan_name || a.plan_id, label: floorLabel(a.level, a.plan_name) };
     }).sort((x, y) => (Number.isFinite(y.level) ? y.level : -99) - (Number.isFinite(x.level) ? x.level : -99) || x.i - y.i);
-    if (want) floors.sort((x, y) => (Number.isFinite(y.level) ? y.level : -99) - (Number.isFinite(x.level) ? x.level : -99) || want.indexOf(x.id) - want.indexOf(y.id));
+    if (pr) floors.sort((x, y) => want.indexOf(x.id) - want.indexOf(y.id));
+    else if (prAny) {
+      const gs = [...new Set(prAny.plans.map((r) => pgrp(r.id))), "out"];
+      floors.sort((x, y) => gs.indexOf(pgrp(x.id)) - gs.indexOf(pgrp(y.id)) || (Number.isFinite(y.level) ? y.level : -99) - (Number.isFinite(x.level) ? x.level : -99) || (want || []).indexOf(x.id) - (want || []).indexOf(y.id));
+    } else if (want) floors.sort((x, y) => (Number.isFinite(y.level) ? y.level : -99) - (Number.isFinite(x.level) ? x.level : -99) || want.indexOf(x.id) - want.indexOf(y.id));
     const rooms = [];
     const items = [];
     const seen = new Set();
@@ -529,11 +576,14 @@ class DeviceFloorplanMobile extends HTMLElement {
     const levels = [];
     for (const f of floors) {
       if (!Number.isFinite(f.level)) continue;
-      const lv = levels.find((x) => x.level === f.level);
+      const lv = levels.find((x) => x.level === f.level && x.group === pgrp(f.id));
       if (lv) lv.plans.push(f);
-      else levels.push({ level: f.level, plans: [f] });
+      else levels.push({ level: f.level, group: pgrp(f.id), plans: [f] });
     }
-    return { floors, rooms, items, people, levels };
+    for (const f of floors) f.grp = pgrp(f.id);
+    // FEEDBACK-0.14.9.37 #8: with a property, the property view stacks the house on the site (rows: on_site).
+    const prop = pr && floors.some((f) => f.grp === "site") ? { name: pr.name, rows: pr.plans, site: floors.find((f) => f.grp === "site") } : null;
+    return { floors, rooms, items, people, levels, prop };
   }
 
   /** #31: every person in Home Assistant (or the card's own list); where they are from the Floorplan card's people settings. */
@@ -622,6 +672,7 @@ class DeviceFloorplanMobile extends HTMLElement {
 
   _render() {
     if (!this._hass || !this.shadowRoot || !this.isConnected) return;
+    this._psLoad(); // 0.14.9.41: this user's display settings (once)
     // #23: never while a finger is on the screen or the page is scrolling; right after. #102: a turn of the
     // phone is never held back (turning moves the page, which looks like scrolling).
     const turning = this._land() !== this._wasLand;
@@ -843,6 +894,34 @@ class DeviceFloorplanMobile extends HTMLElement {
     this._hdrOn = want;
   }
 
+  /** FEEDBACK-0.14.9.42-LAYER: what every root of the card listens to: its own shadow root and the page layer's
+   *  (where the bar and the sheets live on a dashboard). FEEDBACK-0.14.9.39 NAVSHEET: while a sheet is open the
+   *  page behind it never scrolls: a move outside the sheet, or on a sheet too short to scroll, is cancelled (the
+   *  sheet itself contains its own overscroll). */
+  _bindRoot(sr) {
+    sr.addEventListener("click", (e) => this._click(e));
+    sr.addEventListener("change", (e) => this._change(e));
+    sr.addEventListener("input", (e) => this._input(e));
+    const hold = (e) => {
+      if (!this._sheet) return;
+      const sh = e.composedPath().find((n) => n.classList && n.classList.contains("sheet"));
+      if (!sh || sh.scrollHeight <= sh.clientHeight + 1) e.preventDefault();
+    };
+    sr.addEventListener("touchmove", hold, { passive: false });
+    sr.addEventListener("wheel", hold, { passive: false });
+  }
+
+  /** The plans of one root's slots (the page's, or the layer's: Activity → History). */
+  _mountIn(root) {
+    for (const slot of root.querySelectorAll("[data-slot]")) this._mount(slot);
+  }
+
+  /** A slot of this card, on the page or in the layer. */
+  _slotShown(key) {
+    const q = `[data-slot="${CSS.escape(key)}"]`;
+    return !!(this.shadowRoot.querySelector(q) || (this._lay && this._lay.isConnected && this._lay.shadowRoot.querySelector(q)));
+  }
+
   /** A plan (the normal card) for a slot: kept between redraws, so it never reloads or blinks. */
   _mount(slot) {
     const [plan, ov, mode] = slot.dataset.slot.split("|");
@@ -855,7 +934,7 @@ class DeviceFloorplanMobile extends HTMLElement {
       el.addEventListener("click", (e) => this._planTap(e, el), true);
       this._plans.set(key, el);
       if (this._plans.size > 8) {
-        const old = [...this._plans.keys()].find((k) => k !== key && !this.shadowRoot.querySelector(`[data-slot="${CSS.escape(k)}"]`));
+        const old = [...this._plans.keys()].find((k) => k !== key && !this._slotShown(k));
         if (old) this._plans.delete(old);
       }
     }
@@ -865,7 +944,10 @@ class DeviceFloorplanMobile extends HTMLElement {
     const cfg = {
       // #79: its own storage key per kind of plan (layers, replay…): the mobile card never changes the dashboard
       // card's settings, nor one of its plans another. #83: landscape = the card with its overlay rail and Replay.
-      ...b, plans: undefined, card_id: `dfm-${mode}`, type: "custom:device-floorplan-card", plan,
+      // 0.14.9.39: exactly this one plan: the mobile card does its own floor navigation (no floor button, no
+      // property rail, no other "Floor when the card opens" inside the slot).
+      // 0.14.9.41: pinch-to-zoom in landscape (the mobile's own zoom: false turns it off), never in portrait.
+      ...b, plans: undefined, property: false, default_floor: undefined, zoom: land && ![false, "off"].includes(this._config.zoom), look: { ...(b.look || {}), zoom: undefined }, card_id: `dfm-${mode}`, type: "custom:device-floorplan-card", plan,
       buttons: { position: "hidden" }, layers_button: full ? "top-right" : "hidden",
       replay: full || land ? undefined : false, replay_button: false, replay_now: false, replay_global: true, hide_admin_hint: true, embedded: true, remember_floor: false, default_overlay: ov,
       people_row: false, frame: { mode: "custom", t: 0, r: 0, b: 0, l: 0 },

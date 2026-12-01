@@ -197,7 +197,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     // 0.8.1: when it finished (older saves: true = now), so "Done" clears by itself after 30 min (setting).
     // 0.15: a robot back at its dock has nothing to unload: no "Finished" check for vacuums and mowers.
     if (!["vacuum", "mower"].includes(ap.type) && (phase === "done" || (prev && prev !== "idle" && prev !== "done" && prev !== "unavailable" && phase === "idle"))) {
-      if (typeof this._applDone[key] !== "number") this._applDone[key] = phase === "done" && S(ap.status) ? Math.min(this._now(), new Date(S(ap.status).last_changed).getTime() || this._now()) : this._now();
+      if (typeof this._applDone[key] !== "number") {
+        // 0.14.9.42: a time inside a restart is the restart's, not the finish: it finished by the time HA was back.
+        const w = phase === "done" && S(ap.status) ? dfInRestart(this._hass, S(ap.status).last_changed) : null;
+        this._applDone[key] = w ? Math.min(this._now(), w.started || w.start) : phase === "done" && S(ap.status) ? Math.min(this._now(), new Date(S(ap.status).last_changed).getTime() || this._now()) : this._now();
+      }
     }
     if (active) delete this._applDone[key];
     if (ap.door && S(ap.door) && S(ap.door).state === "on" && !active) delete this._applDone[key];
@@ -205,7 +209,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._applChg = this._applChg || {};
     if (prev === undefined) {
       const since = [S(ap.running), S(ap.status)].find((x) => x && live(x));
-      this._applChg[key] = since ? new Date(since.last_changed).getTime() : 0;
+      this._applChg[key] = since && !dfInRestart(this._hass, since.last_changed) ? new Date(since.last_changed).getTime() : 0;
     } else if (prev !== phase) this._applChg[key] = this._now();
     this._applPrev[key] = phase;
     this._applSave();
@@ -240,7 +244,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (active && !time && pr && live(pr) && num(pr.state)) time = tshort = dfT("appl.pct_done", { n: Math.round(Number(pr.state)) });
     if (active && !time) {
       const since = [S(ap.running), S(ap.status)].find((x) => x && live(x));
-      if (since) {
+      // 0.14.9.42: a start inside a restart is the restart's: the time is "since HA restarted" (unknown before it)
+      const w = since ? dfInRestart(this._hass, since.last_changed) : null;
+      if (since && w) time = tshort = dfT("appl.since_restart");
+      else if (since) {
         const n = Math.max(0, Math.round((this._now() - new Date(since.last_changed).getTime()) / 60000));
         time = dfT("appl.min_elapsed", { n });
         tshort = dfT("unit.min", { n });

@@ -125,10 +125,21 @@ Object.assign(DeviceFloorplanCard.prototype, {
       this.style.removeProperty("--dfc-fit-h");
       return;
     }
-    if (Math.abs(card.clientHeight - natural) <= 2) return;
-    const h = Math.max(120, card.clientHeight - others - padV - 2);
+    const cardH = card.clientHeight;
+    if (Math.abs(cardH - natural) <= 2) return;
+    const h = Math.max(120, cardH - others - padV - 2);
     const cur = parseFloat(this.style.getPropertyValue("--dfc-fit-h")) || 0;
-    if (Math.abs(cur - h) > 1) this.style.setProperty("--dfc-fit-h", `${Math.round(h)}px`);
+    // FEEDBACK-0.14.9.29 #6: the plan fills the height its container gives the card, never the card's own
+    // height. If the card grew by what the plan grew last time, its height follows its content (a panel view, a
+    // masonry column): growing again would feed itself (each overlay switch a little bigger, Energy without end).
+    // From then on the plan only shrinks, until the screen size changes.
+    const last = this._fitLast;
+    if (last && last.d > 1 && Math.abs(cardH - last.cardH - last.d) <= 3) this._fitFollows = true;
+    if (this._fitFollows && h > cur) return;
+    if (Math.abs(cur - h) > 1) {
+      this._fitLast = { cardH, d: cur ? h - cur : 0 };
+      this.style.setProperty("--dfc-fit-h", `${Math.round(h)}px`);
+    }
   },
 
 

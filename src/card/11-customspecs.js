@@ -487,13 +487,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const floatCls = dockShown && btn.space && btn.space !== "reserve" ? `float ${btn.space === "float_icons" ? "float-icons" : ""}` : "";
     setShadow(this, `${style}<ha-card class="ov-${cesc(ov || "")} dock-${pos} ${floatCls} ${dockShown && btn.rail ? "srail" : ""} ${this._narrow ? "narrow" : ""} ${c.tools === "side" ? "tsd" : ""}" style="--dfc-size:${Math.round((Number(look.size) || 34) * scale)}px;${chipVars}${roomVars}">
       <div class="main">${title}${admin}
-        <div class="wrap ${names}"><div class="fr ${fr.crop ? "crop" : ""}" style="--fratio:${fr.ratio}"><div class="box ${boxCls}" style="--ratio:${ratio};${fr.style}">
+        <div class="wrap ${names}"><div class="fr ${fr.crop ? "crop" : ""} ${this._zoomOn() ? "zoomable" : ""} ${this._zoomStyle() ? "zd" : ""}" style="--fratio:${fr.ratio}"><div class="box ${boxCls}" style="--ratio:${ratio};${fr.style};${this._zoomStyle()}">
           ${this._img ? `<img class="plan" src="${cesc(this._img)}" alt="${cesc(a.plan_name || "")}" draggable="false">` : ""}${this._houseHtml(a)}
-          ${this._focusHtml(a)}${this._tapLayer(pulseH, airH)}${this._picHtml(a)}${this._heat ? `<canvas class="heat"></canvas>` : ""}${this._nightHtml(a)}${pulseH}${this._xmasHtml(a)}${this._picHtml(a, "hl")}${this._touchHtml(a)}${this._tvHtml(a)}${airH}${this._barsHtml(a)}${this._applHtml(a)}
+          ${this._tapLayer(pulseH, airH)}${this._picHtml(a)}${this._heat ? `<canvas class="heat"></canvas>` : ""}${this._nightHtml(a)}${pulseH}${this._xmasHtml(a)}${this._picHtml(a, "hl")}${this._focusHtml(a)}${this._touchHtml(a)}${this._tvHtml(a)}${airH}${this._barsHtml(a)}${this._applHtml(a)}
           ${this._roomsHtml(a)}
           ${this._freshHtml(a)}${this._eFillHtml(a)}${this._eFlowHtml(a)}${this._robotHtml()}<svg class="lines"></svg>${this._winHtml()}
           ${this._olRoomSvg(a)}${specs.map((s) => (s.type === "chip" ? this._chipHtml(s) : s.type === "robot" ? this._robotMarker(s) : this._markerHtml(s))).join("")}${this._ghosts.map((g) => `<div class="gdev" data-ghost="1" style="left:${g.x}%;top:${g.y}%" aria-label="${cesc(`${g.name} · ${g.floor}`)}"><ha-icon icon="${cesc(g.icon)}"></ha-icon></div>`).join("")}${people.plan}${emptyMsg}${lCorner ? "" : this._rpPill()}
-        </div>${lCorner ? `<div class="lcorner ${cornerPos}">${this._rpPill()}${lg()}</div>` : ""}${notes ? `<div class="notes">${notes}</div>` : ""}</div></div>${people.row}
+        </div>${this._zoomFitHtml()}${lCorner ? `<div class="lcorner ${cornerPos}">${this._rpPill()}${lg()}</div>` : ""}${notes ? `<div class="notes">${notes}</div>` : ""}</div></div>${people.row}
         ${this._belowHtml(ov, specs, dockShown, layersInBar)}
       </div>${dockHtml}${layersOn && this._menu ? this._layersMenu(a) : ""}${multi && !lgShown() ? `<div class="fcorner"><span class="fwrap">${this._floorHtml(floors)}</span></div>` : ""}${this._popupHtml()}${rpRail && vertical ? '<div class="rpbub" hidden></div>' : ""}</ha-card>`);
     if (rpRail && vertical) {
@@ -661,11 +661,27 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const sides = here.length > 1;
     const hf = ((this._hass && this._hass.floors) || {})[cur.floor_id];
     const full = sides && hf && hf.name && hf.name.toLowerCase() !== cur.name.toLowerCase() ? `${hf.name} · ${cur.name}` : cur.name;
-    if (!this._fopen) return `<button class="fbtn" data-fbtn="1" title="${dfT("floor.change_t", { f: cesc(full) })}" aria-label="${dfT("floor.change_a", { f: cesc(full) })}" aria-expanded="false"><ha-icon icon="mdi:office-building-outline"></ha-icon><b class="badge">${cesc(cur.label)}</b></button>`;
+    // FEEDBACK-0.14.9.30 #4: with a property the rail stays as it is, with the property on top (the site plan), the
+    // House's levels, then each building after a divider; the icons are the Floorplan Editor's.
+    const pr = this._propInfo();
+    const ICO = { site: "dfp:property", house: "mdi:home-outline" };
+    const icoOf = (g) => (pr ? ICO[g] || "mdi:office-building-outline" : "mdi:office-building-outline");
+    const cg = lv[li] ? lv[li].group : "";
+    if (!this._fopen) {
+      const badge = pr && cg === "site" ? "" : `<b class="badge">${cesc(cur.label)}</b>`;
+      return `<button class="fbtn" data-fbtn="1" title="${dfT("floor.change_t", { f: cesc(full) })}" aria-label="${dfT("floor.change_a", { f: cesc(full) })}" aria-expanded="false"><ha-icon icon="${icoOf(cg)}"></ha-icon>${badge}</button>`;
+    }
     const btn = (g, i) => {
       const f = i === li ? cur : g.plans[si] || g.plans[0];
-      const nm = i === li ? full : f.name;
-      return `<button class="fl ${i === li ? "on" : ""}" data-floor="${cesc(f.id)}" aria-pressed="${i === li}" aria-label="${cesc(nm)}" title="${cesc(nm)}">${cesc(f.label)}<span class="pill">${cesc(nm)}</span></button>`;
+      const nm = g.group === "site" && pr ? pr.name || f.name : i === li ? full : f.name;
+      const face = g.group === "site" && pr ? `<ha-icon icon="dfp:property"></ha-icon>` : cesc(f.label);
+      // A building's levels start with a divider and the building's own button (it opens its top floor).
+      const prev = lv[i - 1];
+      const head = pr && g.group.startsWith("b:") && (!prev || prev.group !== g.group)
+        ? `<span class="rsep" aria-hidden="true"></span><button class="fl bhead" data-floor="${cesc(g.plans[0].id)}" aria-label="${cesc(g.group.slice(2))}" title="${cesc(g.group.slice(2))}"><ha-icon icon="mdi:office-building-outline"></ha-icon><span class="pill">${cesc(g.group.slice(2))}</span></button>`
+        // FEEDBACK-0.14.9.37 #6: Only selected plans: plans outside the property come after a divider.
+        : prev && !g.group && prev.group && this._propInfo(true) ? `<span class="rsep" aria-hidden="true"></span>` : "";
+      return `${head}<button class="fl ${i === li ? "on" : ""}" data-floor="${cesc(f.id)}" aria-pressed="${i === li}" aria-label="${cesc(nm)}" title="${cesc(nm)}">${face}<span class="pill">${cesc(nm)}</span></button>`;
     };
     const side = sides
       ? `<span class="sides"><button class="arrow" data-side="-1" aria-label="${dfT("floor.left")}${si > 0 ? `: ${cesc(here[si - 1].name)}` : ""}" ${si <= 0 ? "disabled" : ""}><ha-icon icon="mdi:chevron-left"></ha-icon></button><button class="arrow" data-side="1" aria-label="${dfT("floor.right")}${si < here.length - 1 ? `: ${cesc(here[si + 1].name)}` : ""}" ${si >= here.length - 1 ? "disabled" : ""}><ha-icon icon="mdi:chevron-right"></ha-icon></button></span>`
@@ -697,7 +713,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
       st = { x: e.clientX, y: e.clientY, t: Date.now() };
     });
     box.addEventListener("pointerup", (e) => {
-      if (!st || this._floorStack().length < 2 || this._config.floor_swipe === false) return (st = null);
+      // FEEDBACK-0.14.9.42-ZOOMPLACE: zoomed in (or just pinched), a drag moves the plan, never the floor.
+      if (!st || this._floorStack().length < 2 || this._config.floor_swipe === false || (this._zoomBusy && this._zoomBusy())) return (st = null);
       const dx = e.clientX - st.x;
       const dy = e.clientY - st.y;
       const fast = Date.now() - st.t < 700;
@@ -713,11 +730,18 @@ Object.assign(DeviceFloorplanCard.prototype, {
     });
   },
   /** 0.15 Property: on the site plan, the main floor's picture over the house (Layers → House plan; card default in Look). */
+  /** The house layer's default: the card's own Look setting, else the property's Site plan display. */
+  _houseDefault(a) {
+    const look = (this._config && this._config.look) || {};
+    if (typeof look.house_plan === "boolean") return look.house_plan;
+    return !!(a && a.house_plan && a.house_plan.on);
+  },
+
   _houseHtml(a) {
     const h = a.house_plan;
     if (!h || !h.image_url) return "";
     const look = (this._config && this._config.look) || {};
-    if (!this._layerOn("_all", "house", look.house_plan === true)) return "";
+    if (!this._layerOn("_all", "house", this._houseDefault(a))) return "";
     if (this._hImgFor !== h.image_url) {
       this._hImgFor = h.image_url;
       this._hImg = null;
@@ -732,7 +756,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
         });
     }
     if (!this._hImg) return "";
-    const op = Math.min(100, Math.max(10, Number(look.house_opacity) || 70)) / 100;
-    return `<img class="hplan" src="${cesc(this._hImg)}" alt="" draggable="false" style="left:${h.x}%;top:${h.y}%;width:${h.w}%;height:${h.h}%;transform:translate(-50%,-50%) rotate(${h.a}deg);opacity:${op}">`;
+    const op = Math.min(100, Math.max(10, Number(look.house_opacity) || Number(h.opacity) || 70)) / 100;
+    // FEEDBACK-0.14.9.29 #6: the turned picture is clipped to the plan (markers near the edge are not).
+    return `<div class="hclip"><img class="hplan" src="${cesc(this._hImg)}" alt="" draggable="false" style="left:${h.x}%;top:${h.y}%;width:${h.w}%;height:${h.h}%;transform:translate(-50%,-50%) rotate(${h.a}deg);opacity:${op}"></div>`; // FEEDBACK-0.14.9.32 #3: no button on the house (the floor rail goes there)
   },
 });

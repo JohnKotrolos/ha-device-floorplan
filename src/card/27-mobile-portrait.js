@@ -2,8 +2,10 @@
 Object.assign(DeviceFloorplanMobile.prototype, {
   /** #96: the Home sections to show, in order (all four by default). */
   _secOrder() {
-    const v = this._config.sections;
-    return Array.isArray(v) && v.length ? v.filter((x) => DFM_SECTIONS.includes(x)) : DFM_SECTIONS;
+    // 0.14.9.41: this user's own order and choice (the gear), else the dashboard's.
+    const ps = this._psSections();
+    if (ps) return ps.filter((x) => x.on).map((x) => x.k);
+    return this._secOrderBase();
   },
 
   /** #91: the greeting on one line, always whole: its font shrinks to the space (0.15 #18: 16 → 13 px).
@@ -75,6 +77,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   _atBoot(ts) {
     const t = Date.parse(ts);
     if (!Number.isFinite(t) || !this._hass) return false;
+    // 0.14.9.42: HA's own restarts when the integration has seen one; else the guess below.
+    if (dfRestartWins(this._hass).length) return !!dfInRestart(this._hass, t);
     const now = Date.now();
     if (!this._boot || now - this._boot.at > 60000) {
       const all = Object.values(this._hass.states).map((q) => Date.parse(q.last_changed)).filter(Number.isFinite).sort((a, b) => a - b);
@@ -90,6 +94,12 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       this._boot = { at: now, from: best >= 20 && best >= all.length / 4 ? from : null };
     }
     return this._boot.from != null && t >= this._boot.from && t <= this._boot.from + 60000;
+  },
+
+  /** 0.14.9.42: when it really changed (ms), 0 when unknown (no time, or a restart's time). */
+  _chgAt(ts) {
+    const t = Date.parse(ts || "");
+    return Number.isFinite(t) && !this._atBoot(ts) ? t : 0;
   },
 
   /** #67: the icon of a row: the device's own, the entity's own, else by what it is and its state (open / closed …). */
@@ -381,7 +391,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     // #85: ☰ · the place you are in (opens the Navigator) · Control: a tab bar, always there.
     const f = m.floors.find((q) => q.id === s.floor);
     const r = s.page === "room" ? m.rooms.find((q) => q.id === s.room && q.floor === s.floor) : null;
-    const place = r ? r.name : m.floors.length > 1 && f && s.page !== "house" ? f.name : this._homeName();
+    const place = r ? r.name : m.floors.length > 1 && f && s.page !== "house" ? f.name : this._placeName(m);
     // 0.15 #20 (PLAN-MOBILE-NAV): three rounded squares. Left: HA's ☰ on Home, Back everywhere else; middle: the
     // place you are in (width follows its name), it opens the rooms panel above the bar; right: Control (icon only).
     const onHome = !["room", "devices", "people", "control"].includes(s.page);
@@ -426,7 +436,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       out.push({ room: r, e: null, txt: dfT("mob.air_poor"), st: worst ? `${worst.label} ${worst.v}` : "", p: 1 });
     }
     // #92-3: the most important first (alarms, poor air, then open), the latest first inside each.
-    const t = (i) => Date.parse(((i.e && this._hass.states[i.e]) || {}).last_changed || "") || 0;
+    const t = (i) => this._chgAt(((i.e && this._hass.states[i.e]) || {}).last_changed); // 0.14.9.42: a restart's time sorts as unknown
     return out.sort((a, b) => a.p - b.p || t(b) - t(a));
   },
 
@@ -434,7 +444,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   _floorItems(m, floor, kind) {
     const fi = m.items.filter((x) => x.floor === floor);
     // #87: the ones that are open first; inside each group the latest change first.
-    const t = (x) => Date.parse((x.st && x.st.last_changed) || "") || 0;
+    const t = (x) => this._chgAt(x.st && x.st.last_changed);
     const by = (first) => (a, b) => Number(first(b)) - Number(first(a)) || t(b) - t(a);
     if (kind === "open") return fi.filter((x) => x.nOpen).sort(by((x) => x.open.length > 0));
     if (kind === "cover") return fi.filter((x) => x.ents.some((e) => domainOf(e) === "cover")).sort(by((x) => x.on));
@@ -515,7 +525,9 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       appliances: appls.length ? `<section>${this._secHead("appl", "mdi:washing-machine", dfT("mob.appliances"))}${this._secBody("appl", appls.map((x) => this._applTile(x)).join(""))}</section>` : "",
       cameras: cams.length ? `<section>${this._secHead("cams", "mdi:cctv", dfT("mob.cameras"))}${this._secBody("cams", cams.map((c) => this._camTile(m, c)).join(""))}</section>` : "",
     };
-    return `<header class="hd top">${avatar}<div class="grow"><div class="h1">${cesc(greet)}</div><div class="sub">${sumLine}</div></div></header>
+    // 0.14.9.41 (IDEA-HOME-TOP): Activity left, the personal settings right; no count badge.
+    const btns = `<div class="hdbtns"><button class="hbtn" data-a="activity" aria-label="${dfT("act.title")}" title="${dfT("act.title")}"><ha-icon icon="dfp:activity"></ha-icon></button><button class="hbtn" data-a="psettings" aria-label="${dfT("ps.title")}" title="${dfT("ps.title")}"><ha-icon icon="mdi:cog-outline"></ha-icon></button></div>`;
+    return `<header class="hd top">${avatar}<div class="grow"><div class="h1">${cesc(greet)}</div><div class="sub">${sumLine}</div></div>${btns}</header>
       ${clim}${top}
       <div class="mini" data-swipe="floor">${this._slot(f.id, "live", "", "mini")}${this._planNav(m, f)}${rooms.length > 1 && !lsGet("dfm_hint_p") ? `<div class="phint">${dfT("mob.hint_port")}</div>` : ""}</div>
       ${bottom}
@@ -588,7 +600,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
         for (const h of (r && r[eid]) || []) {
           const v = h.s ?? h.state;
           const at = h.lu != null ? h.lu * 1000 : Date.parse(h.last_updated || h.last_changed);
-          if (v === "unavailable" || v === "unknown") continue; // a restart in between is not a stop
+          if (v === "unavailable" || v === "unknown" || dfInRestart(this._hass, at)) continue; // a restart in between is not a stop
           const now = isOn(v);
           if (on && !now && Number.isFinite(at)) t = at;
           on = now;
@@ -644,6 +656,29 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const pct = this._applPct(x, st);
     const tone = ["done"].includes(st.phase) ? "done" : ["attention", "error"].includes(st.phase) ? "att" : st.active ? "run" : "";
     return `<button class="apt ${tone}" data-a="appl" data-v="${cesc(`${x.floor}|${x.item.id}`)}"${pct != null ? ` style="--p:${pct}"` : ""}><span class="api ${pct != null ? "ring" : ""}">${pic ? this._applPicHtml(x) : this._applIco(x)}</span><b>${cesc(x.name)}</b><small>${cesc(this._applLine(x, st))}</small></button>`;
+  },
+
+  /** FEEDBACK-0.14.9.37 #8: the place's name: the property's, else the home's. */
+  _placeName(m) {
+    return (m && m.prop && m.prop.name) || this._homeName();
+  },
+
+  /** FEEDBACK-0.14.9.37 #8: the floors as a building, for the navigation: the house's levels (top first; plans on
+   *  one level together), the site plan under them, then each other building and the plans outside the property
+   *  (each after a divider: sep). Without a property: one group, the card's floors in their order. */
+  _navGroups(m) {
+    if (!m.prop) return [{ key: "", sep: false, name: "", levels: m.floors.map((q) => [q]) }];
+    const keys = ["house", "site"];
+    for (const q of m.floors) if (!keys.includes(q.grp)) keys.push(q.grp);
+    return keys.map((key) => {
+      const levels = [];
+      for (const q of m.floors.filter((x) => x.grp === key)) {
+        const same = Number.isFinite(q.level) ? levels.find((l) => l[0].level === q.level) : null;
+        if (same) same.push(q);
+        else levels.push([q]);
+      }
+      return { key, sep: key !== "house" && key !== "site", name: key.startsWith("b:") ? key.slice(2) : "", levels };
+    }).filter((g) => g.levels.length);
   },
 
   /** #77: the home's own name (HA → Settings → General), else "Home". */

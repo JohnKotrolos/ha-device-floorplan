@@ -13,6 +13,21 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._change(() => pts.splice(Number(c.dataset.shc), 1));
     });
     root.addEventListener("input", (e) => this._onInput(e));
+    // FEEDBACK-0.14.9.35 #3: a row of "Rooms across the edge" highlights its room on the picture.
+    const hxHi = (aid) => {
+      for (const el of root.querySelectorAll("[data-hroom]")) el.classList.toggle("hi", el.dataset.hroom === aid);
+      for (const el of root.querySelectorAll(".hrooms")) el.classList.toggle("hion", !!aid);
+    };
+    root.addEventListener("pointerover", (e) => {
+      const r = e.target.closest && e.target.closest("[data-hxrow]");
+      if (r) hxHi(r.dataset.hxrow);
+    });
+    root.addEventListener("pointerout", (e) => {
+      const r = e.target.closest && e.target.closest("[data-hxrow]");
+      if (r && !(e.relatedTarget && r.contains(e.relatedTarget))) hxHi(null);
+    });
+    // FEEDBACK-0.14.9.38 DIALOG: where a press starts; a dialog closes only on a press AND release on its backdrop.
+    root.addEventListener("pointerdown", (e) => { this._downBg = !!(e.target && e.target.dataset && e.target.dataset.act === "modalbg"); }, true);
     root.addEventListener("pointerdown", (e) => this._dzDown(e)); // 0.13.3: two-finger pinch in the plan dialogs
     root.addEventListener("pointerdown", (e) => this._spinDown(e)); // 0.13.8: the Spin centre picker
     root.addEventListener("pointerdown", (e) => this._frDown(e)); // 0.8.2: frame lines (before the plan's own handler)
@@ -124,6 +139,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _onInput(e) {
     const t = e.target;
+    if (t.id === "scalek") return this._propScaleLive(Number(t.value) / 100, false);
     if (t.id === "rbpicop") return this._onChange(e);
     if (t.dataset && t.dataset.hfor && t.type === "number") return this._setHeight(t, false); // live, one delayed save
     if (t.id === "q") {
@@ -451,12 +467,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       return;
     }
     if (t.id === "file") return this._uploadFile(this._plan(), t.files && t.files[0]);
+    if (t.id === "propfile" && this.s.dialog && this.s.dialog.type === "prop") {
+      this.s.dialog.file = (t.files && t.files[0]) || null;
+      return this._render();
+    }
     if (t.id === "pickfile") return this._formPickFile(t.files && t.files[0]);
     if (t.id === "importfile") return this._importPlan(t.files && t.files[0]);
     if (act === "dashkey") return this._loadDashCfg(t.value);
     if (act === "dashplan") {
       const d = this.s.dialog;
-      const inp = this.shadowRoot.querySelector('[data-act="dashname"]');
+      const inp = this.shadowRoot.querySelector('[data-act="dashname"]') || this.shadowRoot.getElementById("nd_name");
       if (inp) d.name = inp.value;
       const set = new Set(d.plans);
       if (t.checked) set.add(t.value);
@@ -464,6 +484,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const autoName = d.name === this._dashName();
       d.plans = [...set];
       if (autoName) d.name = this._dashName(); // the name follows the plans until it is typed
+      return this._render();
+    }
+    if (act === "dashscope") { // #9
+      const d = this.s.dialog;
+      const inp = this.shadowRoot.querySelector('[data-act="dashname"]') || this.shadowRoot.getElementById("nd_name");
+      if (inp) d.name = inp.value;
+      const auto = d.type !== "adddash" || d.name === this._dashName();
+      d.scope = t.value;
+      if (d.type === "adddash" && auto) d.name = this._dashName();
+      else if (d.type === "newdash" && !d.mobile && d.name === d.autoName) d.name = d.autoName = d.scope === "prop" && this._dashProp() ? this._dashProp().name : "Floorplan";
       return this._render();
     }
     if (act === "dashside") {
@@ -528,6 +558,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._render();
     } else if (act === "setupauto") {
       this.s.setup[t.dataset.key] = t.checked;
+      this._render();
+    } else if (act === "roomdev") {
+      // FEEDBACK-0.14.9.31 #1: Show devices (Mark rooms) = the Devices layer of this step.
+      this.s.layers = { ...this.s.layers, roomdev: t.checked };
+      lsSet("layers", this.s.layers);
       this._render();
     }
   },
