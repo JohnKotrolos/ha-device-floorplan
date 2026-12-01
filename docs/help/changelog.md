@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.15.0 · Welcome to the Whole Property
+
+The biggest update since the start: your floorplans become **one property**, the site plan with the house and its floors on it, and every card and the phone show it the same way. The mobile card gets **Activity** and **settings of your own**, and the plan finally zooms.
+
+### 🏡 Property (new)
+
+- **Settings & tools → Property** builds it in a few steps, whichever plans you have:
+  1. **A detailed plan of the whole property:** outline the house, and it is cut out as its own floorplan, with its rooms and devices.
+  2. **A site plan and separate house floorplans:** link and line up the house on the site plan.
+  3. **House floorplans only:** make a site plan from a picture or a plain background, then place the house.
+- **Buildings & floors:** the house's floors, other buildings (garage, guest house), and **Views** (side views without a floor level). Set the main floor, replace a floorplan, add or remove floors.
+- **Line it up once:** the house on the site plan (drag, turn, size), then every floor on the main floor. **Adjust scale** shows the house and the site at their measured sizes and asks which measurements to keep when they don't match. A floor always adapts to its reference.
+- **One home for every room:** a room on two plans is kept on one, and its devices move with it.
+- **The site plan shows the house:** its devices in place on the house, and (Options 2 and 3) the house's own picture over it, at the strength you choose.
+- **Remove property** takes the property away and undoes what it made; your plans, rooms and devices stay.
+- Floors line up without a property too: **Set as main floor** on any floor.
+
+### 🗺️ Floorplan card
+
+- **The whole property on one card:** the floor rail shows the site plan, the house's floors, other buildings and the views; **"Floor when the card opens"**.
+- **Pinch to zoom** (two fingers; Ctrl + wheel on a computer), off by default so wall panels stay as they are. It sits with **Tap** and **Long press** in the card editor, next to **Swipe to change floor**, which now waits while you are zoomed in.
+- **People from Sextant** (davidcoulson/sextant): in People, choose a person's **Position from Sextant**. They appear where Sextant places them, inside their room, gliding when they move; when Sextant is unsure, back to the room pin. Lined up automatically from the rooms both know.
+
+### 📱 Mobile card
+
+- **New bottom navigation:** the place you are in (it opens the **Navigator**: home, floors, rooms), and **Control**. In portrait, ‹ › and swipe go through the building in order: top floor → ground floor → site plan → views.
+- **Landscape property view:** the house stacked on its site plan in 3D, with a label per floor.
+- **Pinch to zoom** on the landscape plan.
+- **Activity** (the pulse button at the top):
+  - **Just happened:** what changed in the last hours in plain sentences (doors, lights, appliances, robots, people, alarms, leaks, air, a sudden temperature change), grouped so you don't read the same thing twice. Tap a row for the device.
+  - **Home review:** today's notable events (air poor for a while, a door open for long, a leak and how long it lasted, appliances and robots, who came home, devices offline) and the current issues.
+  - Home Assistant's notifications as one row.
+- **Display settings** (the gear), saved per user: **Density** (Compact: more rooms on one screen; Detailed: everything a room has to say), **Look** (Light / Dark / Follow HA), and the **order of the Home sections**.
+- **Header:** the greeting at the top, "6/10 home · 2 need attention".
+- **Rooms:** temperature and humidity from Home Assistant's area sensors when you set them.
+
+### 🛠️ Floorplan Editor
+
+- **Hidden devices** are never offered or auto-placed; **Auto-place** keeps devices inside the room's shape.
+- **The same actions for every item** (Snap to wall also for entities without a device).
+- **One dashboard dialog** for plans, name, icon and the look of a card.
+- **Bonds take their category** (a 3D printer bond is one Appliances tile).
+- **Robot vacuums and lawn mowers** in Appliances, with a picture per type; a lawn mower mows.
+- **8 new pictures** in the library, a separate photo for the mobile card, pictures fitted with a margin.
+- **Open door / window / shutter alerts** with your own rule (Security).
+- **The Delete dialog** says exactly what goes: the plan, its picture and the sensor Device Floorplan made for it. Your devices are never touched.
+
+### ✨ Everything else
+
+- **Home Assistant restarts are recognised:** a restart is one "Home Assistant restarted" line in Activity, and the times it resets ("5 min ago", an appliance's elapsed time) are left out.
+- **Download diagnostics** on the integration's page: your setup in one file for a bug report (no positions, pictures or location).
+- **Smaller downloads:** the card and the Editor ship without our development comments.
+- Many fixes from your reports: sheets that let the page behind them move, Home review sliding sideways, labels and buttons styled as the mobile card, and more.
+
 ## 0.14.2 · The dashboard is yours
 
 From the Home Assistant review for the HACS default list, plus two fixes on the mobile card.

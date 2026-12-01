@@ -1,7 +1,7 @@
-// Device Floorplan 0.14.9.49: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.0: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
 
 const WS = "device_floorplan";
-const VERSION = "0.14.9.49";
+const VERSION = "0.15.0";
 
 function kelvinRgb(k) {
   const t = Math.max(1000, Math.min(12000, k)) / 100;
