@@ -6,8 +6,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return Array.isArray(v) && v.length ? v.filter((x) => DFM_SECTIONS.includes(x)) : DFM_SECTIONS;
   },
 
-  /** #91: the greeting on one line, always whole: its font shrinks to the space (18 → 13 px); if even that is
-   *  too long, the climate card gives up width first. Measured, so any name and language fits. */
+  /** #91: the greeting on one line, always whole: its font shrinks to the space (0.15 #18: 16 → 13 px).
+   *  Measured, so any name and language fits. */
   _fitGreet() {
     const hd = this.shadowRoot && this.shadowRoot.querySelector(".hd.top");
     const h1 = hd && hd.querySelector(".h1");
@@ -22,7 +22,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       return;
     }
     hd.classList.remove("tight"); // in the same frame: no flicker
-    let px = 18;
+    let px = 16;
     hd.style.setProperty("--dfm-greet", `${px}px`);
     while (h1.scrollWidth > h1.clientWidth + 1 && px > 13) hd.style.setProperty("--dfm-greet", `${--px}px`);
     if (h1.scrollWidth > h1.clientWidth + 1) hd.classList.add("tight");
@@ -103,11 +103,16 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const dc = String(st.attributes.device_class || "");
     const nm = `${x.lead} ${x.name}`.toLowerCase();
     switch (x.lk) {
-      case "opening":
+      case "opening": {
+        // 0.15 #19: door / window / shutter as chosen in the Floorplan Editor (else guessed), as on the plan.
+        const as = guessOpenAs(x.lead, this._hass, x.name, x.item.as);
+        if (as === "shutter") return on ? "mdi:window-shutter-open" : "mdi:window-shutter";
         if (dc === "garage_door" || /garage/.test(nm)) return on ? "mdi:garage-open-variant" : "mdi:garage-variant";
         if (/slid|συρ/.test(nm)) return on ? "mdi:door-sliding-open" : "mdi:door-sliding";
         if (dc === "window" || /window|παράθ/.test(nm)) return on ? "mdi:window-open-variant" : "mdi:window-closed-variant";
+        if (x.item.as === "window") return on ? "mdi:window-open-variant" : "mdi:window-closed-variant";
         return on ? "mdi:door-open" : "mdi:door-closed";
+      }
       case "motion":
         return ["occupancy", "presence"].includes(dc) ? (on ? "mdi:account" : "mdi:account-outline") : on ? "mdi:motion-sensor" : "mdi:motion-sensor-off";
       case "cover":
@@ -130,7 +135,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   /** #68: the colour of a row's icon says its state. */
   _stCls(x) {
     if (x.alarm.length) return "s-alarm";
-    if (x.open.length) return "s-open";
+    if (x.alertOpen.length) return "s-open";
     const st = x.st;
     if (!st || x.offline) return "";
     if (x.lk === "climate" && st.state !== "off") return st.state === "heat" ? "s-warm" : st.state === "cool" ? "s-cool" : "s-act";
@@ -147,7 +152,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const dim = d === "light" && st && st.state === "on" && (st.attributes.supported_color_modes || []).some((c) => c !== "onoff");
     const badges = [];
     if (x.offline) badges.push(`<b class="bd amber">${dfT("mob.offline")}</b>`);
-    if (x.open.length) badges.push(`<b class="bd red">${x.open.includes(eid) ? dfT("mob.open") : dfT("mob.open_n", { n: x.open.length })}</b>`);
+    if (x.open.length) badges.push(`<b class="bd ${x.alertOpen.length ? "red" : ""}">${x.open.includes(eid) ? dfT("mob.open") : dfT("mob.open_n", { n: x.open.length })}</b>`);
     if (x.alarm.length) badges.push(`<b class="bd red">${cesc(this._fmtE(x.alarm[0]))}</b>`);
     if (x.warn.length) badges.push(`<b class="bd amber">${cesc(this._fmtE(x.warn[0]))}</b>`);
     if (x.battery != null && x.battery <= 15) badges.push(`<b class="bd amber">${dfT("mob.battery", { n: Math.round(x.battery) })}</b>`);
@@ -192,9 +197,57 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return ((st && st.attributes.friendly_name) || p.entity).split(" ")[0];
   },
 
+  _weather() {
+    return Object.values(this._hass.states).find((s) => s.entity_id.startsWith("weather.") && num(s.attributes.temperature)) || null;
+  },
+
   _outside() {
-    const w = Object.values(this._hass.states).find((s) => s.entity_id.startsWith("weather.") && num(s.attributes.temperature));
+    const w = this._weather();
     return w ? `${Math.round(Number(w.attributes.temperature) * 10) / 10}${w.attributes.temperature_unit || "°"}` : null;
+  },
+
+  /** 0.15 #23: the comfortable range (the Floorplan card's Comfort settings; defaults 19–25 °C, 30–60 %). */
+  _comfortRange() {
+    const c = (this._base && this._base.comfort) || {};
+    const n = (v, d) => (num(v) ? Number(v) : d);
+    return { t0: n(c.range_t_min, 19), t1: n(c.range_t_max, 25), h0: n(c.range_h_min, 30), h1: n(c.range_h_max, 60) };
+  },
+
+  /** 0.15 #23: one full-width strip under the header: Air · Outside · Inside (Air only with air sensors). Adaptive:
+   *  poor air soft red naming the room, moderate amber; inside values outside the comfortable range amber;
+   *  outside never coloured. Each part opens its own view. */
+  _climStrip(m, fid) {
+    const multi = m.floors.length > 1;
+    const climOf = (id) => {
+      const rs = m.rooms.filter((r) => r.floor === id);
+      const ar = rs.filter((r) => r.airR != null).sort((a, b) => b.airR - a.airR);
+      return { t: dfmAvg(rs.filter((r) => r.temp != null).map((r) => r.temp)), h: dfmAvg(rs.filter((r) => r.hum != null).map((r) => r.hum)), air: ar.length ? ar[0].airR : null, worst: ar[0] || null };
+    };
+    // #65: the shown floor's climate (its rooms); a floor without any: the main floor's, named.
+    let cf = fid;
+    let cl = climOf(fid);
+    if (cl.t == null && cl.h == null && cl.air == null) {
+      cf = this._mainFloor(m);
+      cl = climOf(cf);
+    }
+    const w = this._weather();
+    const out = this._outside();
+    const R = this._comfortRange();
+    const tOff = cl.t != null && (cl.t < R.t0 || cl.t > R.t1);
+    const hOff = cl.h != null && (cl.h < R.h0 || cl.h > R.h1);
+    // 0.15 (John): which way it is off, not only that it is: cold / hot, humid / dry.
+    const way = (ic, tip) => `<ha-icon icon="${ic}" title="${cesc(tip)}"></ha-icon>`;
+    const tWay = !tOff ? "" : cl.t < R.t0 ? way("mdi:snowflake", dfT("mob.too_cold")) : way("mdi:fire", dfT("mob.too_warm"));
+    const hWay = !hOff ? "" : cl.h > R.h1 ? way("mdi:water", dfT("mob.too_humid")) : way("mdi:water-off-outline", dfT("mob.too_dry"));
+    const inV = [cl.t != null ? `<span class="${tOff ? "off" : ""}">${cesc(`${cl.t}°`)}${tWay}</span>` : "", cl.h != null ? `<span class="${hOff ? "off" : ""}">${Math.round(cl.h)}%${hWay}</span>` : ""].filter(Boolean).join(" · ");
+    const cfName = multi ? (m.floors.find((q) => q.id === cf) || {}).name || "" : "";
+    const part = (cls, a, v, icon, label, val) => `<button class="cp ${cls}" data-a="${a}" data-v="${cesc(v)}"><span class="cpl"><ha-icon icon="${icon}"></ha-icon>${cesc(label)}</span><b>${val}</b></button>`;
+    const parts = [
+      cl.air != null && part(["", "warn", "bad"][cl.air], "ovs", "comfort", "mdi:air-filter", dfT("mob.air_l"), cesc(dfT(`mob.aq_${cl.air}`)) + (cl.air === 2 && cl.worst ? ` <small>${cesc(dfT("mob.in_room", { room: cl.worst.name }))}</small>` : "")),
+      out && part("", w ? "more" : "ovs", w ? w.entity_id : "comfort", "mdi:weather-partly-cloudy", dfT("mob.outside_l"), cesc(out)),
+      inV && part(tOff || hOff ? "warn" : "", "ovs", "comfort", "mdi:home-thermometer-outline", cfName ? `${dfT("mob.inside")} · ${cfName}` : dfT("mob.inside"), inV),
+    ].filter(Boolean);
+    return parts.length ? `<div class="cstrip" style="--n:${parts.length}">${parts.join("")}</div>` : "";
   },
 
   /** The devices of an overlay: what the Floorplan card shows there, with the user's settings (#25). */
@@ -329,7 +382,12 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const f = m.floors.find((q) => q.id === s.floor);
     const r = s.page === "room" ? m.rooms.find((q) => q.id === s.room && q.floor === s.floor) : null;
     const place = r ? r.name : m.floors.length > 1 && f && s.page !== "house" ? f.name : this._homeName();
-    const bar = `<div class="barwrap"><nav class="bar">${this._hdrOn ? `<button class="tb" data-a="menu" aria-label="${dfT("mob.menu")}"><ha-icon icon="mdi:menu"></ha-icon></button>` : ""}<span class="pill2"><button class="ph ${ctlOn ? "" : "on"}" data-a="home"><ha-icon icon="${cesc(r ? r.icon : "mdi:home-outline")}"></ha-icon><span class="pt">${cesc(place)}</span><ha-icon class="up" icon="mdi:chevron-up"></ha-icon></button><i class="sep"></i><button class="pl ${ctlOn ? "on" : ""}" data-a="tab" data-v="control" aria-label="${dfT("mob.control")}"><ha-icon icon="mdi:view-dashboard-outline"></ha-icon>${ctlOn ? `<span class="pt">${dfT("mob.control")}</span>` : ""}</button></span></nav></div>`;
+    // 0.15 #20 (PLAN-MOBILE-NAV): three rounded squares. Left: HA's ☰ on Home, Back everywhere else; middle: the
+    // place you are in (width follows its name), it opens the rooms panel above the bar; right: Control (icon only).
+    const onHome = !["room", "devices", "people", "control"].includes(s.page);
+    const navOpen = !!(this._sheet && this._sheet.step === "nav");
+    const left = !onHome ? `<button class="tb sq back" data-a="back" aria-label="${dfT("mob.back")}"><ha-icon icon="mdi:arrow-left-bold"></ha-icon></button>` : this._hdrOn ? `<button class="tb sq" data-a="menu" aria-label="${dfT("mob.menu")}"><ha-icon icon="mdi:menu"></ha-icon></button>` : `<span class="tbgap"></span>`;
+    const bar = `<div class="barwrap ${navOpen ? "navopen" : ""}"><nav class="bar">${left}<button class="pill3 ${navOpen ? "on" : ""}" data-a="home" aria-expanded="${navOpen}"><ha-icon icon="${cesc(r ? r.icon : "mdi:home-outline")}"></ha-icon><span class="p3t">${cesc(place)}</span><ha-icon class="up" icon="${navOpen ? "mdi:chevron-down" : "mdi:chevron-up"}"></ha-icon></button><button class="tb sq ${ctlOn ? "on" : ""}" data-a="${ctlOn ? "back" : "tab"}" data-v="control" aria-label="${dfT("mob.control")}" aria-pressed="${ctlOn}"><ha-icon icon="mdi:view-dashboard-outline"></ha-icon></button></nav></div>`;
     // #54: the bar, the sheets and their backdrop live in a layer of their own on the page (fixed = the screen).
     this._layerHtml = `${bar}${this._sheet ? this._sheetHtml(m) : ""}`;
     const inline = !this._useLayer();
@@ -361,7 +419,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const out = [];
     for (const x of m.items) {
       for (const e of x.alarm) out.push({ x, e, txt: x.name, st: this._fmtE(e), p: 0 });
-      for (const e of x.open) out.push({ x, e, txt: x.name, st: this._fmtE(e), p: 2 });
+      for (const e of x.alertOpen) out.push({ x, e, txt: x.name, st: this._fmtE(e), p: 2 });
     }
     for (const r of m.rooms) if (r.airR === 2) {
       const worst = r.items.flatMap((x) => x.air).filter((q) => q.r === 2)[0];
@@ -404,27 +462,13 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const greet = dfT(hr < 12 ? "mob.morning" : hr < 18 ? "mob.afternoon" : "mob.evening") + (first ? `, ${first}` : "");
     const home = m.people.filter((p) => p.home).length;
     const iss = this._issues(m);
-    // #92-3: what needs a look, led by the most important issue itself; a tap opens the list.
-    const lead = iss[0] ? (iss[0].x ? `${iss[0].txt} · ${iss[0].st}` : `${iss[0].txt} · ${iss[0].room.name}`) : "";
-    const sumLine = cesc(m.people.length ? dfT("mob.k_of_n_home", { k: home, n: m.people.length }) : "") + (m.people.length ? " · " : "")
-      + (iss.length ? `<button class="isslink" data-a="issues">${cesc(lead)}${iss.length > 1 ? ` <b>+${iss.length - 1}</b>` : ""}</button>` : cesc(dfT("mob.all_good")));
-    // #65: the shown floor's climate (its rooms); a floor without any: the main floor's, named.
+    // 0.15 #21: "6/10 home · 3 need attention" (a tap opens the list); "· all good" when nothing; "Away · …" when
+    // this user's person is not home.
+    const who = me && !me.home ? dfT("mob.away") : m.people.length ? dfT("mob.k_of_n_home", { k: home, n: m.people.length }) : "";
+    const sumLine = cesc(who) + (who ? " · " : "")
+      + (iss.length ? `<button class="isslink" data-a="issues">${cesc(dfT("mob.need_att", { n: iss.length }))}</button>` : cesc(who ? dfT("mob.all_good_s") : dfT("mob.all_good")));
+    const clim = this._climStrip(m, f.id);
     const multi = m.floors.length > 1;
-    const climOf = (fid) => {
-      const rs = m.rooms.filter((r) => r.floor === fid);
-      const ar = rs.filter((r) => r.airR != null);
-      return { t: dfmAvg(rs.filter((r) => r.temp != null).map((r) => r.temp)), h: dfmAvg(rs.filter((r) => r.hum != null).map((r) => r.hum)), air: ar.length ? Math.max(...ar.map((r) => r.airR)) : null };
-    };
-    let cf = f.id;
-    let cl = climOf(f.id);
-    if (cl.t == null && cl.h == null && cl.air == null) {
-      cf = this._mainFloor(m);
-      cl = climOf(cf);
-    }
-    const out = this._outside();
-    const inLine = [cl.t != null ? `${cl.t}°` : "", cl.h != null ? `${Math.round(cl.h)}%` : ""].filter(Boolean).join(" · ");
-    const cfName = multi ? (m.floors.find((q) => q.id === cf) || {}).name || "" : "";
-    const clim = out || inLine || cl.air != null ? `<button class="clim" data-a="ovs" data-v="comfort">${out ? `<span class="cl"><ha-icon icon="mdi:weather-partly-cloudy"></ha-icon><b>${cesc(out)}</b><small>${dfT("mob.outside")}</small></span>` : ""}${inLine ? `<span class="cl"><ha-icon icon="mdi:home-thermometer-outline"></ha-icon><b>${cesc(inLine)}</b>${cfName ? `<small>${cesc(cfName)}</small>` : ""}</span>` : ""}${cl.air != null ? `<span class="cl"><ha-icon icon="mdi:air-filter"></ha-icon>${this._airDot(cl.air)}<b>${cesc(this._airTxt(cl.air))}</b></span>` : ""}</button>` : "";
     // #64 / #74: what is going on on the shown floor: icon + number, zero hidden.
     const fi = m.items.filter((x) => x.floor === f.id);
     const lightsAll = this._members("lights", fi);
@@ -442,6 +486,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const nAl = fi.reduce((t, x) => t + x.alarm.length, 0);
     const opDev = fi.filter((x) => x.nOpen);
     const nOp = opDev.reduce((t, x) => t + x.open.length, 0);
+    const nOpA = opDev.reduce((t, x) => t + x.alertOpen.length, 0);
     const covs = [...new Set(fi.flatMap((x) => x.ents.filter((e) => domainOf(e) === "cover")))];
     const nCv = covs.filter((e) => ["open", "opening"].includes((this._hass.states[e] || {}).state)).length;
     const acp = Object.keys(this._hass.states).filter((e) => e.startsWith("alarm_control_panel.") && live(this._hass.states[e]));
@@ -451,7 +496,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       // #116: lights belong to the floor's state, under its plan (first: the one used most).
       lightsAll.length && { a: "ovs", v: "lights", icon: lightsOn ? "mdi:lightbulb-group" : "mdi:lightbulb-group-off-outline", txt: lightsOn || dfT("scene.all_off"), label: dfT("mob.lights_on", { n: lightsOn }), tone: lightsOn ? "lt" : "" },
       nAl && { a: "items", v: "alarm", icon: "mdi:alarm-light", txt: nAl, label: dfT("mob.alert"), tone: "att" },
-      opDev.length && { a: "items", v: "open", icon: nOp ? "mdi:door-open" : "mdi:door-closed", txt: nOp ? dfT("mob.open_n", { n: nOp }) : dfT("mob.all_closed"), label: dfT("mob.openings"), tone: nOp ? "att" : "" },
+      opDev.length && { a: "items", v: "open", icon: nOp ? "mdi:door-open" : "mdi:door-closed", txt: nOp ? dfT("mob.open_n", { n: nOp }) : dfT("mob.all_closed"), label: dfT("mob.openings"), tone: nOpA ? "att" : "" },
       covs.length && { a: "items", v: "cover", icon: nCv ? "mdi:roller-shade" : "mdi:roller-shade-closed", txt: nCv ? dfT("mob.open_n", { n: nCv }) : dfT("mob.all_closed"), label: dfT("mob.shutters"), tone: nCv ? "act" : "" },
       ast && { a: "more", v: acp[0], icon: ast.state.startsWith("armed") || ast.state === "triggered" ? "mdi:shield-lock" : "mdi:shield-off-outline", txt: this._fmtE(acp[0]), label: dfT("mob.alarm_panel"), tone: aTone },
     ], "below");
@@ -470,8 +515,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       appliances: appls.length ? `<section>${this._secHead("appl", "mdi:washing-machine", dfT("mob.appliances"))}${this._secBody("appl", appls.map((x) => this._applTile(x)).join(""))}</section>` : "",
       cameras: cams.length ? `<section>${this._secHead("cams", "mdi:cctv", dfT("mob.cameras"))}${this._secBody("cams", cams.map((c) => this._camTile(m, c)).join(""))}</section>` : "",
     };
-    return `<header class="hd top">${avatar}<div class="grow"><div class="h1">${cesc(greet)}</div><div class="sub">${sumLine}</div></div>${clim}</header>
-      ${top}
+    return `<header class="hd top">${avatar}<div class="grow"><div class="h1">${cesc(greet)}</div><div class="sub">${sumLine}</div></div></header>
+      ${clim}${top}
       <div class="mini" data-swipe="floor">${this._slot(f.id, "live", "", "mini")}${this._planNav(m, f)}${rooms.length > 1 && !lsGet("dfm_hint_p") ? `<div class="phint">${dfT("mob.hint_port")}</div>` : ""}</div>
       ${bottom}
       ${this._secOrder().map((k) => sec[k] || "").join("")}`;
@@ -563,12 +608,42 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return st.active && pr && num(pr.state) ? Math.max(0, Math.min(100, Number(pr.state))) : null;
   },
 
+  /** 0.15 #13: the appliance's picture on the phone: its own photo, else its plan picture, else none (its icon).
+   *  No type gets a default picture (FEEDBACK 0.14.9.1 #1). */
+  _applPic(x) {
+    // 0.15 #9: the Editor's "Picture on the Mobile card" choice wins (plan picture / icon / photo).
+    const it = x.item;
+    const plan = it.pic && it.pic.src;
+    const src = it.mobile_pic === "icon" ? null : it.mobile_pic === "plan" ? plan || null : it.mobile_pic === "photo" ? it.photo || null : it.photo || plan;
+    return src ? x.h._picUrl(src) : null;
+  },
+
+  /** 0.14.9.16: the picture as the plan shows it: with the plan picture's tint (an own picture has none). */
+  _applPicHtml(x) {
+    const url = this._applPic(x);
+    if (!url) return "";
+    const it = x.item;
+    const usesPlan = it.mobile_pic === "plan" || (!it.mobile_pic && !it.photo);
+    const tint = usesPlan && it.pic && it.pic.tint;
+    return tint ? `<span class="mpic"><img src="${cesc(url)}" alt=""><i style="background:${cesc(tint)};-webkit-mask-image:url('${cesc(url)}');mask-image:url('${cesc(url)}')"></i></span>` : `<img src="${cesc(url)}" alt="">`;
+  },
+
+  /** The appliance's icon: the icon of its type; an unknown ("other") appliance keeps the device's own HA icon,
+   *  never a borrowed one (no washing machine for something that isn't one). */
+  _applIco(x) {
+    const t = x.ap && x.ap.type;
+    if (t && t !== "other" && APPL_ICON[t]) return `<ha-icon icon="${APPL_ICON[t]}"></ha-icon>`;
+    if (x.item.icon) return `<ha-icon icon="${cesc(x.item.icon)}"></ha-icon>`;
+    const eid = x.item.main_entity;
+    return eid && this._hass.states[eid] ? `<ha-state-icon data-ent="${cesc(eid)}"></ha-state-icon>` : `<ha-icon icon="mdi:power-plug-outline"></ha-icon>`;
+  },
+
   _applTile(x) {
     const st = x.h._applState(x.ap);
-    const pic = x.item.pic && x.item.pic.src ? x.h._picUrl(x.item.pic.src) : null;
+    const pic = this._applPic(x);
     const pct = this._applPct(x, st);
     const tone = ["done"].includes(st.phase) ? "done" : ["attention", "error"].includes(st.phase) ? "att" : st.active ? "run" : "";
-    return `<button class="apt ${tone}" data-a="appl" data-v="${cesc(`${x.floor}|${x.item.id}`)}"${pct != null ? ` style="--p:${pct}"` : ""}><span class="api ${pct != null ? "ring" : ""}">${pic ? `<img src="${cesc(pic)}" alt="">` : `<ha-icon icon="${APPL_ICON[x.ap.type] || APPL_ICON.other}"></ha-icon>`}</span><b>${cesc(x.name)}</b><small>${cesc(this._applLine(x, st))}</small></button>`;
+    return `<button class="apt ${tone}" data-a="appl" data-v="${cesc(`${x.floor}|${x.item.id}`)}"${pct != null ? ` style="--p:${pct}"` : ""}><span class="api ${pct != null ? "ring" : ""}">${pic ? this._applPicHtml(x) : this._applIco(x)}</span><b>${cesc(x.name)}</b><small>${cesc(this._applLine(x, st))}</small></button>`;
   },
 
   /** #77: the home's own name (HA → Settings → General), else "Home". */
@@ -598,7 +673,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     for (const o of this._overlayList(f)) {
       const mem = this._members(o, r.items);
       let v = null;
-      if (o === "security") v = r.items.reduce((t, x) => t + x.open.length + x.alarm.length, 0) || null;
+      if (o === "security") v = r.items.reduce((t, x) => t + x.alertOpen.length + x.alarm.length, 0) || null;
       else if (o === "lights") v = mem.filter((x) => x.on).length || null;
       else if (o === "comfort") v = mem.filter((x) => x.lk === "climate" && x.on).length || null;
       else if (o === "energy") v = r.power >= 1 ? fmtW(r.power) : null;
@@ -662,7 +737,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const band = folded ? "" : `<div class="cut" data-swipe="room">${this._slot(f.id, "live", r.id, "room")}
         <button class="nav l" data-a="step" data-z="room" data-v="-1" aria-label="${dfT("mob.prev_room")}"><ha-icon icon="mdi:chevron-left"></ha-icon></button>
         <button class="nav r" data-a="step" data-z="room" data-v="1" aria-label="${dfT("mob.next_room")}"><ha-icon icon="mdi:chevron-right"></ha-icon></button>${foldBtn}</div>`;
-    return `<header class="hd room"><button class="bk" data-a="back" aria-label="${dfT("mob.back")}">‹</button><div class="grow"><div class="h1">${cesc(r.name)}</div><div class="sub">${r.airR != null ? this._airDot(r.airR) : ""}${cesc([this._vals(r), r.airR != null ? this._airTxt(r.airR) : ""].filter(Boolean).join(" · "))}</div></div>${this._thumb(f, r.id)}${folded ? foldBtn : ""}</header>
+    return `<header class="hd room"><div class="grow"><div class="h1">${cesc(r.name)}</div><div class="sub">${r.airR != null ? this._airDot(r.airR) : ""}${cesc([this._vals(r), r.airR != null ? this._airTxt(r.airR) : ""].filter(Boolean).join(" · "))}</div></div>${this._thumb(f, r.id)}${folded ? foldBtn : ""}</header>
       ${band}
       ${groups || `<div class="none">${dfT("mob.nothing")}</div>`}`;
   },
@@ -683,11 +758,11 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const title = r ? `${r.name}${m.floors.length > 1 ? ` · ${f.name}` : ""}` : `${dfT("mob.no_room")}${m.floors.length > 1 ? ` · ${f.name}` : ""}`;
       return `<section><h2>${cesc(title)}<span class="gs">${xs.length}</span></h2>${xs.sort((a, b) => a.name.localeCompare(b.name)).map((x) => this._row(x)).join("")}</section>`;
     }).join("");
-    return `<header class="hd"><button class="bk" data-a="tab" data-v="control" aria-label="${dfT("mob.back")}">‹</button><div class="grow"><div class="h1">${dfT("mob.devices")}</div><div class="sub">${dfT("mob.n_devices", { n: m.items.length })}</div></div></header>
+    return `<header class="hd"><div class="grow"><div class="h1">${dfT("mob.devices")}</div><div class="sub">${dfT("mob.n_devices", { n: m.items.length })}</div></div></header>
       <div class="search"><ha-icon icon="mdi:magnify"></ha-icon><input data-a="q" type="search" value="${cesc(this._q || "")}" placeholder="${dfT("mob.search")}"></div>${sec || `<div class="none">${dfT("mob.nothing")}</div>`}`;
   },
 
   _pplPage(m) {
-    return `<header class="hd"><button class="bk" data-a="tab" data-v="control" aria-label="${dfT("mob.back")}">‹</button><div class="grow"><div class="h1">${dfT("mob.people")}</div><div class="sub">${dfT("mob.n_home", { n: m.people.filter((p) => p.home).length })}</div></div></header><div class="list">${this._peopleHtml(m.people)}</div>`;
+    return `<header class="hd"><div class="grow"><div class="h1">${dfT("mob.people")}</div><div class="sub">${dfT("mob.n_home", { n: m.people.filter((p) => p.home).length })}</div></div></header><div class="list">${this._peopleHtml(m.people)}</div>`;
   },
 });

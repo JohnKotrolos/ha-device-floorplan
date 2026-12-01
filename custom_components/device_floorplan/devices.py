@@ -58,6 +58,21 @@ NETWORK_INTEGRATIONS = {
     "moonraker", "upnp", "xiaomi_aqara",
 }
 
+def room_names(area_reg: ar.AreaRegistry) -> set[str]:
+    """The names of the areas, lowercased (to spot software room devices)."""
+    return {a.name.strip().lower() for a in area_reg.async_list_areas() if a.name}
+
+
+def is_room_device(device: dr.DeviceEntry, conns: list[str], area_names: set[str]) -> bool:
+    """0.14.9.7: one device per room made by software (room presence, e.g. Sextant): named exactly like an
+    area, no model and no network or radio link. A real speaker named "Kitchen" has a model and a link."""
+    name = (device.name_by_user or device.name or "").strip().lower()
+    return bool(name) and name in area_names and not device.model and not conns
+
+
+# 0.14.9.6: what a router makes for each device on the network (besides its presence tracker).
+NET_CLIENT_DOMAINS = {"device_tracker", "switch", "button"}
+
 # Boxes that are computers rather than smart-home gadgets (own type in the list).
 COMPUTER_INTEGRATIONS = {
     "synology_dsm", "qnap", "qnap_qsw", "unraid", "truenas", "bambu_lab", "octoprint",
@@ -114,10 +129,11 @@ _GROUP_BY_DOMAIN = (
 
 # Which entity represents a device (icon, state, more-info).
 # #122: what defines a device comes first (an AC with a dozen feature switches is a climate).
+# 0.15: a camera leads before its light / switches (a Tapo C110 is a camera, not its privacy switch).
 _MAIN_DOMAINS = (
     "climate", "cover", "lock", "vacuum", "media_player", "alarm_control_panel",
-    "water_heater", "humidifier", "lawn_mower", "valve", "fan",
-    "light", "switch", "camera", "siren", "binary_sensor", "sensor", "event",
+    "water_heater", "humidifier", "lawn_mower", "valve", "camera", "fan",
+    "light", "switch", "siren", "binary_sensor", "sensor", "event",
     "number", "select", "button", "update",
 )
 _GOOD_BINARY = {"door", "window", "opening", "garage_door", "motion", "occupancy", "presence", "moisture", "smoke", "gas"}
@@ -585,8 +601,7 @@ def _category(entities: list[er.RegistryEntry], integrations: list[str], group: 
             return "safety"
         if "lock" in primary and "device_tracker" in primary:
             return "moving"  # a car
-    if group == "appliances" and {"vacuum", "lawn_mower"} & primary.keys():
-        return "moving"
+    # 0.15 #8: robot vacuums and mowers are appliances ("Machines & robots"), as the card treats them (0.15 #4).
     if group == "cameras" and "doorbell" in dcs("event"):
         return "security"
     if group in ("sensors", "buttons", "other"):
@@ -668,6 +683,7 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         if device.via_device_id:
             children[device.via_device_id] = children.get(device.via_device_id, 0) + 1
 
+    area_names = room_names(area_reg)
     out: dict[str, dict[str, Any]] = {}
     for device in entries.values():
         if device.id in merged_into or device.id in part_of:
@@ -682,6 +698,8 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             _LOGGER.debug("Could not classify device %s", device.id, exc_info=True)
             entities, integrations, conns, virtual, group = [], [], [], False, "other"
             category = "other"
+        if not virtual and is_room_device(device, conns, area_names):
+            virtual = True  # 0.14.9.7: a software room device (e.g. Sextant), not hardware
         area = area_reg.async_get_area(device.area_id) if device.area_id else None
 
         part_ids = [c for c, r in part_of.items() if r == device.id]
@@ -716,6 +734,10 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         live = [s for s in states if s is not None]
         unavailable = bool(live) and all(s.state in (STATE_UNAVAILABLE, STATE_UNKNOWN) for s in live)
         all_hidden = bool(entities) and all(e.hidden_by is not None for e in entities)
+        # 0.14.9.6: a phone / laptop / TV seen by a router (FRITZ!, UniFi, Omada, ASUSWRT, Nmap…): its only
+        # entities are a presence tracker and the router's controls for it (internet access, wake-on-LAN).
+        doms = {e.domain for e in entities}
+        net_client = "device_tracker" in doms and doms <= NET_CLIENT_DOMAINS
         battery = next(
             (
                 e.entity_id
@@ -748,6 +770,7 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             "battery_entity": battery,
             "unavailable": unavailable,
             "all_hidden": all_hidden,
+            "net_client": net_client,
             "merged": [],
             "parts": [
                 {"id": c, "name": entries[c].name_by_user or entries[c].name or c, "model": entries[c].model}
@@ -887,6 +910,17 @@ def loose_entities(hass: HomeAssistant) -> list[dict[str, Any]]:
 
 
 @callback
+def _house_plan(data: FloorplanData, plan: dict[str, Any]) -> dict[str, Any] | None:
+    """0.15: on the site plan, where the main floor's picture lies (% of the site picture) and its address."""
+    if not plan.get("site"):
+        return None
+    for other in data.site_links(plan.get("id", "")):
+        box = data.site_box(other, plan)
+        if box and data.image_url(other):
+            return {"plan_id": other["id"], "name": other.get("name"), "image_url": data.image_url(other), **{k: round(box[k], 3) for k in ("x", "y", "w", "h", "a")}}
+    return None
+
+
 def build_plan_payload(
     hass: HomeAssistant, data: FloorplanData, plan: dict[str, Any]
 ) -> dict[str, Any]:
@@ -909,12 +943,28 @@ def build_plan_payload(
     for child, root in part_of.items():
         parts_by_root.setdefault(root, []).append(child)
 
+    # 0.15 Property: the site plan also shows the devices of the plans placed on it, through their alignment.
+    # One position per device: the plan's own spot wins; nothing is copied.
+    positions: dict[str, Any] = dict(plan.get("positions", {}))
+    linked: dict[str, str] = {}
+    for other in data.site_links(plan.get("id", "")):
+        box = data.site_box(other, plan)
+        if box is None:
+            continue
+        for key, opos in (other.get("positions") or {}).items():
+            if key in positions:
+                continue
+            sx, sy = data.to_site(box, other, plan, opos["x"], opos["y"])
+            if not (0 <= sx <= 100 and 0 <= sy <= 100):
+                continue
+            positions[key] = {k: v for k, v in opos.items() if k in ("approx", "label", "pic", "photo", "mobile_pic", "as", "of")} | {"x": sx, "y": sy}
+            linked[key] = other["id"]
     devices: dict[str, Any] = {}
     entities_out: dict[str, Any] = {}
     zigbee: dict[str, Any] = {}
     proxies = bt_proxies(ent_reg, entries)
     trackers = router_trackers(hass)
-    for key, pos in plan.get("positions", {}).items():
+    for key, pos in positions.items():
         x, y = pos["x"], pos["y"]
         px, py = to_px(x, y)
         approx = bool(pos.get("approx"))
@@ -924,7 +974,7 @@ def build_plan_payload(
             if hass.states.get(eid) is None and ent_reg.async_get(eid) is None:
                 continue
             of = pos.get("of")
-            if of and (data.skipped.get(of) or of not in plan.get("positions", {})):
+            if of and (data.skipped.get(of) or of not in positions):
                 continue  # its device is no longer on this plan
             entities_out[eid] = {
                 **({"of": of} if of else {}),
@@ -940,7 +990,10 @@ def build_plan_payload(
                 **({"air": pos["air"]} if pos.get("air") else {}),
                 **({"opening": pos["opening"]} if pos.get("opening") else {}),
                 **({"pic": pos["pic"]} if pos.get("pic") else {}),  # 0.12.4: a placed entity can have a picture
+                **({"photo": pos["photo"]} if pos.get("photo") else {}),
+                **({"mobile_pic": pos["mobile_pic"]} if pos.get("mobile_pic") else {}),
                 **({"touch": pos["touch"]} if pos.get("touch") else {}),
+                **({"linked": linked[key]} if key in linked else {}),
             }
             continue
         if data.skipped.get(key) or key in part_of:
@@ -969,7 +1022,7 @@ def build_plan_payload(
         if main and main not in all_ids:
             all_ids.insert(0, main)  # "Other entity…"
         # Split device (#91): each entity shows in one place; its own spot wins.
-        split = [e for e in all_ids if f"entity:{e}" in plan.get("positions", {}) and plan["positions"][f"entity:{e}"].get("of") == key]
+        split = [e for e in all_ids if f"entity:{e}" in positions and positions[f"entity:{e}"].get("of") == key]
         if split:
             # 0.7.4: a light made from a switch ("Show as") placed elsewhere takes its switch along.
             gone = set(split) | {src for e in split if (src := wrapped_source(hass, e))}
@@ -1003,10 +1056,16 @@ def build_plan_payload(
             item["category"] = data.device_opts.get(device.id, {}).get("category") or _category(entities, integrations, group)
             if data.device_opts.get(device.id, {}).get("appliance"):
                 item["appliance"] = data.device_opts[device.id]["appliance"]  # 0.13.9.18
+            if data.device_opts.get(device.id, {}).get("kind"):
+                item["kind"] = data.device_opts[device.id]["kind"]  # 0.15 #8
         except Exception:
             _LOGGER.debug("Could not categorise %s", device.id, exc_info=True)
         if pos.get("pic"):
             item["pic"] = pos["pic"]  # 0.12.2: the device's picture (Live)
+        if pos.get("photo"):
+            item["photo"] = pos["photo"]  # 0.15 #13: the mobile card's photo
+        if pos.get("mobile_pic"):
+            item["mobile_pic"] = pos["mobile_pic"]  # 0.15 #9
         if pos.get("touch"):
             item["touch"] = pos["touch"]  # 0.12.1: touch area (Live)
         if is_zha_group(device, integrations):
@@ -1055,6 +1114,8 @@ def build_plan_payload(
             item["router"] = router  # 0.7.3: router's tracker (access point, cable / Wi-Fi)
             if "network" not in item["conns"]:
                 item["conns"] = [c for c in item["conns"] if c != "other"] + ["network"]
+        if key in linked:
+            item["linked"] = linked[key]  # 0.15: shown from a plan placed on this site plan
         devices[key] = item
 
     areas: dict[str, Any] = {}
@@ -1090,14 +1151,26 @@ def build_plan_payload(
             item["bond"] = bond_id
             if item.get("main_entity"):
                 mains.append(item["main_entity"])
-        domain = mains[0].split(".")[0] if mains else None
         meta = (plan.get("bond_meta") or {}).get(bond_id, {})
+        # 0.14.9.15 (handover p. 19): the primary device leads taps; its entity goes first. Membership stays as stored.
+        primary = meta.get("primary") if meta.get("primary") in placed else None
+        if primary:
+            pitem = devices.get(primary) or entities_out.get(primary[7:])
+            pmain = pitem.get("main_entity") if pitem else None
+            if pmain in mains:
+                mains = [pmain] + [m for m in mains if m != pmain]
+        domain = mains[0].split(".")[0] if mains else None
+        bopts = data.device_opts.get(f"bond:{bond_id}", {})  # 0.15 #8: the bond's own "What is it?"
         bonds[bond_id] = {
+            **({"category": bopts["category"]} if bopts.get("category") else {}),
+            **({"appliance": bopts["appliance"]} if bopts.get("appliance") else {}),
+            **({"kind": bopts["kind"]} if bopts.get("kind") else {}),
             **({"name": meta["name"]} if meta.get("name") else {}),
             **({"icon": meta["icon"]} if meta.get("icon") else {}),
             **({"tap": meta["tap"]} if meta.get("tap") else {}),
             **({"show": meta["show"]} if meta.get("show") else {}),
             **({"lights": meta["lights"]} if meta.get("lights") == "lamp" else {}),  # 0.12.6: one light per lamp
+            **({"primary": primary} if primary else {}),
             "members": placed,
             "names": [(devices.get(m) or entities_out.get(m[7:]))["name"] for m in placed],
             "entities": mains,
@@ -1126,6 +1199,8 @@ def build_plan_payload(
             "value": ph.get("value") or "average",
             **({"one": ph["one"]} if ph.get("one") else {}),
             **({"pic": ph["pic"]} if ph.get("pic") else {}),  # 0.13.2: phantoms get pictures / touch areas too
+            **({"photo": ph["photo"]} if ph.get("photo") else {}),
+            **({"mobile_pic": ph["mobile_pic"]} if ph.get("mobile_pic") else {}),
             **({"touch": ph["touch"]} if ph.get("touch") else {}),
         }
 
@@ -1150,6 +1225,7 @@ def build_plan_payload(
         "image_type": plan.get("image_type"),
         "image_url": data.image_url(plan),
         "image_fallback_url": data.fallback_url(plan),
+        "house_plan": _house_plan(data, plan),  # 0.15: the main floor's picture on the site plan
         "image_width": width,
         "image_height": height,
         "frame": data.effective_frame(plan),

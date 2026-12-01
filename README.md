@@ -3,7 +3,7 @@
 # Device Floorplan
 
 [![Release](https://img.shields.io/github/manifest-json/v/JohnKotrolos/ha-device-floorplan?filename=custom_components%2Fdevice_floorplan%2Fmanifest.json&label=release&color=4CAF50)](https://github.com/JohnKotrolos/ha-device-floorplan/releases)
-[![Marketplace custom](https://img.shields.io/badge/Marketplace-custom-41BDF5)](#install)
+[![Marketplace: default](https://img.shields.io/badge/Marketplace-default-41BDF5)](#install)
 [![Docs](https://img.shields.io/badge/docs-guide-blue)](https://johnkotrolos.github.io/ha-device-floorplan/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/JohnKotrolos/ha-device-floorplan/blob/main/LICENSE)
 
@@ -149,17 +149,17 @@ Add it in one click:
 
 **From the Marketplace (Home Assistant 2026.11 and later, recommended)**
 
-1. Settings → **Marketplace** → add a custom repository by its link:
-   `https://github.com/JohnKotrolos/ha-device-floorplan` (the first time,
-   Home Assistant asks you to sign in to GitHub, read-only).
-2. Find **Device Floorplan** → install, accept the community notice.
+Device Floorplan is in the Marketplace's own catalog (the HACS default list):
+
+1. Settings → **Marketplace** → search **Device Floorplan**.
+2. Install it, accept the community notice.
 3. Restart Home Assistant.
 
-An install made with HACS moves to the Marketplace by itself.
+No custom repository and no GitHub sign-in needed. An install made with HACS,
+or added earlier as a custom repository, moves over and keeps updating by itself.
 
-**With HACS (Home Assistant before 2026.11):** HACS → ⋮ → **Custom repositories**
-→ the link above, type **Integration** → find **Device Floorplan** → **Download**
-→ restart Home Assistant.
+**With HACS (Home Assistant before 2026.11):** HACS → search **Device Floorplan**
+→ **Download** → restart Home Assistant.
 
 **Manually:** copy `custom_components/device_floorplan` from the
 [latest release](https://github.com/JohnKotrolos/ha-device-floorplan/releases)

@@ -24,7 +24,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import floor_registry as fr
 
-from .devices import build_plan_payload
+from .devices import _connections, _integrations, build_plan_payload
 from .store import FloorplanData
 
 DIRS = ("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
@@ -104,13 +104,23 @@ def _compass(dx: float, dy: float, north: float) -> str:
 _SAME_WORD = {"bedroom": "room", "bathroom": "bath", "livingroom": "living"}
 
 
-def _height_words(h: Any) -> str | None:
-    """A mounting height (m) in words: on the floor / at 1.5 m / on the ceiling."""
+# 0.14.9.14: a device's connection is something to ask for ("nearest Zigbee devices to the coordinator").
+CONN_TAGS = {
+    "zigbee": {"zigbee"},
+    "zwave": {"zwave", "z wave"},
+    "matter": {"matter", "thread"},
+    "network": {"wifi", "wi fi", "ethernet", "network", "lan"},
+    "bluetooth": {"bluetooth", "ble"},
+}
+
+
+def _height_words(h: Any, ceiling: float = 2.6) -> str | None:
+    """A mounting height (m) in words: on the floor / at 1.5 m / on the ceiling (within 0.25 m of the floor's ceiling)."""
     if not isinstance(h, (int, float)):
         return None
     if h <= 0.2:
         return "on the floor"
-    if h >= 2.4:
+    if h >= ceiling - 0.25:
         return f"on the ceiling ({h:.1f} m)"
     return f"at {h:.1f} m height"
 
@@ -193,6 +203,7 @@ class Home:
             "level": self.data.plan_level(plan),
             "measured": measured,
             "north": float(north) if north is not None else None,
+            "ceiling": float(plan.get("ceiling") or 2.6),
             "tol": tol,
             "rooms": {},
             "doors": [],
@@ -249,6 +260,8 @@ class Home:
         return st.attributes.get("device_class") if st else None
 
     def _spot(self, P: dict[str, Any], key: str, item: dict[str, Any], to) -> None:
+        if item.get("linked"):
+            return  # 0.15: shown on the site plan from the house floor; it is counted on its own floor
         eids = [e for e in (item.get("entities") or []) if e]
         area_id = item.get("area_id")
         device_id = None if key.startswith("entity:") else key
@@ -313,6 +326,13 @@ class Home:
                 spot["tags"].add(e.split(".")[0])
                 if dc := self._dc(e):
                     spot["tags"].add(_norm(dc))
+        if device_id and (dev := self.dev_reg.async_get(device_id)):
+            try:
+                conns, _virtual = _connections(dev, _integrations(self.hass, dev))
+            except Exception:  # noqa: BLE001 - a device we can't classify just has no connection tag
+                conns = []
+            for c in conns:
+                spot["tags"] |= CONN_TAGS.get(c, {c})
         spot["bond"] = item.get("bond")
         self.spots.append(spot)
         if door:
@@ -470,7 +490,7 @@ class Home:
         """Where a thing stands in its room, and at what height when it has one."""
         box = pt is not None and pt is not spot["at"]
         words = self._spot_place(spot, pt)
-        h = _height_words(spot["box_h"] if box else spot["h"])
+        h = _height_words(spot["box_h"] if box else spot["h"], spot["plan"]["ceiling"])
         return f"{words}, {h}" if h else words
 
     def _spot_place(self, spot: dict[str, Any], pt: Pt | None = None) -> str:

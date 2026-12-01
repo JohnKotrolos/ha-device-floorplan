@@ -18,48 +18,100 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return (bid && this.work.positions[bid]) || null;
   },
 
-  /** 0.12.2: the device's picture on the plan (library or own upload): size, turn, tint, looks per state. */
-  /** 0.13.1: the sections every kind of spot gets (device, split spot, entity placed on its own), from one list, so a
-   *  new feature lands everywhere. Each section decides itself whether it applies; the light shape stays in each
-   *  kind's own layout. */
-  _spotSections(d, onPlan) {
-    const pos = this.work.positions[d.id];
-    if (!onPlan || !pos) return "";
-    const bond = this._bondOf(d.id);
-    return `${this._heightHtml(d, pos)}${bond ? "" : this._picSectionHtml(d, pos)}${bond || pos.pic ? "" : this._touchSectionHtml(d, pos)}${this._airSectionHtml(d)}${this._openSectionHtml(d)}`;
+  /** 0.15 #9/#10: what the Mobile card shows: Plan picture · Icon · Photo, each tile a live preview. The default
+   *  (nothing stored) stays as before: its photo, else its plan picture, else its icon. */
+  _photoHtml(pos, d = null, bond = false) {
+    const ph = pos.photo;
+    const open = this.s.picGrid === "photo";
+    const def = ph ? "photo" : pos.pic ? "plan" : "icon";
+    const cur = pos.mobile_pic || def;
+    const ico = d && !String(d.id).startsWith("ph:") && this.byId.get(d.id) ? this._iconHtml(this.byId.get(d.id)) : `<ha-icon icon="${esc((pos.icon) || "dfp:phantom")}"></ha-icon>`;
+    const tile = (v, label, inner) => `<button class="itile ${cur === v ? "on" : ""}" data-act="mobpic" data-v="${v}" aria-pressed="${cur === v}"><span class="itpv">${inner}</span>${label}</button>`;
+    const tiles = [
+      pos.pic ? tile("plan", "Plan picture", this._picThumb(pos.pic.src, pos.pic.tint)) : "",
+      tile("icon", "Icon", ico),
+      tile("photo", "Own picture", ph ? this._picThumb(ph) : `<span class="itplus">＋</span>`),
+    ].join("");
+    const row = ph && cur === "photo" ? `<span class="picprev"><span class="pict">${this._picThumb(ph)}</span><span style="flex:1">${esc(ph.startsWith("lib:") ? picName(ph.slice(4)) : "Your own picture")}</span><button class="btn" data-act="photogrid">${open ? "Close" : "Change"}</button><button class="btn" data-act="photooff">Remove</button></span>` : "";
+    const help = bond ? "Used for this bonded group's tile on the Mobile dashboard/card. Your floorplan always shows the plan picture or the icon." : "Used on the device tiles of the Mobile dashboard/card. Your floorplan always shows the plan picture or the icon.";
+    const noMob = this._hasMobile === false ? `<div class="ihint">You don't have a Mobile dashboard yet: <button class="link" style="padding:0" data-act="newmob">Create one</button></div>` : "";
+    if (this._hasMobile === undefined) this._checkMobile();
+    return `<div class="irow"><span class="rowl">Shows ${this._tip("mobile")}</span></div><div class="itiles">${tiles}</div>${row}${open ? this._picGridHtml(ph ? { src: ph } : null) : ""}<div class="ihint">${help}</div>${noMob}`;
   },
 
-  _picSectionHtml(d, pos, bond = false) {
+  /** Is there a Mobile dashboard (the strategy) on any dashboard? Checked once per Editor session. */
+  async _checkMobile() {
+    this._hasMobile = null;
+    try {
+      const list = (await this._hass.callWS({ type: "lovelace/dashboards/list" })) || [];
+      for (const bd of list.filter((x) => x.url_path && x.mode === "storage")) {
+        const cfg = await this._hass.callWS({ type: "lovelace/config", url_path: bd.url_path }).catch(() => null);
+        if (cfg && cfg.strategy && String(cfg.strategy.type || "").includes("device-floorplan-mobile")) {
+          this._hasMobile = true;
+          return;
+        }
+      }
+      this._hasMobile = false;
+      this._render();
+    } catch (_e) {
+      this._hasMobile = true; // unknown: don't nag
+    }
+  },
+
+  /** 0.15 step 2: "On the plan it shows": Icon · Picture · Touch area. They all do the same job (the spot you tap). */
+  _showHtml(d, rec, bond = false) {
+    const mode = rec.pic ? "pic" : rec.touch ? "touch" : "icon";
+    const ico = String(d.id).startsWith("ph:") ? `<ha-icon icon="${esc(rec.icon || "dfp:phantom")}"></ha-icon>` : bond ? (() => { const b = this._bondOf(d.id); const m = b && this._bondMeta(b[0]); return m && m.icon ? `<ha-icon icon="${esc(m.icon)}"></ha-icon>` : this._iconHtml(d); })() : this._iconHtml(d);
+    const tile = (v, act, label, inner) => `<button class="itile ${mode === v ? "on" : ""}" data-act="${act}" aria-pressed="${mode === v}"><span class="itpv">${inner}</span>${label}</button>`;
+    // 0.15 7b: an opening (door / window contact, cover) is tapped on its bar: no touch area offered (one it
+    // already has stays).
+    const opening = !String(d.id).startsWith("ph:") && this.work.positions[d.id] && this._openingEnt(d.id);
+    const touchTile = !opening || rec.touch ? tile("touch", "showtouch", "Touch area", `<span class="ittouch"></span>`) : "";
+    const tiles = `<div class="itiles">${tile("icon", "showicon", "Icon", ico)}${tile("pic", "showpic", "Picture", rec.pic ? this._picThumb(rec.pic.src, rec.pic.tint) : `<span class="itplus">＋</span>`)}${touchTile}</div>`;
+    const openNote = opening ? `<div class="ihint">${this._openGeo(d.id) ? "In Live: the bar you drew (Opening on the plan)." : "In Live it only shows while open; draw it in Opening on the plan to see it open or closed."} In Security, Health and the other overlays: what you pick here.</div>` : "";
+    let body = "";
+    if (mode === "pic") body = this._picMainHtml(d, rec, bond, "pic");
+    else if (this.s.picGrid === true) body = this._picGridHtml(null);
+    if (mode === "touch") body += `<div class="note amber">Drag the orange corner on the plan so the box covers the device drawn in your plan.</div>`;
+    return `<div class="irow"><span class="rowl">Shows ${this._tip("show")}</span></div>${tiles}${openNote}${body}`;
+  },
+
+  _picMainHtml(d, pos, _bond = false, part = "") {
     if (this.s.picGridFor !== d.id) {
       this.s.picGrid = false; // the picker closes when another device is picked
       this.s.picGridFor = d.id;
     }
     if (!pos) return ""; // every kind of spot (0.13.2: phantoms too)
     const p = pos.pic;
-    const what = bond ? "the whole bond" : "the icon";
     const cur = p
-      ? `<span class="picprev"><span class="pict">${this._picThumb(p.src, p.tint)}</span><span style="flex:1">${esc(p.src.startsWith("lib:") ? picName(p.src.slice(4)) : "Your own picture")}</span><button class="btn" data-act="picgrid">${this.s.picGrid ? "Close" : "Change"}</button></span>`
-      : `<span class="picprev"><span style="flex:1;font-size:12px;color:var(--df-sec)">A top-down picture instead of ${what}, in Live. The picture is where you tap.</span><button class="btn" data-act="picgrid">${this.s.picGrid ? "Close" : "Choose…"}</button></span>`;
-    const grid = this.s.picGrid ? this._picGridHtml(p) : "";
-    if (!p) return `<div class="fl" style="display:flex;flex-direction:column;gap:6px"><span><b>Picture</b></span>${cur}${grid}</div>`;
+      ? `<span class="picprev"><span class="pict">${this._picThumb(p.src, p.tint)}</span><span style="flex:1">${esc(p.src.startsWith("lib:") ? picName(p.src.slice(4)) : "Your own picture")}</span><button class="btn" data-act="picgrid">${this.s.picGrid === true ? "Close" : "Change"}</button></span>`
+      : "";
+    const grid = this.s.picGrid === true ? this._picGridHtml(p) : "";
+    if (!p) return part === "looks" ? "" : grid;
     const lk = p.looks || {};
     const sel = (k, label) => `<label class="fl" style="flex:1">${label}<select data-act="piclook" data-k="${k}">${PIC_LOOKS.map(([v, l]) => `<option value="${v}" ${(lk[k] || PIC_DEF[k]) === v ? "selected" : ""}>${l}${PIC_DEF[k] === v ? " (default)" : ""}</option>`).join("")}</select></label>`;
-    const rng = (k, label, min, max, step, val, unit) => `<label class="fl">${label} <span style="color:var(--df-sec)">${val}${unit}</span><input type="range" data-act="picnum" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;
     // 0.13.2: a Christmas tree on a light or plug: one tap puts Christmas lights in rings on it.
     const lead = !String(d.id).startsWith("ph:") && this.work.positions[d.id] && this._isLight(d.id) ? this._lightLead(d.id) : null;
     const tree = lead && p.src.startsWith("lib:tree-") ? `<button class="btn" data-act="xtree">🎄 Add lights on the tree</button>` : "";
-    return `<div class="fl" style="display:flex;flex-direction:column;gap:6px"><span><b>Picture</b></span>${cur}${grid}${tree}
-      ${rng("w", "Size", 1, 40, 0.5, p.w, " % of the plan width")}${rng("r", "Turn", 0, 355, 5, p.r || 0, "°")}
-      <label class="fl">Colour <span style="display:flex;gap:8px;align-items:center"><input type="color" data-act="pictint" value="${esc(p.tint || "#9aa4ae")}"><label style="font-size:12px"><input type="checkbox" data-act="pictinton" ${p.tint ? "checked" : ""}> Tint the picture</label></span></label>
-      <span style="font-size:12px;color:var(--df-sec)">Preview on the plan:</span>
-      <div class="pvsw">${[["on", "On"], ["off", "Off"], ["un", "Unavailable"], ...(p.hl ? [["hl", "Highlight"]] : [])].map(([v, l]) => `<button data-act="picprev" data-v="${v}" class="${(this.s.picPrev || "on") === v ? "on" : ""}">${l}</button>`).join("")}</div>
-      <span style="font-size:12px;color:var(--df-sec)">How it looks on the card:</span>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">${sel("on", "On")}${sel("off", "Off")}${sel("un", "Unavailable")}</div>
-      ${rng("inset", "Outline inset", 0, 20, 1, p.inset ?? 4, " % of the picture")}
-      <label class="fl">Highlight <span style="display:flex;gap:8px;align-items:center"><select data-act="pichl">${[["", "None"], ["glow", "Glow (still)"], ["breathing", "Breathing glow (animated)"], ["flow", "Flow: a light runs around (animated)"], ["tint", "Tint (a second colour)"], ["sparkle", "Sparkle: twinkling dots (animated)"], ["spin", "Spin: the picture turns (a fan; animated)"]].map(([v, l]) => `<option value="${v}" ${(((p.hl || {}).look === "pulse" ? "breathing" : (p.hl || {}).look) || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select>${p.hl ? `<input type="color" data-act="pichlcol" value="${esc(p.hl.color || "#2196f3")}">` : ""}</span></label>
+    // 0.15 step 1: the picture itself ("On the plan it shows") and its looks ("State & visibility") are two sections.
+    // 0.15 step 2: size and turn are set on the plan (corners resize, the round handle turns); shown here as values.
+    const picPart = `<div class="fl" style="display:flex;flex-direction:column;gap:8px">${cur}${grid}${tree}
+      <div class="irow"><span>Size ${this._tip("size")} <b>${p.w} %</b> · Turn <b>${p.r || 0}°</b></span><button class="link" data-act="picreset">Reset size &amp; turn</button></div>
+      <div class="ihint">Drag a corner of the picture on the plan to resize it, the round handle above it to turn it (Shift: 15° steps).</div>
+      <div class="irow"><label class="iswitch"><input type="checkbox" data-act="pictinton" ${p.tint ? "checked" : ""}><span>Tint ${this._tip("tint")}</span></label><input type="color" data-act="pictint" value="${esc(p.tint || "#9aa4ae")}" ${p.tint ? "" : "disabled"}></div>
+      <span><button class="link sreset" data-act="picoff" title="Picture, size, turn and tint go back to none (its icon) · Undo brings them back"><ha-icon icon="mdi:restore"></ha-icon>Reset to default</button></span></div>`;
+    if (part === "pic") return picPart;
+    const looksPart = `<div class="fl" style="display:flex;flex-direction:column;gap:6px">
+      <span class="rowl">Preview on the plan ${this._tip("looks")}</span>
+      <div class="pvsw iseg">${[["on", "On"], ["off", "Off"], ["un", "Unavailable"], ...(p.hl ? [["hl", "Highlight"]] : [])].map(([v, l]) => `<button data-act="picprev" data-v="${v}" class="${(this.s.picPrev || "on") === v ? "on" : ""}">${l}</button>`).join("")}</div>
+      <span class="rowl">How it looks on the card</span>
+      <div class="ithree">${sel("on", "On")}${sel("off", "Off")}${sel("un", "Unavailable")}</div>
+      <label class="fl"><span class="irow"><span class="rowl">Outline inset ${this._tip("inset")}</span><span style="color:var(--df-sec)">${p.inset ?? 4} % of the picture</span></span><input type="range" data-act="picnum" data-k="inset" min="0" max="20" step="1" value="${p.inset ?? 4}"></label>
+      <label class="fl"><span>Highlight ${this._tip("hlcard")}</span><span style="display:flex;gap:8px;align-items:center"><select data-act="pichl">${[["", "None"], ["glow", "Glow (still)"], ["breathing", "Breathing glow (animated)"], ["flow", "Flow: a light runs around (animated)"], ["tint", "Tint (a second colour)"], ["sparkle", "Sparkle: twinkling dots (animated)"], ["spin", "Spin: the picture turns (a fan; animated)"]].map(([v, l]) => `<option value="${v}" ${(((p.hl || {}).look === "pulse" ? "breathing" : (p.hl || {}).look) || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select>${p.hl ? `<input type="color" data-act="pichlcol" value="${esc(p.hl.color || "#2196f3")}">` : ""}</span></label>
       ${p.hl && p.hl.look === "spin" ? `<div class="fl" style="display:flex;flex-direction:column;gap:4px"><span>Spin centre <span style="color:var(--df-sec)">tap or drag onto the point it turns around (a fan's hub)</span></span><span class="spinbox" data-spinbox="1" style="aspect-ratio:${p.ar || 1}">${this._picThumb(p.src, p.tint)}<i class="spinpt" style="left:${p.hl.ox ?? 50}%;top:${p.hl.oy ?? 50}%"></i></span>${p.hl.ox != null || p.hl.oy != null ? `<button class="link" data-act="spinreset" style="align-self:flex-start">Back to the centre</button>` : ""}</div>` : ""}
-      ${p.hl ? `<span style="font-size:12px;color:var(--df-sec)">Shown on top of its look while the picture is On. To follow something else (a car charging, a washer running…), pick it in the card: Edit markers → Live → Highlight when.</span>` : ""}
-      <span style="display:flex;gap:6px">${p.looks ? `<button class="btn" data-act="piclookreset">Reset looks</button>` : ""}<button class="btn" data-act="picoff">Remove picture</button></span></div>`;
+      ${p.looks ? `<span style="display:flex;gap:6px"><button class="link sreset" data-act="piclookreset" title="On / Off / Unavailable looks, outline inset and highlight go back to their defaults · Undo brings them back"><ha-icon icon="mdi:restore"></ha-icon>Reset to default</button></span>` : ""}</div>`;
+    if (part === "looks") return looksPart;
+    return picPart + looksPart;
   },
 
   /** A small picture (with its tint) for the picker. */
@@ -103,6 +155,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return null;
   },
 
+  /** 0.15 step 2: a new picture starts about the size of a marker (36 px at the Editor's fit width), in plan %. */
+  _picDefaultW() {
+    return Math.max(1, Math.round(((36 / (this._vpW || 900)) * 100) * 2) / 2);
+  },
+
   /** Set the picture of the selected device: size from the touch area or a default, outline traced. */
   async _setPic(id, src) {
     const pos = this._bodyRec(id);
@@ -116,7 +173,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     this._change(() => {
       const old = pos.pic || {};
-      pos.pic = { w: old.w || (pos.touch ? pos.touch.w : 6), r: old.r || 0, inset: old.inset ?? 4, ...(old.tint ? { tint: old.tint } : {}), ...(old.looks ? { looks: old.looks } : {}), src, ar: traced.ar, ...(traced.outline ? { outline: traced.outline } : {}) };
+      pos.pic = { w: old.w || (pos.touch ? pos.touch.w : this._picDefaultW()), r: old.r || 0, inset: old.inset ?? 4, ...(old.tint ? { tint: old.tint } : {}), ...(old.looks ? { looks: old.looks } : {}), src, ar: traced.ar, ...(traced.outline ? { outline: traced.outline } : {}) };
       delete pos.touch; // the picture is the tap area
     });
   },
@@ -131,8 +188,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (!resp.ok) throw new Error(`Upload failed (${resp.status})`);
       const r = await resp.json();
       this._ownPics = null; // listed again
+      const forPhoto = this.s.picGrid === "photo";
       this.s.picGrid = false;
-      await this._setPic(id, r.url);
+      if (forPhoto) {
+        const bp = this._bodyRec(id);
+        if (bp) this._change(() => (bp.photo = r.url));
+      } else await this._setPic(id, r.url);
     } catch (err) {
       this._saveError(err);
     }
@@ -144,21 +205,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
    *  own. Used by AI assistants and to stack devices on one spot (highest on top) when they all have one. */
   _heightHtml(d, pos) {
     if (!pos || String(d.id).startsWith("ph:")) return "";
-    const presets = [["0", "Floor"], ["0.8", "Desk"], ["1.5", "Wall"], ["2.2", "High on the wall"], ["2.6", "Ceiling"]];
-    const row = (which, v, label) => {
+    // 0.14.9.14: "Ceiling" is this floor's ceiling height (Floor settings).
+    const ceil = String((this._plan() || {}).ceiling || 2.6);
+    const presets = [["0", "Floor"], ["0.8", "Desk"], ["1.5", "Wall"], ["2.2", "High on the wall"], [ceil, "Ceiling"]];
+    const row = (which, v, label, tip) => {
       const known = v != null && presets.some(([pv]) => Number(pv) === v);
-      return `<label class="fl">${label}<span style="display:flex;gap:6px;align-items:center"><select data-hfor="${which}" style="flex:1"><option value="" ${v == null ? "selected" : ""}>Not set</option>${presets.map(([pv, pl]) => `<option value="${pv}" ${known && Number(pv) === v ? "selected" : ""}>${pl} (${pv} m)</option>`).join("")}${v != null && !known ? `<option value="${v}" selected>Other (${v} m)</option>` : ""}</select><input type="number" data-hfor="${which}" min="0" max="10" step="0.1" value="${v == null ? "" : v}" style="width:70px" aria-label="${esc(label)} in metres"> m</span></label>`;
+      return `<label class="fl"><span>${label} ${this._tip(tip)}</span><span style="display:flex;gap:6px;align-items:center"><select data-hfor="${which}" style="flex:1"><option value="" ${v == null ? "selected" : ""}>Not set</option>${presets.map(([pv, pl]) => `<option value="${pv}" ${known && Number(pv) === v ? "selected" : ""}>${pl} (${pv} m)</option>`).join("")}${v != null && !known ? `<option value="${v}" selected>Other (${v} m)</option>` : ""}</select><input type="number" data-hfor="${which}" min="0" max="10" step="0.1" value="${v == null ? "" : v}" style="width:70px" aria-label="${esc(label)} in metres"> m</span></label>`;
     };
     const bond = this._bondOf(d.id);
-    const hint = `<span style="font-size:12px;color:var(--df-sec)">How high it is mounted. AI assistants use it; devices on one spot that all have a height stack highest on top.</span>`;
-    return `<div class="fl" style="display:flex;flex-direction:column;gap:4px">${row("pos", pos.h, bond ? "Height of the bond" : "Height")}${pos.box ? row("box", pos.box.h, "Height of its box") : ""}${hint}</div>`;
+    return `<div class="fl" style="display:flex;flex-direction:column;gap:4px">${row("pos", pos.h, bond ? "Mounting height of the bond" : "Mounting height", "height")}${pos.box ? row("box", pos.box.h, "Height of its box", "box") : ""}</div>`;
   },
 
-  _touchSectionHtml(d, pos) {
-    if (!pos) return "";
-    const on = !!pos.touch;
-    return `<div class="fl" style="display:flex;flex-direction:column;gap:4px"><span><b>Touch area</b></span><span style="font-size:12px;color:var(--df-sec)">${on ? "Drag the orange corner so the box covers the device drawn in your plan. On the card's Live, tapping it does the device's tap (also when it is off); holding opens its details." : "For a device already drawn in your plan picture (a TV, an AC): tap it where it is drawn, also when it is off."}</span><button class="btn" data-act="${on ? "touchoff" : "touchon"}">${on ? "Remove touch area" : "Add a touch area"}</button></div>`;
-  },
+
 
   _airSectionHtml(d) {
     const eid = this.work.positions[d.id] && this._climateEnt(d.id);
@@ -171,7 +229,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<div class="lsec air"><div class="lh">🌬 Air flow on the plan<small>${c.auto ? "automatic" : "set by you"}</small></div>
       <div class="lchips"><button class="${c.type === "cone" ? "on" : ""}" data-act="airtype" data-type="cone">Air flow</button><button class="${c.type === "none" ? "on" : ""}" data-act="airtype" data-type="none">None</button></div>
       ${c.type === "cone" ? `<div class="lsz"><label>Reach <input id="airr" inputmode="decimal" value="${v(c.r)}"></label>${W ? "m" : "% of the plan"}<label>Spread <select id="airs"><option value="35" ${sp === "35" ? "selected" : ""}>Narrow</option><option value="60" ${sp === "60" ? "selected" : ""}>Normal</option><option value="90" ${sp === "90" ? "selected" : ""}>Wide</option></select></label></div>` : ""}
-      <div style="font-size:12px;color:var(--df-sec)">${c.type === "none" ? "No air flow on the card." : "Drag the two end handles onto the AC unit on the wall, and the third one to set how far the air reaches into the room. While cooling or heating, the card shows the air flowing (blue cool, orange heat), kept inside the room's shape."}</div></div>`;
+      <div class="ihint">${c.type === "none" ? "No air flow on the card." : `Drag the end handles onto the AC unit, the third one for the reach. ${this._tip("air", ["Air flow on the plan", "Drag the two end handles onto the AC unit on the wall, and the third one to set how far the air reaches into the room. While cooling or heating, the card shows the air flowing (blue cool, orange heat), kept inside the room's shape."])}`}</div></div>`;
   },
 
   /** 0.7.0: the door / window / shutter of this spot: a cover, or a door/window contact. */
@@ -239,30 +297,31 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     let hint;
     if (g && g.kind === "own") {
       const twins = Object.keys(this.work.positions).filter((k) => k !== d.id && (this._openGeo(k) || {}).base === d.id);
-      acts = `<button data-act="opendel">Remove the bar</button>${twins.length ? `<button data-act="openswap">Switch side of ${twins.length === 1 ? nm(twins[0]) : "the twins"}</button>` : ""}`;
+      acts = `<button class="btn" data-act="opendel">✕ Remove the bar</button>${twins.length ? `<button class="btn" data-act="openswap">⇄ Switch side of ${twins.length === 1 ? nm(twins[0]) : "the twins"}</button>` : ""}`;
       hint = `Drag the two ends along the wall (they snap straight and to other bars' ends, Alt for any angle).${twins.length ? ` ${twins.map(nm).join(", ")} ${twins.length === 1 ? "sits" : "sit"} beside it and follow${twins.length === 1 ? "s" : ""}.` : " Put a second sensor of the same opening on this spot and it gets a twin bar beside this one."} On the card: ${what}.`;
     } else if (g) {
       // 0.7.3: a shutter and a contact of the same opening can share one bar.
       const be = this._openingEnt(g.base) || "";
       const canMerge = eid.startsWith("cover.") !== be.startsWith("cover.");
-      const mergeBtn = canMerge ? `<button class="${g.merged ? "on" : ""}" data-act="openmerge">${g.merged ? "✓ Combined into one bar" : "Combine into one bar"}</button>` : "";
+      const mergeBtn = canMerge ? `<button class="btn" data-act="openmerge">${g.merged ? "Separate the bars" : "⊕ Combine into one bar"}</button>` : "";
       if (g.merged) {
-        acts = `${mergeBtn}<button data-act="openownbar">Draw its own bar</button>`;
+        acts = `${mergeBtn}<button class="btn" data-act="openownbar">✏ Draw its own bar</button>`;
         hint = `One bar together with ${nm(g.base)}, driven by the shutter (daylight too). If the shutter says closed but the contact says open, the bar pulses orange-red.`;
       } else {
-        acts = `<button data-act="openswap">Switch side</button>${mergeBtn}<button data-act="openownbar">Draw its own bar</button>`;
+        acts = `<button class="btn" data-act="openswap">⇄ Switch side</button>${mergeBtn}<button class="btn" data-act="openownbar">✏ Draw its own bar</button>`;
         hint = `${g.kind === "link" ? "Next to" : "Same spot as"} ${nm(g.base)}: same length, a few pixels beside its bar, and moves with it. On the card: ${what}.${canMerge ? " A shutter and a contact of the same opening? <b>Combine into one bar</b>." : ""}`;
       }
     } else {
       const P = this.work.positions;
       const near = Object.keys(P).filter((k) => k !== d.id && P[k].opening && P[k].opening.x1 != null && this._openingEnt(k)).map((k) => [k, Math.hypot((P[k].opening.x1 + P[k].opening.x2) / 2 - pos.x, (P[k].opening.y1 + P[k].opening.y2) / 2 - pos.y)]).sort((x, y) => x[1] - y[1]).slice(0, 4);
-      acts = `<button class="on" data-act="opendraw">Draw it on the plan</button>${near.length ? `<select data-act="openlink" aria-label="Next to another bar"><option value="">Next to…</option>${near.map(([k]) => `<option value="${esc(k)}">${nm(k)}</option>`).join("")}</select>` : ""}`;
+      acts = `<button class="btn" data-act="opendraw">✏ Draw it on the plan</button>${near.length ? `<select data-act="openlink" aria-label="Next to another bar"><option value="">Next to…</option>${near.map(([k]) => `<option value="${esc(k)}">${nm(k)}</option>`).join("")}</select>` : ""}`;
       hint = `Mark where the ${as} is: the card then shows ${what}, instead of a marker. Already a bar for this opening (the shutter, say)? Put this sensor on the same spot, or pick it under <b>Next to…</b>.`;
     }
-    return `<div class="lsec opn"><div class="lh">🪟 Opening on the plan<small>${["door", "window", "shutter"].includes(pos.as) ? "set by you" : "automatic"}</small></div>
-      <div class="lchips">${chips}</div>${rollChips}
-      <div class="lchips">${acts}</div>
-      <div style="font-size:12px;color:var(--df-sec)">${hint}</div></div>`;
+    // 0.15 step 2b: choices (chips) first, then actions (buttons), then one short line; the rest is in the ⓘ.
+    const short = g && g.kind === "own" ? "Drag the two ends along the wall." : g ? `${g.merged ? "One bar with" : "Next to"} ${nm(g.base)}.` : `Not drawn yet: in Live it only shows while open.`;
+    return `<div class="lsec opn"><div class="lchips">${chips}</div>${rollChips}
+      <div class="iacts">${acts}</div>
+      <div class="ihint">${short} On the card: ${what}. ${this._tip("open", ["Opening on the plan", hint.replace(/<[^>]+>/g, "")])}</div></div>`;
   },
 
   /** Has this device (or its bond) a light? Light shapes live on the bond's leader (#84). */
@@ -299,6 +358,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
     }
     const t = txt.join(" ").toLowerCase();
+    if (/(^| )vacuum\./.test(t)) return "vacuum"; // 0.15 #4: robots by their own entity
+    if (/(^| )lawn_mower\./.test(t)) return "mower";
     const g = /dish|πιάτ|geschirr|lave-vaisselle|lavastoviglie|lavavajillas/.test(t) ? "dishwasher" : /dryer|tumble|στεγν|trockner|sèche|asciuga|secadora/.test(t) ? "dryer" : /wash|πλυντ|waschmaschine|lave-linge|lavatrice|lavadora/.test(t) ? "washer" : null;
     if (g && readings) return g;
     if (pos && pos.light && ["drum", "line"].includes(pos.light.type)) return "washer";
@@ -423,14 +484,6 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return g ? g.members.filter((id) => this.byId.has(id) && id !== d.id) : null;
   },
 
-  _zhaGroupNote(d) {
-    const mem = this._zhaGroupsOf(d);
-    if (!mem) return "";
-    const b = this._bondOf(d.id);
-    const all = mem.every((id) => b && b[1].includes(id));
-    return `<div class="note">ZHA group of <b>${mem.length}</b> device${mem.length === 1 ? "" : "s"}: ${esc(mem.map((id) => this.byId.get(id).name).join(", "))}.
-      ${all ? "They are bonded as one marker." : `<button class="btn outline" style="margin-top:6px" data-act="zhabond">Bond them as one marker</button>`}</div>`;
-  },
 
   /** 0.8.2: the floor whose frame is the house frame (from the integration), when there are 2+ floors. */
   _houseRef(plan) {

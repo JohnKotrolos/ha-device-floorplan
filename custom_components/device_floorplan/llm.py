@@ -92,7 +92,8 @@ class NearestTool(_FloorplanTool):
     name = f"{DOMAIN}__nearest"
     description = (
         "Devices nearest to a device, a room, or \"here\" (the device that heard the request, the default). "
-        "Optional category (lights, sensors, temperature, doors, media…): only when the user asks for a kind of device. "
+        "Optional category (lights, sensors, temperature, doors, media…, or a connection: zigbee, wifi, bluetooth, matter, zwave): "
+        "only when the user asks for a kind of device. "
         "For a follow-up about a device just mentioned, pass that device as target."
     )
     parameters = vol.Schema({vol.Optional("target"): str, vol.Optional("category"): str, vol.Optional("limit"): int})

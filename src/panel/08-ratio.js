@@ -1,5 +1,11 @@
 Object.assign(DeviceFloorplanPanel.prototype, {
 
+  /** 0.14.9.6: a room's colour (shape on the plan, outline while placing, its tile in the lists): one source. */
+  _roomCol(aid) {
+    const cols = ["#4f9de0", "#7cc04b", "#f0a030", "#e57399", "#e8d24a", "#9b7be0", "#4fc1b5", "#e0784f"];
+    return cols[[...String(aid || "")].reduce((t, ch) => t + ch.charCodeAt(0), 0) % cols.length];
+  },
+
   _ratio() {
     const p = this._plan();
     return p && p.width && p.height ? p.width / p.height : 1.6;
@@ -46,17 +52,23 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const s = this.s;
     const lights = Object.keys(this.work.positions).filter((id) => this.byId.get(id) && !this.skipped.has(id) && (this._bondLeader(id) === id || this._lampMode(id)) && this._isLight(id));
     let out = "";
-    if (s.nightPrev) {
+    let night = "";
+    if (this._nightOn()) {
       const R = this._ratio();
-      out += `<defs><radialGradient id="lglow"><stop offset="0" stop-color="rgb(255,196,120)" stop-opacity=".95"/><stop offset=".55" stop-color="rgb(255,180,90)" stop-opacity=".45"/><stop offset="1" stop-color="rgb(255,170,80)" stop-opacity="0"/></radialGradient></defs><rect x="0" y="0" width="1000" height="1000" fill="rgba(10,16,38,.72)"/>`;
-      for (const id of lights) {
-        const sh = this._shape(id, this._lampMode(id));
-        if (!sh || ["none", "screen", "drum", "line"].includes(sh.type)) continue;
-        const ells = sh.type === "strip" ? [0, 1, 2, 3, 4].map((i) => ({ x: sh.x + ((sh.x2 - sh.x) * i) / 4, y: sh.y + ((sh.y2 - sh.y) * i) / 4, rx: sh.r, ry: sh.r * R }))
-          : sh.type === "panel" ? [{ x: sh.x, y: sh.y, rx: sh.w * 0.8, ry: sh.h * 0.8 }]
-            : sh.type === "wall" ? [{ x: sh.x + Math.cos(((sh.a ?? 90) * Math.PI) / 180) * sh.r * 0.45, y: sh.y + Math.sin(((sh.a ?? 90) * Math.PI) / 180) * sh.r * 0.45 * R, rx: sh.r * 0.9, ry: sh.r * 0.9 * R }]
-              : [{ x: sh.x, y: sh.y, rx: sh.r, ry: sh.r * R }];
-        for (const e of ells) out += `<ellipse cx="${e.x * 10}" cy="${e.y * 10}" rx="${e.rx * 10}" ry="${e.ry * 10}" fill="url(#lglow)" style="mix-blend-mode:screen"/>`;
+      const N = window.__dfcNight;
+      if (N) night = this._nightCard(N, lights, R);
+      else {
+        // Fallback when the card's code isn't loaded: a dark layer and round glows.
+        out += `<defs><radialGradient id="lglow"><stop offset="0" stop-color="rgb(255,196,120)" stop-opacity=".95"/><stop offset=".55" stop-color="rgb(255,180,90)" stop-opacity=".45"/><stop offset="1" stop-color="rgb(255,170,80)" stop-opacity="0"/></radialGradient></defs><rect x="0" y="0" width="1000" height="1000" fill="rgba(10,16,38,.72)"/>`;
+        for (const id of lights) {
+          const sh = this._shape(id, this._lampMode(id));
+          if (!sh || ["none", "screen", "drum", "line", "xmas"].includes(sh.type)) continue;
+          const ells = sh.type === "strip" ? [0, 1, 2, 3, 4].map((i) => ({ x: sh.x + ((sh.x2 - sh.x) * i) / 4, y: sh.y + ((sh.y2 - sh.y) * i) / 4, rx: sh.r, ry: sh.r * R }))
+            : sh.type === "panel" ? [{ x: sh.x, y: sh.y, rx: sh.w * 0.8, ry: sh.h * 0.8 }]
+              : sh.type === "wall" ? [{ x: sh.x + Math.cos(((sh.a ?? 90) * Math.PI) / 180) * sh.r * 0.45, y: sh.y + Math.sin(((sh.a ?? 90) * Math.PI) / 180) * sh.r * 0.45 * R, rx: sh.r * 0.9, ry: sh.r * 0.9 * R }]
+                : [{ x: sh.x, y: sh.y, rx: sh.r, ry: sh.r * R }];
+          for (const e of ells) out += `<ellipse cx="${e.x * 10}" cy="${e.y * 10}" rx="${e.rx * 10}" ry="${e.ry * 10}" fill="url(#lglow)" style="mix-blend-mode:screen"/>`;
+        }
       }
     }
     const X = window.__dfcXmas;
@@ -71,7 +83,45 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
       if (bulbs) out += `<g class="xmas" transform="scale(10)"><style>${X.css}</style>${bulbs}</g>`;
     }
-    return out ? `<svg class="lfx" data-x="0" data-y="0" data-w="100" data-h="100" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">${out}</svg>` : "";
+    // 0.14.9.7: with the night on, the work aids (room shapes, light outlines) are drawn above it, like the markers.
+    if (this._nightOn()) night += `<svg class="lwork" data-x="0" data-y="0" data-w="100" data-h="100" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">${this._workSvg()}</svg>`;
+    return night + (out ? `<svg class="lfx" data-x="0" data-y="0" data-w="100" data-h="100" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">${out}</svg>` : "");
+  },
+
+  /** 0.14.9.6: the night preview drawn by the card's own night renderer (same darkness, colours and room clipping):
+   *  every light on, each pool clipped to its room's shape and the rooms open to it; with every room shaped, only
+   *  the inside of the home darkens. */
+  _nightCard(N, lights, R) {
+    const shapes = this.work.shapes || {};
+    const areas = Object.fromEntries(Object.entries(shapes).filter(([, v]) => Array.isArray(v) && v.length >= 3).map(([k, v]) => [k, { shape: v }]));
+    const pa = (P) => Math.abs(P.reduce((t, p, i) => t + p[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * p[1], 0)) / 2;
+    const groups = {};
+    const pools = [];
+    for (const id of lights) {
+      const sh = this._shape(id, this._lampMode(id));
+      if (!sh || ["none", "screen", "drum", "line", "xmas"].includes(sh.type)) continue;
+      const d = this.byId.get(this._lightLead(id)) || this.byId.get(id) || {};
+      const aid = d.area_id || (d.of && (this.byId.get(d.of) || {}).area_id) || null;
+      const under = Object.keys(areas).filter((k) => N.inPoly(sh.x, sh.y, areas[k].shape)).sort((x, y) => pa(areas[x].shape) - pa(areas[y].shape))[0] || null;
+      const start = d.of && !d.area_id && under ? under : aid && areas[aid] ? aid : under;
+      if (start && !(start in groups)) groups[start] = N.group(areas, start);
+      pools.push({ rgb: N.rgb(sh.color) || "255,190,110", b: 1, ell: N.ell(sh.x, sh.y, sh, R), shapes: start ? groups[start] : null });
+    }
+    const k = Math.max(0, Math.min(100, Number(N.def.strength ?? 70))) / 100;
+    const base = `rgba(10,16,38,${(0.86 * k).toFixed(3)})`;
+    const rooms = Object.keys(this.work.anchors || {}).concat(Object.keys(areas));
+    const all = rooms.length && rooms.every((r) => areas[r]);
+    const sm = all ? N.shapes(Object.values(areas).map((x) => x.shape)) : "";
+    const mk = pools.length ? N.pools(pools, "mask") : "";
+    const layers = [sm, mk].filter(Boolean);
+    const both = layers.length === 2 ? "-webkit-mask-composite:source-in;mask-composite:intersect;" : "";
+    const mask = layers.length ? `-webkit-mask-image:${layers.join(",")};mask-image:${layers.join(",")};-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;${both}` : "";
+    let h = `<div class="lnight" data-x="0" data-y="0" data-w="100" data-h="100" style="background:${base};${mask}"></div>`;
+    if (pools.length) {
+      const g = N.pools(pools, "glow");
+      h += `<div class="lnight g1" data-x="0" data-y="0" data-w="100" data-h="100" style="background-image:${g};background-size:100% 100%"></div><div class="lnight g2" data-x="0" data-y="0" data-w="100" data-h="100" style="background-image:${g};background-size:100% 100%;opacity:.55"></div>`;
+    }
+    return h;
   },
 
   /** Handles for the selected light's shape (drag on the plan). */
@@ -105,7 +155,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const gl = window.__dfcXmas && window.__dfcXmas.glow ? window.__dfcXmas.glow(s) : cm * 3.2;
     return `<div style="display:flex;flex-direction:column;gap:6px">
       ${chips("xlay", lay, [["line", "Line"], ["scatter", "Scattered (a tree)"], ["spiral", "Spiral"], ["rings", "Rings"]])}
-      ${lay === "line" ? `<div class="lchips"><button data-act="xpt" data-v="add">+ Add a corner</button><button data-act="xpt" data-v="del" ${(s.pts || []).length > 2 ? "" : "disabled"}>− Remove the last corner</button></div>` : ""}
+      ${lay === "line" ? `<div class="iacts"><button class="btn" data-act="xpt" data-v="add">+ Add a corner</button><button class="btn" data-act="xpt" data-v="del" ${(s.pts || []).length > 2 ? "" : "disabled"}>− Remove the last corner</button></div>` : ""}
       <span style="font-size:12px"><b>Bulbs</b></span>${chips("xbulb", bulb, [["multi", "Multicolour"], ["white", "White"], ["own", "The light's colour"]])}
       ${bulb === "white" ? `<label class="fl"><span style="font-size:12px"><b>White: warm ↔ cool</b> <span style="color:var(--df-sec)">${Number(s.k) || 2700} K · ${(Number(s.k) || 2700) < 3300 ? "warm" : (Number(s.k) || 2700) < 4800 ? "neutral" : "cool"}</span></span><input type="range" id="xmask" min="2200" max="6500" step="100" value="${Number(s.k) || 2700}" aria-label="White, warm to cool"></label>` : ""}
       <label class="fl"><span style="font-size:12px"><b>Bulb size</b> <span style="color:var(--df-sec)">${cm.toFixed(1)} cm${this._realW() ? "" : " (the plan isn't measured: counted as 12 m wide)"}</span></span><input type="range" id="xmascm" min="0.5" max="8" step="0.5" value="${cm}" aria-label="Bulb size in centimetres"></label>
@@ -120,9 +170,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const col = s.color || "auto";
     const k = col.startsWith("k:") ? Number(col.slice(2)) : 3000;
     const hex = /^#[0-9a-f]{6}$/i.test(col) ? col : "#ffd27f"; // 0.11: only a real colour reaches the HTML
-    return `<div class="lclr"><span>Colour</span><button class="${col === "auto" ? "on" : ""}" data-act="lightauto" title="Use the real colour of smart lights. Plain lights glow warm white.">Auto</button>
-      <input type="range" id="lightk" min="2200" max="6500" step="100" value="${k}" class="${col.startsWith("k:") ? "on" : ""}" aria-label="Warm to cool white" title="Pick a white: warm ↔ cool">
-      <input type="color" id="lighthex" value="${hex}" class="${col.startsWith("#") ? "on" : ""}" aria-label="Custom colour" title="Pick any colour"></div>`;
+    // 0.15 step 2: Auto · Warm–cool white · Custom, then only the control of the chosen one.
+    const mode = col.startsWith("k:") ? "k" : col.startsWith("#") ? "hex" : "auto";
+    return `<div class="fl"><span class="rowl">Colour</span><div class="iseg"><button class="${mode === "auto" ? "on" : ""}" data-act="lightauto" title="Use the real colour of smart lights. Plain lights glow warm white.">Auto</button><button class="${mode === "k" ? "on" : ""}" data-act="lightcol" data-v="k:${k}" title="Warm to cool white">Warm–cool</button><button class="${mode === "hex" ? "on" : ""}" data-act="lightcol" data-v="${hex}">Custom</button></div>
+      ${mode === "k" ? `<div class="lclr"><input type="range" id="lightk" min="2200" max="6500" step="100" value="${k}" class="on" aria-label="Warm to cool white" title="Pick a white: warm ↔ cool"><span>${k} K</span></div>` : ""}
+      ${mode === "hex" ? `<div class="lclr"><input type="color" id="lighthex" value="${hex}" class="on" aria-label="Custom colour" title="Pick any colour"><span>${esc(hex)}</span></div>` : ""}</div>`;
   },
 
   _lightSectionHtml(d) {
@@ -161,26 +213,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const lead = this._lightLead(d.id);
     const mName = (m) => (this.byId.get(m) || {}).name || m;
     const bondRow = bd && lampsOf.length > 1
-      ? `<div class="lchips"><button class="${this._lampMode(d.id) ? "" : "on"}" data-act="bondlights" data-v="">One light for the whole bond</button><button class="${this._lampMode(d.id) ? "on" : ""}" data-act="bondlights" data-v="lamp">One light per lamp</button></div>
+      ? `<div class="lchips">${this._tip("lamps")}<button class="${this._lampMode(d.id) ? "" : "on"}" data-act="bondlights" data-v="">One light for the whole bond</button><button class="${this._lampMode(d.id) ? "on" : ""}" data-act="bondlights" data-v="lamp">One light per lamp</button></div>
         ${this._lampMode(d.id) ? `<div class="lchips">${lampsOf.map((m) => { const t = (this.work.positions[m].light || {}).type; return `<button class="${m === lead ? "on" : ""}" data-act="lampof" data-m="${esc(m)}">${esc(mName(m))}: ${esc(t ? (types.find((x) => x[0] === t) || [t, t])[1] : "Bulb")}</button>`; }).join("")}</div>` : ""}`
       : "";
     return `<div class="lsec"><div class="lh">💡 Light on the plan<small>${s.auto ? "automatic" : "set by you"}</small></div>${bondRow}
-      <div class="lchips">${types.map(([k, l]) => `<button class="${s.type === k && !(s.auto && k !== "bulb") ? "on" : ""}" data-act="lighttype" data-type="${k}">${l}</button>`).join("")}</div>
+      <label class="fl"><span class="rowl">Light type ${this._tip("light")}</span><select data-act="lighttypes">${types.map(([k, l]) => `<option value="${k}" ${s.type === k ? "selected" : ""}>${l.replace("🎄 ", "")}${s.auto && s.type === k ? " (automatic)" : ""}</option>`).join("")}</select></label>
       ${size ? `<div class="lsz">${size}</div>` : ""}
       ${s.type === "xmas" ? this._xmasHtml(s) : s.type === "none" ? "" : this._lightColourHtml(s)}
-      <div style="font-size:12px;color:var(--df-sec)">${s.type === "none" ? "No light pool on the card." : "Drag the orange handle on the plan. The card draws a soft light pool here when the light is on."}${this._bondOf(d.id) ? (this._lampMode(d.id) ? " Each lamp has its own light; it glows while that lamp is on." : " One light for the whole bond.") : ""}</div></div>`;
+      <div style="font-size:12px;color:var(--df-sec)">${s.type === "none" ? "No light pool on the card." : `Drag the orange handle on the plan. ${this._tip("pool")}`}${this._bondOf(d.id) ? (this._lampMode(d.id) ? " Each lamp has its own light; it glows while that lamp is on." : " One light for the whole bond.") : ""}</div></div>`;
   },
 
   _extraCtlHtml() {
     if (this.s.tool !== "place") return "";
-    return `<button class="ovbtn ${this.s.nightPrev ? "on" : ""}" data-act="nightprev" aria-pressed="${!!this.s.nightPrev}" title="See it at night: all light shapes glow as if on" aria-label="See it at night">${SVG.moon}</button>`;
-  },
-
-  _extraLayerRows() {
-    const on = this.s.layers.lightshapes === true;
-    const sh = this.s.layers.roomshapes !== false;
-    const hasShapes = this.work && Object.keys(this.work.shapes || {}).length;
-    return `${hasShapes ? `<button class="lrow ${sh ? "" : "off"}" data-act="layer" data-key="roomshapes" aria-pressed="${sh}"><span class="eye">${SVG.eye}</span><span class="l">Room shapes</span></button>` : ""}<button class="lrow ${on ? "" : "off"}" data-act="layer" data-key="lightshapes" aria-pressed="${on}"><span class="eye">${SVG.eye}</span><span class="l">Light shapes</span></button>`;
+    return `<button class="ovbtn ${this.s.nightPrev ? "on" : ""}" data-act="nightprev" aria-pressed="${!!this.s.nightPrev}" title="Day / night: see it at night, all lights as if on" aria-label="Day / night">${SVG.moon}</button>`;
   },
 
   /** Night preview and light-shape outlines in the SVG layer. */
@@ -192,7 +237,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const selLead = s.sel && this.work.positions[s.sel] && this._isLight(s.sel) ? this._lightLead(s.sel) : null;
     // 0.12.6: a per-lamp bond shows all its lamps' shapes while selected.
     const mates = selLead && this._lampMode(s.sel) ? (this._bondOf(s.sel) || [null, []])[1].filter((m) => m !== selLead && this.work.positions[m]) : [];
-    if (s.layers.lightshapes === true) for (const id of lights) if (id !== selLead && !mates.includes(id)) out += this._shapeSvg(this._shape(id, this._lampMode(id)), "");
+    if (s.layers.lightshapes === true && s.tool === "place") for (const id of lights) if (id !== selLead && !mates.includes(id)) out += this._shapeSvg(this._shape(id, this._lampMode(id)), "");
     for (const m of mates) out += this._shapeSvg(this._shape(m, true), "");
     if (selLead) out += this._shapeSvg(this._shape(selLead, true), "sel");
     if (s.sel && this.work.positions[s.sel] && this._climateEnt(s.sel) && this._canCool(this._climateEnt(s.sel))) out += this._airSvg(this._air(s.sel), true);
@@ -219,17 +264,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   // ------------------------------------------------------- bonds & phantoms (#56–#62)
-  _tip(key) {
-    if (this.s.guide === false) return "";
-    const T = {
-      bond: ["Bond", "Several physical devices on the same spot, treated as one device: one marker on the card, switched together, value combined (2 of 3 on, lowest battery). Unbond any time.", "bonds"],
+  _tip(key, custom = null) {
+    const T = custom ? [custom[0], custom[1], ""] : {
+      ...TIP_TEXT,
       autobond: ["Bonded automatically", "This device is connected through the other one, comes from the same integration, has no network of its own and its name starts with the other's name or model. Unbond it if you want them separate.", "bonds"],
       phantom: ["Phantom", "One combined value from devices anywhere in your home, shown like a device: average temperature, any window open, motion anywhere. Its devices stay where they are.", "phantoms"],
-      split: ["Split device", "The device sits where its hardware is; each light or switch it controls can sit where it acts. Network and Health show the device.", "split"],
-      stack: ["Same spot", "Devices on the same spot stay separate devices. Bond them only if they are one thing.", "bonds"],
+      stack: ["Same spot", "Devices on the same spot stay separate devices. Bond them only if they are one thing (like bulbs in one lamp): drag one onto the other.", "bonds"],
     }[key];
     if (!T) return "";
+    const extra = key === "rooms" ? this._connGuideHtml(true) : "";  // 0.14.9.15: the shared connections guide
     const on = this.s.itip === key;
-    return `<span class="itipw"><button class="itip ${on ? "on" : ""}" data-act="itip" data-key="${key}" aria-label="What is ${esc(T[0])}?" aria-expanded="${on}">i</button>${on ? `<span class="ipop" role="note"><b>${esc(T[0])}</b>${esc(T[1])} <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a><button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>` : ""}</span>`;
+    // 0.14.9.8: the box itself goes to the top level of the editor (see _html), placed next to this button by _fitPop.
+    if (on && !this._ipop) this._ipop = `<span class="ipop ${extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b>${esc(T[1])}${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>`;
+    return `<span class="itipw"><button class="itip ${on ? "on" : ""}" data-act="itip" data-key="${key}" aria-label="What is ${esc(T[0])}?" aria-expanded="${on}">i</button></span>`;
   },
 });

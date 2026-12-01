@@ -45,7 +45,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (dcs.every((x) => ["motion", "occupancy", "presence"].includes(x))) return "Detected if any of them detects";
     if (dcs.every((x) => ["door", "window", "opening", "garage_door"].includes(x))) return "Open if any of them is open";
     if (dcs.every((x) => ["temperature", "humidity"].includes(x))) return "One value: the average (the card can show lowest, highest or one)";
-    return "One marker on the card; tap does what the first device does";
+    return "One marker on the card; tap follows the primary device chosen above";
+  },
+
+  /** 0.14.9.15 (handover p. 19): the member a tap on the bond opens (stored; the first member by default). */
+  _bondPrimary(b, ids) {
+    const p = this._bondMeta(b[0]).primary;
+    return ids.includes(p) ? p : ids[0];
   },
 
   _memberRow(m, actOut, label) {
@@ -77,20 +83,34 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const names = ids.map((m) => (this.byId.get(m) || {}).name || m);
     const short = this._shortNames(names);
     const lead = this.byId.get(ids[0]);
-    return `<div class="details bondcard"><div class="top"><span class="ico" style="width:36px;height:36px">${meta.icon ? `<ha-icon icon="${esc(meta.icon)}"></ha-icon>` : lead ? this._iconHtml(lead) : SVG.link}</span>
-      <div style="flex:1;min-width:0"><input class="nmin" id="bondname" data-bond="${esc(b[0])}" value="${esc(this._bondName(b))}" aria-label="Bond name" maxlength="60"><div class="sub bh"><span class="bcount">×${ids.length}</span>Bonded · one device ${this._tip("bond")}</div></div>
-      <button class="small" data-act="desel" aria-label="Close">${SVG.close}</button></div>
-      <div style="font-size:12px;color:var(--df-sec)">${esc(this._bondMeaning(ids))}</div>
-      <div class="mems">${ids.map((m, i) => this._memberRow(m, "bout", short[i])).join("")}</div>
-      <div style="font-size:12px;color:var(--df-sec)">Add more: drag a device onto this marker.</div>
-      ${this._lightSectionHtml(this.byId.get(ids[0]) || { id: ids[0] })}
-      ${(() => {
-        const bid = this._bodyId(ids[0]);
-        const bd = this.byId.get(bid) || { id: bid };
-        const bp = this.work.positions[bid];
-        return `${this._heightHtml(bd, bp)}${this._picSectionHtml(bd, bp, true)}${bp && bp.pic ? "" : this._touchSectionHtml(bd, bp)}`;
-      })()}
-      <div class="acts"><button class="btn" data-act="unbondall">Unbond all</button>${this._wallSpot(this.s.sel) ? `<button class="btn" data-act="snapwall" title="Move it onto the nearest edge of its Room">${SVG.magnet}Snap to wall</button>` : ""}<button class="btn danger" data-act="remove">Remove from plan</button></div></div>`;
+    const leadPos = this.work.positions[ids[0]] || {};
+    const st = leadPos.approx ? "approx" : "placed";
+    const bid = this._bodyId(ids[0]);
+    const bd = this.byId.get(bid) || { id: bid };
+    const bp = this.work.positions[bid];
+    const conns = [...new Set(ids.flatMap((m) => (this.byId.get(m) || {}).conns || []))].map((c) => `<span class="ichip" style="color:${(CONN[c] || CONN.other).color};background:color-mix(in srgb, ${(CONN[c] || CONN.other).color} 14%, transparent)">${(CONN[c] || CONN.other).label}</span>`).join("");
+    const chips = conns + (st === "approx" ? `<span class="ichipw">${this._stat("warn", "Approximate")}${this._tip("approx")}</span>` : this._stat("ok", "Confirmed"));
+    const head = this._ihead({
+      icon: meta.icon ? `<ha-icon icon="${esc(meta.icon)}"></ha-icon>` : lead ? this._iconHtml(lead) : SVG.link,
+      name: `<input class="nmin" id="bondname" data-bond="${esc(b[0])}" value="${esc(this._bondName(b))}" aria-label="Bond name" maxlength="60">`,
+      sub: `<span class="bh"><span class="bcount">×${ids.length}</span>Bonded · one marker ${this._tip("bond")}</span>`,
+      chips,
+      what: lead ? this._whatHtml(lead, `bond:${b[0]}`) : "",
+      primary: st === "approx" ? [`<button class="btn primary" data-act="confirm">Confirm position</button>`] : [],
+      quick: [`<button class="btn" data-act="locate" data-id="${esc(ids[0])}">${SVG.locate}Locate</button>`],
+    });
+    const secs = [];
+    secs.push(this._isec("bond", {
+      title: "Bonded devices", sum: `${ids.length} devices · tap opens ${short[ids.indexOf(this._bondPrimary(b, ids))] || ""}`, icon: "mdi:link-variant", def: true,
+      body: () => `<label class="fl"><span>Primary device ${this._tip("bondprim", ["Primary device", "A tap on the bond's marker opens this device (More info, its card). Switched-together lamps, motion, doors and averages still use all members."])}</span><select id="bondprimary">${ids.map((m, i) => `<option value="${esc(m)}" ${m === this._bondPrimary(b, ids) ? "selected" : ""}>${esc(short[i])}</option>`).join("")}</select></label>
+        <div class="irow"><span class="rowl">Members ${this._tip("bondtap", ["Bonded devices", this._bondMeaning(ids)])}</span></div>
+        <div class="mems">${ids.map((m, i) => this._memberRow(m, "bout", short[i])).join("")}</div>
+        <div style="font-size:12px;color:var(--df-sec)">Add more: drag a device onto this marker.</div>`,
+    }));
+    secs.push(this._secPos(bd, st, bp));
+    secs.push(this._secBody(bd, bp, true, this._secEffects(lead || { id: ids[0] }, true)));
+    const foot = this._ifoot([`<button class="btn danger" data-act="unbondall">Unbond all ${ids.length} devices…</button>`], [`<button class="btn danger" data-act="remove">Remove bond from plan…</button>`]);
+    return `<div class="details insp bondcard">${head}<div class="ibody">${secs.join("")}</div>${foot}</div>`;
   },
 
   /** #103: which entities of a member count (default: all its readings). */
@@ -124,15 +144,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         rows.push(this._bondMemberRow(b, inPh));
       } else rows.push(this._memberRow(m, "phout", names[i]) + this._phUsesHtml(pid, ph, m));
     });
-    return `<div class="details phcard"><div class="top"><span class="ico" style="width:36px;height:36px"><ha-icon icon="${esc(ph.icon || "dfp:phantom")}"></ha-icon></span>
-      <div style="flex:1;min-width:0"><input class="nmin" id="phname" data-ph="${esc(pid)}" value="${esc(ph.name || "Phantom")}" aria-label="Phantom name" maxlength="60"><div class="sub bh"><span class="bcount ph">${rows.length}</span>Phantom · combined value ${this._tip("phantom")}</div></div>
-      <button class="small" data-act="desel" aria-label="Close">${SVG.close}</button></div>
-      ${rows.length < 2 ? `<div class="note"><b>Drag devices that are already on the plan onto this phantom.</b> They join it and jump back to their own spot. With 2 or more it's ready: move it wherever you want it shown.</div>` : ""}
-      ${ids.length ? `<div style="font-size:12px;font-weight:500">Combined devices</div><div class="mems">${rows.join("")}</div>` : ""}
-      <label class="fl">Value on the card (numbers)<select data-act="phvalue"><option value="average" ${vsel === "average" ? "selected" : ""}>Average</option><option value="min" ${vsel === "min" ? "selected" : ""}>Lowest</option><option value="max" ${vsel === "max" ? "selected" : ""}>Highest</option><option value="one" ${vsel === "one" ? "selected" : ""}>One device</option></select></label>
-      ${vsel === "one" ? `<label class="fl">Which device<select data-act="phone">${ids.map((m, i) => `<option value="${esc(m)}" ${ph.one === m ? "selected" : ""}>${esc(names[i])}</option>`).join("")}</select></label>` : ""}
-      <div style="font-size:12px;color:var(--df-sec)">Motion: detected if any · doors and windows: open if any. The card can show it with its own popup and graph.</div>
-      ${this._picSectionHtml({ id: `ph:${pid}` }, ph)}${ph.pic ? "" : this._touchSectionHtml({ id: `ph:${pid}` }, ph)}
-      <div class="acts"><button class="btn danger" data-act="phdel">Delete phantom</button></div></div>`;
+    const head = this._ihead({
+      icon: `<ha-icon icon="${esc(ph.icon || "dfp:phantom")}"></ha-icon>`,
+      name: `<input class="nmin" id="phname" data-ph="${esc(pid)}" value="${esc(ph.name || "Phantom")}" aria-label="Phantom name" maxlength="60">`,
+      sub: `<span class="bh"><span class="bcount ph">${rows.length}</span>Phantom · combined value ${this._tip("phantom")}</span>`,
+    });
+    const vsum = { average: "average", min: "lowest", max: "highest", one: "one device" }[vsel];
+    const secs = [this._isec("ph", {
+      title: "Phantom", sum: `${rows.length} device${rows.length === 1 ? "" : "s"} · value: ${vsum}`, icon: "dfp:phantom", def: true,
+      body: () => `${rows.length < 2 ? `<div class="note"><b>Drag devices that are already on the plan onto this phantom.</b> They join it and jump back to their own spot. With 2 or more it's ready: move it wherever you want it shown.</div>` : ""}
+        ${ids.length ? `<div style="font-size:12px;font-weight:500">Combined devices</div><div class="mems">${rows.join("")}</div>` : ""}
+        <label class="fl"><span>Value on the card (numbers) ${this._tip("phvalue")}</span><select data-act="phvalue"><option value="average" ${vsel === "average" ? "selected" : ""}>Average</option><option value="min" ${vsel === "min" ? "selected" : ""}>Lowest</option><option value="max" ${vsel === "max" ? "selected" : ""}>Highest</option><option value="one" ${vsel === "one" ? "selected" : ""}>One device</option></select></label>
+        ${vsel === "one" ? `<label class="fl">Which device<select data-act="phone">${ids.map((m, i) => `<option value="${esc(m)}" ${ph.one === m ? "selected" : ""}>${esc(names[i])}</option>`).join("")}</select></label>` : ""}`,
+    }), this._secBody({ id: `ph:${pid}` }, ph)];
+    return `<div class="details insp phcard">${head}<div class="ibody">${secs.join("")}</div>${this._ifoot([], [`<button class="btn danger" data-act="phdel">Delete phantom</button>`])}</div>`;
   },
 });

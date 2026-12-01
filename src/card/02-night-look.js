@@ -156,7 +156,7 @@ function guessOpenAs(eid, hass, name, chosen) {
   const st = eid && hass && hass.states[eid];
   const dc = (st && st.attributes.device_class) || "";
   const n = `${eid || ""} ${name || ""} ${eid ? entName({ states: { [eid]: st } }, eid) : ""}`.toLowerCase();
-  if (/shutter|roller|blind|rolet|ρολ|jalous|persian|store|tapparell|persiana/.test(n)) return "shutter";
+  if (/shutter|roller|blind|rolet|\brola|ρολ|jalous|persian|store|tapparell|persiana/.test(n)) return "shutter";
   if (domainOf(eid) === "cover") return ["door", "garage", "gate"].includes(dc) ? "door" : dc === "window" ? "window" : "shutter";
   if (["door", "garage_door"].includes(dc)) return "door";
   return "window";
@@ -166,8 +166,9 @@ function guessOpenAs(eid, hass, name, chosen) {
 // water = aqua, heat = champagne, finished = green, attention = orange, error = red.
 const APPL_TYPES = ["washer", "dryer", "dishwasher"];
 // 0.13.9.18: every appliance type (Floorplan Editor → Appliance type); the first three have drums / cycles.
-const APPL_KINDS = ["washer", "dryer", "dishwasher", "oven", "fridge", "coffee", "air_purifier", "dehumidifier", "printer", "other"];
-const APPL_ICON = { washer: "mdi:washing-machine", dryer: "mdi:tumble-dryer", dishwasher: "mdi:dishwasher", oven: "mdi:stove", fridge: "mdi:fridge-outline", coffee: "mdi:coffee-maker-outline", air_purifier: "mdi:air-purifier", dehumidifier: "mdi:air-humidifier", printer: "mdi:printer-3d", other: "mdi:washing-machine" };
+const APPL_KINDS = ["washer", "dryer", "dishwasher", "oven", "fridge", "coffee", "air_purifier", "dehumidifier", "printer", "vacuum", "mower", "other"];
+// 0.15 #4: the library picture an appliance tile shows when the device has no picture of its own.
+const APPL_ICON = { washer: "mdi:washing-machine", dryer: "mdi:tumble-dryer", dishwasher: "mdi:dishwasher", oven: "mdi:stove", fridge: "mdi:fridge-outline", coffee: "mdi:coffee-maker-outline", air_purifier: "mdi:air-purifier", dehumidifier: "mdi:air-humidifier", printer: "mdi:printer-3d", vacuum: "mdi:robot-vacuum", mower: "mdi:robot-mower" };
 const APPL_COL = { water: "79,209,197", spin: "79,209,197", heat: "242,196,141", run: null, done: "76,175,80", attention: "251,140,0", error: "229,57,53" };
 function applGuess(text) {
   const t = String(text || "").toLowerCase();
@@ -176,6 +177,15 @@ function applGuess(text) {
   if (/wash|πλυντ|waschmaschine|lave-linge|lavatrice|lavadora/.test(t)) return "washer";
   return null;
 }
+/** 0.15 #26: the temperature ("t") or humidity ("h") sensor chosen for a room in Home Assistant (Settings → Areas →
+ *  the area → Related sensors), when it reads a number; null otherwise (then the room's readings are averaged). */
+function areaSensor(hass, areaId, kind) {
+  const ar = areaId && hass && hass.areas && hass.areas[areaId];
+  const e = ar && ar[kind === "t" ? "temperature_entity_id" : "humidity_entity_id"];
+  const s = e && hass.states[e];
+  return s && live(s) && num(s.state) ? Number(s.state) : null;
+}
+
 /** What a status text means: water / spin / heat / done / attention / error / idle / run. */
 function applPhase(text) {
   const t = String(text || "").toLowerCase().replace(/[_-]/g, " ");
@@ -186,7 +196,7 @@ function applPhase(text) {
   if (/spin/.test(t)) return "spin";
   if (/dry|heat|steam/.test(t)) return "heat";
   if (/wash|rins|soak|fill|drain|detect|pre ?wash|cool/.test(t)) return "water";
-  if (/^(off|power off|standby|idle|ready|inactive|initial|sleep|none|0)$/.test(t.trim())) return "idle";
+  if (/^(off|power off|standby|idle|ready|inactive|initial|sleep|none|0|docked)$/.test(t.trim())) return "idle";
   return "run";
 }
 
@@ -597,6 +607,8 @@ const XMAS_CSS = `@keyframes dfx-twinkle { 0%, 72% { opacity:1 } 80% { opacity:.
 @media (prefers-reduced-motion: reduce) { .xmas .xbulb, .xmas .xhalo { animation:none !important; } }`;
 if (!window.__dfcXmas) window.__dfcXmas = { svg: xmasSvg, bulbs: xmasBulbs, rooms: xmasRooms, cm: xmasCm, glow: xmasGlowCm, css: XMAS_CSS };
 
+// 0.14.9.6: the Floorplan Editor's night preview uses these, so it looks exactly like the card.
+if (!window.__dfcNight) window.__dfcNight = { pools: poolSvg, shapes: shapesSvg, group: shapeGroup, ell: shapeEllipses, rgb: colourRgb, inPoly, def: NIGHT_DEFAULT };
 if (!window.__dfcPic) window.__dfcPic = { html: picMarkup, sizeFlow: picSizeFlow, css: PIC_CSS, looks: PIC_LOOK };
 const PIC_OFF = new Set(["off", "unknown", "idle", "standby", "closed", "docked", "paused", "not_home", "unavailable"]);
 const STATIC_BASE = "/device_floorplan_static";
@@ -834,6 +846,7 @@ svg.pdr ellipse.near { stroke-opacity:.75; stroke-dasharray:none; }
 .prow .av { width:26px; height:26px; border-radius:50%; background: var(--dfc-accent); color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; overflow:hidden; }
 .prow .av img { width:100%; height:100%; object-fit:cover; }
 .box img.plan { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; display:block; user-select:none; -webkit-user-drag:none; }
+.box img.hplan { position:absolute; max-width:none; object-fit:fill; pointer-events:none; user-select:none; -webkit-user-drag:none; } /* 0.15: the main floor on the site plan */
 svg.rpath { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 svg.rpath polyline { fill:none; stroke: rgb(33,150,243); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; opacity:.55; vector-effect: non-scaling-stroke; }
 svg.fresh { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
@@ -843,7 +856,9 @@ svg.efill polygon { pointer-events:none; cursor:default; }
 svg.lines path.eln { fill:none; stroke-width:1.5; stroke-linecap:round; }
 @media (prefers-reduced-motion: reduce) { svg.lines circle:has(animateMotion) { display:none; } }
 /* 0.11 layer 3: camera dot; layer 4: windows (camera pictures), placed after the markers. */
-.m.camdot { width:16px; height:16px; min-width:0; padding:0; border-radius:50%; border:3px solid #fff; background:#26a69a; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.m.camdot { width:26px; height:26px; min-width:0; padding:0; border-radius:50%; border:3px solid var(--camc, #26a69a); background: var(--camc, #26a69a); color:#fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); display:flex; align-items:center; justify-content:center; --mdc-icon-size:15px; }
+.m.camdot.haspic { background: var(--card-background-color, #fff); overflow:visible; }
+.m.camdot .campic { width:100%; height:100%; object-fit:contain; border-radius:50%; display:block; }
 .m.camdot::before { inset:-14px; }
 .wins { position:absolute; inset:0; pointer-events:none; z-index:4; }
 .cwin { position:absolute; pointer-events:auto; border:2px solid #fff; border-radius:10px; overflow:hidden; background:#222; box-shadow: 0 4px 14px rgba(0,0,0,.4); cursor:pointer; }

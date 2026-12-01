@@ -27,7 +27,7 @@ The panel can show more than the devices together. A real house meter measures e
 
 ## Energy points
 
-The flow lines start at your energy points: **Electrical panel**, **Solar** and **Battery**. Place them in the Floorplan Editor, step 3: they sit at the top of *Devices to place* until they're on the plan.
+The flow lines start at your energy points: **Electrical panel**, **Solar** and **Battery**. Place them in the Floorplan Editor, step 3: they sit at the top of the *Device Explorer* until they're on the plan.
 
 - When Home Assistant's Energy names a real meter, inverter or battery, you place that device (its own icon and name, like any device).
 - Without one, you place a point you set (dashed, like phantoms). A real one added later can **Replace** it.

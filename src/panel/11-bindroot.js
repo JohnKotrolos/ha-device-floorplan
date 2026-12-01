@@ -130,6 +130,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this.s.q = t.value;
       this._fresh = null;
       this._render();
+    } else if (t.id === "ftq") {
+      this.s.ftq = t.value;
+      this._render();
     } else if (t.id === "lenin") {
       this.s.lenInput = t.value;
     } else if (t.id === "reflen") {
@@ -142,6 +145,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (v && v !== d.name) pos.label = v.slice(0, 60);
       else delete pos.label;
       this._scheduleSave();
+    } else if (t.id === "bondprimary") {
+      const b = this._bondOf(this.s.sel);
+      if (!b) return;
+      this._pushUndo();
+      const meta = { ...this._bondMeta(b[0]) };
+      if (t.value && t.value !== b[1][0]) meta.primary = t.value;
+      else delete meta.primary;
+      this.work.bond_meta = { ...(this.work.bond_meta || {}), [b[0]]: meta };
+      this._scheduleSave();
+      this._render();
     } else if (t.id === "bondname" || t.id === "bondicon") {
       const b = this._bondOf(this.s.sel);
       if (!b) return;
@@ -160,8 +173,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
     } else if (t.id === "rname") {
       this.s.dialog.name = t.value;
-    } else if (t.id === "fname" || t.id === "flevel") {
-      this.s.form = { ...(this.s.form || {}), [t.id === "fname" ? "name" : "level"]: t.value };
+    } else if (t.dataset && t.dataset.frin && this.s.dialog && this.s.dialog.type === "frame") {
+      // 0.14.9.10: typed frame margins move the frame live (−45 … +33, as the drag).
+      const d = this.s.dialog;
+      const k = t.dataset.frin;
+      const n = Number(t.value);
+      if (t.value === "" || !Number.isFinite(n)) return;
+      const v = Math.round(Math.max(-45, Math.min(33, n)));
+      if (d.linked) d.t = d.r = d.b = d.l = v;
+      else d[k] = v;
+      this._frShow(d, k);
+    } else if (t.id === "fname" || t.id === "flevel" || t.id === "fceiling") {
+      this.s.form = { ...(this.s.form || {}), [{ fname: "name", flevel: "level", fceiling: "ceiling" }[t.id]]: t.value };
     }
   },
 
@@ -193,6 +216,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _onChange(e) {
     const t = e.target;
     const act = t.dataset.act;
+    if (act === "dashsrc") {
+      if (this.s.dialog) this.s.dialog.src = t.value || "";
+      return;
+    }
+    if (act === "lighttypes") {
+      // 0.15 step 2: Light type is a dropdown now; the same action as the old chips.
+      const fake = { dataset: { act: "lighttype", type: t.value } };
+      fake.closest = () => fake;
+      this._onClick({ target: fake });
+      return;
+    }
     if (t.dataset && t.dataset.hfor) {
       // 0.13.9.8: the preset list saves at once; the metres box is handled live in _onInput (0.13.9.9).
       if (t.type !== "number") this._setHeight(t, true);
@@ -200,6 +234,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     if (t.id === "fnorth") {
       this.s.form = { ...(this.s.form || {}), north: t.value === "" ? null : Number(t.value) }; // kept across redraws
+      this._render(); // 0.14.9.10: the compass follows
       return;
     }
     if (t.id === "fwhere") {
@@ -225,6 +260,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (k === "*") d.paceDef = Number(t.value);
       else if (t.value === "") delete d.pace[k];
       else d.pace[k] = Number(t.value);
+      if (k === "*") this._render(); // 0.14.9.10: "Use floor default (…)" shows the new value
       return;
     }
     if (t.id === "rbsrc" && this.s.dialog && this.s.dialog.type === "robot") {
@@ -286,32 +322,27 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         else delete p.tint;
       });
     }
-    if (act === "devappl") {
-      const id = this.s.sel;
-      this._ws("devices/options", { device_id: id, appliance: t.value || null })
-        .then((r) => {
-          this.deviceOpts = r.device_opts || this.deviceOpts;
-          this._render();
-        })
-        .catch((err) => this._saveError(err));
-      return;
-    }
-    if (act === "devcat") {
-      // 0.12.1: the device's category (all floors); for a light / plug / fan on this plan also what it is on the card.
-      const id = this.s.sel;
-      const d = this.byId.get(id);
-      const v = t.value || null;
-      const pos = this.work.positions[id];
-      const mainD = (this.mainEntity[id] || (d && d.main_entity) || "").split(".")[0];
-      const as = v ? CAT_AS[v] || null : null;
-      if (pos && ["light", "switch", "fan"].includes(mainD) && (!pos.as || ["light", "switch", "fan"].includes(pos.as)) && (pos.as || null) !== as) {
-        this._change(() => {
-          if (as) pos.as = as;
-          else delete pos.as;
-        });
+    if (act === "what") {
+      // 0.15 #8: one "What is it?" line = a category (+ appliance type or kind). Empty = back to what was detected.
+      const key = t.dataset.key;
+      const [cat, sub] = (t.value || ":").split(":");
+      const appl = cat === "appliances" && sub && APPL_KINDS[sub] ? sub : null;
+      const kind = sub && !appl ? sub : cat && !appl ? "other" : null; // "other" = the heading's "Other …" line
+      const d = this.byId.get(key);
+      const pos = this.work.positions[key];
+      if (d && pos) {
+        // As the old Category did: a light, plug or fan is drawn as what it is now.
+        const mainD = (this.mainEntity[key] || d.main_entity || "").split(".")[0];
+        const as = cat ? CAT_AS[cat] || null : null;
+        if (["light", "switch", "fan"].includes(mainD) && (!pos.as || ["light", "switch", "fan"].includes(pos.as)) && (pos.as || null) !== as && !appl) {
+          this._change(() => {
+            if (as) pos.as = as;
+            else delete pos.as;
+          });
+        }
       }
-      if (d) d.category = v || d.category_auto || d.group;
-      this._ws("devices/options", { device_id: id, category: v })
+      if (d) d.category = cat || d.category_auto || d.group;
+      this._ws("devices/options", { device_id: key, category: cat || null, appliance: appl, kind })
         .then((r) => {
           this.deviceOpts = r.device_opts || this.deviceOpts;
           this._render();
@@ -423,6 +454,22 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (t.id === "pickfile") return this._formPickFile(t.files && t.files[0]);
     if (t.id === "importfile") return this._importPlan(t.files && t.files[0]);
     if (act === "dashkey") return this._loadDashCfg(t.value);
+    if (act === "dashplan") {
+      const d = this.s.dialog;
+      const inp = this.shadowRoot.querySelector('[data-act="dashname"]');
+      if (inp) d.name = inp.value;
+      const set = new Set(d.plans);
+      if (t.checked) set.add(t.value);
+      else set.delete(t.value);
+      const autoName = d.name === this._dashName();
+      d.plans = [...set];
+      if (autoName) d.name = this._dashName(); // the name follows the plans until it is typed
+      return this._render();
+    }
+    if (act === "dashside") {
+      this.s.dialog.sidebar = t.checked;
+      return;
+    }
     if (act === "dashwhere") {
       Object.assign(this.s.dialog, { where: t.value, view: this.s.dialog.view ?? this._firstFreeView() });
       return this._render();
@@ -465,6 +512,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._render();
     } else if (act === "queue") {
       this.s.queue = t.checked;
+    } else if (act === "aishare") {
+      if (this.s.dialog) this.s.dialog.on = t.checked;
+      this._render();
     } else if (act === "guidebox") {
       this.s.guide = t.checked;
       lsSet("guide", t.checked);

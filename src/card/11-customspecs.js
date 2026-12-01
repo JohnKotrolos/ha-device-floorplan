@@ -488,7 +488,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     setShadow(this, `${style}<ha-card class="ov-${cesc(ov || "")} dock-${pos} ${floatCls} ${dockShown && btn.rail ? "srail" : ""} ${this._narrow ? "narrow" : ""} ${c.tools === "side" ? "tsd" : ""}" style="--dfc-size:${Math.round((Number(look.size) || 34) * scale)}px;${chipVars}${roomVars}">
       <div class="main">${title}${admin}
         <div class="wrap ${names}"><div class="fr ${fr.crop ? "crop" : ""}" style="--fratio:${fr.ratio}"><div class="box ${boxCls}" style="--ratio:${ratio};${fr.style}">
-          ${this._img ? `<img class="plan" src="${cesc(this._img)}" alt="${cesc(a.plan_name || "")}" draggable="false">` : ""}
+          ${this._img ? `<img class="plan" src="${cesc(this._img)}" alt="${cesc(a.plan_name || "")}" draggable="false">` : ""}${this._houseHtml(a)}
           ${this._focusHtml(a)}${this._tapLayer(pulseH, airH)}${this._picHtml(a)}${this._heat ? `<canvas class="heat"></canvas>` : ""}${this._nightHtml(a)}${pulseH}${this._xmasHtml(a)}${this._picHtml(a, "hl")}${this._touchHtml(a)}${this._tvHtml(a)}${airH}${this._barsHtml(a)}${this._applHtml(a)}
           ${this._roomsHtml(a)}
           ${this._freshHtml(a)}${this._eFillHtml(a)}${this._eFlowHtml(a)}${this._robotHtml()}<svg class="lines"></svg>${this._winHtml()}
@@ -711,5 +711,28 @@ Object.assign(DeviceFloorplanCard.prototype, {
         this._stepSide(dx < 0 ? 1 : -1);
       }
     });
+  },
+  /** 0.15 Property: on the site plan, the main floor's picture over the house (Layers → House plan; card default in Look). */
+  _houseHtml(a) {
+    const h = a.house_plan;
+    if (!h || !h.image_url) return "";
+    const look = (this._config && this._config.look) || {};
+    if (!this._layerOn("_all", "house", look.house_plan === true)) return "";
+    if (this._hImgFor !== h.image_url) {
+      this._hImgFor = h.image_url;
+      this._hImg = null;
+      cardSign(this._hass, h.image_url)
+        .then((p) => {
+          this._hImg = p;
+          this._update(true);
+        })
+        .catch(() => {
+          this._hImg = h.image_url;
+          this._update(true);
+        });
+    }
+    if (!this._hImg) return "";
+    const op = Math.min(100, Math.max(10, Number(look.house_opacity) || 70)) / 100;
+    return `<img class="hplan" src="${cesc(this._hImg)}" alt="" draggable="false" style="left:${h.x}%;top:${h.y}%;width:${h.w}%;height:${h.h}%;transform:translate(-50%,-50%) rotate(${h.a}deg);opacity:${op}">`;
   },
 });

@@ -177,27 +177,16 @@ function dfmInfo(hass, item, opts = {}) {
   const bat = kinds.find(([e, k]) => k === "battery" && num(S[e].state));
   const sig = kinds.find(([, k]) => k === "signal");
   const pw = ents.map((e) => powerW(S[e])).filter((v) => v != null);
-  const attention = open.length + alarm.length; // #31: offline is a small amber badge, not red
+  // 0.15 #19: which open ones are an alert now (the Security setting; shutters in daytime are not).
+  const alertOpen = opts.openAlert ? open.filter((e) => opts.openAlert(e, item)) : open;
+  const attention = alertOpen.length + alarm.length; // #31: offline is a small amber badge, not red
   return {
-    item, g, cat, lead, st, lk, on, camOnly, nOpen, open, doorOpen, alarm, warn, presence, offline, temps, hums, ents, attention, air,
+    item, g, cat, lead, st, lk, on, camOnly, nOpen, open, alertOpen, doorOpen, alarm, warn, presence, offline, temps, hums, ents, attention, air,
     airR: air.length ? Math.max(...air.map((x) => x.r)) : null,
     battery: bat ? Number(S[bat[0]].state) : null, batEnt: bat ? bat[0] : null, sigEnt: sig ? sig[0] : null,
     power: pw.length ? pw.reduce((x, y) => x + y, 0) : null,
     conns: item.conns || [], name: item.name || (st && st.attributes.friendly_name) || item.id,
   };
-}
-
-/** A room's icon when neither the Floorplan nor Home Assistant has one: by the words in its name. */
-function dfmRoomIcon(name) {
-  const n = String(name || "").toLowerCase();
-  const by = [
-    [/kitchen|κουζ|küche/, "mdi:silverware-fork-knife"], [/bath|μπάν|bad\b/, "mdi:shower"], [/wc|toilet|τουαλ/, "mdi:toilet"],
-    [/living|σαλόν|wohn/, "mdi:sofa"], [/bed|υπνοδ|schlaf|room|δωμάτ|zimmer/, "mdi:bed"], [/entr|είσοδ|eingang|hall|διάδρ|corridor|flur/, "mdi:door"],
-    [/balcon|μπαλκ|terrace|βεράντ/, "mdi:balcony"], [/garage|parking|γκαράζ|πάρκ/, "mdi:garage"], [/office|γραφ|büro|study/, "mdi:desk"],
-    [/laundry|πλυντ|wasch/, "mdi:washing-machine"], [/garden|κήπ|garten/, "mdi:flower"], [/storage|αποθ|keller|cellar/, "mdi:archive"],
-  ];
-  const hit = by.find(([re]) => re.test(n));
-  return hit ? hit[1] : "mdi:floor-plan";
 }
 
 /** #23: bring `to` in line with `from` in place: same nodes stay (and keep what is inside a plan slot), so nothing
@@ -459,8 +448,8 @@ class DeviceFloorplanMobile extends HTMLElement {
           if (hit.info.room) byRoom.get(hit.info.room).push(hit.info);
           continue;
         }
-        const akind = h._applKind(item);
-        const info = dfmInfo(hass, item, { comfort: h._dev(item.id).comfort === true, appl: !!akind });
+        const akind = h._applKind(item) || h._robotKind(item);
+        const info = dfmInfo(hass, item, { comfort: h._dev(item.id).comfort === true, appl: !!akind, openAlert: (e, it) => h._openAlert(e, it) });
         info.floor = f.id;
         // 0.13.9.18: an appliance (type set, category Appliances, or drawn with a drum / line): its model, for the
         // Appliances section and its details (built by the Floorplan card, one code path).
@@ -499,11 +488,11 @@ class DeviceFloorplanMobile extends HTMLElement {
         if (hidden.includes(id) && !list.length) return;
         const area = (hass.areas || {})[id];
         const r = {
-          id, floor: f.id, ar, idx, name: names[id] || ar.name || (area && area.name) || id, icon: ar.icon || (area && area.icon) || dfmRoomIcon(names[id] || ar.name || id), items: list,
+          id, floor: f.id, ar, idx, name: names[id] || ar.name || (area && area.name) || id, icon: ar.icon || (area && area.icon) || dfRoomIcon(names[id] || ar.name || id), items: list,
           offline: list.filter((x) => x.offline).length, low: list.filter((x) => x.battery != null && x.battery <= 15).length, warns: list.filter((x) => x.warn.length).length,
           on: list.filter((x) => x.on).length, attention: list.reduce((n, x) => n + x.attention, 0), presence: list.some((x) => x.presence),
           lightsOn: list.filter((x) => x.g === "lights" && x.on).length,
-          temp: dfmAvg(list.flatMap((x) => x.temps)), hum: dfmAvg(list.flatMap((x) => x.hums)),
+          temp: areaSensor(hass, id, "t") ?? dfmAvg(list.flatMap((x) => x.temps)), hum: areaSensor(hass, id, "h") ?? dfmAvg(list.flatMap((x) => x.hums)),
           airR: list.some((x) => x.airR != null) ? Math.max(...list.filter((x) => x.airR != null).map((x) => x.airR)) : null,
           power: list.reduce((t, x) => t + (x.power || 0), 0),
         };

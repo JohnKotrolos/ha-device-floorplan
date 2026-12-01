@@ -306,8 +306,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const out = {};
     for (const [id, r] of Object.entries(acc)) {
       const p = [];
-      if (r.t.length) p.push(`${Math.round(avg(r.t) * 10) / 10}°`);
-      if (r.h.length) p.push(`${Math.round(avg(r.h))}%`);
+      const at = areaSensor(this._hass, id, "t");
+      const ah = areaSensor(this._hass, id, "h");
+      if (at != null || r.t.length) p.push(`${Math.round((at ?? avg(r.t)) * 10) / 10}°`);
+      if (ah != null || r.h.length) p.push(`${Math.round(ah ?? avg(r.h))}%`);
       // #82: air as its coloured dot only (short labels stay inside the room)
       if (p.length || r.air.length) out[id] = { t: p.join(" · "), air: r.air.length ? Math.max(...r.air) : null };
     }
@@ -423,7 +425,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const camsOn = camItems.length && this._layerOn(ov, "cams", false);
     const snaps = camItems.length && this._rpOn() ? `<button class="dis" disabled title="${dfT("lay.no_cam_replay")}"><ha-icon class="eye" icon="mdi:eye-off-outline"></ha-icon><ha-icon icon="mdi:cctv-off"></ha-icon>${dfT("lay.cams_not_replay")}</button>` : camItems.length ? lay("cams", "mdi:cctv", dfT("lay.cams")) + (camsOn && camItems.length > 1 ? camItems.map((it) => lay(`cam:${it.id}`, "mdi:circle-small", cesc(this._dev(it.id).name || it.name)).replace("<button ", '<button style="padding-left:28px" ')).join("") : "") : "";
     const elec = ov === "energy" ? `${lay("fill", "mdi:texture-box", dfT("lay.fill"))}${lay("flow", "mdi:transit-connection-variant", dfT("lay.flow"))}` : "";
-    const general = `<h4>${dfT("layers")}</h4><button class="${rooms ? "on" : ""}" data-lay="rooms">${tick(rooms)}<ha-icon icon="mdi:label-outline"></ha-icon>${dfT("lay.rooms")}</button>${comfort}${rpath}${fresh}${secAll}${snaps}${elec}`;
+    // 0.15: the main floor's picture on the site plan (all overlays).
+    const hOn = a && a.house_plan ? this._layerOn("_all", "house", ((this._config && this._config.look) || {}).house_plan === true) : null;
+    const house = hOn == null ? "" : `<button class="${hOn ? "on" : ""}" data-lay="house">${tick(hOn)}<ha-icon icon="mdi:home-outline"></ha-icon>${dfT("lay.house")}</button>`;
+    const general = `<h4>${dfT("layers")}</h4><button class="${rooms ? "on" : ""}" data-lay="rooms">${tick(rooms)}<ha-icon icon="mdi:label-outline"></ha-icon>${dfT("lay.rooms")}</button>${house}${comfort}${rpath}${fresh}${secAll}${snaps}${elec}`;
     if (ov !== "network") return `<div class="lmenu" role="menu" style="visibility:hidden">${general}${reset}</div>`;
     return `<div class="lmenu" role="menu" style="visibility:hidden">${general}<hr><h4>${dfT("net.connections")}</h4>
       <button class="chk ${!custom ? "on" : ""}" data-conn="__default">${chk(!custom)}<ha-icon icon="mdi:star-outline"></ha-icon>${dfT("net.default")}</button>

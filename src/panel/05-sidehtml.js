@@ -11,147 +11,283 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       inner = this._devicesSideHtml();
       det = this._detailsHtml();
     }
-    return `<div class="sidecol">${det ? `<section class="selcard" aria-label="Selected device">${det}</section>` : ""}${inner}</div>`;
+    // 0.14.9.6: the side panel can be hidden (the plan gets the full width) and made wider by dragging its edge.
+    // 0.14.9.14: hidden = gone (the plan gets the full width); "show" is a toolbar button next to "?".
+    if (this.s.sideHidden) return "";
+    const w = clamp(Number(this.s.sideW) || 360, 320, 560);
+    // 0.15 step 1: the inspector takes the whole column; "Back to list" returns.
+    return `<div class="sidecol" style="flex-basis:${w}px;width:${w}px"><div class="sgrip" data-grip="1" title="Drag to make the side panel wider or narrower" aria-hidden="true"></div>${det ? `<section class="selcard" aria-label="Selected device">${det}</section>` : inner}</div>`;
   },
 
+  /** 0.14.9.8 (sidebar handover p. 11, John's image 5): Measurements with small drawings, and the image's
+   *  calculated size drawn on the real plan picture. Calibration itself is unchanged. */
   _measureSideHtml() {
     const sc = this._scale();
     const refs = this.work ? this.work.refs : [];
-    const row = (dir, label, glyph) => {
+    const mini = (dir) => dir === "h"
+      ? '<svg viewBox="0 0 44 32" class="mmini"><rect x="8" y="5" width="28" height="22" rx="3"/><path d="M3 16h38"/><circle cx="3" cy="16" r="2.4"/><circle cx="41" cy="16" r="2.4"/></svg>'
+      : '<svg viewBox="0 0 44 32" class="mmini"><rect x="8" y="5" width="28" height="22" rx="3"/><path d="M22 1v30"/><circle cx="22" cy="2.6" r="2.4"/><circle cx="22" cy="29.4" r="2.4"/></svg>';
+    const row = (dir, label) => {
       const i = refs.findIndex((r) => r.dir === dir);
-      if (i < 0) return `<div class="mrow unset"><span class="k">${glyph}</span><span>${label}</span><span class="v" style="font-weight:400">not set · draw one on the plan</span></div>`;
-      return `<div class="mrow" data-refrow="${i}"><span class="k">${glyph}</span><span>${label}</span><span class="v">${refs[i].length.toFixed(2)} m</span>
+      if (i < 0) return `<div class="mcard unset"><span class="mic">${mini(dir)}</span><span class="mtx"><small>${label}</small><span class="mnot">Not set · draw one on the plan</span></span></div>`;
+      return `<div class="mcard" data-refrow="${i}"><span class="mic">${mini(dir)}</span><span class="mtx"><small>${label}</small><b>${refs[i].length.toFixed(2)} m</b></span>
         <button class="small" data-act="refedit" data-i="${i}" title="Change length" aria-label="Change ${label.toLowerCase()} length">${SVG.edit}</button>
         <button class="small" data-act="refdel" data-i="${i}" title="Delete" aria-label="Delete ${label.toLowerCase()} measurement">${SVG.trash}</button></div>`;
     };
     let warn = "";
     if (sc.h && sc.v) {
       const diff = Math.abs(sc.h - sc.v) / ((sc.h + sc.v) / 2);
-      if (diff > 0.05) warn = `<div class="warnbox">Horizontal and vertical disagree by ${Math.round(diff * 100)}%. Check one of them; if the image really is stretched, separate horizontal and vertical scales are used.</div>`;
+      if (diff > 0.05) warn = "";  // 0.14.9.14: said once, by the status under the header (Fix proportions in the toolbar)
     }
     const plan = this._plan();
-    const size = sc.x && plan.width ? `<p style="padding:10px 14px 0;margin:0;font-size:13px;color:var(--df-sec)">The whole image is about <b style="color:var(--primary-text-color)">${(plan.width * sc.x).toFixed(1)} × ${(plan.height * sc.y).toFixed(1)} m</b>.</p>` : "";
-    return `<aside class="side" aria-label="Measurements"><div class="sidehead"><h2>Measurements <span class="pill ${refs.length === 2 ? "ok" : refs.length ? "" : "grey"}">${refs.length}/2</span></h2>
-      <p>Click the start and end of something you know on the plan, then type its real length. Drag the ends of a line to adjust it.</p></div>
-      <div class="list" style="margin-top:8px">${row("h", "Horizontal", SVG.dash)}${row("v", "Vertical", '<svg viewBox="0 0 24 24"><path d="M12 5v14"/></svg>')}${warn}${size}</div></aside>`;
+    const src = this._imgSrc(plan);
+    const dims = sc.x && plan.width ? `<div class="mdims"><small>Calculated image dimensions</small>
+      <div class="mdgrid"><span></span><span class="mdh"><i></i><b>${(plan.width * sc.x).toFixed(1)} m</b><i></i></span>
+      <span class="mdv"><i></i><b>${(plan.height * sc.y).toFixed(1)} m</b><i></i></span><span class="mthumb" style="aspect-ratio:${plan.width} / ${plan.height}">${src ? `<img src="${esc(src)}" alt="">` : ""}</span></div></div>` : "";
+    const done = refs.length === 2;
+    return `<aside class="side" aria-label="Measurements"><div class="sidehead">
+        <div class="shrow"><span class="shico"><ha-icon icon="mdi:ruler"></ha-icon></span><h2>Measurements</h2>${this._tip("measure")}<span style="flex:1"></span><span class="mcount ${done ? "ok" : ""}">${refs.length}/2</span></div>
+        <div class="shstat">${this._scaleStat()}</div></div>
+      <div class="mlist">${row("h", "Horizontal")}${row("v", "Vertical")}${warn}${dims}</div></aside>`;
   },
 
+  /** 0.14.9.8 (sidebar handover p. 10, John's image 4): rooms on this floor as two-line rows in the room's own
+   *  colour; shape, eye and ⋮ on each row; hidden and empty rooms collapsed at the end. 0.14.9.9: no room inspector; a
+   *  pinned room's row highlights its shape on the plan (click again / Esc to clear); an unpinned one is placed by
+   *  clicking it, then the plan. */
   _roomsSideHtml() {
+    const s = this.s;
     const allRooms = this._roomsForPlan(true);
-    const rooms = allRooms.filter((r) => r.count);
-    const empty = allRooms.filter((r) => !r.count);
-    const left = rooms.filter((r) => !r.pos && !r.ignored && !r.mate).length;
+    const rooms = allRooms.filter((r) => r.count && !(r.ignored && !r.pos));
+    const hidden = allRooms.filter((r) => r.ignored && !r.pos);
+    const empty = allRooms.filter((r) => !r.count && !(r.ignored && !r.pos));
+    const left = rooms.filter((r) => !r.pos && !r.mate).length;
+    const shapes = this.work.shapes || {};
+    const tile = (r) => {
+      const c = this._roomCol(r.area_id);
+      const ai = this._roomIco(r.area_id, r.name);
+      return `<span class="gico" style="color:${c};background:color-mix(in srgb, ${c} 16%, transparent)"><ha-icon icon="${esc(ai)}"></ha-icon></span>`;
+    };
+    // 0.14.9.9: per room "N left · ✓ N · ⊘ N", the same counts as the device list's room groups.
+    const rc = new Map();
+    for (const d of this.devices) {
+      if (!d.area_id || !this._inScope(d) || !this._counted(d) || (d.loose && !d.physical)) continue;
+      const c = rc.get(d.area_id) || { left: 0, placed: 0, skipped: 0 };
+      const st = this._status(d);
+      if (st === "skipped") c.skipped++;
+      else if (st === "unplaced") c.left++;
+      else if (st !== "hiddenroom") c.placed++;
+      rc.set(d.area_id, c);
+    }
     const roomRow = (r) => {
-        const on = !!r.pos;
-        if (r.ignored && !on) {
-          return `<div class="row done hiddenrow"><span class="main" style="cursor:default"><span class="ico">${SVG.pin}</span><span class="rtxt"><span class="rname">${esc(r.name)}</span><span class="rmeta">hidden · its ${r.count} devices are out of the list</span></span><span class="pill grey">hidden</span></span>
-            <button class="small" data-act="unignore" data-id="${esc(r.area_id)}" title="Show on this plan" aria-label="Show ${esc(r.name)} on this plan">${SVG.skip}</button></div>`;
-        }
-        const active = this.s.placingRoom === r.area_id;
-        return `<div class="row ${on ? "done" : "todo"} ${active ? "sel" : ""}" draggable="true" data-room="${esc(r.area_id)}">
-          <button class="main" data-act="pickroom" data-id="${esc(r.area_id)}"><span class="ico" style="color:${on ? "var(--df-primary)" : "var(--df-sec)"}">${SVG.pin}</span>
-          <span class="rtxt"><span class="rname">${esc(r.name)}</span><span class="rmeta">${r.away ? `On ${esc(r.away)} in Home Assistant · ` : ""}${r.count ? `${r.count} device${r.count > 1 ? "s" : ""}` : "no devices yet"}</span></span>
-          <span class="pill ${on ? "ok" : r.mate && !active ? "grey" : ""}">${on ? "✓ on plan" : active ? "click on plan" : r.mate ? `on ${esc(r.mate)}` : "drag to plan"}</span></button>
-          ${on ? `<button class="shbtn ${(this.work.shapes || {})[r.area_id] ? "done" : ""} ${this.s.shapeEdit === r.area_id ? "act" : ""}" data-act="shapeedit" data-id="${esc(r.area_id)}" title="Draw the room's shape – its lights stay inside">${(this.work.shapes || {})[r.area_id] ? "Shape ✓" : "Shape"}</button>` : ""}
-          ${on ? `<button class="small" data-act="unpin" data-id="${esc(r.area_id)}" title="Take the pin off the plan" aria-label="Take the pin off the plan">${SVG.close}</button>` : ""}
-          <button class="small eyeon" data-act="ignore" data-id="${esc(r.area_id)}" title="Hide: not on this plan" aria-label="Hide ${esc(r.name)}: not on this plan">${SVG.eye}</button></div>`;
-      };
-    const rows = rooms
-      .slice()
-      .sort((a, b) => (a.pos || a.ignored || a.mate ? 1 : 0) - (b.pos || b.ignored || b.mate ? 1 : 0) || a.name.localeCompare(b.name))
-      .map(roomRow)
-      .join("") + (empty.length ? `<div class="lgh" style="padding:10px 12px 4px;font-size:12px;font-weight:500;color:var(--df-sec)">Empty rooms · no devices yet</div>` + empty.slice().sort((a, b) => a.name.localeCompare(b.name)).map(roomRow).join("") : "");
+      const on = !!r.pos;
+      const active = s.placingRoom === r.area_id;
+      const shp = !!shapes[r.area_id];
+      const state = on ? "On plan" : active ? "Click on the plan" : r.mate ? `On ${esc(r.mate)}` : "Drag to the plan";
+      const c = rc.get(r.area_id);
+      const cnt = c && (c.left || c.placed || c.skipped) ? ` · ${this._cntHtml(c.left, c.placed, c.skipped, true)}` : r.count ? "" : " · no devices yet";
+      const hl = s.roomHl === r.area_id;
+      const menu = s.rmenu === r.area_id ? `<div class="lmenu" role="menu">
+          ${on ? `<button role="menuitem" data-act="unpin" data-id="${esc(r.area_id)}"><ha-icon icon="mdi:map-marker-remove-outline"></ha-icon>Take the pin off the plan…</button>` : ""}
+          ${shp ? `<button role="menuitem" data-act="rshapedel" data-id="${esc(r.area_id)}"><ha-icon icon="mdi:vector-polygon"></ha-icon>Remove the shape…</button>` : ""}</div>` : "";
+      return `<div class="row rroom ${on ? "done" : "todo"} ${active || hl ? "sel" : ""}" draggable="true" data-room="${esc(r.area_id)}">
+        <span class="grip" aria-hidden="true"><ha-icon icon="mdi:drag-vertical"></ha-icon></span>
+        <button class="main" data-act="${on ? "roomhl" : "pickroom"}" data-id="${esc(r.area_id)}" title="${esc(on ? `${r.name}: show it on the plan` : r.name)}" ${on ? `aria-pressed="${hl}"` : ""}>${tile(r)}
+          <span class="rtxt"><span class="rname wrap">${esc(r.name)}</span><span class="rmeta">${r.away ? `On ${esc(r.away)} in Home Assistant · ` : ""}<span class="${on ? "okt" : ""}">${state}</span>${cnt}</span></span></button>
+        ${on ? `<button class="shchip ${shp ? "done" : ""} ${s.shapeEdit === r.area_id ? "act" : ""}" data-act="shapeedit" data-id="${esc(r.area_id)}" title="${shp ? "Edit the room's shape" : "Draw the room's shape: its lights stay inside"}" aria-label="${shp ? "Edit" : "Draw"} the shape of ${esc(r.name)}"><ha-icon icon="mdi:vector-polygon"></ha-icon>${shp ? "✓" : ""}</button>` : ""}
+        <button class="small eyeon" data-act="ignore" data-id="${esc(r.area_id)}" title="Hide: not on this plan" aria-label="Hide ${esc(r.name)}: not on this plan">${SVG.eye}</button>
+        ${on || shp ? `<span class="lmwrap"><button class="small" data-act="rmenu" data-id="${esc(r.area_id)}" aria-label="More for ${esc(r.name)}" aria-expanded="${s.rmenu === r.area_id}">⋮</button>${menu}</span>` : `<span class="lmwrap nomenu" aria-hidden="true"></span>`}</div>`;
+    };
+    const hiddenRow = (r) => `<div class="row rroom done faded"><span class="grip"></span><span class="main" style="cursor:default">${tile(r)}<span class="rtxt"><span class="rname wrap">${esc(r.name)}</span><span class="rmeta">hidden · its ${r.count} device${r.count === 1 ? "" : "s"} are out of the list</span></span></span>
+        <button class="small rtxtbtn" data-act="unignore" data-id="${esc(r.area_id)}" title="Show it on this plan again">Show</button></div>`;
+    const sorted = rooms.slice().sort((a, b) => (a.pos || a.mate ? 1 : 0) - (b.pos || b.mate ? 1 : 0) || a.name.localeCompare(b.name));
+    const grp = (key, icon, name, sub, rowsHtml) => {
+      const open = s.collapsed[key] === false;
+      return `<div class="grp sec">${this._gheadHtml(key, open, { icon: `<span class="gico"><ha-icon icon="${icon}"></ha-icon></span>`, name, sub })}${open ? rowsHtml() : ""}</div>`;
+    };
     const scope = this._plan().floor_id && this._plan().kind === "floor" ? "on this floor" : "with devices";
-    // 0.8.2: the glue card only informs; its actions sit in the top bar.
+    // Glue status: a warning while Rooms overlap and aren't glued; a quiet ✓ when they are.
     const gs = this._glueState();
-    const nShapes = Object.values(this.work.shapes || {}).filter((sh) => Array.isArray(sh) && sh.length >= 3).length;
+    const nShapes = Object.values(shapes).filter((sh) => Array.isArray(sh) && sh.length >= 3).length;
     const pairTxt = (x) => `${esc(this._areaName(x.a))} / ${esc(this._areaName(x.b))}`;
     const howTxt = (x) => (x.how === "meet" ? `${pairTxt(x)}: meet in the middle` : `${esc(this._areaName(x.how === "a" ? x.a : x.b))} moves onto ${esc(this._areaName(x.how === "a" ? x.b : x.a))}'s edge`);
     let glue = "";
-    if (this.s.glued && this.s.glueLog) glue = `<div class="gluebox"><b>Glued</b>${this.s.glueLog.map((x) => `<span>· ${howTxt(x)}</span>`).join("")}<span>Gaps (walls) stayed as they were. Check the plan, then Looks good or Undo (top).</span></div>`;
-    else if (gs.moved) glue = `<div class="gluebox"><b>Glue Rooms</b><span>Overlapping Rooms meet on one line, so they are properly connected; gaps stay walls. An edge the overlap covers completely moves onto the other Room's edge, otherwise both meet in the middle. The orange strips on the plan show where; click one below to go there.</span>${gs.pairs.map((x) => `<button class="link gluepair" data-act="gluefocus" data-k="${esc(`${x.a}|${x.b}`)}">· ${howTxt(x)}</button>`).join("")}</div>`;
-    else if (nShapes > 1) glue = `<div class="gluebox ok">✓ All overlapping Rooms are glued.</div>`;
-    return `<aside class="side" aria-label="Rooms" data-droptext="Drop to take the pin off the plan">${glue}<div class="sidehead"><h2>Rooms ${scope} <span class="pill ${left ? "" : "ok"}">${left ? `${left} left` : "all placed"}</span></h2>
-      <p>Drag each room onto the plan and drop it in the middle of that room. Or click a room, then click on the plan. Rooms that are not on this plan: hide them with the eye button.${this._levelMates(this._plan()).length ? ` Rooms already on ${esc(this._levelMates(this._plan()).map((p) => p.name).join(", "))} are marked; drag one here too if it is on both.` : ""}</p>${scope === "with devices" && (this.floors || []).length && this._plan().kind === "floor" ? `<p class="lvlhint">Showing all rooms. Link this plan to a Home Assistant floor (⋮ → Floor) to see only its rooms.</p>` : ""}</div>
-      <div class="list" style="margin-top:8px">${rows || `<p style="padding:14px;margin:0;font-size:13px;color:var(--df-sec)">No rooms yet${this._scopeFloor() ? " on this floor" : ""}. Rooms come from HA areas. <a href="/config/areas/dashboard" target="_self">Create areas</a> · <a href="https://www.home-assistant.io/docs/organizing/areas/" target="_blank" rel="noopener">How areas work ↗</a></p>`}</div></aside>`;
+    if (s.glued && s.glueLog) glue = `<div class="gluebox"><b>Glued</b>${s.glueLog.map((x) => `<span>· ${howTxt(x)}</span>`).join("")}<span>Gaps (walls) stayed as they were. Check the plan, then Looks good or Undo (top).</span></div>`;
+    else if (gs.moved) glue = `<div class="gluebox"><b>Glue Rooms ${this._tip("glue")}</b>${gs.pairs.map((x) => `<button class="link gluepair" data-act="gluefocus" data-k="${esc(`${x.a}|${x.b}`)}">· ${howTxt(x)}</button>`).join("")}</div>`;
+    else if (nShapes > 1) glue = `<div class="shstat">${this._stat("ok", "All overlapping rooms are glued")}</div>`;
+    const mates = this._levelMates(this._plan());
+    const lvl = scope === "with devices" && (this.floors || []).length && this._plan().kind === "floor" ? `<p class="lvlhint">Showing all rooms. Link this plan to a Home Assistant floor (⋮ → Floor) to see only its rooms.</p>` : "";
+    const head = `<div class="sidehead">
+        <div class="shrow"><span class="shico"><ha-icon icon="mdi:view-grid-outline"></ha-icon></span><h2>Rooms ${scope}</h2>${this._tip("rooms", mates.length ? ["Rooms", `${TIP_TEXT.rooms[1]} Rooms already on ${mates.map((p) => p.name).join(", ")} are marked; drag one here too if it is on both.`] : null)}</div>
+        <div class="prog"><span class="${left ? "rem" : "ok"}">${left ? `${left} to place` : "✓ All placed"}</span><span class="cnt2">${allRooms.length} room${allRooms.length === 1 ? "" : "s"}</span></div>${glue}${lvl}</div>`;
+    const list = sorted.map(roomRow).join("")
+      + (hidden.length ? grp("rooms:hidden", "mdi:eye-off-outline", "Hidden rooms", `${hidden.length} · not on this plan`, () => hidden.map(hiddenRow).join("")) : "")
+      + (empty.length ? grp("rooms:empty", "mdi:view-grid-outline", "Empty rooms", `${empty.length} · no devices assigned yet`, () => empty.slice().sort((a, b) => a.name.localeCompare(b.name)).map(roomRow).join("")) : "");
+    return `<aside class="side" aria-label="Rooms" data-droptext="Drop to take the pin off the plan"><div class="stick">${head}</div>
+      <div class="list">${list || `<p style="padding:14px;margin:0;font-size:13px;color:var(--df-sec)">No rooms yet${this._scopeFloor() ? " on this floor" : ""}. Rooms come from HA areas. <a href="/config/areas/dashboard" target="_self">Create areas</a> · <a href="https://www.home-assistant.io/docs/organizing/areas/" target="_blank" rel="noopener">How areas work ↗</a></p>`}</div></aside>`;
   },
 
+  /** 0.14.9.6 (sidebar handover, John's images): Devices to place. A sticky top (title, progress, new devices,
+   *  search, Type / Connection / Status menus, active filters, grouping), then the groups with work to do first and
+   *  the finished / hidden / skipped / no-area / entity groups collapsed at the end. */
   _devicesSideHtml() {
     const s = this.s;
+    this._headCache = null;
     const searching = !!s.q.trim();
     const scoped = this.devices.filter((d) => this._inScope(d) && this._counted(d));
+    // 0.15 #3: the view is remembered per plan; the first time: To place while there is something to place.
+    if (s.viewPlan !== s.planId) {
+      s.viewPlan = s.planId;
+      const left0 = scoped.some((d) => this._status(d) === "unplaced" && (!d.loose || d.physical));
+      s.status = s.viewBy[s.planId] || (s.tool === "place" && left0 ? ["unplaced"] : []);
+    }
     // While searching, everything is a candidate (all floors, skipped, hidden rooms, helpers).
     const all = searching ? this.devices : scoped;
     const statuses = new Map(all.map((d) => [d.id, this._status(d)]));
-    const left = scoped.filter((d) => statuses.get(d.id) === "unplaced").length;
-    const active = scoped.filter((d) => statuses.get(d.id) !== "skipped").length;
-    const shown = all.filter((d) => this._matches(d, statuses.get(d.id)));
+    for (const d of scoped) if (!statuses.has(d.id)) statuses.set(d.id, this._status(d));
+    // One scope for the numbers: this floor (all floors when ticked), skipped and hidden rooms left out.
+    const active = scoped.filter((d) => !["skipped", "hiddenroom", "elsewhere"].includes(statuses.get(d.id)) && (!d.loose || d.physical));
+    const left = active.filter((d) => statuses.get(d.id) === "unplaced").length;
+    const done = active.length - left;
+    const apx = active.filter((d) => statuses.get(d.id) === "approx").length;
+    let shown = all.filter((d) => this._matches(d, statuses.get(d.id)));
+    if (s.roomOnly && !searching) shown = shown.filter((d) => d.area_id === s.roomOnly);
     this._shownOrder = [];
     const newCount = scoped.filter((d) => this._isNew(d) && statuses.get(d.id) !== "skipped").length;
-
-    const counts = (key, val) => scoped.filter((d) => statuses.get(d.id) !== "skipped" || s.status.includes("skipped")).filter((d) => (key === "conn" ? d.conns.includes(val) : this._inType(d, val))).length;
-    const real = (key) => s[key].filter((x) => x !== "__none__");
-    const fbtn = (key, label) => {
-      const on = s[key].length > 0;
-      const n = real(key).length;
-      const btn = `<button class="fbtn ${on ? "act" : ""} ${s.pop === key ? "open" : ""}" data-act="pop" data-key="${key}" aria-expanded="${s.pop === key}">${label}${on ? `<span class="cnt">${n}</span>` : ""}${SVG.down}</button>`;
-      return `<span class="fwrap">${btn}${on ? `<button class="fx" data-act="fclear" data-key="${key}" title="Clear the ${label} filter" aria-label="Clear the ${label} filter">✕</button>` : ""}</span>`;
-    };
-    let pop = "";
-    if (s.pop) {
-      let chips = "";
-      // Progress, not totals (#44): "7 left", or a green ✓ when everything of that kind is placed.
-      const prog = (key, val) => {
-        const items = scoped.filter((d) => statuses.get(d.id) !== "skipped" && statuses.get(d.id) !== "hiddenroom" && (key === "conn" ? d.conns.includes(val) : this._inType(d, val)));
-        const left = items.filter((d) => statuses.get(d.id) === "unplaced").length;
-        return { left, total: items.length, on: items.filter((d) => ["placed", "approx"].includes(statuses.get(d.id))).length };
-      };
-      if (s.pop === "conn") chips = CONN_ORDER.filter((c) => counts("conn", c)).map((c) => this._chip("conn", c, CONN[c].label, counts("conn", c), CONN[c].color, prog("conn", c))).join("");
-      if (s.pop === "type") chips = Object.keys(GROUPS).filter((g) => counts("type", g)).map((g) => this._chip("type", g, GROUPS[g][0], counts("type", g), null, prog("type", g))).join("");
-      if (s.pop === "status") chips = STATUSES.map(([k, l]) => [k, l, scoped.filter((d) => (k === "new" ? this._isNew(d) && statuses.get(d.id) !== "skipped" : statuses.get(d.id) === k)).length]).filter((x) => x[2] || s.status.includes(x[0])).map(([k, l, n]) => this._chip("status", k, l, n)).join("");
-      const allOn = !s[s.pop].length;
-      const noneOn = s[s.pop].length === 1 && s[s.pop][0] === "__none__";
-      pop = `<div class="pop"><div class="popall">Select: <button class="link" data-act="popall" ${allOn ? 'style="font-weight:700;text-decoration:none"' : ""}>All</button>·<button class="link" data-act="popnone" ${noneOn ? 'style="font-weight:700;text-decoration:none"' : ""}>None</button></div><div class="chips">${chips}</div><button class="btn primary" style="align-self:flex-end" data-act="closepop">Done</button></div>`;
-    }
     const plan = this._plan();
-    const unplacedShown = shown.filter((d) => (!d.loose || d.physical) && statuses.get(d.id) === "unplaced");
-    const opts = [];
-    if (this._filtering() && unplacedShown.length && !(s.status.length === 1 && s.status[0] === "skipped")) {
-      opts.push(`<button class="btn" data-act="skipall">${SVG.skip}Skip the ${unplacedShown.length} not on the plan</button>`);
-    }
-    const optsRow2 = [];
-    optsRow2.push(`<label>Group by <select data-act="groupby"><option value="room" ${s.groupBy === "room" ? "selected" : ""}>Room</option><option value="type" ${s.groupBy === "type" ? "selected" : ""}>Type</option><option value="conn" ${s.groupBy === "conn" ? "selected" : ""}>Connection</option></select></label>`);
-    if (plan.kind === "floor" && plan.floor_id) optsRow2.push(`<label><input type="checkbox" data-act="allfloors" ${s.allFloors ? "checked" : ""}> Devices from all floors</label>`);
 
-    const hiddenDevs = s.withHidden || searching ? [] : scoped.filter((d) => statuses.get(d.id) === "hiddenroom" && this._matches(d, "unplaced"));
-    const newBar = newCount && !s.status.includes("new") ? `<div class="newbar"><span class="pill">${newCount} new</span><span style="flex:1">device${newCount > 1 ? "s" : ""} since your last visit</span><button class="link" data-act="shownew">Show</button></div>` : "";
-    const filterBits = [];
-    if (s.q.trim()) filterBits.push(`“${s.q.trim()}”`);
-    const lbl = (key, map) => {
-      const r = real(key);
-      if (!s[key].length) return;
-      if (!r.length) return filterBits.push(`no ${key === "conn" ? "connection" : key}`);
-      filterBits.push(r.length === 1 ? map(r[0]) : `${r.length} ${key === "type" ? "types" : key === "conn" ? "connections" : "statuses"}`);
+    const fbtn = (key, label, icon) => {
+      const n = s[key].filter((x) => x !== "__none__").length;
+      const on = s[key].length > 0;
+      return `<button class="fbtn ${on ? "act" : ""} ${s.pop === key ? "open" : ""}" data-act="pop" data-key="${key}" aria-expanded="${s.pop === key}" aria-haspopup="true" title="${label}"><ha-icon icon="${icon}"></ha-icon><span class="fbl">${label}</span>${n ? `<span class="cnt">${n}</span>` : ""}${SVG.down}</button>`;
     };
-    lbl("type", (v) => (GROUPS[v] || GROUPS.other)[0]);
-    lbl("conn", (v) => (CONN[v] || CONN.other).label);
-    lbl("status", (v) => (STATUSES.find((x) => x[0] === v) || [v, v])[1]);
-    const summary = `${filterBits.length ? filterBits.join(" · ") : "All devices"} · ${shown.length} shown`;
-    const controls = s.toolsOpen
-      ? `<div class="controls"><input class="search" id="q" type="search" placeholder="Search name, room, model or entity…" value="${esc(s.q)}" aria-label="Search devices and entities">
-        <div class="frow">${fbtn("type", "Type")}${fbtn("conn", "Connection")}${fbtn("status", "Status")}${s.conn.length || s.type.length || s.status.length ? `<button class="link" data-act="clearf">Clear filters</button>` : ""}</div>
-        ${pop}
-        ${searching ? `<div style="font-size:12px;color:var(--df-sec)">Searching everything: all floors, skipped devices, hidden rooms and entities without a device.</div>` : `${opts.length ? `<div class="frow">${opts.join("")}</div>` : ""}
-        <div class="opts">${optsRow2.join("")}</div>`}</div>`
-      : `<button class="toolsum" data-act="tools" title="Show search and filters">${SVG.down}<span>${esc(summary)}</span></button>`;
+    const pop = s.pop ? this._fmenuHtml(s.pop, scoped, statuses) : "";
+    // Active filters as removable chips (more than three of one kind: one chip for the kind).
+    const chips = [];
+    // 0.15 #11 (John): a chip only for a filter no button shows (Type / Connection have their badge).
+    if (s.newOnly) chips.push(`<button class="achip" data-act="newx">New only ×</button>`);
+    if (s.roomOnly) chips.push(`<button class="achip" data-act="gonlyx">Only ${esc((this.areaById.get(s.roomOnly) || {}).name || "this room")} ×</button>`);
+    const filtering = chips.length > 0 || s.type.length > 0 || s.conn.length > 0;
+    const achips = filtering && !searching ? `<div class="achips">${chips.join("")}<span class="fres">${shown.length} device${shown.length === 1 ? "" : "s"}</span><button class="link" data-act="clearf">Clear all</button></div>` : "";
 
-    return `<aside class="side" aria-label="Devices to place" data-droptext="Drop to remove from plan">
-      <div class="sidehead"><h2>Devices to place <span class="pill ${left ? "" : active ? "ok" : "grey"}">${left ? `${left} left` : active ? "all placed" : "none here"}</span>
-        <button class="tgl ${s.toolsOpen ? "up" : ""}" data-act="tools" title="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-label="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-expanded="${s.toolsOpen}">${SVG.down}</button></h2>
-      ${s.toolsOpen ? `<p><b>Search</b> for a device you know, or <b>narrow the list</b> with <b>Type</b>, <b>Connection</b> and <b>Status</b>. Then click a device and click its spot on the plan, or drag it there. Placed devices are greyed out.</p>` : ""}</div>
-      ${newBar}
-      ${controls}
-      <div class="list">${this._energyPtsHtml(false)}${this._listHtml(shown, statuses)}${this._hiddenGroupHtml(hiddenDevs, statuses)}${this._energyPtsHtml(true)}</div></aside>`;
+    const unplacedShown = shown.filter((d) => (!d.loose || d.physical) && statuses.get(d.id) === "unplaced");
+    const menu = s.listMenu ? `<div class="lmenu" role="menu">
+        ${filtering && unplacedShown.length ? `<button role="menuitem" data-act="skipall">${SVG.skip}Skip the ${unplacedShown.length} shown not on the plan</button>` : ""}
+        <button role="menuitem" data-act="whatplan"><ha-icon icon="mdi:tune-variant"></ha-icon>What goes on your plan…</button>
+        ${s.optsHidden ? `<button role="menuitem" data-act="optsshow"><ha-icon icon="mdi:flash"></ha-icon>Show overlay points</button>` : ""}</div>` : "";
+    const newBar = newCount && !s.newOnly ? `<button class="newbar" data-act="shownew"><span class="newdot" aria-hidden="true"></span><span class="nb"><b>${newCount} new device${newCount > 1 ? "s" : ""}</b><small>Since your last visit</small></span><span class="nbgo">Review ›</span></button>` : "";
+    const grp = `<label class="gby">Group by <select data-act="groupby"><option value="room" ${s.groupBy === "room" ? "selected" : ""}>Room</option><option value="type" ${s.groupBy === "type" ? "selected" : ""}>Type</option><option value="conn" ${s.groupBy === "conn" ? "selected" : ""}>Connection</option></select></label>${plan.kind === "floor" && plan.floor_id ? `<label class="afl"><input type="checkbox" data-act="allfloors" ${s.allFloors ? "checked" : ""}> All floors</label>` : ""}`;
+    const controls = s.toolsOpen ? `<div class="controls">
+        <label class="sbox"><ha-icon icon="mdi:magnify"></ha-icon><input class="search" id="q" type="search" placeholder="Name, room, model or entity…" value="${esc(s.q)}" aria-label="Search devices and entities"></label>
+        ${searching ? `<div class="sscope">Searching all floors and statuses · includes skipped, hidden rooms and entities without a device</div>` : `<div class="frow3 two">${fbtn("type", "Type", "mdi:shape-outline")}${fbtn("conn", "Connection", "mdi:wifi")}</div>${pop}${achips}<div class="grow">${grp}</div>`}</div>` : "";
+    const total = done + left;
+    // 0.15 #8: confirmed · approximate · to place, in the status colours; the amber part only when there is one.
+    const pc = (n) => (total ? (n / total) * 100 : 0);
+    const lk = (v, cls, txt) => `<button class="plk ${cls}" data-act="view" data-v="${v}">${txt}</button>`;
+    const progTxt = apx
+      ? `<span>${lk("placed", "ok", `${done - apx} confirmed`)} · ${lk("approx", "ap", `${apx} approximate`)}</span>`
+      : `<span>${lk("placed", "ok", `${done} placed`)}</span>`;
+    const head = `<div class="sidehead">
+        <div class="shrow"><span class="shico"><ha-icon icon="mdi:map-marker-outline"></ha-icon></span><h2>Device Explorer</h2>${this._tip("place")}<span style="flex:1"></span>
+          <span class="lmwrap"><button class="small" data-act="listmenu" aria-label="More" aria-expanded="${!!s.listMenu}" title="More">⋯</button>${menu}</span>
+          <button class="small" data-act="sidehide" title="Hide the side panel" aria-label="Hide the side panel">${SVG.panel}</button>
+          <button class="small tgl ${s.toolsOpen ? "up" : ""}" data-act="tools" title="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-label="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-expanded="${s.toolsOpen}">${SVG.down}</button></div>
+        ${total ? `<div class="prog" title="${total} included devices${s.allFloors ? "" : " on this floor"} · skipped devices and other floors are not counted">${progTxt}<span class="rem">${left ? lk("unplaced", "rem", `${left} to place`) : "all placed"}</span></div><div class="pbar" role="progressbar" aria-valuenow="${Math.round(pc(done))}" aria-valuemin="0" aria-valuemax="100"><i class="pok" style="width:${pc(done - apx)}%"></i>${apx ? `<i class="pap" style="width:${pc(apx)}%"></i>` : ""}</div>` : ""}
+        ${searching ? "" : this._viewNavHtml(scoped, statuses, { left, done, apx })}</div>`;
+    const ov = this._overlayPts(searching);
+    // 0.15 #7: Skipped (with the devices of hidden rooms) is a shortcut to its view, shown in the All view.
+    const skippedDevs = searching || s.status.length || s.roomOnly ? [] : scoped.filter((d) => ["skipped", "hiddenroom"].includes(statuses.get(d.id)) && (!d.loose || d.physical));
+    return `<aside class="side" aria-label="Device Explorer" data-droptext="Drop to remove from plan">
+      <div class="stick">${head}${newBar}${ov.need}${controls}</div>
+      <div class="list">${this._listHtml(shown, statuses)}${this._doneCard || skippedDevs.length || ov.group ? `<div class="scuts">${this._doneCard || ""}${this._skippedGroupHtml(skippedDevs)}${ov.group}</div>` : ""}</div></aside>`;
+  },
+
+  /** 0.15 #3 (John): the Explorer's views — All · To place · Placed · More (On another floor, Skipped) — one at a
+   *  time; Type and Connection filter inside the chosen view. Children: Approximate inside Placed, devices of hidden
+   *  rooms inside Skipped. */
+  /** 0.15 #5: a room's icon: Home Assistant's, else one from its name (the rule the cards use), else the generic. */
+  _roomIco(areaId, name) {
+    const a = this._hass && this._hass.areas && this._hass.areas[areaId];
+    return (a && a.icon) || dfRoomIcon(name || (this.areaById.get(areaId) || {}).name);
+  },
+
+  _view() {
+    const st = this.s.status;
+    if (!st.length) return "all";
+    if (st.includes("skipped")) return "skipped";
+    if (st.includes("placed")) return "placed";
+    return st[0] === "unplaced" ? "unplaced" : st[0];
+  },
+
+  _viewNavHtml(scoped, statuses, { left, done, apx }) {
+    const s = this.s;
+    const v = this._view();
+    const n = (test) => scoped.filter((d) => (!d.loose || d.physical) && test(statuses.get(d.id))).length;
+    const nElse = n((x) => x === "elsewhere");
+    const nSkip = n((x) => x === "skipped" || x === "hiddenroom");
+    const more = [["elsewhere", "On another floor", nElse, "mdi:layers-outline"], ["skipped", "Skipped", nSkip, "mdi:eye-off-outline"]].filter((m) => m[2] || v === m[0]);
+    const inMore = more.find((m) => m[0] === v);
+    const tab = (key, label, cnt, on) => `<button class="vtab ${on ? "on" : ""}" role="tab" aria-selected="${on}" data-act="view" data-v="${key}">${label}${cnt != null ? `<span class="vn">${cnt}</span>` : ""}</button>`;
+    const menu = s.vmore ? `<div class="lmenu vmenu" role="menu">${more.map(([k, l, c, ic]) => `<button role="menuitem" data-act="view" data-v="${k}"><ha-icon icon="${ic}"></ha-icon>${l}<span class="vn">${c}</span></button>`).join("")}</div>` : "";
+    const moreBtn = more.length ? `<span class="lmwrap vmwrap"><button class="vtab ${inMore ? "on" : ""}" data-act="vmore" aria-haspopup="true" aria-expanded="${!!s.vmore}">${inMore ? `${inMore[1]}<span class="vn">${inMore[2]}</span>` : "More"}${SVG.down}</button>${menu}</span>` : "";
+    const sub = (v === "placed" || v === "approx") && apx ? `<div class="vsub"><button class="vchip ${v === "placed" ? "on" : ""}" data-act="view" data-v="placed">All placed · ${done}</button><button class="vchip ap ${v === "approx" ? "on" : ""}" data-act="view" data-v="approx"><span class="dsh" aria-hidden="true"></span>Approximate · ${apx}</button></div>` : "";
+    return `<div class="vnav" role="tablist" aria-label="Device Explorer views">${tab("all", "All", null, v === "all")}${tab("unplaced", "To place", left, v === "unplaced")}${tab("placed", "Placed", done, v === "placed" || v === "approx")}${moreBtn}</div>${sub}`;
+  },
+
+  /** 0.14.9.6: the "What is it?" heading of a device (Type filter, Group by Type): one classification everywhere. */
+  _whatHead(d) {
+    const c = this._headCache || (this._headCache = new Map());
+    if (c.has(d.id)) return c.get(d.id);
+    const det = this._whatDetected(d);
+    const v = this._whatCur(this.deviceOpts[d.id], det) || det;
+    const cat = String(v).split(":")[0];
+    const h = WHAT.find(([, o]) => o.some(([k]) => k === v)) || WHAT.find(([, o]) => o.some(([k]) => k === `${cat}:`)) || WHAT.find(([, o]) => o.some(([k]) => k.startsWith(`${cat}:`))) || WHAT[WHAT.length - 1];
+    c.set(d.id, h[0]);
+    return h[0];
+  },
+
+  /** A filter menu (handover p. 8, John's image 1): a checkbox per option, its icon or colour, what's left to place
+   *  (a green ✓ when all are placed, never a checkbox), Select all / Clear, Done. Empty list = everything. */
+  _fmenuHtml(key, scoped, statuses) {
+    const s = this.s;
+    const counted = scoped.filter((d) => !["skipped", "hiddenroom"].includes(statuses.get(d.id)));
+    // 0.14.9.7 (handover image): devices per option, so the ticked ones add up to "Filtered results"; ✓ = all placed.
+    const prog = (test) => {
+      const items = counted.filter((d) => (!d.loose || d.physical) && test(d));
+      const left = items.filter((d) => statuses.get(d.id) === "unplaced").length;
+      return { n: items.length, left };
+    };
+    let opts = [];
+    let title = "";
+    let icon = "";
+    if (key === "type") {
+      title = "Device type";
+      icon = "mdi:shape-outline";
+      opts = WHAT.map(([h]) => [h, h, `<ha-icon icon="${WHAT_HEAD_ICON[h] || "mdi:shape-outline"}"></ha-icon>`, prog((d) => this._whatHead(d) === h)]).filter((o) => o[3].n || s.type.includes(o[0]));
+      const q = (s.ftq || "").trim().toLowerCase();
+      if (q) opts = opts.filter((o) => o[1].toLowerCase().includes(q));
+    } else if (key === "conn") {
+      title = "Connection";
+      icon = "mdi:wifi";
+      opts = CONN_ORDER.map((c) => [c, CONN[c].label, `<span class="dot" style="background:${CONN[c].color}"></span>`, prog((d) => d.conns.includes(c))]).filter((o) => o[3].n || s.conn.includes(o[0]));
+    } else {
+      title = "Status";
+      icon = "mdi:filter-outline";
+      opts = STATUSES.map(([k, l]) => [k, l, "", { n: scoped.filter((d) => (k === "new" ? this._isNew(d) && statuses.get(d.id) !== "skipped" : statuses.get(d.id) === k)).length, left: -1 }]).filter((o) => o[3].n || s.status.includes(o[0]));
+    }
+    const list = s[key];
+    const isOn = (v) => !list.length || list.includes(v);
+    const rows = opts.map(([v, label, ico, p]) => {
+      const on = isOn(v);
+      const cnt = p.left === -1 || p.left ? `${p.n}` : `${p.n}<span class="okc" title="All placed">✓</span>`;
+      return `<button class="fopt" role="menuitemcheckbox" aria-checked="${on}" data-act="fchk" data-key="${key}" data-val="${esc(v)}"><span class="fck ${on ? "on" : ""}">${on ? SVG.check : ""}</span>${ico}<span class="fl2">${esc(label)}</span><span class="fcnt">${cnt}</span></button>`;
+    }).join("");
+    const all = opts.map((o) => o[0]).join("|");
+    return `<div class="pop fmenu" role="menu" data-all="${esc(all)}"><div class="fmh"><ha-icon icon="${icon}"></ha-icon><b>${title}</b></div>
+      ${key === "type" ? `<input class="search" id="ftq" type="search" placeholder="Find type…" value="${esc(s.ftq || "")}" aria-label="Find type">` : ""}
+      <div class="fsel"><button class="link" data-act="popall">Select all</button><button class="link" data-act="popnone">Clear</button></div>
+      <div class="fopts">${rows || `<p class="fnone">Nothing to choose.</p>`}</div>
+      <button class="btn primary fdone" data-act="closepop">Done</button></div>`;
   },
 
   /** 0.11: "Energy points" at the top of Devices to place: the electrical panel (always) and the solar / battery
@@ -178,9 +314,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
    *  point's icon, dashed. The house grid comes from Home Assistant's Energy (Grid), never from a bond: a bond only
    *  seats more grid meters at the panel. */
   _energyPtsHtml(placed) {
-    if (!this.work) return "";
+    if (!this.work) return [];
+    const need = [];
     const tag = (k) => `<span class="ico av eptag ${k === "__energy_panel" ? "" : k === "__energy_battery" ? "bat" : "src"} dummy"><ha-icon icon="${EPT_ICON[k]}"></ha-icon></span>`;
-    const ok = `<span class="pill ok">✓ on plan</span>`;
+    const ok = this._stat("ok", "on plan");
     const rows = [];
     for (const k of Object.keys(EPTS)) {
       const reals = this._eReals(k);
@@ -191,11 +328,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (lead && !dummyOn) {
         const st = this._status(lead);
         const on = st !== "unplaced";
+        if (!on) need.push(role);
         if (on === placed) rows.push(this._rowHtml(lead, st, { role, title: EPTS[k][1] }));
       } else {
         // A point you set: when there's no real one in HA, or it was set before the real one came.
         const rname = lead ? lead.name : "";
         const rep = lead && dummyOn ? `<button class="rep" data-act="ereplace" data-id="${k}" title="Put ${esc(rname)} where this point is, and remove the point">Replace with ${esc(rname)}</button>` : "";
+        if (!dummyOn) need.push(role);
         if (dummyOn === placed) rows.push(`<div class="row ${dummyOn ? "done" : "todo"} ${this.s.placingRoom === k ? "sel" : ""}"><button class="main" data-act="pickroom" data-id="${k}" title="${esc(EPTS[k][1])}">${tag(k)}<span class="rtxt"><span class="rname">${esc(role)}</span><span class="rmeta"><span>${dummyOn ? "a point you set · drag to move" : "click, then click its spot"}</span></span></span>${dummyOn ? ok : ""}</button>${rep}</div>`);
       }
       // More grid meters in the same board: bonded onto the panel (they stay full devices).
@@ -208,71 +347,170 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         rows.push(this._rowHtml(m, bonded ? "placed" : st === "placed" ? "unplaced" : st, { role: `${role} · grid meter`, title: EPTS[k][1], after: btn }));
       }
     }
-    if (!rows.length) return "";
-    return `<div class="epts"><div class="ghead static"><b>Energy points</b> <small>${placed ? "on the plan" : "where the Energy overlay's flow lines start"}</small></div>${rows.join("")}</div>`;
+    this._eNeed = need;
+    return rows;
   },
 
-  /** Devices of rooms hidden on this plan: out of the list and the counts, in one collapsed group. */
-  _hiddenGroupHtml(devs, statuses) {
+  /** 0.14.9.7: anchors the card's overlays need (Energy: electrical panel, solar, battery) in ONE collapsed
+   *  group at the end of the list; points still to place are announced in one line at the top. With all of them
+   *  placed the group can be put away (×), until one is missing again; ⋯ → Show overlay points, or search. */
+  _overlayPts(searching) {
+    if (!this.work) return { need: "", group: "" };
+    const todo = this._energyPtsHtml(false);
+    const need = (this._eNeed || []).slice();
+    const done = this._energyPtsHtml(true);
+    const all = todo.concat(done);
+    if (!all.length) return { need: "", group: "" };
+    const s = this.s;
+    const q = s.q.trim().toLowerCase();
+    const hidden = s.optsHidden && !todo.length && !(searching && /energy|panel|solar|battery|meter|overlay/.test(q));
+    const needHtml = need.length && !searching ? `<button class="newbar ovneed" data-act="optsopen"><ha-icon icon="mdi:flash"></ha-icon><span class="nb"><b>Energy overlay needs: ${esc(need.join(" · "))}</b><small>Where its flow lines start</small></span><span class="nbgo">Place ›</span></button>` : "";
+    if (hidden) return { need: needHtml, group: "" };
+    const key = "opts:all";
+    const open = searching || s.collapsed[key] === false;
+    const x = !todo.length ? `<button class="small" data-act="optshide" title="Hide from the list (⋯ → Show overlay points brings them back)" aria-label="Hide overlay points from the list">✕</button>` : "";
+    // 0.15 #7: a shortcut card like the others; it opens its points in place.
+    const group = this._scutHtml("group", key, "mdi:flash", "Overlay points", `Energy · ${done.length} on the plan${todo.length ? ` · <span class="tp">${todo.length} to place</span>` : ""}`, { cls: `opts ${open ? "open" : ""}`, extra: x, expanded: open }) + (open ? `<div class="scrows">${all.join("")}</div>` : "");
+    return { need: needHtml, group };
+  },
+
+  /** 0.14.9.9: the group a device is listed under (Group by Room / Type / Connection); also the plan's focus. */
+  _gkey(d) {
+    const g = this.s.groupBy;
+    return d.loose && !d.physical ? "__loose" : g === "conn" ? d.conns[0] || "other" : g === "type" ? this._whatHead(d) : d.area_id || "__none";
+  },
+
+  /** 0.14.9.9 (John): one way to show counts everywhere: "10 left · ✓ 20 · ⊘ 3", only the parts above 0, the
+   *  words in the tooltip. `inline` for row meta lines (no pill). */
+  _cntHtml(left, placed, skipped, inline = false) {
+    const parts = [];
+    const tip = [];
+    const add = (n, html, word) => {
+      if (!n) return;
+      parts.push(html);
+      tip.push(`${n} ${word}`);
+    };
+    add(left, `<span class="cl">${left} left</span>`, "to place");
+    add(placed, `<span class="cp">✓ ${placed}</span>`, "placed");
+    add(skipped, `<span class="cs"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${skipped}</span>`, "skipped");
+    if (!parts.length) return "";
+    return `<span class="${inline ? "cnt3 in" : "gcnt cnt3"}" title="${tip.join(" · ")}">${parts.join('<i aria-hidden="true">·</i>')}</span>`;
+  },
+
+  /** A collapsible group header: icon tile, name, a count ("N left" / ✓), chevron; extra buttons when open. */
+  _gheadHtml(key, open, { icon = "", name, count = "", sub = "", extra = "", cls = "", room = "", gk = "" }) {
+    return `<div class="ghead ${open ? "open" : ""} ${cls}"${room ? ` data-room="${esc(room)}"` : ""}${gk ? ` data-gk="${esc(gk)}"` : ""}><button class="gtog" data-act="group" data-key="${esc(key)}" data-open="${open ? 1 : 0}" aria-expanded="${open}">${icon}<span class="gname"><b>${esc(name)}</b>${sub ? `<small>${sub}</small>` : ""}</span>${count}</button>${extra}<button class="gchev" data-act="group" data-key="${esc(key)}" data-open="${open ? 1 : 0}" aria-expanded="${open}" aria-label="${open ? "Close" : "Open"} ${esc(name)}">${SVG.chev}</button></div>`;
+  },
+
+  /** 0.15 #7: a shortcut card under the rooms (soft grey, plain icon, title + a line, ›). */
+  _scutHtml(act, v, icon, name, line, { cls = "", extra = "", expanded = null } = {}) {
+    return `<div class="scut ${cls}"><button class="scb" data-act="${act}" data-v="${esc(v)}" data-key="${esc(v)}" data-open="${expanded ? 1 : 0}"${expanded != null ? ` aria-expanded="${expanded}"` : ""}><ha-icon icon="${icon}"></ha-icon><span class="gname"><b>${esc(name)}</b><small>${line}</small></span></button>${extra}<button class="gchev" data-act="${act}" data-v="${esc(v)}" data-key="${esc(v)}" data-open="${expanded ? 1 : 0}" tabindex="-1" aria-hidden="true">${SVG.chev}</button></div>`;
+  },
+
+  /** 0.15 #7: all skipped devices (and those of hidden rooms) in one place: a shortcut to the Skipped view. */
+  _skippedGroupHtml(devs) {
     if (!devs.length) return "";
-    const key = "hidden:rooms";
-    const open = this.s.collapsed[key] === false;
-    const rooms = [...new Set(devs.map((d) => d.area_name).filter(Boolean))].join(", ");
-    const rows = open ? devs.map((d) => this._rowHtml(d, statuses.get(d.id))).join("") : "";
-    return `<div style="opacity:.75"><button class="ghead ${open ? "open" : ""}" data-act="group" data-key="${key}" data-open="${open ? 1 : 0}" aria-expanded="${open}">${SVG.chev}<b>Hidden rooms · ${devs.length} device${devs.length > 1 ? "s" : ""} <small style="font-weight:400;color:var(--df-sec)">${esc(rooms)}</small></b></button>${rows}</div>`;
-  },
-
-  _chip(key, val, label, n, color, prog) {
-    const on = this.s[key].includes(val);
-    let count = `<small>${n}</small>`;
-    let done = "";
-    let title = "";
-    if (prog && prog.total) {
-      title = `${prog.on} of ${prog.total} on the plan · ${prog.left} left`;
-      if (prog.left) count = `<small>· ${prog.left} left</small>`;
-      else {
-        count = `<small class="okc">✓</small>`;
-        done = "done";
-      }
-    }
-    return `<button class="chip ${on ? "on" : ""} ${done}" data-act="chip" data-key="${key}" data-val="${esc(val)}" aria-pressed="${on}" ${title ? `title="${esc(title)}"` : ""}>${color ? `<span class="dot" style="background:${color}"></span>` : ""}${esc(label)} ${count}</button>`;
+    return this._scutHtml("view", "skipped", "mdi:eye-off-outline", "Skipped devices", `${devs.length} excluded from placement · nothing changes in Home Assistant`);
   },
 
   _listHtml(shown, statuses) {
     const s = this.s;
-    if (!shown.length) return `<p style="padding:20px 14px;margin:0;font-size:14px;color:var(--df-sec)">${s.q.trim() ? `Nothing found for “${esc(s.q.trim())}”. Try part of the name or the entity id (e.g. <i>dryer</i> or <i>binary_sensor.</i>).` : "No devices match."} ${this._filtering() ? '<button class="link" data-act="clearall">Clear search and filters</button>' : ""}</p>`;
+    if (!shown.length) return `<p style="padding:20px 14px;margin:0;font-size:14px;color:var(--df-sec)">${s.q.trim() ? `Nothing found for “${esc(s.q.trim())}”. Try part of the name or the entity id (e.g. <i>dryer</i> or <i>binary_sensor.</i>).` : "No devices match."} ${this._filtering() || s.roomOnly ? '<button class="link" data-act="clearall">Clear search and filters</button>' : ""}</p>`;
     const groups = new Map();
-    const keyOf = (d) => (d.loose && !d.physical ? "__loose" : s.groupBy === "conn" ? d.conns[0] || "other" : s.groupBy === "type" ? d.category || d.group : d.area_id || "__none");
-    const nameOf = (k) => (k === "__loose" ? "Entities without a device" : s.groupBy === "conn" ? (CONN[k] || CONN.other).label : s.groupBy === "type" ? (GROUPS[k] || GROUPS.other)[0] : k === "__none" ? "No area" : (this.areaById.get(k) || {}).name || k);
+    const keyOf = (d) => this._gkey(d);
+    const nameOf = (k) => (k === "__loose" ? "Entities without a device" : s.groupBy === "conn" ? (CONN[k] || CONN.other).label : s.groupBy === "type" ? k : k === "__none" ? "No area assigned" : (this.areaById.get(k) || {}).name || k);
     for (const d of shown) {
       const k = keyOf(d);
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(d);
     }
-    const rank = { unplaced: 0, approx: 1, elsewhere: 2, placed: 3, skipped: 4 };
+    const rank = { unplaced: 0, approx: 1, elsewhere: 2, placed: 3, hiddenroom: 4, skipped: 5 };
+    // 0.14.9.9: skipped devices per group, for "N left · ✓ N · ⊘ N" (they are listed in the Skipped group).
+    const skipN = new Map();
+    if (!s.status.length) for (const d of this.devices) if (this.skipped.has(d.id) && this._inScope(d) && this._counted(d) && (!d.loose || d.physical)) skipN.set(keyOf(d), (skipN.get(keyOf(d)) || 0) + 1);
     const arr = [...groups.entries()].map(([k, items]) => {
       items.sort((a, b) => rank[statuses.get(a.id)] - rank[statuses.get(b.id)] || a.name.localeCompare(b.name));
       const todo = items.filter((d) => statuses.get(d.id) === "unplaced").length;
       return { k, name: nameOf(k), items, todo };
     });
     arr.sort((a, b) => (a.k === "__loose") - (b.k === "__loose") || (a.k === "__none") - (b.k === "__none") || b.todo - a.todo || a.name.localeCompare(b.name));
-    return arr
-      .map((g) => {
-        const key = `${s.groupBy}:${g.k}`;
-        // 0.8.2: groups start collapsed; open while searching, when there is only one group, or when opened by you.
-        const open = s.q.trim() || arr.length === 1 ? true : s.collapsed[key] === false;
-        const pill = g.todo ? `<span class="pill">${g.todo} to place</span>` : `<span class="pill ok">all placed</span>`;
-        const note = g.k === "__none" && s.groupBy === "room" ? ` <small style="font-weight:400;color:var(--df-sec)">· not auto-placed</small>` : g.k === "__loose" ? ` <small style="font-weight:400;color:var(--df-sec)">· helpers, templates</small>` : "";
-        let rows = "";
-        if (open) {
-          rows = g.items.map((d) => this._rowHtml(d, statuses.get(d.id))).join("");
-          g.items.forEach((d) => this._shownOrder.push(d.id));
-        }
-        return `<div><button class="ghead ${open ? "open" : ""}" data-act="group" data-key="${esc(key)}" data-open="${open ? 1 : 0}" aria-expanded="${open}">${SVG.chev}<b>${esc(g.name)}${note}</b>${pill}</button>${rows}</div>`;
-      })
-      .join("");
+    const searching = !!s.q.trim();
+    const one = arr.length === 1;
+    const sections = !searching && !s.status.length;
+    const newOf = (d) => this._isNew(d) && statuses.get(d.id) !== "skipped";
+    const groupHtml = (g) => {
+      const key = `${s.groupBy}:${g.k}`;
+      // Groups start collapsed; open while searching, when there is only one group, or when opened by you.
+      const open = searching || one ? true : s.collapsed[key] === false;
+      const room = s.groupBy === "room" && !g.k.startsWith("__");
+      const stOf = (d) => statuses.get(d.id);
+      // 0.15 #5 (John): line 2 = ✓ placed (green) · ◌ approximate (amber) · N new (blue) · skipped (grey, opens the
+      // Skipped view for this group); right: "N left" (blue pill) or "All placed" (green).
+      const nOk = g.items.filter((d) => ["placed", "elsewhere"].includes(stOf(d))).length;
+      const nAp = g.items.filter((d) => stOf(d) === "approx").length;
+      const nNew = g.items.filter(newOf).length;
+      const nSk = skipN.get(g.k) || 0;
+      const line = [
+        nOk ? `<span class="cp">✓ ${nOk}</span>` : "",
+        nAp ? `<span class="ca" title="${nAp} approximate"><i class="dsh" aria-hidden="true"></i>${nAp}</span>` : "",
+        nNew ? `<span class="cn">${nNew} new</span>` : "",
+        nSk ? `<span class="cs lk" role="link" tabindex="0" data-act="skipview" data-id="${esc(g.k)}" title="${nSk} skipped · show them"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${nSk}</span>` : "",
+      ].filter(Boolean).join("");
+      const right = g.todo ? `<span class="lpill">${g.todo} left</span>` : g.items.some((d) => ["placed", "approx"].includes(stOf(d))) ? `<span class="allok">All placed</span>` : "";
+      let icon = "";
+      if (room) {
+        const c = this._roomCol(g.k);
+        icon = `<span class="gico" style="color:${c};background:color-mix(in srgb, ${c} 16%, transparent)"><ha-icon icon="${esc(this._roomIco(g.k, g.name))}"></ha-icon></span>`;
+      } else if (s.groupBy === "type" && !g.k.startsWith("__")) icon = `<span class="gico"><ha-icon icon="${WHAT_HEAD_ICON[g.k] || "mdi:shape-outline"}"></ha-icon></span>`;
+      else if (s.groupBy === "conn" && !g.k.startsWith("__")) icon = `<span class="gico"><span class="dot" style="background:${(CONN[g.k] || CONN.other).color}"></span></span>`;
+      else icon = `<span class="gico"><ha-icon icon="${g.k === "__loose" ? "mdi:code-braces" : "mdi:help-circle-outline"}"></ha-icon></span>`;
+      let extra = "";
+      if (open && room) {
+        const m = s.gmenu === g.k ? `<div class="lmenu" role="menu">
+            <button role="menuitem" data-act="gonly" data-id="${esc(g.k)}"><ha-icon icon="mdi:filter-outline"></ha-icon>Show only this room</button>
+            <button role="menuitem" data-act="gshape" data-id="${esc(g.k)}"><ha-icon icon="mdi:vector-polygon"></ha-icon>${(this.work && (this.work.shapes || {})[g.k]) ? "Edit the room shape" : "Draw the room shape"}</button></div>` : "";
+        // 0.15 #10 (John): the room's Auto-place and skip-the-rest on its header, in every view.
+        const pinned = this.work && this.work.anchors[g.k];
+        const tools = g.todo ? `${pinned ? `<button class="small gauto" data-act="gauto" data-id="${esc(g.k)}" title="Auto-place the ${g.todo} not on the plan inside ${esc(g.name)}" aria-label="Auto-place in ${esc(g.name)}"><ha-icon icon="mdi:auto-fix"></ha-icon></button>` : ""}<button class="small" data-act="gskip" data-id="${esc(g.k)}" title="Skip the ${g.todo} not on the plan in ${esc(g.name)} (nothing changes in Home Assistant)" aria-label="Skip the ${g.todo} not on the plan in ${esc(g.name)}">${SVG.skip}</button>` : "";
+        extra = `<span class="gacts">${tools}<span class="lmwrap"><button class="small" data-act="gmenu" data-id="${esc(g.k)}" aria-label="More for ${esc(g.name)}" aria-expanded="${s.gmenu === g.k}">⋯</button>${m}</span></span>`;
+      }
+      let rows = "";
+      if (open) {
+        const rowsOf = (list) => {
+          list.forEach((d) => this._shownOrder.push(d.id));
+          return list.map((d) => this._rowHtml(d, stOf(d))).join("");
+        };
+        if (sections) {
+          // 0.15 #6 (John): To place, then Placed; skipped devices are not here (the Skipped view has them).
+          const todoL = g.items.filter((d) => stOf(d) === "unplaced");
+          const doneL = g.items.filter((d) => stOf(d) !== "unplaced");
+          const sec = (k, ic, label, list) => {
+            if (!list.length) return "";
+            const sk = `${key}:${k}`;
+            const so = s.collapsed[sk] !== true;
+            return `<div class="gsec ${k}"><div class="gsh"><button class="gstog" data-act="group" data-key="${esc(sk)}" data-open="${so ? 0 : 1}" aria-expanded="${so}"><ha-icon icon="${ic}"></ha-icon><b>${label}</b><span class="vn">${list.length}</span>${SVG.chev}</button></div>${so ? rowsOf(list) : ""}</div>`;
+          };
+          rows = sec("todo", "mdi:map-marker-outline", "To place", todoL) + sec("done", "mdi:check-circle-outline", "Placed", doneL);
+        } else rows = rowsOf(g.items);
+      }
+      return `<div class="grp ${room ? "room" : ""}">${this._gheadHtml(key, open, { icon, name: g.name, sub: line ? `<span class="cline">${line}</span>` : "", count: right, extra, room: room ? g.k : "", gk: g.k })}${rows}</div>`;
+    };
+    // Groups with work to do first; finished groups wait in "Completed groups" (All view only, not while searching).
+    const fold = !searching && !s.status.length && !one;
+    const doneG = fold ? arr.filter((g) => !g.todo && !g.k.startsWith("__")) : [];
+    const todoG = arr.filter((g) => !doneG.includes(g));
+    const out = todoG.map(groupHtml).join("");
+    this._doneCard = "";
+    if (doneG.length) {
+      // 0.15 #7: a shortcut card; it opens the finished groups under it.
+      const key = "done:groups";
+      const open = s.collapsed[key] === false;
+      this._doneCard = this._scutHtml("group", key, "mdi:check-circle-outline", "Completed groups", `${doneG.length} group${doneG.length > 1 ? "s" : ""} · all placed`, { cls: `done ${open ? "open" : ""}`, expanded: open }) + (open ? `<div class="scrows">${doneG.map(groupHtml).join("")}</div>` : "");
+    }
+    return out;
   },
 
+  /** A device row (John's image 2): drag handle, icon tile, name over "connection · type", one action, and ›. */
   _rowHtml(d, st, ep) {
     const s = this.s;
     let bat = "";
@@ -280,15 +518,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const v = Number(this._hass.states[d.battery_entity].state);
       if (!Number.isNaN(v)) bat = `<span class="badge ${v <= 15 ? "bat-low" : "bat"}">${Math.round(v)}%</span>`;
     }
-    const pill = {
-      placed: `<span class="pill ok">✓ on plan</span>`,
-      approx: `<span class="pill warn">◌ approx</span>`,
-      skipped: `<span class="pill grey">skipped</span>`,
-      hiddenroom: `<span class="pill grey">room hidden</span>`,
-      elsewhere: `<span class="pill grey">on ${esc((this._otherFloorPlan(d) || {}).name || "another floor")}</span>`,
+    const other = st === "elsewhere" ? this._otherFloorPlan(d) : null;
+    // 0.15 #4 / #6: the status on the right, in its colour (to place: blue pin; placed: green ✓; approximate: amber dashed).
+    const stat = {
+      unplaced: this.s.placing === d.id ? "" : `<span class="rst tp" title="To place: click it, then click on the plan"><ha-icon icon="mdi:map-marker-outline"></ha-icon></span>`,
+      placed: `<span class="rst ok" title="On the plan · confirmed">✓</span>`,
+      approx: `<span class="rst ap" title="Approximate: drag it to the exact spot"><i class="dsh"></i></span>`,
+      skipped: `<span class="rst sk" title="Skipped · nothing changes in Home Assistant"><ha-icon icon="mdi:eye-off-outline"></ha-icon></span>`,
+      hiddenroom: `<span class="rst sk" title="Its room is hidden on this plan"><ha-icon icon="mdi:eye-off-outline"></ha-icon></span>`,
+      elsewhere: `<span class="rst el" title="On ${esc((other || {}).name || "another floor")}"><ha-icon icon="mdi:layers-outline"></ha-icon></span>`,
     }[st] || "";
-    const isNew = this._isNew(d) && st !== "skipped" ? `<span class="badge newtag">New</span>` : "";
-    const done = st === "placed" || st === "approx" || st === "elsewhere" || st === "skipped" || st === "hiddenroom";
+    const isNew = this._isNew(d) && st !== "skipped" ? `<span class="badge newtag"><i class="newdot"></i>New</span>` : "";
+    const done = ["placed", "approx", "elsewhere", "skipped", "hiddenroom"].includes(st);
     const area = (s.groupBy !== "room" || s.q.trim()) && d.area_name ? `<span>${esc(d.area_name)}</span>` : "";
     const hitName = this._matchedEntity(d);
     // #91: an entity of a device matched: say it's part of the device (and where it acts).
@@ -298,166 +539,21 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const ent = d.loose ? `<span>${esc(d.entity_id)}</span>` : "";
     const rb = this.work && this.work.positions[d.id] && this._bondOf(d.id);
     const parts = d.parts && d.parts.length ? `<span style="color:var(--df-ok)">🔗 Bonded ×${d.parts.length + 1}</span>` : rb ? `<span style="color:var(--df-ok)" title="${esc(this._bondName(rb))}">🔗 Bonded</span>` : "";
-    const meta = (ep ? `<span>${esc(ep.role)}</span>` : "") + isNew + bat + area + parts + ent + hit;
-    return `<div class="row ${done ? "done" : "todo"} ${s.sel === d.id || s.placing === d.id ? "sel" : ""}" draggable="${st === "skipped" ? "false" : "true"}" data-dev="${esc(d.id)}">
-      <button class="main" data-act="pick" data-id="${esc(d.id)}"${ep ? ` title="${esc(ep.title)}"` : ""}>${ep ? `<span class="ico av">${this._iconHtml(d)}</span>` : this._avatarHtml(d)}
-        <span class="rtxt"><span class="rname">${esc(this._pl(d))}</span>${meta ? `<span class="rmeta">${meta}</span>` : ""}</span>${pill}</button>
-      ${st === "placed" || st === "approx" ? `<button class="small" data-act="locate" data-id="${esc(d.id)}" title="Show on plan" aria-label="Show on plan">${SVG.locate}</button>` : ""}
-      <button class="small" data-act="info" data-id="${esc(d.id)}" title="More info" aria-label="More info">${SVG.info}</button>${(ep && ep.after) || ""}</div>`;
-  },
-
-  _detailsHtml() {
-    const s = this.s;
-    if (String(s.sel || "").startsWith("ph:")) return this._phantomCardHtml(s.sel.slice(3));
-    const sb = s.sel && this.work && this.work.positions[s.sel] && this._bondOf(s.sel);
-    if (sb && s.memberView !== s.sel) return this._bondCardHtml(sb);
-    if (s.sel && !this.byId.has(s.sel) && this.work && this.work.positions[s.sel]) {
-      const cand = this.devices.filter((x) => this._inScope(x) && ["unplaced", "hiddenroom"].includes(this._status(x)));
-      return `<div class="details"><div class="top"><span class="ico" style="width:36px;height:36px;font-weight:700">?</span>
-        <div style="flex:1;min-width:0"><div class="nm">Device removed from Home Assistant</div><div class="sub">This spot belonged to a device that no longer exists, for example after re-pairing it.</div></div>
-        <button class="small" data-act="desel" aria-label="Close">${SVG.close}</button></div>
-        <label style="font-size:12px;color:var(--df-sec);display:flex;flex-direction:column;gap:4px">Replace with (keeps this spot)<select data-act="replacedev"><option value="">Choose a device…</option>${cand.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}${x.area_name ? ` · ${esc(x.area_name)}` : ""}</option>`).join("")}</select></label>
-        <div class="acts"><button class="btn danger" data-act="remove">Remove from plan</button></div></div>`;
+    const kind = d.loose ? "" : [(CONN[(d.conns || [])[0]] || {}).label, this._whatHead(d)].filter(Boolean).join(" · ");
+    const meta = (ep ? `<span>${esc(ep.role)}</span>` : kind ? `<span>${esc(kind)}</span>` : "") + isNew + bat + area + parts + ent + hit;
+    const drag = st !== "skipped";
+    let act = "";
+    if (!ep) {
+      if (st === "skipped") act = `<button class="small rtxtbtn" data-act="rowunskip" data-id="${esc(d.id)}" title="Put it back on the list">Restore</button>`;
+      else if (st === "hiddenroom" && d.area_id) act = `<button class="small rtxtbtn" data-act="unignore" data-id="${esc(d.area_id)}" title="Show its room on this plan again">Show room</button>`;
+      else if (st === "elsewhere" && other) act = `<button class="small rtxtbtn" data-act="plan" data-id="${esc(other.id)}" title="Open ${esc(other.name)}">Go to floor</button>`;
     }
-    const d = s.sel && this.byId.get(s.sel);
-    if (!d) return "";
-    const st = this._status(d);
-    const onPlan = st === "placed" || st === "approx";
-    const close = `<button class="small" data-act="desel" aria-label="Close">${SVG.close}</button>`;
-    if (d.split) {
-      const dev = this.byId.get(d.of);
-      return `<div class="details"><div class="top"><span class="ico" style="width:36px;height:36px">${this._iconHtml(d)}</span>
-        <div style="flex:1;min-width:0"><div class="nm">${esc(d.name)}</div><div class="sub">${esc(d.entity_id)} · part of ${esc(dev ? dev.name : "a device")}</div></div>${close}</div>
-        <div class="note">Split device: ${esc(dev ? dev.name : "the device")} sits where its hardware is, this ${esc(d.entity_id.split(".")[0])} shows here, where it acts. ${this._tip("split")}</div>
-        ${d.entity_id.startsWith("light.") ? "" : `<label class="fl">Acts as<select data-act="splitas"><option value="">${esc(d.entity_id.split(".")[0])} (as in Home Assistant)</option>${[["light", "Light"], ["switch", "Switch"], ["fan", "Fan"], ["other", "Other"]].map(([k, l]) => `<option value="${k}" ${d.as === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>`}
-        ${this._lightSectionHtml(d)}${this._spotSections(d, onPlan)}
-        <div class="acts"><button class="btn" data-act="selid" data-id="${esc(d.of)}">Go to ${esc(dev ? dev.name : "device")}</button><button class="btn" data-act="info" data-id="${esc(d.id)}">${SVG.info}More info</button><button class="btn danger" data-act="splitdel" data-id="${esc(d.id)}">✕ Back to the device</button></div></div>`;
-    }
-    if (d.loose) {
-      const acts = [];
-      if (st === "approx") acts.push(`<button class="btn primary" data-act="confirm">Confirm position</button>`);
-      if (st === "unplaced") acts.push(`<button class="btn primary" data-act="placeit">Add to plan</button>`);
-      acts.push(`<button class="btn" data-act="info" data-id="${esc(d.id)}">${SVG.info}More info</button>`);
-      if (onPlan) acts.push(`<button class="btn danger" data-act="remove">Remove from plan</button>`);
-      return `<div class="details"><div class="top"><span class="ico" style="width:36px;height:36px">${this._iconHtml(d)}</span>
-        <div style="flex:1;min-width:0"><div class="nm">${esc(d.name)}</div><div class="sub">${esc(d.entity_id)} · entity without a device</div></div>${close}</div>
-        <div class="note">Entity without a device (as Home Assistant calls it): placed directly on the plan; the card shows it at this spot.${st === "unplaced" ? " Click on the plan to put it there, or drag it from the list." : ""}</div>
-        <div class="acts">${acts.join("")}</div>${onPlan ? this._lightSectionHtml(d) : ""}${this._spotSections(d, onPlan)}</div>`;
-    }
-    const badges = d.conns.map((c) => `<span class="badge" style="color:${(CONN[c] || CONN.other).color};background:color-mix(in srgb, ${(CONN[c] || CONN.other).color} 14%, transparent)">${(CONN[c] || CONN.other).label}</span>`).join(" ");
-    const stLabel = { placed: "✓ Confirmed position", approx: "◌ Approximate position", unplaced: "Not on the plan yet", hiddenroom: "Its room is hidden on this plan", skipped: "Skipped · nothing changes in HA", elsewhere: `On ${(this._otherFloorPlan(d) || {}).name || "another floor"}` }[st];
-    const acts = [];
-    const more = !!s.more;
-    if (st === "approx") acts.push(`<button class="btn primary" data-act="confirm">Confirm position</button>`);
-    if (st === "unplaced" || st === "hiddenroom") acts.push(`<button class="btn primary" data-act="placeit">Place on plan</button>`);
-    if (st === "elsewhere") acts.push(`<button class="btn primary" data-act="movehere">Move to this floor</button>`);
-    if (st === "skipped") acts.push(`<button class="btn outline" data-act="unskip">Add to plan</button>`);
-    acts.push(`<button class="btn" data-act="info" data-id="${esc(d.id)}">${SVG.info}More info</button>`);
-    acts.push(`<button class="btn" data-act="devpage">Device page${SVG.ext}</button>`);
-    if (onPlan && this._wallSpot(s.sel)) {
-      const n = this._stackOf(s.sel).length;
-      acts.push(`<button class="btn" data-act="snapwall" title="${n > 1 ? `Move all ${n} devices at this spot onto the nearest edge of their Room` : "Move it onto the nearest edge of its Room"}">${SVG.magnet}Snap to wall</button>`);
-    }
-    if (onPlan) acts.push(`<button class="btn danger" data-act="remove">Remove from plan</button>`);
-    const skipBtn = st !== "skipped" ? `<button class="link" style="align-self:flex-start;padding:0" data-act="skipone">Skip this device</button>` : "";
-    let stack = "";
-    if (onPlan) {
-      const cl = this._clusters().find((c) => c.m.some((m) => m.d.id === d.id));
-      if (cl && cl.m.length > 1) {
-        const others = cl.m.filter((m) => m.d.id !== d.id).map((m) => m.d.name).join(", ");
-        const same = cl.m.filter((m) => m.d.id !== d.id && this._canBond(d.id, m.d.id));
-        stack = `<div class="note">Same spot as ${esc(others)} · not bonded. <button class="link" data-act="front">Bring to front</button><button class="link" data-act="back">Send to back</button>${same.length ? `<button class="link" data-act="bondask" data-id="${esc(same[0].d.id)}">Bond with ${esc(same[0].d.name)}…</button>` : ""}</div>`;
-      }
-    }
-    const bnd = this._bondOf(d.id);
-    const back = bnd && onPlan ? `<button class="link back" data-act="bondback">‹ Back to bond “${esc(this._bondName(bnd))}”</button>` : "";
-    const bondNote = "";
-    const phIn = Object.values((this.work && this.work.phantoms) || {}).filter((ph) => (ph.members || []).includes(d.id));
-    const phNote = phIn.length && onPlan ? `<div class="note">Part of phantom ${phIn.map((ph) => `<b>${esc(ph.name || "Phantom")}</b>`).join(", ")} ${this._tip("phantom")}</div>` : "";
-    const bondHint = !bnd && onPlan && st !== "skipped" ? `<div style="font-size:12px;color:var(--df-sec)">Tip: drag another device onto this one if they are one thing (like bulbs in one lamp) ${this._tip("bond")}</div>` : "";
-    const merged = d.merged.length ? `<div style="font-size:12px;color:var(--df-sec)" title="${esc(d.merged.join(", "))}">Includes its twin device${d.merged.length > 1 ? "s" : ""}</div>` : "";
-    // Parts (#28): printer + AMS, NAS + drives… one row, one marker.
-    // Automatic bonds (were "parts", #28/#60): printer + AMS, NAS + drives… one device, one marker.
-    let parts = "";
-    if (d.parts && d.parts.length) {
-      parts = `<div class="note parts"><div class="bh"><span class="bcount">×${d.parts.length + 1}</span><b>Bonded automatically</b>${this._tip("autobond")}</div>
-        <div style="color:var(--df-sec)">One device on the plan and the card; their entities count for it.</div>
-        ${d.parts.map((p) => `<div class="prow"><span class="pn"><b title="${esc(p.name)}">${esc(p.name)}</b>${p.model ? `<small>${esc(p.model)}</small>` : ""}</span><button class="btn" data-act="partown" data-id="${esc(p.id)}">Unbond</button></div>`).join("")}</div>`;
-    } else if (d.part_override === "own") {
-      parts = `<div class="note">Unbonded: shown as its own device (it stays that way). <button class="link" data-act="partauto" data-id="${esc(d.id)}">Bond automatically again</button></div>`;
-    }
-    // Hubs and bridges (#65): what connects through what.
-    let conn = "";
-    if (!d.loose) {
-      const kids = this.devices.filter((x) => !x.loose && x.via === d.id);
-      const hub = d.via && this.byId.get(d.via);
-      const bits = [];
-      if (hub) bits.push(`Connected through <button class="link" style="padding:0" data-act="selid" data-id="${esc(hub.id)}">${esc(hub.name)}</button>`);
-      if (kids.length) bits.push(`${kids.length} device${kids.length > 1 ? "s connect" : " connects"} through it: ${kids.slice(0, 6).map((k) => esc(k.name)).join(", ")}${kids.length > 6 ? ` +${kids.length - 6}` : ""}`);
-      if (bits.length) conn = `<div style="font-size:12px;color:var(--df-sec)">${bits.join(" · ")}</div>`;
-    }
-    // Split device (#91): the device sits at its hardware; switchable entities can sit where they act.
-    let box = "";
-    if (onPlan) {
-      const sw = this._switchables(d);
-      const spots = this._splitSpots(d.id);
-      if (sw.length) {
-        const open = spots.length || s.splitOpen === d.id;
-        if (!open) {
-          box = `<span style="display:flex;align-items:center;gap:6px"><button class="link" style="align-self:flex-start;padding:0" data-act="splitopen">📍 Split: it controls something elsewhere</button>${this._tip("split")}</span>${sw.length > 1 ? `<div style="font-size:12px;color:var(--df-sec)">It has ${sw.length} switches: each can sit where it acts.</div>` : ""}`;
-        } else {
-          const rows = sw.map((e) => {
-            const key = `entity:${e.entity_id}`;
-            const placed = spots.includes(key);
-            const placing = s.placingBox === `${d.id}|${e.entity_id}`;
-            const nm = (e.name && e.name !== e.entity_id ? e.name : null) || entName(this._hass, e.entity_id);
-            const btn = placed
-              ? `<span class="pill ok">✓ placed</span><button class="small" data-act="locate" data-id="${esc(key)}" title="Show on plan" aria-label="Show on plan">${SVG.locate}</button><button class="small" data-act="splitdel" data-id="${esc(key)}" title="Back to the device" aria-label="Back to the device">✕</button>`
-              : placing ? `<span style="font-size:12px">Click on the plan…</span><button class="link" data-act="boxcancel">Cancel</button>`
-                : `<button class="link" data-act="splitplace" data-id="${esc(e.entity_id)}">Place where it acts</button>`;
-            return `<div class="srow"><span class="snm" title="${esc(e.entity_id)}">${esc(nm)}</span>${btn}</div>`;
-          }).join("");
-          box = `<div class="note split"><div><b>Split device</b> ${this._tip("split")}</div><div style="color:var(--df-sec)">The device stays where its hardware is (Network, Health). What it switches can sit where it acts.</div>${rows}</div>`;
-        }
-      }
-    }
-    // One click to clean up software-heavy integrations (NAS, routers, cloud).
-    let skipInt = "";
-    if (d.integration && st !== "skipped") {
-      const same = this.devices.filter((x) => !x.loose && x.integration === d.integration && !this.skipped.has(x.id) && !(this.work && this.work.positions[x.id]));
-      if (same.length > 1) skipInt = `<button class="link" style="align-self:flex-start;padding:0" data-act="skipint" data-int="${esc(d.integration)}">Skip all ${same.length} not on the plan from ${esc(this._intName(d.integration))}</button>`;
-    }
-    const hint = st === "unplaced" || st === "hiddenroom" ? `<div style="font-size:12px;color:var(--df-sec)">Click on the plan to put it there, drag it from the list, use Auto-place, or skip it if you don't want it on the plan.</div>` : "";
-    const lightSec = onPlan && this._lightSectionHtml ? this._lightSectionHtml(d) : "";
-    // 0.11.1 test9: "Acts as" for any placed device that switches something (it was only on split spots): a plug
-    // Home Assistant shows as a light → Switch, and the card stops treating it as a lamp (Lights, glow).
-    let actsAs = "";
-    const pos0 = onPlan && this.work && this.work.positions[d.id];
-    const mainE = this.mainEntity[d.id] || d.main_entity || "";
-    const mainD = mainE.split(".")[0];
-    // 0.12.1: one Category choice per device (the safety net for anything sorted wrongly). For a light, plug or fan
-    // it also sets what it is on the card, as "Acts as" did (stored the same way, so older setups keep working).
-    if (!d.loose || d.physical) {
-      const switchy = pos0 && ["light", "switch", "fan"].includes(mainD) && (!pos0.as || ["light", "switch", "fan"].includes(pos0.as)) && !this._applType(d.id);
-      const own = (this.deviceOpts[d.id] || {}).category;
-      const fromAs = switchy && pos0.as ? AS_CAT[pos0.as] : null;
-      const cur = own || fromAs || "";
-      const auto = d.category_auto || d.group || "other";
-      actsAs = `<label class="fl">Category<select data-act="devcat"><option value="">${esc((GROUPS[auto] || GROUPS.other)[0])} (automatic)</option>${Object.entries(GROUPS).map(([k, [l]]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label><div style="font-size:12px;color:var(--df-sec)">Where it is listed${switchy ? ", and what it is on the card: Lights glow and are in Lights; Switches & plugs and Climate (a fan) show their icon while on" : ""}.</div>`;
-      // 0.13.9.18: an appliance's type (its icon, words and details on the cards; the mobile card's Appliances).
-      if ((cur || auto) === "appliances" || (this.deviceOpts[d.id] || {}).appliance) {
-        const ap = (this.deviceOpts[d.id] || {}).appliance || "";
-        const guess = this._applType(d.id);
-        actsAs += `<label class="fl">Appliance type<select data-act="devappl"><option value="">${guess ? `${esc(APPL_KINDS[guess] || guess)} (recognised)` : "Not set"}</option>${Object.entries(APPL_KINDS).map(([k, l]) => `<option value="${k}" ${ap === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label><div style="font-size:12px;color:var(--df-sec)">Its icon, words ("Washing", "Brewing", "Printing") and details on the cards. Bond its plug, door or status sensors with it for the details.</div>`;
-      }
-    }
-    const moreBtn = `<button class="link morebtn ${more ? "open" : ""}" data-act="more" aria-expanded="${more}">More options ${SVG.down}</button>`;
-    const moreBox = more ? `<div class="more">${skipBtn}${skipInt}</div>` : "";
-    return `<div class="details">${back}<div class="top"><span class="ico" style="width:36px;height:36px">${this._iconHtml(d)}</span>
-      <div style="flex:1;min-width:0">${d.parts && d.parts.length && onPlan ? `<input class="nmin" id="devlabel" value="${esc(this._pl(d))}" placeholder="${esc(d.name)}" aria-label="Name on the plan" maxlength="60">` : `<div class="nm">${esc(d.name)}</div>`}<div class="sub">${esc([d.area_name || "No area", d.manufacturer, d.model].filter(Boolean).join(" · "))}</div></div>
-      ${close}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${badges}<span class="badge bat">${esc(stLabel)}</span></div>
-      ${conn}${bondNote}${this._zhaGroupNote(d)}${merged}${parts}${stack}${phNote}<div class="acts">${acts.join("")}</div>${lightSec}${actsAs}${this._spotSections(d, onPlan)}${box}${moreBtn}${moreBox}${bondHint}${hint}</div>`;
+    const faded = st === "skipped" || st === "hiddenroom";
+    return `<div class="row ${done ? "done" : "todo"} ${faded ? "faded" : ""} ${s.sel === d.id || s.placing === d.id ? "sel" : ""}" draggable="${drag ? "true" : "false"}" data-dev="${esc(d.id)}">
+      ${drag ? `<span class="grip" aria-hidden="true"><ha-icon icon="mdi:drag-vertical"></ha-icon></span>` : `<span class="grip"></span>`}
+      <button class="main" data-act="pick" data-id="${esc(d.id)}" title="${esc(ep ? ep.title : this._pl(d))}">${ep ? `<span class="ico av">${this._iconHtml(d)}</span>` : this._avatarHtml(d)}
+        <span class="rtxt"><span class="rname">${esc(this._pl(d))}</span>${meta ? `<span class="rmeta">${meta}</span>` : ""}</span>${stat}</button>
+      ${act}<button class="small rgo" data-act="selid" data-id="${esc(d.id)}" title="Open its settings" aria-label="Open ${esc(d.name)}">›</button>${(ep && ep.after) || ""}</div>`;
   },
 
   // ------------------------------------------------------- light shapes (#74)
@@ -483,6 +579,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** Type filter: its own group, and "Lights" also for anything with a light (wall switches with light channels). */
   _inType(d, t) {
+    if (WHAT_HEAD_ICON[t]) return this._whatHead(d) === t; // 0.14.9.6: the "What is it?" headings
     if ((d.category || d.group) === t) return true;
     return t === "lights" && !d.category && !d.split && (d.entities || []).some((x) => x.domain === "light");
   },

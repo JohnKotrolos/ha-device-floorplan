@@ -120,7 +120,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   _closeDialog() {
-    this.s.dialog = null;
+    // 0.14.9.12: back to the menu the dialog came from (Save and done close everything: they set dialog = null).
+    const back = this.s.dialog && this.s.dialog.back;
+    const ret = this.s.dialog && this.s.dialog.ret; // 0.15: a step opened from the Property wizard goes back to it
+    this.s.dialog = ret || null;
+    if (back) this.s.menu = back;
     this.s.form = null;
     this._render();
   },
@@ -172,8 +176,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _moreInfo(id) {
     const d = this.byId.get(id);
     const ent = d && (this.mainEntity[id] || d.main_entity);
-    if (!ent) return this._navigate(`/config/devices/device/${id}`);
+    if (!ent) return this._openTab(`/config/devices/device/${id}`);
     this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: ent }, bubbles: true, composed: true }));
+  },
+
+  /** 0.15 step 2: a Home Assistant page (device page…) in a new browser tab; the Editor stays as it is. */
+  _openTab(path) {
+    const w = window.open(path, "_blank");
+    if (w) w.opener = null;
+    else this._navigate(path); // pop-ups blocked: as before
   },
 
   _navigate(path) {
@@ -198,7 +209,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _placeAt(id, p, approx = false) {
     const d = this.byId.get(id);
-    if (!approx) (this._fresh || (this._fresh = new Set())).add(id);
+    if (!approx) {
+      (this._fresh || (this._fresh = new Set())).add(id);
+      (this._placedNow || (this._placedNow = new Set())).add(id); // its inspector opens Position & placement
+    }
     this._moveTo(id, Math.round(p.x * 1000) / 1000, Math.round(p.y * 1000) / 1000, approx);
     if (d) this._markSeen([id]);
   },
@@ -210,20 +224,22 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return rest.find((id) => id !== afterId && this.byId.get(id) && this._status(this.byId.get(id)) === "unplaced") || null;
   },
 
-  _spotNear(anchor, n) {
-    // Concentric rings around the room pin: 6 spots in ring 1, 12 in ring 2…
-    const plan = this._plan();
-    const vpW = this._vpW || 900;
-    const ratio = plan.width && plan.height ? plan.width / plan.height : 1.6;
-    const step = (36 / vpW) * 100;
-    let ring = 1;
-    let idx = n - 1;
-    while (idx >= ring * 6) {
-      idx -= ring * 6;
-      ring++;
-    }
-    const a = (idx / (ring * 6)) * 2 * Math.PI + (ring % 2 ? 0 : Math.PI / (ring * 6));
-    return { x: clamp(anchor.x + Math.cos(a) * step * ring, 1, 99), y: clamp(anchor.y + Math.sin(a) * step * ring * ratio, 1, 99) };
+  /** 0.15 step 2: a picture's four corners and its turn handle, in plan %. Size is % of the plan's width, the
+   *  height follows the picture's aspect; worked out in width units (y ÷ ratio) so turning stays square. */
+  _picHandles(p) {
+    const R = this._ratio();
+    const w = p.pic.w;
+    const hu = w / (p.pic.ar || 1);
+    const a = ((p.pic.r || 0) * Math.PI) / 180;
+    const cx = p.x;
+    const cy = p.y / R;
+    const at = (u, v) => ({ x: Math.round((cx + u * Math.cos(a) - v * Math.sin(a)) * 1000) / 1000, y: Math.round((cy + u * Math.sin(a) + v * Math.cos(a)) * R * 1000) / 1000 });
+    const off = (24 / ((this._vpW || 900) * (this.s.z || 1))) * 100; // 24 px above the top edge on screen, at any zoom
+    return [
+      { k: "nw", ...at(-w / 2, -hu / 2) }, { k: "ne", ...at(w / 2, -hu / 2) },
+      { k: "se", ...at(w / 2, hu / 2) }, { k: "sw", ...at(-w / 2, hu / 2) },
+      { k: "rot", ...at(0, -hu / 2 - off) },
+    ];
   },
 
   /** What Auto-place would place now: unplaced devices shown in the list whose room has a pin. */
@@ -232,21 +248,101 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return this.devices.filter((d) => this._inScope(d) && (!d.loose || d.physical) && this._status(d) === "unplaced" && this._matches(d, "unplaced") && d.area_id && this.work.anchors[d.area_id]);
   },
 
-  _autoPlace() {
-    const targets = this._autoTargets();
+  _autoPlace(aid = null) {
+    const targets = this._autoTargets().filter((d) => !aid || d.area_id === aid);
     if (!targets.length) return;
+    let left = 0;
+    const noShape = new Set();
     this._change(() => {
-      const counts = {};
-      for (const [id] of Object.entries(this.work.positions)) {
-        const d = this.byId.get(id);
-        if (d && d.area_id) counts[d.area_id] = (counts[d.area_id] || 0) + 1;
-      }
-      for (const d of targets) {
-        counts[d.area_id] = (counts[d.area_id] || 0) + 1;
-        this._placeAt(d.id, this._spotNear(this.work.anchors[d.area_id], counts[d.area_id]), true);
+      const byArea = new Map();
+      for (const d of targets) byArea.set(d.area_id, [...(byArea.get(d.area_id) || []), d]);
+      for (const [aid, list] of byArea) {
+        const spots = this._freeSpots(aid, list.length);
+        if (!this._roomPoly(aid)) noShape.add(aid);
+        list.forEach((d, i) => (spots[i] ? this._placeAt(d.id, spots[i], true) : left++));
       }
     });
-    this._toast(`${targets.length} devices placed near their rooms (approximate).`);
+    const placed = targets.length - left;
+    const msgs = [`${placed} devices placed in their rooms (approximate).`];
+    if (left) msgs.push(`${left} couldn't be placed: their room pin is inside another room. Move the pin or place them by hand.`);
+    if (noShape.size) msgs.push(`${noShape.size === 1 ? "1 room has" : `${noShape.size} rooms have`} no shape: placed near the pin. Draw a shape for an exact fit.`);
+    this._toast(msgs.join(" "));
+  },
+
+  /** A room's drawn shape (corners in plan %), or null. */
+  _roomPoly(aid) {
+    const poly = (this.work.shapes || {})[aid];
+    return Array.isArray(poly) && poly.length >= 3 ? poly : null;
+  },
+
+  /** FEEDBACK 0.14.9.1 #4/#5: free spots for `want` NEW markers of one room, nearest to its pin first.
+   *  - Inside the room's shape, off its walls; a room without a shape stays out of every other room's shape
+   *    and closer to its own pin than to any other pin.
+   *  - Markers already on the plan never move (rule No 1); they are obstacles, and the gaps between them are used.
+   *  - Starts one marker apart and packs tighter until every device fits (independent of the zoom); the plan
+   *    then shows them as one numbered cluster until zoomed in. Empty only when the room has no free floor. */
+  _freeSpots(aid, want) {
+    const anchor = this.work.anchors[aid];
+    if (!anchor || want < 1) return [];
+    const plan = this._plan();
+    const ratio = plan.width && plan.height ? plan.width / plan.height : 1.6;
+    // Work in "u" units: % of the plan's width on both axes (y % of height ÷ ratio).
+    const U = (p) => ({ u: p.x, v: p.y / ratio });
+    const inPoly = (poly, x, y) => {
+      let c = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i];
+        const [xj, yj] = poly[j];
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+      }
+      return c;
+    };
+    const own = this._roomPoly(aid);
+    const others = Object.entries(this.work.shapes || {}).filter(([k, p]) => k !== aid && Array.isArray(p) && p.length >= 3).map(([, p]) => p);
+    const pins = Object.entries(this.work.anchors || {}).filter(([k, p]) => k !== aid && p && Number.isFinite(p.x)).map(([, p]) => U(p));
+    const a = U(anchor);
+    const okAt = (u, v, m) => {
+      const pts = [[u, v], [u + m, v], [u - m, v], [u, v + m], [u, v - m]];
+      if (pts.some(([pu, pv]) => pu < 1 || pu > 99 || pv * ratio < 1 || pv * ratio > 99)) return false;
+      if (own) return pts.every(([pu, pv]) => inPoly(own, pu, pv * ratio));
+      const dA = Math.hypot(u - a.u, v - a.v);
+      if (!pins.every((p) => Math.hypot(u - p.u, v - p.v) > dA)) return false;
+      return !pts.some(([pu, pv]) => others.some((p) => inPoly(p, pu, pv * ratio)));
+    };
+    let box;
+    if (own) {
+      const us = own.map((q) => q[0]);
+      const vs = own.map((q) => q[1] / ratio);
+      box = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+    } else {
+      box = [a.u - 12, a.u + 12, a.v - 12, a.v + 12];
+    }
+    const taken = Object.values(this.work.positions).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)).map(U);
+    const step0 = (36 / (this._vpW || 900)) * 100; // one marker at the editor's fit width (not the zoom)
+    let best = [];
+    for (let s = step0; s >= step0 * 0.15; s *= 0.8) {
+      const res = Math.max(s / 3, own ? 0.12 : 0.25);
+      const m = s * 0.5;
+      const cand = [];
+      for (let u = box[0]; u <= box[1]; u += res) {
+        for (let v = box[2]; v <= box[3]; v += res) if (okAt(u, v, m)) cand.push({ u, v, d: Math.hypot(u - a.u, v - a.v) });
+      }
+      cand.sort((p, q) => p.d - q.d);
+      const lim = s * 0.9;
+      const picks = [];
+      for (const c of cand) {
+        if (taken.every((p) => Math.hypot(p.u - c.u, p.v - c.v) >= lim) && picks.every((p) => Math.hypot(p.u - c.u, p.v - c.v) >= lim)) picks.push(c);
+        if (picks.length >= want) break;
+      }
+      if (picks.length > best.length) best = picks;
+      if (best.length >= want) break;
+      if (!cand.length && s === step0) break; // no free floor at all
+      if (s * 0.8 < step0 * 0.15 && cand.length) {
+        // Very crowded: the rest share the spots nearest the pin (one cluster), still inside the room.
+        for (let i = 0; best.length < want; i++) best.push(cand[i % Math.min(cand.length, 6)]);
+      }
+    }
+    return best.slice(0, want).map((p) => ({ x: Math.round(p.u * 100) / 100, y: Math.round(p.v * ratio * 100) / 100 }));
   },
 
   async _skipShown() {
@@ -265,12 +361,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     this._pushUndo();
     await this._setSkipped([id], false);
     if (!this.work.positions[id]) {
-      const anchor = d.area_id && this.work.anchors[d.area_id];
-      const n = Object.keys(this.work.positions).filter((k) => (this.byId.get(k) || {}).area_id === d.area_id).length + 1;
-      this._placeAt(id, anchor ? this._spotNear(anchor, n) : { x: 50, y: 50 }, true);
+      const spot = d.area_id ? this._freeSpots(d.area_id, 1)[0] : null;
+      this._placeAt(id, spot || { x: 50, y: 50 }, true);
       this._scheduleSave();
     }
-    this.s.status = this.s.status.filter((x) => x !== "skipped");
+    if (this.s.status.includes("skipped")) this.s.status = [];
     this.s.sel = id;
     this._flash(id);
     this._render();

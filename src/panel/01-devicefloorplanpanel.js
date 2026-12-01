@@ -22,6 +22,7 @@ class DeviceFloorplanPanel extends HTMLElement {
       planId: lsGet("plan", null),
       tool: "place",
       guide: lsGet("guide", true),
+      guideOpen: lsGet("guideOpen", false),
       more: lsGet("more", false),
       colorBy: lsGet("colorBy", "conn"),
       names: lsGet("names", "hover"),
@@ -29,7 +30,9 @@ class DeviceFloorplanPanel extends HTMLElement {
       allFloors: false,
       conn: [],
       type: [],
-      status: [],
+      status: [], // 0.15 #3: the Explorer's view (navigation, one at a time), not a filter
+      newOnly: false,
+      viewBy: {},
       q: "",
       pop: null,
       collapsed: {},
@@ -55,6 +58,9 @@ class DeviceFloorplanPanel extends HTMLElement {
       error: null,
       layersOpen: false,
       toolsOpen: lsGet("tools", true),
+      sideHidden: lsGet("sideHidden", false),
+      optsHidden: lsGet("optsHidden", false),
+      sideW: lsGet("sideW", 360),
       placingBox: null,
       layers: lsGet("layers", { refs: true, rooms: true, devices: true }),
       refSel: null,
@@ -147,7 +153,7 @@ class DeviceFloorplanPanel extends HTMLElement {
     try {
       await this._load();
       const params = new URLSearchParams(window.location.search);
-      if (params.get("new")) this.s.status = ["new"];
+      if (params.get("new")) this.s.newOnly = true;
     } catch (err) {
       this.s.error = errText(err);
     }
@@ -173,6 +179,7 @@ class DeviceFloorplanPanel extends HTMLElement {
     if (el) el.remove();
     el = document.createElement("device-floorplan-intro");
     el.setAttribute("image-base", `${STATIC}/intro/`);
+    el.style.cssText = "position:relative;z-index:var(--z-intro, 80)"; // 0.14.9.11: above the side panel and dialogs
     el.setAttribute("guide-url", `${STATIC}/guide/sketch.html`);
     el.addEventListener("intro-action", (e) => {
       el.remove();
@@ -202,6 +209,8 @@ class DeviceFloorplanPanel extends HTMLElement {
     this.deviceOpts = st.device_opts || {};
     this.setupDone = !!st.setup_done;
     this.aiShare = !!st.ai_share; // 0.13.9.5
+    this.property = st.property || null; // 0.15
+    this.backendVersion = st.version || null; // 0.15: running integration's version (restart banner)
   }
 
   _planOrder(p) {
@@ -313,13 +322,16 @@ class DeviceFloorplanPanel extends HTMLElement {
     if (this.skipped.has(d.id)) return "skipped";
     const pos = this.work && this.work.positions[d.id];
     if (pos) return pos.approx ? "approx" : "placed";
+    // 0.15 #1: a device whose entities are all hidden in Home Assistant is not "to place" (as at setup): it sits
+    // with the skipped ones, where it can still be found and placed by hand.
+    if (d.all_hidden) return "skipped";
     if (this._otherFloorPlan(d)) return "elsewhere";
     if (this._inHiddenRoom(d)) return "hiddenroom";
     return "unplaced";
   }
 
   _isNew(d) {
-    return this.setupDone && !d.loose && !this.seen.has(d.id) && !d.virtual;
+    return this.setupDone && !d.loose && !this.seen.has(d.id) && !d.virtual && !d.net_client;
   }
 
   /** Entities without a device only show up when placed on this plan or found by the search. */
@@ -433,11 +445,12 @@ class DeviceFloorplanPanel extends HTMLElement {
     if (!this._inScope(d)) return false;
     if (s.conn.length && !d.conns.some((c) => s.conn.includes(c))) return false;
     if (s.type.length && !s.type.some((t) => this._inType(d, t))) return false;
-    if (st === "hiddenroom" && !s.withHidden) return false;
+    if (st === "hiddenroom" && !s.withHidden && !s.status.includes("hiddenroom")) return false;
+    if (s.newOnly && !(this._isNew(d) && st !== "skipped")) return false;
     // 0.12.1: phones / watches feed a person (inputs, not markers): not offered for placing; one already placed stays.
     if (d.integration === "mobile_app" && !(d.category && (this.deviceOpts[d.id] || {}).category) && (st === "unplaced" || st === "new")) return false;
     if (s.status.length && !s.withHidden) {
-      const ok = s.status.some((x) => (x === "new" ? this._isNew(d) && st !== "skipped" : x === st));
+      const ok = s.status.includes(st);
       if (!ok) return false;
     } else if (st === "skipped") return false;
     return true;
@@ -458,7 +471,7 @@ class DeviceFloorplanPanel extends HTMLElement {
 
   _filtering() {
     const s = this.s;
-    return !!(s.conn.length || s.type.length || s.status.length || s.q);
+    return !!(s.conn.length || s.type.length || s.newOnly || s.q);
   }
 
   // ------------------------------------------------------------ undo + save
@@ -642,7 +655,7 @@ class DeviceFloorplanPanel extends HTMLElement {
       this._toast("Glue the Rooms first (step 2)", false);
       return;
     }
-    Object.assign(this.s, { tool, m1: null, m2: null, mh: null, ask: false, placing: null, placingRoom: null, pop: null, refSel: null, fan: null, z: 1, g: 1, tx: 0, ty: 0 });
+    Object.assign(this.s, { tool, roomHl: null, rmenu: null, m1: null, m2: null, mh: null, ask: false, placing: null, placingRoom: null, pop: null, refSel: null, fan: null, z: 1, g: 1, tx: 0, ty: 0 });
     this._render();
   }
 }

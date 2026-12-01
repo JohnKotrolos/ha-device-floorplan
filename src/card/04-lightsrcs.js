@@ -103,16 +103,56 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return APPL_TYPES.includes(item.as) ? item.as : (item.members || []).map((x) => (devs[x] || {}).as).find((v) => APPL_TYPES.includes(v)) || null;
   },
 
+  /** 0.15 #19: is this open door / window / shutter an alert right now? Card editor → Security → "Open doors and
+   *  windows are an alert": Always (default) / At night / Between two times. Outside that time a door or window
+   *  is still an alert when nobody is home, and anything is when the alarm is armed; a shutter only then. */
+  _openAlert(eid, item) {
+    const sec = this._config.security || {};
+    const mode = sec.open_alert || "always";
+    if (mode === "always") return true;
+    const hass = this._hass;
+    if (!this._oaC || this._oaC.h !== hass.states) {
+      const keys = Object.keys(hass.states);
+      const persons = keys.filter((e) => e.startsWith("person."));
+      this._oaC = {
+        h: hass.states,
+        armed: keys.some((e) => e.startsWith("alarm_control_panel.") && /^(armed|triggered|arming|pending)/.test(hass.states[e].state)),
+        away: persons.length > 0 && persons.every((e) => hass.states[e].state !== "home"),
+      };
+    }
+    if (this._oaC.armed) return true;
+    let inTime;
+    if (mode === "night") inTime = (hass.states["sun.sun"] || {}).state === "below_horizon";
+    else {
+      const mins = (t) => (/^\d{1,2}:\d{2}/.test(String(t || "")) ? Number(String(t).slice(0, 2).replace(":", "")) * 60 + Number(String(t).split(":")[1]) : null);
+      const a = mins(sec.open_from);
+      const b = mins(sec.open_to);
+      const d = new Date(this._now());
+      const n = d.getHours() * 60 + d.getMinutes();
+      inTime = a == null || b == null ? true : a <= b ? n >= a && n < b : n >= a || n < b;
+    }
+    if (inTime) return true;
+    if (guessOpenAs(eid, hass, item && item.name, item && item.as) === "shutter") return false;
+    return this._oaC.away;
+  },
+
+  /** 0.15 #4: a robot vacuum or lawn mower (its vacuum / lawn_mower entity) is an appliance without any setup. */
+  _robotKind(item) {
+    const ents = [item && item.main_entity, ...((item && (item.allEntities || item.entities)) || [])];
+    return ents.some((e) => e && domainOf(e) === "vacuum") ? "vacuum" : ents.some((e) => e && domainOf(e) === "lawn_mower") ? "mower" : null;
+  },
+
   /** 0.13.9.18: any appliance (type set, category Appliances or a drum / line): its type and readings. */
   _applModel(item) {
     if (!item || item.phantom) return null;
     const hass = this._hass;
     const ents = [...new Set([...(item.bond ? item.entities || [] : [...(item.allEntities || item.entities || []), item.main_entity]), ...(item.allEntities || [])])].filter((e) => e && hass.states[e]);
     const drum = item.light && ["drum", "line"].includes(item.light.type);
-    const type = this._applKind(item) || applGuess(`${item.name} ${ents.join(" ")}`) || (drum ? (item.light.type === "line" ? "dishwasher" : "washer") : "other");
+    const type = this._applKind(item) || this._robotKind(item) || applGuess(`${item.name} ${ents.join(" ")}`) || (drum ? (item.light.type === "line" ? "dishwasher" : "washer") : "other");
     const dc = (e) => (hass.states[e].attributes || {}).device_class;
     const status = ents.find((e) => domainOf(e) === "sensor" && !num(hass.states[e].state) && dc(e) !== "timestamp" && /(run_state|operation_state|current_status|program_phase|program_progress_status|machine_state|status|_state)$/.test(e))
-      || ents.find((e) => domainOf(e) === "sensor" && /run_state|operation_state|current_status/.test(e));
+      || ents.find((e) => domainOf(e) === "sensor" && /run_state|operation_state|current_status/.test(e))
+      || ents.find((e) => ["vacuum", "lawn_mower"].includes(domainOf(e))); // 0.15 #4: a robot's own state (cleaning, returning, docked…)
     const remaining = ents.find((e) => domainOf(e) === "sensor" && /remain|time_left|finish_time|end_time/.test(e));
     const running = ents.find((e) => domainOf(e) === "binary_sensor" && (dc(e) === "running" || /running/.test(e)));
     const power = ents.find((e) => domainOf(e) === "sensor" && dc(e) === "power");
@@ -155,7 +195,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const active = ["water", "spin", "heat", "run", "attention"].includes(phase);
     const prev = this._applPrev[key];
     // 0.8.1: when it finished (older saves: true = now), so "Done" clears by itself after 30 min (setting).
-    if (phase === "done" || (prev && prev !== "idle" && prev !== "done" && prev !== "unavailable" && phase === "idle")) {
+    // 0.15: a robot back at its dock has nothing to unload: no "Finished" check for vacuums and mowers.
+    if (!["vacuum", "mower"].includes(ap.type) && (phase === "done" || (prev && prev !== "idle" && prev !== "done" && prev !== "unavailable" && phase === "idle"))) {
       if (typeof this._applDone[key] !== "number") this._applDone[key] = phase === "done" && S(ap.status) ? Math.min(this._now(), new Date(S(ap.status).last_changed).getTime() || this._now()) : this._now();
     }
     if (active) delete this._applDone[key];
@@ -364,7 +405,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     let body = "";
     let n = 0;
     for (const item of this._items(a)) {
-      if (item.phantom || item.bond || this._hidden(item, ov)) continue;
+      if (item.phantom || this._hidden(item, ov)) continue;
+      // 0.14.9.8: a bond led by a climate (an IR air conditioner bonded with its remote and plug) has air flow too.
+      if (item.bond && !(item.main_entity && domainOf(item.main_entity) === "climate")) continue;
       const clim = [item.main_entity, ...(item.entities || [])].find((e) => e && domainOf(e) === "climate" && hass.states[e]);
       if (!clim) continue;
       const st = hass.states[clim];
@@ -375,7 +418,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const modes = at.hvac_modes || [];
       const canCool = modes.includes("cool") || modes.includes("heat_cool") || modes.includes("dry") || modes.includes("fan_only");
       if (item.air && item.air.type === "none") continue;
-      const aid = item.area_id || (item.of && (a.devices || {})[item.of] && a.devices[item.of].area_id) || null;
+      const devs = a.devices || {};
+      const aid = item.area_id || (item.of && devs[item.of] && devs[item.of].area_id) || (item.bond && (devs[(item.members || [])[0]] || {}).area_id) || null;
       let start = aid && areas[aid] && areas[aid].shape ? aid : null;
       if (!start) start = Object.keys(areas).find((k) => areas[k].shape && inPoly(item.x, item.y, areas[k].shape)) || null;
       const group = start ? shapeGroup(areas, start) : null;

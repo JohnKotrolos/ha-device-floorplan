@@ -8,7 +8,7 @@ import os
 import re
 import shutil
 import time
-from math import hypot
+from math import cos, hypot, radians, sin
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
@@ -43,8 +43,11 @@ def find_plan_device(hass: HomeAssistant, plan_id: str):
     from homeassistant.helpers import device_registry as dr
 
     key = (DOMAIN, plan_id)
-    for device in dr.async_get(hass).devices.values():
-        if key in device.identifiers:
+    reg = dr.async_get(hass)
+    for device in reg.devices:  # iterating gives the entries on current HA (older HA: the ids)
+        if isinstance(device, str):
+            device = reg.async_get(device)
+        if device and key in device.identifiers:
             return device
     return None
 
@@ -87,6 +90,8 @@ class FloorplanData:
         self.card_state: dict[str, Any] = {}
         # 0.13.9.5: "Share the floorplan with AI assistants" (Floorplan Editor), off by default.
         self.ai_share = False
+        # 0.15 Property: {name, location, site_plan, main_plan, option, done}; None = no property (every install today).
+        self.property: dict[str, Any] | None = None
         self._closed = False
         self._image_locks: dict[str, asyncio.Lock] = {}
         self.images_path = Path(hass.config.path(IMAGES_DIR))
@@ -103,7 +108,31 @@ class FloorplanData:
         self.setup_done = bool(data.get("setup_done", False))
         self.card_state = data.get("card_state", {})
         self.ai_share = bool(data.get("ai_share", False))
+        self.property = data.get("property") or None
         await self.hass.async_add_executor_job(self.move_pics)
+        if await self.hass.async_add_executor_job(self._heal_sizes):
+            self._save()
+
+    def _heal_sizes(self) -> bool:
+        """0.14.9.12: a plan whose stored size is its picture's size turned sideways (an older turn got out of step)
+        gets the picture's real size back. Positions are in % of the picture, so nothing moves. Own proportions
+        (orig_size) are never touched."""
+        changed = False
+        for plan in self.plans.values():
+            w, h = plan.get("width") or 0, plan.get("height") or 0
+            if not plan.get("image") or plan.get("orig_size") or not w or not h or w == h:
+                continue
+            try:
+                data = (self.images_path / plan["image"]).read_bytes()
+            except OSError:
+                continue
+            if data[:2] == b"\xff\xd8" and b"Exif" in data[:65536]:
+                continue  # a photo may be shown turned by its EXIF; its header size is not what the browser shows
+            real = image_size(data)
+            if real and real[0] != real[1] and abs(w / real[1] - 1) < 0.02 and abs(h / real[0] - 1) < 0.02:
+                plan["width"], plan["height"] = real
+                changed = True
+        return changed
 
     @staticmethod
     def _defaults(plan: dict[str, Any]) -> None:
@@ -142,6 +171,7 @@ class FloorplanData:
             "setup_done": self.setup_done,
             "card_state": self.card_state,
             "ai_share": self.ai_share,
+            **({"property": self.property} if self.property else {}),
         }
 
     @callback
@@ -203,6 +233,266 @@ class FloorplanData:
                     per_dir[ref.get("dir", "h")] = ref["length"] / px
         one = per_dir.get("h") or per_dir.get("v")
         return {"x": per_dir.get("h") or one, "y": per_dir.get("v") or one}
+
+    # ------------------------------------------------------------------ 0.15 Property: the site plan
+    def site_plan(self) -> dict[str, Any] | None:
+        """0.15: the site plan (the whole property), at most one for now."""
+        return next((p for p in self.plans.values() if p.get("site")), None)
+
+    def site_links(self, plan_id: str) -> list[dict[str, Any]]:
+        """0.15: the plans placed on this site plan (none when it isn't the site plan)."""
+        site = self.plans.get(plan_id)
+        if not site or not site.get("site"):
+            return []
+        return [p for p in self.plans.values() if p is not site and p.get("on_site") and p.get("width") and p.get("height")]
+
+    def site_box(self, plan: dict[str, Any], site: dict[str, Any] | None = None) -> dict[str, Any] | None:
+        """0.15: where a plan's picture sits on the site plan: centre x, y and width w, height h in % of the site
+        image, angle a in degrees clockwise. Both measured: the width follows from the metres (one metre is
+        equally long on both), else the stored width."""
+        site = site or self.site_plan()
+        on = plan.get("on_site")
+        if not on or not site or site is plan or not (site.get("width") and site.get("height") and plan.get("width") and plan.get("height")):
+            return None
+        s, r = self.scale(plan), self.scale(site)
+        measured = bool(s["x"] and r["x"])
+        w = plan["width"] * s["x"] / (site["width"] * r["x"]) * 100 if measured else float(on.get("w") or 30)
+        h = w * (plan["height"] / plan["width"]) * (site["width"] / site["height"])
+        return {"x": float(on["x"]), "y": float(on["y"]), "w": round(w, 4), "h": round(h, 4), "a": float(on.get("a") or 0), "measured": measured}
+
+    @staticmethod
+    def to_site(box: dict[str, Any], plan: dict[str, Any], site: dict[str, Any], x: float, y: float) -> tuple[float, float]:
+        """0.15: a point of a plan (% of its image) as a point of the site plan (% of the site image)."""
+        sw, sh = site["width"], site["height"]
+        k = box["w"] / 100 * sw / plan["width"]  # site pixels per plan pixel
+        dx = (x / 100 - 0.5) * plan["width"] * k
+        dy = (y / 100 - 0.5) * plan["height"] * k
+        a = radians(box["a"])
+        rx, ry = dx * cos(a) - dy * sin(a), dx * sin(a) + dy * cos(a)  # y down: positive = clockwise
+        return round((box["x"] / 100 * sw + rx) / sw * 100, 3), round((box["y"] / 100 * sh + ry) / sh * 100, 3)
+
+    def property_plans(self) -> list[dict[str, Any]]:
+        """0.15: the plans of the property: the site plan and the house floors (none without a property)."""
+        site = self.site_plan()
+        if not self.property or not site:
+            return []
+        return [site, *[p for p in self.house_floors() if p is not site]]
+
+    def plan_to_site(self, plan: dict[str, Any], x: float, y: float) -> tuple[float, float] | None:
+        """0.15: a point of a property plan (% of its image) on the site plan. House floors go through the main
+        floor (their house-frame alignment), the main floor through its site alignment. None = not linked."""
+        site = self.site_plan()
+        if not site:
+            return None
+        if plan is site:
+            return float(x), float(y)
+        main = self.plans.get((self.property or {}).get("main_plan", "")) or self.house_ref()
+        if not main or not main.get("on_site"):
+            return None
+        if plan is not main:
+            if plan not in self.house_floors():
+                return None
+            b = self.floor_box(plan, main)
+            x, y = b["x"] + float(x) * b["w"] / 100, b["y"] + float(y) * b["h"] / 100
+        box = self.site_box(main, site)
+        return self.to_site(box, main, site, float(x), float(y)) if box else None
+
+    def site_to_plan(self, plan: dict[str, Any], sx: float, sy: float) -> tuple[float, float] | None:
+        """0.15: the inverse of plan_to_site."""
+        site = self.site_plan()
+        if not site:
+            return None
+        if plan is site:
+            return float(sx), float(sy)
+        main = self.plans.get((self.property or {}).get("main_plan", "")) or self.house_ref()
+        box = main and self.site_box(main, site)
+        if not box:
+            return None
+        sw, sh = site["width"], site["height"]
+        k = box["w"] / 100 * sw / main["width"]
+        dx, dy = (float(sx) - box["x"]) / 100 * sw, (float(sy) - box["y"]) / 100 * sh
+        a = radians(box["a"])
+        rx, ry = dx * cos(a) + dy * sin(a), -dx * sin(a) + dy * cos(a)  # turn back
+        x, y = (rx / k / main["width"] + 0.5) * 100, (ry / k / main["height"] + 0.5) * 100
+        if plan is not main:
+            if plan not in self.house_floors():
+                return None
+            b = self.floor_box(plan, main)
+            x, y = (x - b["x"]) * 100 / b["w"], (y - b["y"]) * 100 / b["h"]
+        return round(x, 3), round(y, 3)
+
+    def move_point(self, src: dict[str, Any], dst: dict[str, Any], x: float, y: float) -> tuple[float, float] | None:
+        """0.15: a point of one property plan on another one, through the site plan."""
+        s = self.plan_to_site(src, x, y)
+        return self.site_to_plan(dst, *s) if s else None
+
+    # ------------------------------------------------------------------ 0.15 Property wizard
+    _GEOM = ("box", "light", "air", "opening", "touch")  # drawn in a plan's own coordinates: reset when moved
+
+    def _item_area(self, key: str) -> str | None:
+        """The HA area of a placed item (a device, or one entity of a split device)."""
+        from homeassistant.helpers import device_registry as dr
+        from homeassistant.helpers import entity_registry as er
+
+        if key.startswith("entity:"):
+            ent = er.async_get(self.hass).async_get(key[7:])
+            if not ent:
+                return None
+            if ent.area_id:
+                return ent.area_id
+            key = ent.device_id or ""
+        dev = dr.async_get(self.hass).async_get(key) if key else None
+        return dev.area_id if dev else None
+
+    @staticmethod
+    def _inside(x: float, y: float, poly: list[list[float]]) -> bool:
+        inside = False
+        j = len(poly) - 1
+        for i in range(len(poly)):
+            xi, yi, xj, yj = poly[i][0], poly[i][1], poly[j][0], poly[j][1]
+            if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / ((yj - yi) or 1e-9) + xi:
+                inside = not inside
+            j = i
+        return inside
+
+    def _candidate_plans(self, site: dict[str, Any], main: dict[str, Any]) -> list[dict[str, Any]]:
+        """The site plan, the main floor and the other house floors (one per level, as the house frame)."""
+        floors = [p for p in self.house_floors() if p is not site and p is not main]
+        return [site, main, *[p for p in floors if self.plan_level(p) != self.plan_level(main)]]
+
+    @callback
+    def property_check(self, site_id: str, main_id: str) -> dict[str, Any]:
+        """0.15: what the wizard shows for a choice of site plan and main floor: every HA area that has a room
+        on these plans (with its plans), and the other floors with their alignment."""
+        from homeassistant.helpers import area_registry as ar
+
+        site, main = self.plans.get(site_id), self.plans.get(main_id)
+        if not site or not main or site is main:
+            raise ValueError("choose two different plans")
+        plans = self._candidate_plans(site, main)
+        areas_reg = ar.async_get(self.hass)
+        areas: dict[str, dict[str, Any]] = {}
+        for p in plans:
+            for aid in set(p.get("anchors") or {}) | set(p.get("shapes") or {}):
+                a = areas.setdefault(aid, {"id": aid, "name": (ar_e.name if (ar_e := areas_reg.async_get_area(aid)) else aid), "plans": []})
+                shape = (p.get("shapes") or {}).get(aid)
+                n = sum(1 for k, v in (p.get("positions") or {}).items() if (self._inside(v["x"], v["y"], shape) if shape else self._item_area(k) == aid))
+                a["plans"].append({"id": p["id"], "devices": n, "shape": bool(shape)})
+        floors = [
+            {"id": p["id"], "name": p.get("name"), "level": self.plan_level(p), "aligned": "x" in (p.get("align") or {})}
+            for p in plans[2:]
+        ]
+        return {"areas": sorted(areas.values(), key=lambda a: a["name"].lower()), "floors": floors}
+
+    def _rebase_house(self, main: dict[str, Any]) -> None:
+        """0.15: make the main floor the house frame's reference, keeping every floor where it is."""
+        old = self.house_ref()
+        if old is None or old is main or main not in self.house_floors():
+            for p in self.plans.values():
+                if p is not main:
+                    p.pop("frame_ref", None)
+            main["frame_ref"] = True
+            return
+        bm = self.floor_box(main, old)
+        boxes = {p["id"]: self.floor_box(p, old) for p in self.house_floors()}
+        for p in self.house_floors():
+            if p is main:
+                continue
+            b = boxes[p["id"]]
+            p["align"] = {"x": round((b["x"] - bm["x"]) * 100 / bm["w"], 3), "y": round((b["y"] - bm["y"]) * 100 / bm["h"], 3)}
+        main["align"] = {}
+        for p in self.plans.values():
+            p.pop("frame_ref", None)
+        main["frame_ref"] = True
+
+    def _resolve_areas(self, choices: dict[str, str]) -> list[dict[str, Any]]:
+        """0.15: each HA area sits on one plan of the property. The other plans lose its room, and what lies in
+        that room moves along (positions through the alignment; drawn shapes such as light shapes are reset)."""
+        site = self.site_plan()
+        main = self.plans.get((self.property or {}).get("main_plan", ""))
+        if not site or not main:
+            return []
+        plans = self._candidate_plans(site, main)
+        report: list[dict[str, Any]] = []
+        for aid, wid in choices.items():
+            win = self.plans.get(wid)
+            if win not in plans:
+                continue
+            for lose in plans:
+                if lose is win or not (aid in (lose.get("anchors") or {}) or aid in (lose.get("shapes") or {})):
+                    continue
+                shape = (lose.get("shapes") or {}).get(aid)
+                anchor = (lose.get("anchors") or {}).get(aid)
+                if anchor and aid not in win["anchors"] and (pt := self.move_point(lose, win, anchor["x"], anchor["y"])):
+                    win["anchors"][aid] = {**anchor, "x": pt[0], "y": pt[1]}
+                if shape and aid not in win["shapes"]:
+                    pts = [self.move_point(lose, win, q[0], q[1]) for q in shape]
+                    if all(pts):
+                        win["shapes"][aid] = [[round(q[0], 3), round(q[1], 3)] for q in pts]
+                moved = reset = kept = 0
+                for key, pos in list((lose.get("positions") or {}).items()):
+                    if not (self._inside(pos["x"], pos["y"], shape) if shape else self._item_area(key) == aid):
+                        continue
+                    if key not in win["positions"]:
+                        pt = self.move_point(lose, win, pos["x"], pos["y"])
+                        if pt is None:
+                            kept += 1
+                            continue
+                        reset += any(k in pos for k in self._GEOM)
+                        win["positions"][key] = {k: v for k, v in pos.items() if k not in self._GEOM} | {"x": pt[0], "y": pt[1]}
+                        moved += 1
+                    del lose["positions"][key]
+                if kept:
+                    continue  # not lined up: leave this room where it is
+                lose["anchors"].pop(aid, None)
+                lose["shapes"].pop(aid, None)
+                report.append({"area": aid, "from": lose["id"], "to": win["id"], "moved": moved, "reset": reset})
+        return report
+
+    @callback
+    def set_property(self, prop: dict[str, Any], areas: dict[str, str] | None = None) -> dict[str, Any]:
+        """0.15: save the property from the wizard: the site plan, the main floor (and where it sits on the site
+        plan), and which plan each shared HA area belongs to."""
+        site, main = self.plans.get(prop["site_plan"]), self.plans.get(prop["main_plan"])
+        if not site or not main or site is main:
+            raise ValueError("choose two different plans")
+        for p in self.plans.values():
+            p.pop("site", None)
+            if p is not main:
+                p.pop("on_site", None)
+        if main.get("kind") != "floor":
+            main["kind"] = "floor"
+        if site.get("kind") == "floor" or site.get("level") is not None:
+            site.update({"kind": "view", "floor_id": None, "level": None})
+        site["site"] = True
+        self._rebase_house(main)
+        on = prop.get("on_site")
+        if on is not None:
+            self.update_plan(main["id"], {"on_site": on})
+        self.property = {
+            "name": (prop.get("name") or "Home").strip()[:40],
+            "location": prop.get("location") or None,
+            "site_plan": site["id"],
+            "main_plan": main["id"],
+            "option": int(prop.get("option") or 2),
+            "done": bool(prop.get("done")),
+        }
+        report = self._resolve_areas(areas or {})
+        self._save()
+        for pid in self.plans:
+            async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, pid)
+        return {"property": self.property, "moved": report}
+
+    @callback
+    def delete_property(self) -> None:
+        """0.15 "Start over": the property goes; plans, rooms and positions stay."""
+        self.property = None
+        for p in self.plans.values():
+            p.pop("site", None)
+            p.pop("on_site", None)
+        self._save()
+        for pid in self.plans:
+            async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, pid)
 
     def house_floors(self) -> list[dict[str, Any]]:
         """0.12.1: the floors that make up the house frame: one plan per level, the first of that level.
@@ -296,6 +586,9 @@ class FloorplanData:
             "frame_eff": self.effective_frame(plan),
             "frame_ref": bool(plan.get("frame_ref")),
             "align": plan.get("align") or {},
+            "site": bool(plan.get("site")),  # 0.15: the site plan
+            "on_site": plan.get("on_site") or {},
+            "on_site_eff": self.site_box(plan),
             "image_url": self.image_url(plan),
             "image_fallback_url": self.fallback_url(plan),
             "image_source": "ha" if plan.get("image_external") else ("upload" if plan.get("image") else None),
@@ -313,6 +606,7 @@ class FloorplanData:
             "anchors_centered": bool(plan.get("anchors_centered")),
             "shapes": plan.get("shapes", {}),
             "north": plan.get("north"),  # 0.13.9.5: where north points on the image, ° clockwise from up
+            "ceiling": plan.get("ceiling") or 2.6,  # 0.14.9.14: the floor's ceiling height (m)
             "robots": plan.get("robots", {}),
             "cleaned": plan.get("cleaned", {}),
             "clean_log": plan.get("clean_log", {}),
@@ -347,6 +641,7 @@ class FloorplanData:
             "device_opts": self.device_opts,
             "setup_done": self.setup_done,
             "ai_share": self.ai_share,
+            "property": self.property,  # 0.15
         }
 
     @staticmethod
@@ -469,6 +764,13 @@ class FloorplanData:
             plan["level"] = changes["level"]
         if changes.get("image_type") in IMAGE_KINDS:
             plan["image_type"] = changes["image_type"]
+        if changes.get("ceiling"):  # 0.14.9.14: devices "on the ceiling" (at the old height) follow a new ceiling
+            old, new = float(plan.get("ceiling") or 2.6), round(float(changes["ceiling"]), 2)
+            for pos in plan.get("positions", {}).values():
+                for rec in (pos, pos.get("box") or {}):
+                    if isinstance(rec.get("h"), (int, float)) and abs(rec["h"] - old) < 0.005:
+                        rec["h"] = new
+            plan["ceiling"] = new
         if "north" in changes:  # 0.13.9.5: compass words for AI assistants and actions
             plan["north"] = None if changes["north"] is None else round(float(changes["north"]) % 360.0, 1)
         if "positions" in changes:
@@ -492,6 +794,27 @@ class FloorplanData:
                     for p in pts[:40]
                 ]
             plan["shapes"] = shapes
+        if "site" in changes:
+            # 0.15 Property: the site plan, a view of the whole property (one for now).
+            if changes["site"]:
+                for other in self.plans.values():
+                    other.pop("site", None)
+                plan.update({"site": True, "kind": "view", "floor_id": None, "level": None})
+                plan.pop("on_site", None)
+            else:
+                plan.pop("site", None)
+        if "on_site" in changes:
+            # 0.15: where this plan sits on the site plan; {} = not on it.
+            v = changes["on_site"] or {}
+            if v and not plan.get("site"):
+                plan["on_site"] = {
+                    "x": round(float(v["x"]), 3),
+                    "y": round(float(v["y"]), 3),
+                    "w": round(min(400.0, max(1.0, float(v.get("w") or 30))), 3),
+                    "a": round(float(v.get("a") or 0) % 360.0, 2),
+                }
+            else:
+                plan.pop("on_site", None)
         if "align" in changes:
             # 0.8.2: where this floor's picture sits in the house, % of the reference floor (top left); {} = centred.
             plan["align"] = {k: round(float(v), 3) for k, v in (changes["align"] or {}).items() if k in ("x", "y")}
@@ -543,7 +866,7 @@ class FloorplanData:
             for k, v in (changes["bond_meta"] or {}).items():
                 if str(k) not in plan.get("bonds", {}) or not isinstance(v, dict):
                     continue
-                m = {kk: str(vv)[:80] for kk, vv in v.items() if kk in ("name", "icon", "tap", "show", "lights") and vv}
+                m = {kk: str(vv)[:80] for kk, vv in v.items() if kk in ("name", "icon", "tap", "show", "lights", "primary") and vv}
                 if m:
                     meta[str(k)] = m
             plan["bond_meta"] = meta
@@ -563,8 +886,8 @@ class FloorplanData:
                     if v.get(kk):
                         entry[kk] = str(v[kk])[:80]
                 # 0.13.2: a phantom gets a picture / touch area like every other spot (same cleaning).
-                body = _clean_pos({"x": entry["x"], "y": entry["y"], "pic": v.get("pic"), "touch": v.get("touch")})
-                entry.update({kk: body[kk] for kk in ("pic", "touch") if kk in body})
+                body = _clean_pos({"x": entry["x"], "y": entry["y"], "pic": v.get("pic"), "photo": v.get("photo"), "touch": v.get("touch"), "mobile_pic": v.get("mobile_pic")})
+                entry.update({kk: body[kk] for kk in ("pic", "photo", "touch", "mobile_pic") if kk in body})
                 uses = v.get("uses")
                 if isinstance(uses, dict):
                     # #103: which entities of a member count (empty/missing = all its readings).
@@ -588,7 +911,7 @@ class FloorplanData:
         self._save()
         async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, plan_id)
         # 0.8.2: the house frame depends on every floor: tell the other floors too.
-        if {"frame", "align", "refs", "frame_ref", "kind", "level", "floor_id"} & changes.keys():
+        if {"frame", "align", "refs", "frame_ref", "kind", "level", "floor_id", "site", "on_site", "width", "height", "reset_size"} & changes.keys():
             for other in self.plans:
                 if other != plan_id:
                     async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, other)
@@ -641,9 +964,15 @@ class FloorplanData:
             plan["image_external"] = None
             plan["image_backup"] = None
             plan["image_version"] = int(time.time())
+            real = (width, height) if width > 0 and height > 0 else image_size(body)  # as the browser shows it
             if turn % 4:
                 turn_plan(plan, turn)
-            elif width > 0 and height > 0:
+                # 0.14.9.12: the stored size always comes from the real picture (a turn never swaps a size that
+                # was already out of step). Own proportions ("Fix proportions") are kept, turned with the plan.
+                if real and not plan.get("orig_size"):
+                    plan["width"], plan["height"] = real
+            elif real:
+                width, height = real
                 plan["width"] = width
                 plan["height"] = height
             await self._commit_image(plan_id, old)
@@ -684,9 +1013,9 @@ class FloorplanData:
         used = set()
         for plan in self.plans.values():
             for pos in (plan.get("positions") or {}).values():
-                src = (pos.get("pic") or {}).get("src", "")
-                if src.startswith(IMAGES_URL):
-                    used.add(src.rsplit("/", 1)[-1])
+                for src in ((pos.get("pic") or {}).get("src", ""), pos.get("photo") or ""):
+                    if src.startswith(IMAGES_URL):
+                        used.add(src.rsplit("/", 1)[-1])
         return used
 
     def list_pics(self) -> list[dict[str, Any]]:
@@ -814,10 +1143,17 @@ class FloorplanData:
                 opts.pop("category", None)
         if "appliance" in changes:
             # 0.13.9.18: the appliance type picked in the Floorplan Editor (washer, coffee machine, 3D printer…).
-            if changes["appliance"] in ("washer", "dryer", "dishwasher", "oven", "fridge", "coffee", "air_purifier", "dehumidifier", "printer", "other"):
+            if changes["appliance"] in ("washer", "dryer", "dishwasher", "oven", "fridge", "coffee", "air_purifier", "dehumidifier", "printer", "vacuum", "mower", "other"):
                 opts["appliance"] = changes["appliance"]
             else:
                 opts.pop("appliance", None)
+        if "kind" in changes:
+            # 0.15 #8: the "What is it?" line below its category (icon and words only), e.g. "door", "tv", "other".
+            kind = changes["kind"]
+            if isinstance(kind, str) and re.fullmatch(r"[a-z_]{1,20}", kind):
+                opts["kind"] = kind
+            else:
+                opts.pop("kind", None)
         if "part" in changes:
             if changes["part"] in ("own", "part"):
                 opts["part"] = changes["part"]
@@ -882,6 +1218,39 @@ _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 _LOOKS = ("full", "faint", "outline", "dotted", "hidden")
 
 
+def image_size(data: bytes) -> tuple[int, int] | None:
+    """0.14.9.12: width and height of a PNG, JPEG or WebP picture, read from its header (nothing is decoded)."""
+    try:
+        if data[:8] == b"\x89PNG\r\n\x1a\n":
+            return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+        if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+            kind = data[12:16]
+            if kind == b"VP8 ":
+                return int.from_bytes(data[26:28], "little") & 0x3FFF, int.from_bytes(data[28:30], "little") & 0x3FFF
+            if kind == b"VP8L":
+                b = int.from_bytes(data[21:25], "little")
+                return (b & 0x3FFF) + 1, ((b >> 14) & 0x3FFF) + 1
+            if kind == b"VP8X":
+                return int.from_bytes(data[24:27], "little") + 1, int.from_bytes(data[27:30], "little") + 1
+            return None
+        if data[:2] == b"\xff\xd8":
+            i = 2
+            while i + 9 < len(data):
+                if data[i] != 0xFF:
+                    i += 1
+                    continue
+                marker = data[i + 1]
+                if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7 or marker == 0xFF:
+                    i += 1 if marker == 0xFF else 2
+                    continue
+                if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                    return int.from_bytes(data[i + 7 : i + 9], "big"), int.from_bytes(data[i + 5 : i + 7], "big")
+                i += 2 + int.from_bytes(data[i + 2 : i + 4], "big")
+    except (IndexError, ValueError):
+        return None
+    return None
+
+
 def turn_plan(plan: dict[str, Any], quarters: int) -> None:
     """0.13.2 (#21): turn a plan by quarter turns clockwise, with everything placed on it.
 
@@ -893,6 +1262,11 @@ def turn_plan(plan: dict[str, Any], quarters: int) -> None:
         if plan.get("north") is not None:  # 0.13.9.5: north turns with the picture
             plan["north"] = round((float(plan["north"]) + 90.0) % 360.0, 1)
         w, h = plan.get("width") or 0, plan.get("height") or 0
+        on = plan.get("on_site")
+        if on:  # 0.15: the plan stays where it is on the site plan: its picture turned right, so it turns back left
+            on["a"] = round((float(on.get("a") or 0) - 90.0) % 360.0, 2)
+            if w and h:
+                on["w"] = round(float(on.get("w") or 30) * h / w, 3)
         k = w / h if w and h else 1.0  # a length in % of the old width, in % of the new width
 
         def pt(x: Any, y: Any) -> tuple[float, float]:
@@ -1090,6 +1464,11 @@ def _clean_pos(pos: dict[str, Any]) -> dict[str, Any]:
             if len(pts) >= 3:
                 p["outline"] = pts
         entry["pic"] = p
+    photo = pos.get("photo")
+    if isinstance(photo, str) and _PIC_SRC.match(photo):
+        entry["photo"] = photo  # 0.15 #13: a photo of the real device for the mobile card (not drawn on the plan)
+    if pos.get("mobile_pic") in ("plan", "icon", "photo"):
+        entry["mobile_pic"] = pos["mobile_pic"]  # 0.15 #9: what the Mobile card shows (else photo → plan picture → icon)
     touch = pos.get("touch")
     if isinstance(touch, dict) and touch.get("w") and touch.get("h"):
         # 0.12.1: a touch area around the marker (w / h in % of the image): the device drawn in the plan picture.

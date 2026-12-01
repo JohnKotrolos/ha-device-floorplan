@@ -141,13 +141,33 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     requestAnimationFrame(() => this._fitPop());
     const sideEl = this.shadowRoot.querySelector(".sidecol");
     // Keep the right column's scroll; a newly selected device starts at the top.
-    const scroll = sideEl && this._lastSel === this.s.sel ? sideEl.scrollTop : 0;
+    // 0.15 step 1: the inspector covers the list; back to the list keeps where it was.
+    if (sideEl && !this._lastSel && this.s.sel) this._listScroll = sideEl.scrollTop;
+    const scroll = sideEl && this._lastSel === this.s.sel ? sideEl.scrollTop : !this.s.sel ? this._listScroll || 0 : 0;
     this._lastSel = this.s.sel;
     const focused = this.shadowRoot.activeElement;
     const focusId = focused && focused.id;
     const caret = focused && focused.selectionStart;
     const vsTop = (this.shadowRoot.getElementById("vscroll") || {}).scrollTop || 0; // test12: keep a tall plan's scroll
+    const tabsL = (this.shadowRoot.querySelector(".tabs") || {}).scrollLeft || 0; // 0.15: the plan tabs scroll sideways
+    // 0.14.9.10: dialogs, full pages and pop-overs keep their scroll across a redraw (a tick no longer jumps up).
+    const KEEP = ".modal, .modal .dialog, .welcome, .welcome .dialog, .menu.appset, .menu.flmenu, .layerpop, .mkhelp";
+    const keep = [...this.shadowRoot.querySelectorAll(KEEP)].map((e) => e.scrollTop);
     this._app.innerHTML = this._html();
+    if (keep.some((v) => v)) [...this.shadowRoot.querySelectorAll(KEEP)].forEach((e, i) => { if (keep[i]) e.scrollTop = keep[i]; });
+    this._fitHeader();
+    const tabsEl = this.shadowRoot.querySelector(".tabs");
+    if (tabsEl) {
+      tabsEl.scrollLeft = tabsL;
+      // Only when the chosen tab is cut off: scroll just enough to show it (measured against the tabs row).
+      const on = tabsEl.querySelector(".tabwrap.on, .tab.on");
+      if (on) {
+        const r = tabsEl.getBoundingClientRect();
+        const t = on.getBoundingClientRect();
+        if (t.left < r.left) tabsEl.scrollLeft -= r.left - t.left + 8;
+        else if (t.right > r.right - 24) tabsEl.scrollLeft += t.right - (r.right - 24) + 8;
+      }
+    }
     this._vp = this.shadowRoot.querySelector(".viewport");
     if (this._vp) {
       if (!this._ro) this._ro = new ResizeObserver(() => this._sizeViewport());
@@ -170,6 +190,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     this._hydrateCardPreview();
     const side2 = this.shadowRoot.querySelector(".sidecol");
     if (side2) side2.scrollTop = scroll;
+    if (side2) this._bindSide(side2);
+    const foot = this.shadowRoot.querySelector(".lgcard");
+    if (foot) this._bindLegend(foot);
     if (focusId) {
       const el = this.shadowRoot.getElementById(focusId);
       if (el) {
@@ -177,11 +200,136 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         if (caret != null && el.setSelectionRange) try { el.setSelectionRange(caret, caret); } catch (_e) { /* */ }
       }
     }
+    // 0.14.9.6: a section opened by a direct edit on the plan gets the focus (once the drag is over).
+    if (this._focusSec && !this._gesture) {
+      const h = this.shadowRoot.querySelector(`.ish[data-key="${this._focusSec}"]`);
+      this._focusSec = null;
+      if (h) {
+        h.focus({ preventScroll: true });
+        h.scrollIntoView({ block: "nearest" });
+      }
+    }
+    if (this._scrollOpts) {
+      this._scrollOpts = false;
+      const g = this.shadowRoot.querySelector(".grp.opts");
+      if (g) g.scrollIntoView({ block: "start" });
+    }
+    // Back to the list: the row you came from gets the focus (and stays in view).
+    if (this._fromRow && !this.s.sel) {
+      const r = this.shadowRoot.querySelector(`.row[data-dev="${CSS.escape(this._fromRow)}"] .main`);
+      this._fromRow = null;
+      if (r) {
+        r.focus({ preventScroll: true });
+        r.scrollIntoView({ block: "nearest" });
+      }
+    }
     this._hydrate();
   },
 
+  /** 0.14.9.9: hovering a legend chip previews those markers on the plan (the others fade). */
+  _bindLegend(card) {
+    const testOf = (k) => {
+      if (!k) return null;
+      if (k === "two") return (d) => d.conns.length > 1;
+      if (k === "bond") return (d) => !!this._bondOf(d.id) || !!(d.parts && d.parts.length);
+      if (k === "stack" || k === "ph") return null;
+      if (k.startsWith("c:")) return (d) => (d.conns.length ? d.conns : ["other"]).slice(0, 2).includes(k.slice(2));
+      const want = k.slice(2);
+      return (d) => {
+        const p = this.work && this.work.positions[d.id];
+        return !!p && (want === "approx" ? !!p.approx : !p.approx);
+      };
+    };
+    card.addEventListener("mouseover", (e) => {
+      const c = e.target.closest("[data-lg]");
+      const k = c ? c.dataset.lg : null;
+      if (k === (this._hovLg || null)) return;
+      this._hovLg = k;
+      this._hovLegend = testOf(k);
+      this._renderOverlay();
+    });
+    card.addEventListener("mouseleave", () => {
+      if (!this._hovLg) return;
+      this._hovLg = null;
+      this._hovLegend = null;
+      this._renderOverlay();
+    });
+  },
+
+  /** 0.14.9.6: drag the side panel's left edge to resize it (kept in this browser); hovering a device row
+   *  highlights its marker on the plan. */
+  _bindSide(side) {
+    const grip = side.querySelector(".sgrip");
+    if (grip) grip.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      const x0 = e.clientX;
+      const w0 = side.getBoundingClientRect().width;
+      const move = (ev) => {
+        const w = clamp(w0 + (x0 - ev.clientX), 320, 560);
+        side.style.flexBasis = `${w}px`;
+        side.style.width = `${w}px`;
+        this.s.sideW = Math.round(w);
+      };
+      const up = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        lsSet("sideW", this.s.sideW);
+        this._sizeViewport();
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    });
+    const mark = (id, on) => {
+      const lead = id && this.work && this.work.positions[id] ? this._bondLeader(id) || id : id;
+      const layer = this.shadowRoot.getElementById("layer");
+      if (!layer || !lead) return;
+      for (const m of layer.querySelectorAll(`[data-mk="${CSS.escape(lead)}"],[data-cluster="${CSS.escape(lead)}"]`)) m.classList.toggle("hov", on);
+    };
+    side.addEventListener("mouseover", (e) => {
+      // 0.14.9.7: hovering a room's header highlights the room's shape on the plan.
+      // 0.14.9.9: hovering any group header (or a Mark rooms row) previews it on the plan.
+      const gh = e.target.closest(".ghead[data-room], .row.rroom[data-room]");
+      const room = gh ? gh.dataset.room : null;
+      const gk0 = e.target.closest(".ghead[data-gk]");
+      const gk = gk0 ? gk0.dataset.gk : null;
+      if (room !== (this._hovRoom || null) || gk !== (this._hovGroup || null)) {
+        this._hovRoom = room;
+        this._hovGroup = gk;
+        this._renderOverlay();
+      }
+      const r = e.target.closest(".row[data-dev]");
+      const id = r ? r.dataset.dev : null;
+      if (id === this._hovRow) return;
+      mark(this._hovRow, false);
+      this._hovRow = id;
+      mark(id, true);
+    });
+    side.addEventListener("mouseleave", () => {
+      mark(this._hovRow, false);
+      this._hovRow = null;
+      if (this._hovRoom || this._hovGroup) {
+        this._hovRoom = null;
+        this._hovGroup = null;
+        this._renderOverlay();
+      }
+    });
+  },
+
   /** Fit the plan into the space left in the canvas (the legend below always stays visible). */
+  /** 0.14.9.13 (John): one header row while the tabs fit; two rows (tabs below) as soon as they'd be cut; the ⌄ list of
+   *  all plans when even the full-width row is too short. Measured, so it works for any number of floors. */
+  _fitHeader() {
+    const h = this.shadowRoot && this.shadowRoot.querySelector("header");
+    const t = h && h.querySelector(".tabs");
+    if (!t) return;
+    const cut = () => t.scrollWidth > t.clientWidth + 1;
+    h.classList.remove("two", "cut");
+    if (cut()) h.classList.add("two");
+    if (cut()) h.classList.add("cut");
+  },
+
   _sizeViewport() {
+    this._fitHeader();
     const plan = this._plan();
     if (!this._vp || !plan) return;
     const canvas = this._vp.parentElement;
@@ -232,6 +380,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _hydrate() {
     if (!this._hass) return;
+    if (this.s.dialog && this.s.dialog.type === "prop") this._propMap();
+    // 0.15 #8: Home Assistant's own icon picker in the dashboard dialog.
+    const ip = this.shadowRoot.querySelector("ha-icon-picker[data-dlgicon]");
+    if (ip && this.s.dialog) {
+      ip.hass = this._hass;
+      ip.value = this.s.dialog.icon;
+      if (!ip._dfb) {
+        ip._dfb = true;
+        ip.addEventListener("value-changed", (e) => {
+          if (this.s.dialog) this.s.dialog.icon = e.detail.value || "mdi:floor-plan";
+        });
+      }
+    }
     const prev = this.shadowRoot.querySelector("#cardprev > device-floorplan-card");
     if (prev) prev.hass = this._hass;
     const states = this._hass.states || {};
@@ -288,15 +449,47 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     box.appendChild(card);
   },
 
+  /** 0.14.9.14: the one status look (ok = done, warn = needs attention, off = not yet). */
+  _stat(kind, text, tip = "") {
+    const ic = kind === "ok" ? SVG.okring : `<span class="stati">${kind === "warn" ? "!" : ""}</span>`;
+    return `<span class="stat ${kind}"${tip ? ` title="${esc(tip)}"` : ""}>${ic}<span>${esc(text)}</span></span>`;
+  },
+
+  /** The scale's status, in one wording (Measurements panel; the toolbar only while the panel is hidden). */
+  _scaleStat() {
+    const sc = this._scale();
+    const n = ((this.work && this.work.refs) || []).length;
+    if (!sc.x) return this._stat("off", "Not measured");
+    const d = sc.h && sc.v ? Math.abs(sc.h - sc.v) / ((sc.h + sc.v) / 2) : 0;
+    if (d > 0.05) return this._stat("warn", `Horizontal and vertical differ by ${Math.round(d * 100)} %: the picture may be stretched`, "Measure again with longer lines, or Fix proportions");
+    if (n === 1) return this._stat("warn", `Scale set · add a ${sc.h ? "vertical" : "horizontal"} measurement`);
+    return this._stat("ok", "Scale set · horizontal + vertical");
+  },
+
   _iconHtml(d) {
+    if (d.demoIcon) return `<ha-icon icon="${d.demoIcon}"></ha-icon>`;  // the marker guide's examples
     if (d.split && d.as && d.as !== "other") return `<ha-icon icon="${{ light: "mdi:lightbulb", switch: "mdi:toggle-switch-variant", fan: "mdi:fan" }[d.as]}"></ha-icon>`;
     const fb = (GROUPS[d.category || d.group] || GROUPS.other)[1];
     const ent = this.mainEntity[d.id] || d.main_entity;
+    // 0.15: "What is it?" sets the icon when the leading entity isn't that kind of thing (a printer led by a sensor).
+    if (!d.split && !d.loose && this._whatDetected) {
+      const det = this._whatDetected(d);
+      const v = this._whatCur(this.deviceOpts[d.id], det) || det;
+      const wi = WHAT_ICON[v];
+      if (wi && !wi[1].includes(String(ent || "").split(".")[0])) return `<ha-icon icon="${wi[0]}"></ha-icon>`;
+    }
     if (ent && customElements.get("ha-state-icon")) return `<ha-state-icon data-ent="${esc(ent)}" data-fallback="${fb}"></ha-state-icon>`;
     return `<ha-icon icon="${fb}"></ha-icon>`;
   },
 
+  /** 0.14.9.8: the open ⓘ box is drawn here, at the top level, so no scrolling panel can cut it off. */
   _html() {
+    this._ipop = "";
+    const h = this._html0();
+    return this._ipop ? h + this._ipop : h;
+  },
+
+  _html0() {
     const s = this.s;
     if (s.loading) return `<div class="welcome"><p>Loading…</p></div>`;
     if (s.error) return `${this._headerHtml(true)}<div class="welcome"><div class="dialog"><h2>Could not load</h2><p class="err">${esc(s.error)}</p><div class="acts"><button class="btn primary" data-act="reload">Try again</button></div></div></div>`;
@@ -306,7 +499,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const p = this._plan();
     const noImage = p && !p.image_url;
     // 0.8.2: the header runs the full width; steps, guide and plan on the left; the right column starts under the header.
-    return `${this._headerHtml(false)}<div class="body"><div class="lcol">${noImage ? "" : this._toolbarHtml()}${this._guideHtml()}
+    const restart = this.backendVersion && this.backendVersion !== VERSION ? `<div class="restartbar">${this._stat("warn", RESTART_MSG)}</div>` : "";
+    return `${this._headerHtml(false)}${restart}<div class="body"><div class="lcol">${noImage ? "" : this._toolbarHtml()}${this._guideHtml()}
       <main>${this._planHtml()}</main></div>${noImage ? "" : this._sideHtml()}</div>${this._toastHtml()}${this._modalHtml()}${this._menuHtml()}`;
   },
 });

@@ -257,9 +257,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     const ly = t.closest("[data-lay]");
     if (ly) {
-      const ov = this._overlay;
       const name = ly.dataset.lay;
-      const dflt = name === "rooms" ? this._roomsDefault(ov) : this._layerDefault(ov, name);
+      const ov = name === "house" ? "_all" : this._overlay; // 0.15: the house plan is one choice for every overlay
+      const dflt = name === "rooms" ? this._roomsDefault(ov) : name === "house" ? ((this._config && this._config.look) || {}).house_plan === true : this._layerDefault(ov, name);
       this._setLayer(ov, name, !this._layerOn(ov, name, dflt), dflt);
       if (name === "replay") return this._rpOpen(this._layerOn(ov, "replay", false)); // no rail: Replay from Layers
       return this._update(true);

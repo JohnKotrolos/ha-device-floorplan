@@ -36,7 +36,7 @@ Drop a device onto another and the Editor asks whether they are one thing (**bon
 
 ## The list
 
-The right column changes with the step: **Measurements** in step 1, **Rooms on this floor** in step 2, **Devices to place** in step 3. On narrow screens it moves below the plan.
+The right column changes with the step: **Measurements** in step 1, **Rooms on this floor** in step 2, the **Device Explorer** in step 3. On narrow screens it moves below the plan.
 
 ## Legend and display options
 

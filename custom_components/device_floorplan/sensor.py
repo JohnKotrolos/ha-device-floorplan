@@ -53,7 +53,7 @@ class PlanSensor(SensorEntity):
             "plan_id", "plan_name", "kind", "floor_id", "level", "image_type",
             "image_url", "image_fallback_url", "image_width", "image_height", "frame", "metres_per_px_x",
             "metres_per_px_y", "real_width_m", "real_height_m", "approx_count",
-            "devices", "entities", "bonds", "phantoms", "zigbee_devices", "areas", "energy_points", "robots", "cleaned", "clean_log", "room_area", "now", "pace", "pace_default",
+            "devices", "entities", "bonds", "phantoms", "house_plan", "zigbee_devices", "areas", "energy_points", "robots", "cleaned", "clean_log", "room_area", "now", "pace", "pace_default",
         }
     )
 
@@ -90,6 +90,11 @@ class PlanSensor(SensorEntity):
     @callback
     def _plan_updated(self, plan_id: str) -> None:
         if plan_id != self._plan_id:
+            # 0.15: the site plan shows the devices of the plans placed on it: follow them.
+            me, other = self._data.plans.get(self._plan_id) or {}, self._data.plans.get(plan_id) or {}
+            if me.get("site") and other.get("on_site"):
+                self._refresh()
+                self.async_write_ha_state()
             return
         sync_plan_device(self.hass, self._data, plan_id)
         self._refresh()

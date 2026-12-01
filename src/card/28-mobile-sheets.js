@@ -47,7 +47,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const st = x.h._applState(x.ap);
     const ap = x.ap;
     const S = (e) => (e ? this._hass.states[e] : null);
-    const pic = x.item.pic && x.item.pic.src ? x.h._picUrl(x.item.pic.src) : null;
+    const pic = this._applPic(x);
     const pct = this._applPct(x, st);
     const row = (icon, label, val, eid) => (val ? `<button class="drow" ${eid ? `data-a="more" data-v="${cesc(eid)}"` : ""}><ha-icon icon="${icon}"></ha-icon><span>${cesc(label)}</span><b>${cesc(val)}</b></button>` : "");
     const rows = [
@@ -60,8 +60,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     ].join("");
     const done = st.phase === "done" ? `<button class="scb" data-a="appldone" data-v="${cesc(x.item.id)}"><ha-icon icon="mdi:check"></ha-icon>${dfT("appl.unloaded")}</button>` : "";
     const plug = ap.plug && S(ap.plug) && live(S(ap.plug)) ? `<button class="scb" data-a="tog" data-v="${cesc(ap.plug)}"><ha-icon icon="mdi:power"></ha-icon>${cesc(this._fmtE(ap.plug))}</button>` : "";
-    return `<h3 class="sh"><span class="rtile"><ha-icon icon="${APPL_ICON[ap.type] || APPL_ICON.other}"></ha-icon></span>${cesc(x.name)}<button class="x" data-a="close" aria-label="${dfT("close")}"><ha-icon icon="mdi:close"></ha-icon></button></h3>
-      <div class="apbig ${st.active ? "run" : ""}"${pct != null ? ` style="--p:${pct}"` : ""}>${pic ? `<img src="${cesc(pic)}" alt="">` : `<ha-icon icon="${APPL_ICON[ap.type] || APPL_ICON.other}"></ha-icon>`}${pct != null ? `<b>${Math.round(pct)}%</b>` : ""}</div>
+    return `<h3 class="sh"><span class="rtile">${pic ? this._applPicHtml(x) : this._applIco(x)}</span>${cesc(x.name)}<button class="x" data-a="close" aria-label="${dfT("close")}"><ha-icon icon="mdi:close"></ha-icon></button></h3>
+      <div class="apbig ${st.active ? "run" : ""}"${pct != null ? ` style="--p:${pct}"` : ""}>${pic ? this._applPicHtml(x) : `${this._applIco(x)}`}${pct != null ? `<b>${Math.round(pct)}%</b>` : ""}</div>
       <div class="sub center">${cesc([this._roomName(x), this._applLine(x, st)].filter(Boolean).join(" · "))}</div>
       ${done || plug ? `<div class="scenes">${done}${plug}</div>` : ""}<div class="rcard">${rows}</div>
       <button class="srow" data-a="more" data-v="${cesc(x.lead || x.item.main_entity || "")}"><span class="rtile"><ha-icon icon="mdi:information-outline"></ha-icon></span><span class="txt"><span class="nm">${dfT("mob.details")}</span></span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`;
@@ -98,7 +98,9 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const list = this._floorItems(m, sh.floor, sh.kind);
       body = `<h3>${cesc(sh.title || "")}</h3>${list.map((x) => this._row(x, { room: this._roomName(x) })).join("") || `<p class="empty">${dfT("mob.quiet")}</p>`}`;
     }
-    return `<div class="scrim" data-a="close"></div><div class="sheet" data-scroll="sheet"><i class="grab"></i>${body}</div>`;
+    // 0.15 #20: the rooms panel opens above the bar (the bar stays); other sheets come up from the bottom.
+    const nav = sh.step === "nav";
+    return `<div class="scrim" data-a="close"></div><div class="sheet ${nav ? "navp" : ""}" data-scroll="sheet">${nav ? "" : '<i class="grab"></i>'}${body}</div>`;
   },
 
   /** #49 / #60: an overlay as controls (no plan): its scenes and actions from the main card, then its devices by room. */

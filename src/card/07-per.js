@@ -296,7 +296,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const st = hass.states[lead];
       const k = kindOf(lead, st);
       // 0.10.2: unavailable counts as an alert in Security (a silent sensor may be a threat).
-      const alert = this._isOn(lead, st, k) || !live(st);
+      // 0.15 #19: an open door / window / shutter outside its alert time is quiet (shown with "All sensors").
+      const alert = (this._isOn(lead, st, k) && (k !== "opening" || this._openAlert(lead, item))) || !live(st);
       // 0.11: a camera is a fixture: always on the Security map as its dot (unavailable: the usual red marker);
       // its picture as in Live: when its trigger fires, or with Layers → Cameras.
       if (k === "camera" && live(st)) {

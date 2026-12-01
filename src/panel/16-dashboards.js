@@ -9,7 +9,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     return [{ key: "", url_path: null, title: "Overview", mode: "storage" }]
       .concat(list.map((d) => ({ key: d.url_path, url_path: d.url_path, title: d.title || d.url_path, mode: d.mode })))
-      .concat([{ key: "__new", url_path: null, title: "+ New dashboard “Floorplan”", mode: "new" }]);
+      .concat([{ key: "__new", url_path: null, title: "+ New dashboard", mode: "new" }]);
   },
 
   _dashPath(dash, view, index) {
@@ -37,13 +37,29 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return null;
   },
 
-  async _openAddDash(from = null) {
+  /** 0.15 #8: one dialog for both ways in (I'm ready → Add to dashboard, ⋮ → Create a new dashboard): which plans
+   *  the card shows, and for a new dashboard its name, icon and sidebar. */
+  async _openAddDash(from = null, fresh = false) {
     await this._flushSave();
-    this.s.dialog = { type: "adddash", where: "new", key: "", from };
+    this.s.menu = null;
+    const p = this._plan();
+    // The plan open in the Editor; a floor brings all floors along (a separate view stays on its own).
+    const plans = p && p.kind !== "view" ? this.plans.filter((x) => x.kind !== "view").map((x) => x.id) : p ? [p.id] : this.plans.map((x) => x.id);
+    this.s.dialog = { type: "adddash", where: "new", key: "", from, plans, icon: "mdi:floor-plan", sidebar: true };
     this._render();
     const dashboards = await this._dashboards();
     if (!this.s.dialog || this.s.dialog.type !== "adddash") return;
     this.s.dialog.dashboards = dashboards;
+    this.s.dialog.name = this._dashName();
+    // 0.15 step 2 (Build A b): "Look and settings from" an existing Floorplan card (loaded in the background).
+    this._hass.callWS({ type: "lovelace/dashboards/list" }).catch(() => []).then((list) => this._floorplanCards(list || [])).then((cards) => {
+      const dd = this.s.dialog;
+      if (dd && dd.type === "adddash") {
+        dd.srcCards = cards;
+        this._render();
+      }
+    }).catch(() => {});
+    if (fresh) return this._loadDashCfg("__new");
     await this._loadDashCfg("");
     // Overview is often generated automatically by HA: then offer a new dashboard instead.
     const d = this.s.dialog;
@@ -78,6 +94,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     this._render();
   },
 
+  /** A new dashboard's name: the plan's when the card shows one plan, else "Floorplan"; never one already used. */
+  _dashName() {
+    const d = this.s.dialog;
+    const one = d.plans.length === 1 && this.plans.find((x) => x.id === d.plans[0]);
+    const base = one ? one.name : "Floorplan";
+    const taken = new Set((d.dashboards || []).map((x) => String(x.title).toLowerCase()));
+    let name = base;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} ${n}`;
+    return name;
+  },
+
   _firstFreeView() {
     const d = this.s.dialog;
     const views = (d && d.config && d.config.views) || [];
@@ -89,15 +116,31 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const d = this.s.dialog;
     const plan = this._plan();
     const dash = d.dashboards.find((x) => x.key === d.key);
+    const nameEl = this.shadowRoot.querySelector('[data-act="dashname"]');
+    if (nameEl) d.name = nameEl.value;
+    const iconEl = this.shadowRoot.querySelector('[data-act="dashicon"]');
+    if (iconEl && iconEl.value.trim()) d.icon = iconEl.value.trim();
     const cfg = clone(d.config);
     cfg.views = cfg.views || [];
-    const card = { type: "custom:device-floorplan-card", plan: plan.id };
+    const ids = this.plans.map((x) => x.id).filter((id) => d.plans.includes(id)); // in the plans' own order
+    if (!ids.length) {
+      d.err = "Tick at least one plan.";
+      return this._render();
+    }
+    // The chosen card's look and settings come along; never its plans, its id or where it sat in its view.
+    const src = d.src && (d.srcCards || []).find((x) => x.key === d.src);
+    const { type: _t, plan: _p, plans: _ps, card_id: _c, grid_options: _g, view_layout: _v, ...look } = (src && src.cfg) || {};
+    const card = { type: "custom:device-floorplan-card", ...look, ...(ids.length > 1 ? { plans: ids } : { plan: ids[0] }) };
+    const viewName = ids.length === 1 ? (this.plans.find((x) => x.id === ids[0]) || plan).name : d.name || "Floorplan";
+    const title = (d.name || "").trim() || "Floorplan";
     let index;
     let urlPath = dash.url_path;
     if (dash.mode === "new") {
       const existing = new Set(d.dashboards.map((x) => x.url_path).filter(Boolean));
-      urlPath = "home-floorplan";
-      for (let n = 2; existing.has(urlPath); n++) urlPath = `home-floorplan-${n}`;
+      const slug = title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "floorplan";
+      const base = `floorplan-${slug}`.replace(/^floorplan-floorplan$/, "home-floorplan"); // HA wants a "-" in the address
+      urlPath = base;
+      for (let n = 2; existing.has(urlPath); n++) urlPath = `${base}-${n}`;
     }
     if (d.where === "view") {
       index = Number(d.view) || 0;
@@ -118,20 +161,21 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
     } else {
       const used = new Set(cfg.views.map((v) => v.path));
-      let path = `floorplan-${plan.id}`.replace(/_/g, "-");
-      for (let n = 2; used.has(path); n++) path = `floorplan-${plan.id}-${n}`.replace(/_/g, "-");
+      const pid = ids.length === 1 ? ids[0] : "plans";
+      let path = `floorplan-${pid}`.replace(/_/g, "-");
+      for (let n = 2; used.has(path); n++) path = `floorplan-${pid}-${n}`.replace(/_/g, "-");
       // No icon: HA then shows the title, so several floor views can be told apart.
-      cfg.views.push({ title: plan.name, path, type: "panel", cards: [card] });
+      cfg.views.push({ title: viewName, path, type: "panel", cards: [card] });
       index = cfg.views.length - 1;
     }
     d.busy = true;
     this._render();
     try {
       if (dash.mode === "new") {
-        await this._hass.callWS({ type: "lovelace/dashboards/create", url_path: urlPath, title: "Floorplan", icon: "mdi:floor-plan", mode: "storage", show_in_sidebar: true, require_admin: false });
+        await this._hass.callWS({ type: "lovelace/dashboards/create", url_path: urlPath, title, icon: d.icon || "mdi:floor-plan", mode: "storage", show_in_sidebar: d.sidebar !== false, require_admin: false });
       }
       await this._hass.callWS({ type: "lovelace/config/save", url_path: urlPath, config: cfg });
-      const target = { ...dash, url_path: urlPath, title: dash.mode === "new" ? "Floorplan" : dash.title };
+      const target = { ...dash, url_path: urlPath, title: dash.mode === "new" ? title : dash.title };
       const view = cfg.views[index];
       this.s.dialog = {
         type: "added",
@@ -166,7 +210,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
             const id = x.card_id ? `id:${x.card_id}` : `n:${n}`;
             n += 1;
             const what = x.card_id || x.title || (Array.isArray(x.plans) ? x.plans.join(", ") : x.plan) || "Floorplan";
-            out.push({ key: `${bd.url_path || ""}|${id}`, label: `${bd.title || bd.url_path || "Overview"} › ${v.title || v.path || vi + 1} · ${what}` });
+            out.push({ key: `${bd.url_path || ""}|${id}`, label: `${bd.title || bd.url_path || "Overview"} › ${v.title || v.path || vi + 1} · ${what}`, cfg: x });
             return;
           }
           for (const y of Object.values(x)) if (y && typeof y === "object") walk(y);
@@ -238,6 +282,46 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return rows;
   },
 
+  /** 0.14.9.10: the plan as a file (Export → JSON); also the source of Duplicate. */
+  async _planJsonData() {
+    const plan = this._plan();
+    let image = null;
+    const src = this._imgSrc(plan);
+    if (src) {
+      const blob = await (await fetch(src)).blob();
+      image = await new Promise((res) => {
+        const fr = new FileReader();
+        fr.onload = () => res(fr.result);
+        fr.readAsDataURL(blob);
+      });
+    }
+    const out = {
+      format: "device_floorplan_plan",
+      version: 1,
+      exported: new Date().toISOString(),
+      plan: {
+        name: plan.name,
+        kind: plan.kind,
+        floor_id: plan.floor_id,
+        level: plan.level,
+        image_type: plan.image_type,
+        width: plan.width,
+        height: plan.height,
+        north: plan.north ?? null,
+        frame: plan.frame || null,
+        refs: this.work.refs,
+        hidden_rooms: this.work.hidden_rooms.map((a) => ({ area_id: a, name: (this.areaById.get(a) || {}).name || a })),
+        anchors: Object.entries(this.work.anchors).map(([a, p]) => ({ area_id: a, name: (this.areaById.get(a) || {}).name || a, x: p.x, y: p.y })),
+        devices: this._planRows().map((r) => ({ device_id: r.id, name: r.d ? r.d.name : null, ieee: r.d ? r.d.ieee : null, mac: r.d ? r.d.mac : null, area: r.d ? r.d.area_name : null, x: r.pos.x, y: r.pos.y, approx: !!r.pos.approx, z: r.pos.z || 0, ...(r.pos.box ? { box: r.pos.box } : {}), ...(r.pos.light ? { light: r.pos.light } : {}), ...(r.pos.of ? { of: r.pos.of } : {}), ...(r.pos.as ? { as: r.pos.as } : {}), ...(r.pos.air ? { air: r.pos.air } : {}), ...(r.pos.label ? { label: r.pos.label } : {}), ...(r.pos.opening ? { opening: r.pos.opening } : {}) })),
+        shapes: Object.entries(this.work.shapes || {}).map(([a, pts]) => ({ area_id: a, name: (this.areaById.get(a) || {}).name || a, points: pts })),
+        bonds: Object.entries(this.work.bonds || {}).map(([id, m]) => ({ id, members: m, ...((this.work.bond_meta || {})[id] || {}) })),
+        phantoms: Object.entries(this.work.phantoms || {}).map(([id, ph]) => ({ id, ...ph })),
+      },
+      image,
+    };
+    return out;
+  },
+
   async _export(fmt) {
     const plan = this._plan();
     const slug = plan.id;
@@ -255,38 +339,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         }
         download(`device-floorplan-${slug}.csv`, new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" }));
       } else if (fmt === "json") {
-        let image = null;
-        const src = this._imgSrc(plan);
-        if (src) {
-          const blob = await (await fetch(src)).blob();
-          image = await new Promise((res) => {
-            const fr = new FileReader();
-            fr.onload = () => res(fr.result);
-            fr.readAsDataURL(blob);
-          });
-        }
-        const out = {
-          format: "device_floorplan_plan",
-          version: 1,
-          exported: new Date().toISOString(),
-          plan: {
-            name: plan.name,
-            kind: plan.kind,
-            floor_id: plan.floor_id,
-            level: plan.level,
-            image_type: plan.image_type,
-            width: plan.width,
-            height: plan.height,
-            refs: this.work.refs,
-            hidden_rooms: this.work.hidden_rooms.map((a) => ({ area_id: a, name: (this.areaById.get(a) || {}).name || a })),
-            anchors: Object.entries(this.work.anchors).map(([a, p]) => ({ area_id: a, name: (this.areaById.get(a) || {}).name || a, x: p.x, y: p.y })),
-            devices: this._planRows().map((r) => ({ device_id: r.id, name: r.d ? r.d.name : null, ieee: r.d ? r.d.ieee : null, mac: r.d ? r.d.mac : null, area: r.d ? r.d.area_name : null, x: r.pos.x, y: r.pos.y, approx: !!r.pos.approx, z: r.pos.z || 0, ...(r.pos.box ? { box: r.pos.box } : {}), ...(r.pos.light ? { light: r.pos.light } : {}), ...(r.pos.of ? { of: r.pos.of } : {}), ...(r.pos.as ? { as: r.pos.as } : {}), ...(r.pos.air ? { air: r.pos.air } : {}), ...(r.pos.label ? { label: r.pos.label } : {}), ...(r.pos.opening ? { opening: r.pos.opening } : {}) })),
-            shapes: Object.entries(this.work.shapes || {}).map(([a, pts]) => ({ area_id: a, name: (this.areaById.get(a) || {}).name || a, points: pts })),
-            bonds: Object.entries(this.work.bonds || {}).map(([id, m]) => ({ id, members: m, ...((this.work.bond_meta || {})[id] || {}) })),
-            phantoms: Object.entries(this.work.phantoms || {}).map(([id, ph]) => ({ id, ...ph })),
-          },
-          image,
-        };
+        const out = await this._planJsonData();
         download(`device-floorplan-${slug}.json`, new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
       } else if (fmt === "png") {
         download(`device-floorplan-${slug}.png`, await this._renderPng());
@@ -369,6 +422,35 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     try {
       const data = JSON.parse(await file.text());
       if (data.format !== "device_floorplan_plan" || !data.plan) throw new Error("This is not a Device Floorplan plan file");
+      f.busy = true;
+      this._render();
+      const r = await this._importData(data);
+      this._toast(`Imported “${r.name}”: ${r.matched} device${r.matched === 1 ? "" : "s"} matched${r.missing ? `, ${r.missing} not found here` : ""}.`, false);
+    } catch (err) {
+      f.busy = false;
+      f.err = `Import failed: ${errText(err)}`;
+      this._render();
+    }
+  },
+
+  /** 0.14.9.10: Duplicate: the plan's own file data, as a new plan that is not a floor (John 19:43). */
+  async _duplicatePlan() {
+    const src = this._plan();
+    if (!src) return;
+    try {
+      await this._flushSave();
+      const data = await this._planJsonData();
+      Object.assign(data.plan, { kind: "view", floor_id: null, name: `${src.name} – copy`.slice(0, 60) });
+      const r = await this._importData(data);
+      this._toast(`“${r.name}” created. Turn it with ⋮ → 90° left / right, rename it in its settings.`, false);
+    } catch (err) {
+      this._toast(`Duplicate failed: ${errText(err)}`);
+    }
+  },
+
+  /** Create a plan from file data (Import, Duplicate); returns { name, matched, missing }. */
+  async _importData(data) {
+    {
       const P = data.plan;
       const floorOk = P.floor_id && this.floors.some((x) => x.floor_id === P.floor_id) && !this.plans.some((x) => x.floor_id === P.floor_id);
       let name = P.name || "Imported plan";
@@ -380,8 +462,6 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         while (this.plans.some((x) => x.kind === "floor" && x.level === lv)) lv++;
         Object.assign(body, { kind: "floor", floor_id: null, level: lv });
       }
-      f.busy = true;
-      this._render();
       const plan = await this._ws("plan/create", body);
       this.plans.push(plan);
       if (data.image) {
@@ -458,7 +538,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const id = areaFor(a);
         if (id && Array.isArray(a.points)) shapes[id] = a.points;
       }
-      const res = await this._ws("plan/update", { plan_id: plan.id, positions, anchors, shapes, refs: (P.refs || []).slice(0, 2), hidden_rooms: hidden, bonds, bond_meta: bondMeta, phantoms });
+      const res = await this._ws("plan/update", { plan_id: plan.id, positions, anchors, shapes, refs: (P.refs || []).slice(0, 2), hidden_rooms: hidden, bonds, bond_meta: bondMeta, phantoms, ...(P.frame ? { frame: P.frame } : {}), ...(P.north != null ? { north: P.north } : {}) });
       Object.assign(plan, res);
       this.plans.sort((a, b) => this._planOrder(a) - this._planOrder(b));
       this.s.dialog = null;
@@ -466,11 +546,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._openPlan(plan.id);
       this.s.tool = "place";
       this._render();
-      this._toast(`Imported “${name}”: ${matched} device${matched === 1 ? "" : "s"} matched${missing ? `, ${missing} not found here` : ""}.`, false);
-    } catch (err) {
-      f.busy = false;
-      f.err = `Import failed: ${errText(err)}`;
-      this._render();
+      return { name, matched, missing };
     }
   },
 

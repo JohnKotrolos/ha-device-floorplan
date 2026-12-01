@@ -1,13 +1,13 @@
 # 3 · Place devices
 
-Pick a device, put it where it really is. The list on the right is your to-do list; the plan fills up as you go.
+Pick a device, put it where it really is. The **Device Explorer** on the right is your to-do list; the plan fills up as you go.
 
-## The device list
+## The Device Explorer
 
 <div class="legend">
   <div><img src="/legend/onplan.webp" alt=""><b>On plan</b><span>Placed and confirmed. The row is dimmed.</span></div>
   <div><img src="/legend/approx.webp" alt=""><b>Approx</b><span>Auto-placed: right room, not the exact spot yet.</span></div>
-  <div><img src="/legend/chips.webp" alt=""><b>Type · Connection · Status</b><span>Filters: choose what you work on. <i>7 left</i> or ✓ shows progress.</span></div>
+  <div><img src="/legend/chips.webp" alt=""><b>All · To place · Placed · More</b><span>The tabs choose what you see (More: other floors, skipped). Type and Connection narrow it. <i>7 left</i> or ✓ shows progress.</span></div>
   <div><img src="/legend/collapse.webp" alt=""><b>▴</b><span>Hides search and filters; one line shows what's active.</span></div>
   <div><img src="/legend/info.webp" alt=""><b>ⓘ</b><span>Home Assistant's details of the device.</span></div>
   <div><img src="/legend/ready.webp" alt=""><b>I'm ready · 37 placed</b><span>Appears after the first device: put the plan on a dashboard.</span></div>
@@ -16,7 +16,9 @@ Pick a device, put it where it really is. The list on the right is your to-do li
 **Search finds everything**: a name, room, model, manufacturer, an entity name or an entity id (paste `binary_sensor.dryer_running`). While you search, filters, skipped devices, hidden rooms and other floors are ignored, and every match shows its status and action.
 
 ::: details More about the list
-- In each filter, **All · None** selects everything or nothing; the **✕** on an active filter clears just that one; *Clear filters* resets them all. Placed devices that don't match stay visible, faded (switch them off under Layers → *Devices outside the filter*).
+- The tabs are views, one at a time: **To place**, **Placed** (with *Approximate* inside it), **All**, and **More** → *On another floor* / *Skipped*. The Explorer remembers your view per plan.
+- **Type** and **Connection** filter inside the view; their button shows how many are ticked. **Clear all** resets the filters, the view stays.
+- A room row shows ✓ placed · ◌ approximate · new · skipped; open it for **To place** and **Placed**, and its wand auto-places only that room. Placed devices that don't match stay visible, faded (switch them off under Layers → *Devices outside the filter*).
 - **Group by** Room, Type or Connection. **Devices from all floors** shows devices of other floors too (floor plans only).
 - With a filter or search active, **Skip the N not on the plan** skips all shown devices that aren't placed. Placed devices are never skipped this way; every skip can be undone.
 :::
@@ -25,8 +27,8 @@ Pick a device, put it where it really is. The list on the right is your to-do li
 
 | Way | How |
 |---|---|
-| **Auto-place** | The **✨ Auto-place** button next to the *Place devices* step: all devices shown in the list go next to their room pin, marked *approximate*. Respects your filters. |
-| **Click to place** | Click a device in the list, then the plan. With *then next* ticked, the next device is picked. |
+| **Auto-place** | The **Auto-place** button (wand) next to the *Place devices* step: all devices shown in the list go next to their room pin, marked *approximate*. Respects your filters. |
+| **Click to place** | Click a device in the list, then the plan. With *then the next one* ticked, the next device is picked. |
 | **Drag** | Drag a row onto the plan, or a marker on the plan. |
 
 Placing doesn't open the device's card, so the next device is right there: the new marker flashes and a message says *✓ … placed · Undo*. **Off the plan:** drag the marker back onto the list. **Zoomed in?** Drag the plan to move around; a click still places.
@@ -76,7 +78,7 @@ A **bond** opens the bond card, a **phantom** the phantom card: see [Bonds, phan
 Skipping changes nothing in Home Assistant, and it's easy to undo:
 
 1. **Search** finds skipped devices too: open one and press **Add to plan**, or drag its row onto the plan.
-2. The **Status** filter → **Skipped** lists them all.
+2. **More → Skipped** in the Device Explorer lists them all (also the devices of hidden rooms), by room.
 3. **⋮** (top right) → **Choose devices again…** adds whole categories back. Devices already on the plan stay where they are.
 
 ## Helpers and entities without a device
@@ -88,10 +90,10 @@ Real appliances without a device in Home Assistant (SmartIR air conditioners, IR
 | Status | Meaning |
 |---|---|
 | To place | On your list, not on the plan yet. |
-| Approx | Auto-placed, dashed ring. |
-| Placed | Confirmed position. |
+| Approximate | Auto-placed, dashed amber ring. |
+| Placed | Confirmed position (green ✓). |
 | On another floor | Placed on another floor plan. *Move to this floor* moves it. |
-| New | Added to Home Assistant since your last visit. |
+| New | Added to Home Assistant since your last visit (a marker on the row, in any view). |
 | Skipped | Not wanted on any plan. Nothing changes in Home Assistant. |
 
 ## One marker per physical device

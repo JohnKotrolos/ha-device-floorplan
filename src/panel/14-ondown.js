@@ -105,12 +105,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     else if (bx) this._gesture = { kind: "box", id: bx.dataset.box, el: bx, start, moved: false, snap: this._snap() };
     else if (!modal && e.target.closest("[data-ah]")) this._gesture = { kind: "ah", which: e.target.closest("[data-ah]").dataset.ah, id: this.s.sel, start, moved: false, snap: this._snap() };
     else if (!modal && e.target.closest("[data-oh]")) this._gesture = { kind: "oh", which: e.target.closest("[data-oh]").dataset.oh, id: this.s.sel, start, moved: false, snap: this._snap() };
+    else if (!modal && e.target.closest("[data-pich]")) this._gesture = { kind: "pich", which: e.target.closest("[data-pich]").dataset.pich, id: this._bodyId(this.s.sel), start, moved: false, snap: this._snap() };
     else if (!modal && e.target.closest("[data-th]")) this._gesture = { kind: "th", id: this._bodyId(this.s.sel), start, moved: false, snap: this._snap() };
     else if (lhd) this._gesture = { kind: "lh", which: lhd.dataset.lh, id: this._lightLead(this.s.sel), el: lhd, start, moved: false, snap: this._snap() };
     else if (phm) this._gesture = { kind: "ph", id: phm.dataset.ph, el: phm, start, moved: false, snap: this._snap() };
     else if (mk) this._gesture = { kind: "mk", id: mk.dataset.mk, el: mk, start, moved: false, snap: this._snap() };
     else if (cl) this._gesture = { kind: "cluster", id: cl.dataset.cluster, start, moved: false };
     else this._gesture = { kind: "bg", start, moved: false, tx: s.tx, ty: s.ty, st: this._vp.parentElement.scrollTop };
+    // 0.14.9.6: dragging a handle of the selected item opens its section in the inspector.
+    const secOf = { ah: "air", oh: "open", pich: "show", th: "show", lh: "light" }[this._gesture.kind];
+    if (secOf) this._openSec(secOf);
     try {
       this._vp.setPointerCapture(e.pointerId);
     } catch (_e) {
@@ -243,6 +247,25 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._renderOverlay();
       return;
     }
+    if (g.kind === "pich") {
+      // 0.15 step 2: resize from a corner (proportions kept) or turn with the round handle.
+      const p = this._pt(e);
+      const rec = this._bodyRec(g.id);
+      if (!rec || !rec.pic) return;
+      const R = this._ratio();
+      const du = p.x - rec.x;
+      const dv = (p.y - rec.y) / R;
+      if (g.which === "rot") {
+        const step = e.shiftKey ? 15 : 5;
+        const deg = (Math.atan2(du, -dv) * 180) / Math.PI;
+        rec.pic.r = ((Math.round(deg / step) * step) % 360 + 360) % 360;
+      } else {
+        const k = Math.sqrt(1 + 1 / ((rec.pic.ar || 1) ** 2));
+        rec.pic.w = Math.min(60, Math.max(0.5, Math.round(((2 * Math.hypot(du, dv)) / k) * 10) / 10));
+      }
+      this._renderOverlay();
+      return;
+    }
     if (g.kind === "th") {
       const p = this._pt(e);
       const pos = this._bodyRec(g.id);
@@ -285,6 +308,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const x = g.x0 + e.clientX - g.start.x;
       const y = g.y0 + e.clientY - g.start.y;
       g.el.style.left = `${x}px`;
+      g.el.style.right = "auto";
       g.el.style.top = `${y}px`;
       s.shapeBox = { x, y };
       return;
@@ -425,7 +449,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       return;
     }
     clearTimeout(this._bondT);
-    if (g.kind === "ah" || g.kind === "lh" || g.kind === "oh" || g.kind === "th") {
+    if (g.kind === "ah" || g.kind === "lh" || g.kind === "oh" || g.kind === "th" || g.kind === "pich") {
       if (g.moved) {
         this._pushUndo(g.snap);
         this._scheduleSave();

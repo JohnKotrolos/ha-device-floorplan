@@ -25,11 +25,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       } else if (s.menu) s.menu = null;
       else if (s.layersOpen) s.layersOpen = false;
       else if (s.refSel !== null && s.refSel !== undefined) s.refSel = null;
-      else if (s.dialog) s.dialog = null;
+      else if (s.dialog) return this._closeDialog();
       else if (s.placing || s.placingRoom || s.placingBox) Object.assign(s, { placing: null, placingRoom: null, placingBox: null, hover: null });
       else if (s.tool === "measure" && s.m1) Object.assign(s, { m1: null, m2: null, mh: null, ask: false });
       else if (s.pop) s.pop = null;
       else if (s.fan) s.fan = null;
+      else if (s.roomHl && s.tool === "rooms") s.roomHl = null;
       else s.sel = null;
       this._render();
       return;
@@ -125,6 +126,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const body = { name, image_type: img };
     const northEl = root.getElementById("fnorth");
     if (northEl && mode === "settings") body.north = northEl.value === "" ? null : Number(northEl.value);
+    const ceilEl = root.getElementById("fceiling");
+    if (ceilEl && ceilEl.value !== "" && Number(ceilEl.value) >= 1.8) body.ceiling = Number(ceilEl.value);
     if (where === "view") Object.assign(body, { kind: "view", floor_id: null, level: null });
     else if (where === "level") {
       const lv = parseInt(levelEl ? levelEl.value : "0", 10);
@@ -139,9 +142,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       let plan;
       if (mode === "settings") {
         await this._flushSave();
-        const res = await this._ws("plan/update", { plan_id: this.s.planId, ...body });
         plan = this._plan();
+        const oldCeil = Number(plan.ceiling || 2.6);
+        const res = await this._ws("plan/update", { plan_id: this.s.planId, ...body });
         Object.assign(plan, res);
+        // 0.14.9.14: devices on the ceiling follow a new ceiling height (as Home Assistant did with the stored plan).
+        if (body.ceiling && Math.abs(body.ceiling - oldCeil) > 0.004 && this.work) {
+          for (const pos of Object.values(this.work.positions)) for (const rec of [pos, pos.box || {}]) if (typeof rec.h === "number" && Math.abs(rec.h - oldCeil) < 0.005) rec.h = body.ceiling;
+        }
       } else {
         const res = await this._ws("plan/create", body);
         // A new plan may reuse the id of a deleted one: forget that plan's browser state.

@@ -13,6 +13,7 @@ from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN, TEMPLATES_DIR, VERSION
 from .devices import build_plan_payload, list_devices
+from .spatial import WALKABLE, Home
 from .store import IMAGE_KINDS, PLAN_KINDS, FloorplanData
 
 _PCT = vol.All(vol.Coerce(float), vol.Range(min=0, max=100))
@@ -31,6 +32,9 @@ _POSITION = {
     vol.Optional("as"): vol.Any(None, vol.In(("light", "switch", "fan", "other", "door", "window", "shutter", "washer", "dryer", "dishwasher", "none_appl"))),
     vol.Optional("opening"): vol.Any(None, dict),
     vol.Optional("label"): vol.Any(None, vol.All(str, vol.Length(max=60))),  # 0.8.0: name on the plan
+    # 0.14.9.16: the Mobile card's own picture and choice (the store validates the picture's source)
+    vol.Optional("photo"): vol.Any(None, vol.All(str, vol.Length(max=120))),
+    vol.Optional("mobile_pic"): vol.Any(None, vol.In(("plan", "icon", "photo"))),
 }
 _ANCHOR = {vol.Required("x"): _PCT, vol.Required("y"): _PCT}
 _REF = {
@@ -69,6 +73,10 @@ def async_register(hass: HomeAssistant) -> None:
         ws_card_state_set,
         ws_ai_share,
         ws_ai_text,
+        ws_plan_readiness,
+        ws_property_check,
+        ws_property_save,
+        ws_property_delete,
     ):
         websocket_api.async_register_command(hass, handler)
 
@@ -163,6 +171,17 @@ def ws_plan_create(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
         vol.Optional("frame"): {vol.Optional(k): vol.Coerce(float) for k in ("t", "r", "b", "l")},
         vol.Optional("align"): {vol.Optional(k): vol.Coerce(float) for k in ("x", "y")},
         vol.Optional("frame_ref"): cv.boolean,
+        # 0.15 Property: where the main floor sits on the site plan ({} = not on it). The site plan itself is
+        # chosen in the Property wizard only (device_floorplan/property/save).
+        vol.Optional("on_site"): vol.Any(
+            {},
+            {
+                vol.Required("x"): vol.Coerce(float),
+                vol.Required("y"): vol.Coerce(float),
+                vol.Optional("w"): vol.Coerce(float),
+                vol.Optional("a"): vol.Coerce(float),
+            },
+        ),
         vol.Optional("robots"): {cv.string: dict},
         vol.Optional("pace"): {cv.string: vol.Coerce(float)},
         vol.Optional("pace_default"): vol.Coerce(float),
@@ -171,6 +190,7 @@ def ws_plan_create(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
         vol.Inclusive("height", "size"): vol.All(vol.Coerce(int), vol.Range(min=1, max=100000)),
         vol.Optional("reset_size"): cv.boolean,
         vol.Optional("north"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=360))),
+        vol.Optional("ceiling"): vol.All(vol.Coerce(float), vol.Range(min=1.8, max=8)),
     }
 )
 @callback
@@ -270,14 +290,15 @@ def ws_main_entity(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
         vol.Optional("only_main"): cv.boolean,
         vol.Optional("part"): vol.Any(None, vol.In(("own", "part"))),
         vol.Optional("category"): vol.Any(None, cv.string),
-        vol.Optional("appliance"): vol.Any(None, vol.In(("washer", "dryer", "dishwasher", "oven", "fridge", "coffee", "air_purifier", "dehumidifier", "printer", "other"))),  # 0.13.9.18: appliance type
+        vol.Optional("kind"): vol.Any(None, vol.Match(r"^[a-z_]{1,20}$")),  # 0.15 #8: "What is it?" sub-choice
+        vol.Optional("appliance"): vol.Any(None, vol.In(("washer", "dryer", "dishwasher", "oven", "fridge", "coffee", "air_purifier", "dehumidifier", "printer", "vacuum", "mower", "other"))),  # 0.13.9.18: appliance type
     }
 )
 @callback
 def ws_device_opts(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     if (data := _data(hass, connection, msg)) is None:
         return
-    changes = {k: msg[k] for k in ("only_main", "part", "category", "appliance") if k in msg}
+    changes = {k: msg[k] for k in ("only_main", "part", "category", "appliance", "kind") if k in msg}
     data.set_device_opts(msg["device_id"], changes)
     connection.send_result(msg["id"], {"device_opts": data.device_opts})
 
@@ -486,3 +507,94 @@ def ws_ai_text(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         return
     connection.send_result(msg["id"], {"text": text})
 
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "device_floorplan/plan/readiness", vol.Required("plan_id"): cv.string}
+)
+@callback
+def ws_plan_readiness(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """0.14.9.13: how ready a plan is for AI answers, by the rules the AI itself uses (spatial.Home)."""
+    if (data := _data(hass, connection, msg)) is None or not _plan_or_error(data, connection, msg):
+        return
+    P = next((p for p in Home(hass, data).plans if p["id"] == msg["plan_id"]), None)
+    rooms = list(P["rooms"].values()) if P else []
+    shaped = [r for r in rooms if r["poly"]]
+    alone = [
+        r["name"]
+        for r in shaped
+        if len(shaped) > 1 and not any(link["type"] in WALKABLE for link in r["links"].values())
+    ]
+    connection.send_result(
+        msg["id"],
+        {
+            "measured": bool(P and P["measured"]),
+            "unshaped": [r["name"] for r in rooms if not r["poly"]],
+            "unconnected": alone,
+            "names": [r["name"] for r in sorted(shaped, key=lambda r: -r["size"])][:2],
+        },
+    )
+
+
+# 0.15 Property wizard ---------------------------------------------------------------------------------------
+_ON_SITE = vol.Any(
+    {},
+    {
+        vol.Required("x"): vol.Coerce(float),
+        vol.Required("y"): vol.Coerce(float),
+        vol.Optional("w"): vol.Coerce(float),
+        vol.Optional("a"): vol.Coerce(float),
+    },
+)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "device_floorplan/property/check", vol.Required("site_plan"): cv.string, vol.Required("main_plan"): cv.string}
+)
+@callback
+def ws_property_check(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    try:
+        connection.send_result(msg["id"], data.property_check(msg["site_plan"], msg["main_plan"]))
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "device_floorplan/property/save",
+        vol.Required("property"): {
+            vol.Optional("name"): vol.All(str, vol.Length(max=40)),
+            vol.Optional("location"): vol.Any(None, {vol.Required("lat"): vol.Coerce(float), vol.Required("lon"): vol.Coerce(float)}),
+            vol.Required("site_plan"): cv.string,
+            vol.Required("main_plan"): cv.string,
+            vol.Optional("on_site"): _ON_SITE,
+            vol.Optional("option"): vol.In((1, 2, 3)),
+            vol.Optional("done"): cv.boolean,
+        },
+        vol.Optional("areas"): {cv.string: cv.string},
+    }
+)
+@callback
+def ws_property_save(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    try:
+        res = data.set_property(msg["property"], msg.get("areas"))
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+        return
+    connection.send_result(msg["id"], {**res, "state": data.state_public()})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "device_floorplan/property/delete"})
+@callback
+def ws_property_delete(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    data.delete_property()
+    connection.send_result(msg["id"], {"state": data.state_public()})

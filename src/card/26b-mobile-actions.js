@@ -124,6 +124,13 @@ Object.assign(DeviceFloorplanMobile.prototype, {
 
   _back() {
     const s = this._s;
+    if (this._sheet) {
+      // 0.15 #20: Back first closes an open panel (the rooms panel, a sheet).
+      this._sheet = null;
+      this._freeze = false;
+      this._kick(true);
+      return;
+    }
     if (this._land()) {
       // Landscape: the chosen room off, then the 3D Home (#107).
       if (s.page === "room") Object.assign(s, { page: "home", room: null });
@@ -183,7 +190,15 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     }
     if (a === "house") return this._go({ page: "house", room: null });
     // #85: the place pill and "See all" of Rooms open the Navigator (Home, floors, their rooms).
-    if (a === "home" || a === "nav") return open({ step: "nav" });
+    if (a === "home" || a === "nav") {
+      // 0.15 #20: Home again closes the rooms panel.
+      if (a === "home" && this._sheet && this._sheet.step === "nav") {
+        this._sheet = null;
+        this._freeze = false;
+        return this._kick(true);
+      }
+      return open({ step: "nav" });
+    }
     if (a === "appl") return open({ step: "appl", key: v });
     if (a === "appldone") {
       const x = this._m.items.find((q) => q.ap && q.item.id === v);

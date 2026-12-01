@@ -322,7 +322,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   /** 0.11 Live camera, layer 3: a small dot where the camera is (spread like any marker). */
   _camHtml(s) {
-    return `<button class="m camdot ${edgeCls(s.x, s.y, this._em)}" style="left:${s.x}%;top:${s.y}%;background:${this._camColor(s)}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(s.name)}"><span class="tip">${cesc(s.name)}</span></button>`;
+    // 0.14.9.8: a small marker in the camera's colour with a camera icon (or the camera's own picture in a ring of
+    // that colour), instead of a plain dot. Same colour pairing with its window; tap and hover unchanged.
+    const col = this._camColor(s);
+    const pic = s.item && s.item.pic && s.item.pic.src ? this._picUrl(s.item.pic.src) : "";
+    const inner = pic ? `<img class="campic" src="${cesc(pic)}" alt="">` : `<ha-icon icon="mdi:cctv"></ha-icon>`;
+    return `<button class="m camdot ${pic ? "haspic" : ""} ${edgeCls(s.x, s.y, this._em)}" style="left:${s.x}%;top:${s.y}%;--camc:${col}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(s.name)}">${inner}<span class="tip">${cesc(s.name)}</span></button>`;
   },
 
   /** 0.13.1: live video windows: one Home Assistant camera player per camera, kept between redraws and moved into

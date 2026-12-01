@@ -11,7 +11,7 @@ The notification is dismissed once every device in it was placed or skipped.
 from __future__ import annotations
 
 import logging
-from math import cos, sin
+from math import hypot
 from typing import Any
 
 from homeassistant.components import persistent_notification
@@ -35,7 +35,15 @@ from .const import (
     PANEL_URL_PATH,
     SIGNAL_DEVICES_CHANGED,
 )
-from .devices import VIRTUAL_INTEGRATIONS, _connections, _integrations, is_plan_device
+from .devices import (
+    NET_CLIENT_DOMAINS,
+    VIRTUAL_INTEGRATIONS,
+    _connections,
+    _integrations,
+    is_plan_device,
+    is_room_device,
+    room_names,
+)
 from .store import FloorplanData
 
 _LOGGER = logging.getLogger(__name__)
@@ -109,8 +117,14 @@ class NewDeviceWatcher:
             if device.via_device_id and not entities:
                 continue
             integrations = _integrations(self.hass, device)
-            _conns, virtual = _connections(device, integrations)
+            conns, virtual = _connections(device, integrations)
             if virtual or VIRTUAL_INTEGRATIONS.intersection(integrations[:1]):
+                continue
+            if is_room_device(device, conns, room_names(area_reg)):
+                continue  # 0.14.9.7: a software room device
+            # 0.14.9.6: a phone / laptop seen by a router is not news (nor auto-placed).
+            doms = {e.domain for e in entities}
+            if "device_tracker" in doms and doms <= NET_CLIENT_DOMAINS:
                 continue
             area = area_reg.async_get_area(device.area_id) if device.area_id else None
             placed_on = self._auto_place(device) if auto_place else None
@@ -142,12 +156,10 @@ class NewDeviceWatcher:
                 best = plan
         if best is None:
             return None
-        anchor = best["anchors"][device.area_id]
-        n = sum(1 for _ in best["positions"]) % 12 + 1
-        angle = n * 2.4
-        radius = 3 + (n % 4)
-        x = min(98.0, max(2.0, anchor["x"] + cos(angle) * radius))
-        y = min(98.0, max(2.0, anchor["y"] + sin(angle) * radius * 1.5))
+        spot = free_spot(best, device.area_id)
+        if spot is None:
+            return None
+        x, y = spot
         self.data.place_device(best["id"], device.id, x, y, approx=True)
         return best["id"]
 
@@ -189,3 +201,73 @@ class NewDeviceWatcher:
         if not open_ids:
             persistent_notification.async_dismiss(self.hass, NOTIFICATION_ID)
             self.notified.clear()
+
+
+def _in_poly(poly: list, x: float, y: float) -> bool:
+    inside = False
+    j = len(poly) - 1
+    for i in range(len(poly)):
+        xi, yi = poly[i][0], poly[i][1]
+        xj, yj = poly[j][0], poly[j][1]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def free_spot(plan: dict[str, Any], area_id: str) -> tuple[float, float] | None:
+    """0.15: where a NEW device of a room goes, by the Editor's Auto-place rule (panel _freeSpots).
+
+    Inside the room's shape and off its walls; a room without a shape stays out of every other room's shape and
+    closer to its own pin than to any other pin. Devices already on the plan never move: they are obstacles. Starts
+    one marker apart (1/40 of the plan's width) and packs tighter until it fits. None when there is no free floor.
+    """
+    anchor = (plan.get("anchors") or {}).get(area_id)
+    if not anchor:
+        return None
+    ratio = (plan.get("width") or 0) / (plan.get("height") or 1) if plan.get("width") and plan.get("height") else 1.6
+    shapes = plan.get("shapes") or {}
+    own = shapes.get(area_id) if isinstance(shapes.get(area_id), list) and len(shapes.get(area_id)) >= 3 else None
+    others = [p for k, p in shapes.items() if k != area_id and isinstance(p, list) and len(p) >= 3]
+    pins = [(p["x"], p["y"] / ratio) for k, p in (plan.get("anchors") or {}).items() if k != area_id and p and p.get("x") is not None]
+    au, av = anchor["x"], anchor["y"] / ratio
+    taken = [(p["x"], p["y"] / ratio) for p in (plan.get("positions") or {}).values() if isinstance(p, dict) and p.get("x") is not None and p.get("y") is not None]
+
+    def ok_at(u: float, v: float, m: float) -> bool:
+        pts = [(u, v), (u + m, v), (u - m, v), (u, v + m), (u, v - m)]
+        if any(pu < 1 or pu > 99 or pv * ratio < 1 or pv * ratio > 99 for pu, pv in pts):
+            return False
+        if own:
+            return all(_in_poly(own, pu, pv * ratio) for pu, pv in pts)
+        d_a = hypot(u - au, v - av)
+        if not all(hypot(u - pu, v - pv) > d_a for pu, pv in pins):
+            return False
+        return not any(_in_poly(p, pu, pv * ratio) for pu, pv in pts for p in others)
+
+    if own:
+        us = [q[0] for q in own]
+        vs = [q[1] / ratio for q in own]
+        box = (min(us), max(us), min(vs), max(vs))
+    else:
+        box = (au - 12, au + 12, av - 12, av + 12)
+    step0 = 100 / 40
+    s = step0
+    while s >= step0 * 0.15:
+        res = max(s / 3, 0.2 if own else 0.3)
+        m = s * 0.5
+        lim = s * 0.9
+        best = None
+        u = box[0]
+        while u <= box[1]:
+            v = box[2]
+            while v <= box[3]:
+                d = hypot(u - au, v - av)
+                if (best is None or d < best[0]) and ok_at(u, v, m) and all(hypot(tu - u, tv - v) >= lim for tu, tv in taken):
+                    best = (d, u, v)
+                v += res
+            u += res
+        if best:
+            return round(best[1], 2), round(best[2] * ratio, 2)
+        s *= 0.8
+    return None
+

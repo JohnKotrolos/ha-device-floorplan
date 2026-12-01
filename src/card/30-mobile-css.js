@@ -8,6 +8,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .bgfix { position: fixed; inset: 0; z-index: 0; background: linear-gradient(180deg, var(--dfm-g1), var(--dfm-g2)); pointer-events: none; }
 .port { position: relative; min-height: calc(100dvh - var(--dfm-top, 56px)); }
 .pg { position: relative; z-index: 1; padding: 12px 14px 0; }
+.pg:has(> .hd.top) { padding-top: 2px; } /* 0.15 (John): Home starts closer to the top */
 .pad { height: 110px; }
 .hd { display:flex; align-items:center; gap:12px; padding: 6px 2px 10px; }
 .hd .grow { flex:1; min-width:0; }
@@ -17,11 +18,24 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* #91: a smaller avatar; the greeting always one line, its size fitted to the space */
 .isslink { display:inline; padding: 0; font: inherit; color: var(--dfm-red); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--dfm-red) 40%, transparent); text-underline-offset: 2px; }
 .isslink b { font-weight: 700; }
-.hd.top .h1 { white-space: nowrap; font-size: var(--dfm-greet, 18px); }
-.hd.top.tight .clim { max-width: 40%; }
-.hd.top .me { width: 38px; height: 38px; flex: none; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px var(--dfm-card); }
+.hd.top { align-items: flex-start; padding-top: 0; } /* 0.15 #18: aligned to the top, a lighter greeting */
+.hd.top .h1 { white-space: nowrap; font-size: var(--dfm-greet, 16px); font-weight: 650; }
+.hd.top .sub { font-size: 12.5px; margin-top: 2px; }
+.hd.top .me { width: 36px; height: 36px; flex: none; border-radius: 28%; overflow: hidden; box-shadow: 0 0 0 2px var(--dfm-card); }
 .hd.top .me img { width: 100%; height: 100%; object-fit: cover; }
 .hd.room { position: relative; }
+/* 0.15 #23: the climate strip: Air · Outside · Inside, equal parts; amber / soft red only where something is off */
+.cstrip { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; margin: 0 0 10px; }
+.cp { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; padding: 5px 10px; border-radius: 14px; background: var(--dfm-card); box-shadow: 0 1px 4px rgba(0,0,0,.07); font: inherit; color: inherit; text-align: left; }
+.cp .cpl { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--dfm-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cp .cpl ha-icon { --mdc-icon-size: 14px; flex: none; }
+.cp b { font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.cp b small { font-weight: 500; font-size: 11px; }
+/* 0.15 (John): no amber fill; only the value that is off, in a readable amber, with which way it is off */
+.cp.warn .cpl ha-icon, .cp b .off, .cp.warn:not(:has(.off)) b { color: color-mix(in srgb, var(--dfm-amber) 62%, var(--dfm-fg)); }
+.cp b .off ha-icon { --mdc-icon-size: 13px; margin-left: 1px; vertical-align: -1px; }
+.cp.bad { background: color-mix(in srgb, var(--dfm-red) 12%, var(--dfm-card)); }
+.cp.bad .cpl ha-icon, .cp.bad b { color: var(--dfm-red); }
 .fold { position: absolute; right: 2px; bottom: -14px; z-index: 3; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--dfm-card) 70%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 1px 4px rgba(0,0,0,.15); color: var(--dfm-fg); }
 .fold ha-icon { --mdc-icon-size: 20px; }
 .cut .fold { right: 22px; bottom: 14px; }
@@ -38,13 +52,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .mini .nav { opacity: .55; width: 34px; height: 34px; }
 .mini .nav.l { left: -4px; } .mini .nav.r { right: -4px; }
 /* #53: small pills that wrap: what is on above the plan, what needs a look under it */
-/* #64: the climate card (top right) and the two segment bars (house above the plan, floor under it) */
-.clim { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 7px 10px; border-radius: 14px; background: var(--dfm-card); box-shadow: 0 1px 4px rgba(0,0,0,.07); font-size: 12px; text-align: left; max-width: 52%; }
-.clim .cl { display: flex; align-items: center; gap: 6px; white-space: nowrap; min-width: 0; }
-.clim .cl ha-icon { --mdc-icon-size: 15px; color: var(--dfm-acc); flex: none; }
-.clim .cl b { font-weight: 650; }
-.clim .cl small { color: var(--dfm-sub); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; }
-.clim .adot { margin: 0; }
+/* #64: the two segment bars (house above the plan, floor under it) */
 .segs { display: flex; gap: 0; margin: 2px 0 8px; border-radius: 14px; background: var(--dfm-card); box-shadow: 0 1px 4px rgba(0,0,0,.07); overflow: hidden; }
 .segs.below { margin: 6px 0 10px; }
 .seg { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 6px; font-size: 13px; font-weight: 650; color: var(--dfm-sub); white-space: nowrap; }
@@ -187,7 +195,7 @@ section.folded { margin-bottom: 0; }
 .cam b { padding: 6px 10px 0; }
 .cam small { padding: 0 10px; font-size: 12px; color: var(--dfm-sub); }
 .cam .noimg { width:100%; aspect-ratio: 16/9; display:flex; align-items:center; justify-content:center; background: color-mix(in srgb, var(--dfm-sub) 15%, transparent); color: var(--dfm-sub); }
-.av { width:44px; height:44px; flex:none; border-radius:50%; background: color-mix(in srgb, var(--dfm-sub) 20%, var(--dfm-card)); display:flex; align-items:center; justify-content:center; font-weight:700; overflow:hidden; box-shadow: 0 0 0 2px var(--dfm-card), 0 0 0 3.5px transparent; }
+.av { width:44px; height:44px; flex:none; border-radius:28%; /* 0.15 #17: people as rounded squares */ background: color-mix(in srgb, var(--dfm-sub) 20%, var(--dfm-card)); display:flex; align-items:center; justify-content:center; font-weight:700; overflow:hidden; box-shadow: 0 0 0 2px var(--dfm-card), 0 0 0 3.5px transparent; }
 .av.home { box-shadow: 0 0 0 2px var(--dfm-card), 0 0 0 3.5px #4caf50; }
 .av img { width:100%; height:100%; object-fit:cover; }
 .list, section { display:flex; flex-direction:column; gap:8px; }
@@ -227,7 +235,19 @@ button.sw.on i { left: 21px; }
 .search input { flex:1; border:0; outline:0; background:none; font: inherit; font-size: 15px; padding: 11px 0; color: inherit; }
 /* #34: the bar is its own layer, fixed to the bottom of the screen, with the page fading under it */
 .barwrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; padding: 28px 0 max(12px, env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--dfm-g2) 40%, color-mix(in srgb, var(--dfm-g2) 0%, transparent)); pointer-events: none; }
-.bar { display:flex; align-items:center; justify-content:center; gap: 10px; margin: 0 auto; width: max-content; pointer-events: auto; }
+.bar { display:grid; grid-template-columns: 48px 1fr 48px; align-items:center; gap: 10px; margin: 0 auto; padding: 0 14px; max-width: 560px; pointer-events: none; }
+.bar > * { pointer-events: auto; }
+/* 0.15 #20: three rounded squares; the middle one's width follows its text */
+.tb.sq { border-radius: 14px; }
+.tb.back { color: var(--dfm-acc); --mdc-icon-size: 28px; }
+.tbgap { width: 48px; }
+.pill3 { justify-self: center; max-width: 100%; height: 48px; padding: 0 14px 0 16px; display:flex; align-items:center; gap: 8px; border-radius: 16px; font-weight: 650; font-size: 15px; background: color-mix(in srgb, var(--dfm-card) 92%, transparent); box-shadow: 0 4px 16px rgba(0,0,0,.16); color: inherit; }
+.pill3.on { color: var(--dfm-acc); }
+.pill3 .p3t { min-width: 0; overflow:hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill3 .up { --mdc-icon-size: 18px; flex: none; }
+/* the rooms panel sits above the bar, which stays visible and tappable */
+.barwrap.navopen { z-index: 10; background: none; }
+.sheet.navp { left: 10px; right: 10px; bottom: calc(68px + max(12px, env(safe-area-inset-bottom))); border-radius: 22px; max-height: calc(100% - 150px - env(safe-area-inset-bottom)); padding-bottom: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
 .pill2 { height: 48px; display:flex; align-items:center; border-radius: 999px; background: color-mix(in srgb, var(--dfm-card) 92%, transparent); box-shadow: 0 4px 16px rgba(0,0,0,.16); }
 .pill2 .ph { height: 48px; padding: 0 14px 0 18px; display:flex; align-items:center; gap: 8px; font-weight: 650; font-size: 15px; }
 .pill2 .pl { height: 48px; padding: 0 16px 0 12px; display:flex; align-items:center; }
@@ -284,7 +304,8 @@ button.sw.on i { left: 21px; }
 .apt { flex: none; width: 150px; display:flex; flex-direction:column; align-items:flex-start; gap: 2px; padding: 12px; border-radius: 18px; background: var(--dfm-card); box-shadow: 0 1px 4px rgba(0,0,0,.07); text-align:left; }
 .gridw .apt { width: auto; }
 .apt .api { width: 54px; height: 54px; border-radius: 16px; display:flex; align-items:center; justify-content:center; background: color-mix(in srgb, var(--dfm-sub) 12%, transparent); color: var(--dfm-sub); margin-bottom: 8px; --mdc-icon-size: 30px; overflow: hidden; }
-.apt .api img { width: 100%; height: 100%; object-fit: contain; }
+/* 0.15 #14: a picture sits inside the grey box with a margin, so the box shows all round (like the air purifier). */
+.apt .api img { width: 76%; height: 76%; object-fit: contain; }
 .apt .api.ring { background: conic-gradient(#26a69a calc(var(--p) * 1%), color-mix(in srgb, var(--dfm-sub) 14%, transparent) 0); padding: 4px; box-sizing: border-box; }
 .apt .api.ring > * { border-radius: 12px; background: var(--dfm-card); width: 100%; height: 100%; display:flex; align-items:center; justify-content:center; }
 .apt.run .api { color: #26a69a; }
@@ -297,7 +318,13 @@ button.sw.on i { left: 21px; }
 .rt b, .pt b, .cam b { min-width: 0; overflow-wrap: anywhere; }
 .apt.run small { color: #26a69a; }
 .apbig { margin: 6px auto 4px; width: 132px; height: 132px; border-radius: 28px; display:flex; align-items:center; justify-content:center; position: relative; background: color-mix(in srgb, var(--dfm-sub) 10%, transparent); --mdc-icon-size: 64px; color: var(--dfm-sub); overflow: hidden; }
-.apbig img { width: 100%; height: 100%; object-fit: contain; }
+.apbig img { width: 76%; height: 76%; object-fit: contain; }
+.rtile img { width: 80%; height: 80%; object-fit: contain; }
+/* 0.14.9.16: a tinted plan picture: the tint is masked by the picture itself, in the same box */
+.mpic { position: relative; display: block; width: 76%; height: 76%; }
+.rtile .mpic { width: 80%; height: 80%; }
+.mpic img { width: 100% !important; height: 100% !important; object-fit: contain; display: block; }
+.mpic i { position: absolute; inset: 0; mix-blend-mode: multiply; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-position: center; mask-position: center; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; pointer-events: none; }
 .apbig.run { color: #26a69a; box-shadow: inset 0 0 0 4px color-mix(in srgb, #26a69a 50%, transparent); }
 .apbig b { position: absolute; bottom: 8px; right: 10px; font-size: 13px; color: #26a69a; }
 .center { text-align: center; margin-bottom: 8px; }
