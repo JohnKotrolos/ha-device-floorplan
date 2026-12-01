@@ -190,6 +190,13 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return ago ? `${t} · <span class="ago">${cesc(ago)}</span>` : t;
   },
 
+  /** A room's line in lists by the personal density: Detailed tells everything (readings, air, lights on, power,
+   *  who is there, devices); otherwise the readings and the devices. */
+  _roomLine(r, dn) {
+    if (dn !== "detailed") return this._vals(r);
+    return [r.temp != null ? `${r.temp}°` : "", r.hum != null ? `${Math.round(r.hum)}%` : "", r.airR != null ? this._airTxt(r.airR) : "", r.lightsOn ? dfT("mob.lights_on", { n: r.lightsOn }) : "", r.power >= 1 ? fmtW(r.power) : "", r.people.map((p) => p.name).join(", "), dfT("mob.n_devices", { n: r.items.length })].filter(Boolean).join(" · ");
+  },
+
   _vals(r) {
     return [r.temp != null ? `${r.temp}°` : "", r.hum != null ? `${Math.round(r.hum)}%` : "", dfT("mob.n_devices", { n: r.items.length })].filter(Boolean).join(" · ");
   },

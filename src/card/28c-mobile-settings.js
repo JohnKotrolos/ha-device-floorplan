@@ -32,13 +32,17 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   /** Density and look on the card itself (classes and theme variables). */
   _psApply() {
     const ps = this._ps || {};
-    const host = this.shadowRoot && this.shadowRoot.querySelector("div.dfm");
-    if (!host) return;
-    host.classList.toggle("d-compact", ps.density === "compact");
-    host.classList.toggle("d-detailed", ps.density === "detailed");
-    for (const k of Object.keys(DFM_LOOK.light)) this.style.removeProperty(`--${k}`);
+    // The card and its page layer (the bar and the sheets live there on a dashboard) get the same density and look.
+    const roots = [[this, this.shadowRoot && this.shadowRoot.querySelector("div.dfm")]];
+    if (this._lay) roots.push([this._lay, this._lay.shadowRoot && this._lay.shadowRoot.querySelector("div.lay")]);
     const L = DFM_LOOK[ps.look];
-    if (L) for (const [k, v] of Object.entries(L)) this.style.setProperty(`--${k}`, v);
+    for (const [el, host] of roots) {
+      if (!host) continue;
+      host.classList.toggle("d-compact", ps.density === "compact");
+      host.classList.toggle("d-detailed", ps.density === "detailed");
+      for (const k of Object.keys(DFM_LOOK.light)) el.style.removeProperty(`--${k}`);
+      if (L) for (const [k, v] of Object.entries(L)) el.style.setProperty(`--${k}`, v);
+    }
   },
 
   /** The Home sections: this user's order and choice, else the dashboard's. */

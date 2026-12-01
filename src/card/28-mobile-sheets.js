@@ -38,6 +38,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     }
     // Plans in a sheet (Activity → History) Are mounted like the page's.
     this._mountIn(el.shadowRoot);
+    if (this._psApply) this._psApply(); // the personal density and look reach the sheets too
   },
 
   /** 0.13.9.18: an appliance's details: picture, status, program, progress, time, door, power, energy, last run. */
@@ -84,7 +85,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const open = !many || (this._sheet && this._sheet.open ? this._sheet.open === f.id : curF);
       const exp = !open && rs.length > 1;
       const head = m.floors.length > 1 || rs.length < 2 ? `<button class="nfloor ${curF && !["room", "house"].includes(s.page) ? "cur" : ""}" data-a="${exp ? "sheet-expand" : "sheet-floor"}" data-v="${cesc(f.id)}"><span>${cesc(f.name)}</span><small>${cesc(dfT("mob.n_rooms", { n: rs.length }))}</small><ha-icon icon="${exp ? "mdi:chevron-down" : "mdi:chevron-right"}"></ha-icon></button>` : "";
-      const rows = open && rs.length > 1 ? rs.map((r) => `<button class="srow nroom ${s.page === "room" && s.room === r.id && curF ? "cur" : ""}" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}"><span class="rtile"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span><span class="txt"><span class="nm">${cesc(r.name)}</span><span class="sub">${cesc(this._vals(r))}</span></span><span class="bds inl">${this._badges(m, r)}</span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`).join("") : "";
+      const dn = (this._ps || {}).density; // personal density: compact = one line, detailed = everything
+      const rows = open && rs.length > 1 ? rs.map((r) => `<button class="srow nroom ${s.page === "room" && s.room === r.id && curF ? "cur" : ""}" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}"><span class="rtile"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span><span class="txt"><span class="nm">${cesc(r.name)}</span>${dn === "compact" ? "" : `<span class="sub">${cesc(this._roomLine(r, dn))}</span>`}</span><span class="bds inl">${this._badges(m, r, dn === "compact" ? 2 : dn === "detailed" ? 4 : 3)}</span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`).join("") : "";
       return `${cut ? `<div class="ncut">${cut === "—" ? "" : cesc(cut)}</div>` : ""}${head}${rows}`;
     }).join("");
     return `${homeRow}${floors}`;

@@ -1,6 +1,6 @@
-// Device Floorplan 0.14.9.47: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.14.9.48: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
 
-const CARD_VERSION = "0.14.9.47";
+const CARD_VERSION = "0.14.9.48";
 const RELEASE_TIP = { v: "0.14", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
 const TIP_KEY = "device_floorplan_release_tip";
 const PANEL_PATH = "/device-floorplan";
@@ -13351,6 +13351,11 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return ago ? `${t} · <span class="ago">${cesc(ago)}</span>` : t;
   },
 
+  _roomLine(r, dn) {
+    if (dn !== "detailed") return this._vals(r);
+    return [r.temp != null ? `${r.temp}°` : "", r.hum != null ? `${Math.round(r.hum)}%` : "", r.airR != null ? this._airTxt(r.airR) : "", r.lightsOn ? dfT("mob.lights_on", { n: r.lightsOn }) : "", r.power >= 1 ? fmtW(r.power) : "", r.people.map((p) => p.name).join(", "), dfT("mob.n_devices", { n: r.items.length })].filter(Boolean).join(" · ");
+  },
+
   _vals(r) {
     return [r.temp != null ? `${r.temp}°` : "", r.hum != null ? `${Math.round(r.hum)}%` : "", dfT("mob.n_devices", { n: r.items.length })].filter(Boolean).join(" · ");
   },
@@ -13929,6 +13934,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       x.stateObj = this._hass.states[x.dataset.ent];
     }
     this._mountIn(el.shadowRoot);
+    if (this._psApply) this._psApply();
   },
 
   _applSheet(m, key) {
@@ -13969,7 +13975,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const open = !many || (this._sheet && this._sheet.open ? this._sheet.open === f.id : curF);
       const exp = !open && rs.length > 1;
       const head = m.floors.length > 1 || rs.length < 2 ? `<button class="nfloor ${curF && !["room", "house"].includes(s.page) ? "cur" : ""}" data-a="${exp ? "sheet-expand" : "sheet-floor"}" data-v="${cesc(f.id)}"><span>${cesc(f.name)}</span><small>${cesc(dfT("mob.n_rooms", { n: rs.length }))}</small><ha-icon icon="${exp ? "mdi:chevron-down" : "mdi:chevron-right"}"></ha-icon></button>` : "";
-      const rows = open && rs.length > 1 ? rs.map((r) => `<button class="srow nroom ${s.page === "room" && s.room === r.id && curF ? "cur" : ""}" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}"><span class="rtile"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span><span class="txt"><span class="nm">${cesc(r.name)}</span><span class="sub">${cesc(this._vals(r))}</span></span><span class="bds inl">${this._badges(m, r)}</span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`).join("") : "";
+      const dn = (this._ps || {}).density;
+      const rows = open && rs.length > 1 ? rs.map((r) => `<button class="srow nroom ${s.page === "room" && s.room === r.id && curF ? "cur" : ""}" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}"><span class="rtile"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span><span class="txt"><span class="nm">${cesc(r.name)}</span>${dn === "compact" ? "" : `<span class="sub">${cesc(this._roomLine(r, dn))}</span>`}</span><span class="bds inl">${this._badges(m, r, dn === "compact" ? 2 : dn === "detailed" ? 4 : 3)}</span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`).join("") : "";
       return `${cut ? `<div class="ncut">${cut === "—" ? "" : cesc(cut)}</div>` : ""}${head}${rows}`;
     }).join("");
     return `${homeRow}${floors}`;
@@ -14502,13 +14509,16 @@ Object.assign(DeviceFloorplanMobile.prototype, {
 
   _psApply() {
     const ps = this._ps || {};
-    const host = this.shadowRoot && this.shadowRoot.querySelector("div.dfm");
-    if (!host) return;
-    host.classList.toggle("d-compact", ps.density === "compact");
-    host.classList.toggle("d-detailed", ps.density === "detailed");
-    for (const k of Object.keys(DFM_LOOK.light)) this.style.removeProperty(`--${k}`);
+    const roots = [[this, this.shadowRoot && this.shadowRoot.querySelector("div.dfm")]];
+    if (this._lay) roots.push([this._lay, this._lay.shadowRoot && this._lay.shadowRoot.querySelector("div.lay")]);
     const L = DFM_LOOK[ps.look];
-    if (L) for (const [k, v] of Object.entries(L)) this.style.setProperty(`--${k}`, v);
+    for (const [el, host] of roots) {
+      if (!host) continue;
+      host.classList.toggle("d-compact", ps.density === "compact");
+      host.classList.toggle("d-detailed", ps.density === "detailed");
+      for (const k of Object.keys(DFM_LOOK.light)) el.style.removeProperty(`--${k}`);
+      if (L) for (const [k, v] of Object.entries(L)) el.style.setProperty(`--${k}`, v);
+    }
   },
 
   _psSections() {
@@ -14855,6 +14865,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .dfm.d-compact .row { min-height: 34px; padding: 4px 6px; }
 .dfm.d-compact .row .txt .sub, .dfm.d-compact .row .bri { display: none; }
 .dfm.d-compact .rtile { transform: scale(.9); }
+.dfm.d-compact .srow.nroom { min-height: 0; padding: 6px 12px; }
+.dfm.d-compact .srow.nroom .rtile { width: 30px; height: 30px; --mdc-icon-size: 18px; transform: none; }
 .dfm.d-detailed { font-size: 15px; }
 .dfm.d-detailed .rt { width: 176px; min-height: 176px; }
 .dfm.d-detailed .rt small { white-space: normal; font-size: 12px; }

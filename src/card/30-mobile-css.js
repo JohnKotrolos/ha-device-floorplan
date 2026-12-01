@@ -126,6 +126,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .dfm.d-compact .row { min-height: 34px; padding: 4px 6px; }
 .dfm.d-compact .row .txt .sub, .dfm.d-compact .row .bri { display: none; }
 .dfm.d-compact .rtile { transform: scale(.9); }
+.dfm.d-compact .srow.nroom { min-height: 0; padding: 6px 12px; }
+.dfm.d-compact .srow.nroom .rtile { width: 30px; height: 30px; --mdc-icon-size: 18px; transform: none; }
 .dfm.d-detailed { font-size: 15px; }
 .dfm.d-detailed .rt { width: 176px; min-height: 176px; }
 .dfm.d-detailed .rt small { white-space: normal; font-size: 12px; }
