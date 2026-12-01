@@ -13,7 +13,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._change(() => pts.splice(Number(c.dataset.shc), 1));
     });
     root.addEventListener("input", (e) => this._onInput(e));
-    // FEEDBACK-0.14.9.35 #3: a row of "Rooms across the edge" highlights its room on the picture.
+    // A row of "Rooms across the edge" highlights its room on the picture.
     const hxHi = (aid) => {
       for (const el of root.querySelectorAll("[data-hroom]")) el.classList.toggle("hi", el.dataset.hroom === aid);
       for (const el of root.querySelectorAll(".hrooms")) el.classList.toggle("hion", !!aid);
@@ -26,7 +26,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const r = e.target.closest && e.target.closest("[data-hxrow]");
       if (r && !(e.relatedTarget && r.contains(e.relatedTarget))) hxHi(null);
     });
-    // FEEDBACK-0.14.9.38 DIALOG: where a press starts; a dialog closes only on a press AND release on its backdrop.
+    // Where a press starts; a dialog closes only on a press AND release on its backdrop.
     root.addEventListener("pointerdown", (e) => { this._downBg = !!(e.target && e.target.dataset && e.target.dataset.act === "modalbg"); }, true);
     root.addEventListener("pointerdown", (e) => this._dzDown(e)); // 0.13.3: two-finger pinch in the plan dialogs
     root.addEventListener("pointerdown", (e) => this._spinDown(e)); // 0.13.8: the Spin centre picker
@@ -560,7 +560,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this.s.setup[t.dataset.key] = t.checked;
       this._render();
     } else if (act === "roomdev") {
-      // FEEDBACK-0.14.9.31 #1: Show devices (Mark rooms) = the Devices layer of this step.
+      // Show devices (Mark rooms) = the Devices layer of this step.
       this.s.layers = { ...this.s.layers, roomdev: t.checked };
       lsSet("layers", this.s.layers);
       this._render();

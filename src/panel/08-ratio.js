@@ -72,7 +72,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
     }
     const X = window.__dfcXmas;
-    // FEEDBACK-0.14.9.31 #2: Christmas lights are a device's drawing: they follow the Devices layer (off: none;
+    // Christmas lights are a device's drawing: they follow the Devices layer (off: none;
     // faded outside Place devices, like the markers).
     const lDev = this._layer("devices");
     if (X && lDev !== "off") {

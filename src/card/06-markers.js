@@ -257,8 +257,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
       <div class="rbcmds">${btns}</div><button class="more" data-mi="${cesc(eid)}">${dfT("details_more")}</button></div></div>`;
   },
 
-  /** FEEDBACK-0.14.9.32 #1: does a mower work this area? The robot that last did it (or is doing it now) decides;
-   *  without one, the plan's robots (only mowers → mowing words). area null = the plan as a whole. */
+  /** Does a mower work this area? The robot that last did it (or is doing it now) decides;
+   * without one, the plan's robots (only mowers → mowing words). Area null = the plan as a whole. */
   _mowerFor(a, area) {
     const isM = (e) => String(e || "").startsWith("lawn_mower.");
     const by = area && ((((a.now || {})[area] || {}).by) || (((a.cleaned || {})[area] || {}).by));

@@ -22,9 +22,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return out;
   },
 
-  /** 0.14.9.9 (FEEDBACK-0.14.9.8 #1): devices in focus while placing, or null for all. The group hovered in the
-   *  list (or a legend chip) previews; otherwise the groups open in the list keep the focus. Devices outside fade on
-   *  the plan but stay visible, clickable and drop targets. Not while searching. */
+  /** 0.14.9.9: devices in focus while placing, or null for all. The group hovered in the
+   * list (or a legend chip) previews; otherwise the groups open in the list keep the focus. Devices outside fade on
+   * the plan but stay visible, clickable and drop targets. Not while searching. */
   _focusIds() {
     const s = this.s;
     if (s.tool !== "place" || !this.work || s.q.trim()) return null;
@@ -305,7 +305,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           if (!picCss) parts.push(`<style>${PR.css}</style>`);
           picCss = true;
         }
-        // FEEDBACK-0.14.9.31 #2: the picture follows the Devices layer like its marker (faded outside Place devices).
+        // The picture follows the Devices layer like its marker (faded outside Place devices).
         parts.push(`<span class="pici ${PR ? "pr" : ""} ${isSel ? "sel" : ""} ${fade}" data-x="${p.x}" data-y="${p.y}" data-w="${p.pic.w}" style="aspect-ratio:${p.pic.ar};transform:translate(-50%,-50%) rotate(${p.pic.r || 0}deg)">${inner}</span>`);
         // 0.15 step 2: the selected picture is sized and turned on the plan: a corner resizes (proportions kept),
         // the round handle above it turns it.
@@ -519,9 +519,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return b;
   },
 
-  /** 0.14.9.9/10 (FEEDBACK-0.14.9.8 #5–6, 0.14.9.9 #4–6, #8): the legend, only in Place devices and only for what is
-   *  on the plan; a layer of its own (Layers → Legend). Starts collapsed (swatches only). A colour chip is the list's
-   *  filter (one state); hover previews. Marker chips (bonded, same spot, phantom) explain; the ⓘ opens the marker guide. */
+  /** 0.14.9.9/10: the legend, only in Place devices and only for what is
+   * on the plan; a layer of its own (Layers → Legend). Starts collapsed (swatches only). A colour chip is the list's
+   * filter (one state); hover previews. Marker chips (bonded, same spot, phantom) explain; the ⓘ opens the marker guide. */
   _footHtml() {
     const s = this.s;
     if (s.tool !== "place" || !this.work || s.layers.legend === false) return "";
@@ -542,7 +542,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (!d.conns.length) used.add("other");
     }
     const seen = this._seen || {};
-    // 0.14.9.13 (John): legend chips are labels, not filters (hovering one still shows its markers on the plan).
+    // 0.14.9.13: legend chips are labels, not filters (hovering one still shows its markers on the plan).
     const chip = (lg, swatch, label) => `<span class="lgchip" data-lg="${lg}" title="${esc(label)}">${swatch}<span class="lgl">${esc(label)}</span></span>`;
     const ring = (st) => `<i style="${st}"></i>`;
     const badge = (cls, t) => `<b class="lgbadge ${cls}">${t}</b>`;
@@ -565,9 +565,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       </div></div>`;
   },
 
-  /** 0.14.9.11 (FEEDBACK-0.14.9.10 #3, John's visuals): "Understanding device markers", two groups. Every example is
-   *  drawn by the plan's own marker functions (_markerHtml, _clusterHtml, _phantomHtml) on a borrowed state, so the
-   *  guide always shows what the plan shows. */
+  /** 0.14.9.11: "Understanding device markers", two groups. Every example is
+   * drawn by the plan's own marker functions (_markerHtml, _clusterHtml, _phantomHtml) on a borrowed state, so the
+   * guide always shows what the plan shows. */
   _mkDemo(build, colorBy = "conn") {
     const s = this.s;
     const keep = { work: this.work, byId: this.byId, sel: s.sel, colorBy: s.colorBy, flash: s.flash, foc: this._foc, skipped: this.skipped };
@@ -597,7 +597,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   _mkHelpHtml() {
-    // 0.14.9.12 (John): real devices in every example (bulbs, hub / router / switch, plugs); a narrow picture column
+    // 0.14.9.12: real devices in every example (bulbs, hub / router / switch, plugs); a narrow picture column
     // for the appearance rows and a wider one for the relationships.
     const box = (h, cls = "") => `<span class="mkdemo ${cls}">${h.replace(/ data-(mk|cluster|ph)="[^"]*"/g, "").replace(/<button /g, '<span role="img" ').replace(/<\/button>/g, "</span>")}</span>`;
     const one = (conns, icon, extra = {}, sel = false, cb = "conn") => box(this._mkDemo((dev) => {
@@ -621,7 +621,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const chips = CONN_ORDER.filter((c) => CONN[c]).map((c) => `<span class="lgchip"><i style="border-color:${CONN[c].color}"></i><span class="lgl">${esc(CONN[c].label)}</span></span>`).join("");
     const row = (m, t, d, how = "", extra = "", cls = "") => `<div class="mkrow ${cls}">${m}<span class="mkt"><b>${t}</b><small>${d}</small>${how ? `<small class="mkhow">${how}</small>` : ""}${extra}</span></div>`;
     const plugs = ["mdi:power-socket-eu", "mdi:power-socket-eu", "mdi:power-socket-eu"];
-    // 0.15 #16 (John): the status colours too (green = confirmed, amber dashed = approximate); the row of the
+    // 0.15 #16: the status colours too (green = confirmed, amber dashed = approximate); the row of the
     // current Colour by comes first.
     const stChips = `<span class="lgchip"><i style="border-color:var(--st-ok)"></i><span class="lgl">Confirmed</span></span><span class="lgchip"><i style="border-color:var(--st-ap);border-style:dashed"></i><span class="lgl">Approximate</span></span>`;
     const isSt = this.s.colorBy === "status";
@@ -646,7 +646,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const aid = this.s.shapeEdit;
     if (!aid || !this.work || !(this.work.shapes || {})[aid]) return "";
     const a = this.areaById.get(aid);
-    // 0.14.9.15 (John, #16): a compact tool. It docks on the side away from the room until it is dragged.
+    // 0.14.9.15: a compact tool. It docks on the side away from the room until it is dragged.
     const anc = (this.work.anchors || {})[aid];
     const where = this.s.shapeBox ? `left:${this.s.shapeBox.x}px;top:${this.s.shapeBox.y}px` : anc && anc.x < 50 ? "right:12px;top:60px" : "left:12px;top:12px";
     const open = this.s.shConn ?? lsGet("shConn", null) ?? !lsGet("shConnSeen", false);

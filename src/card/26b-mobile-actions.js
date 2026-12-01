@@ -96,7 +96,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       }
       return;
     }
-    // FEEDBACK-0.14.9.44-SWIPE-VIEWS #1: one order for the swipe, ‹ › and the Navigator: the building's
+    // One order for the swipe, ‹ › and the Navigator: the building's
     // (highest floor first, the site plan under the house, then the other plans).
     const fl = this._navGroups(m).flatMap((g) => g.levels.flat());
     const i = fl.findIndex((f) => f.id === s.floor);
@@ -108,10 +108,10 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     }
   },
 
-  /** #22: the floor the Home page starts on. FEEDBACK-0.14.9.37 #4: "Opens on" (open_floor): main = the property's
-   *  main floor; card = the Floorplan card's "Floor when the card opens"; devices = the floor (a plan with a level)
-   *  with the most devices, ties: the ground floor. Unset: main with a property, else devices. A choice that
-   *  doesn't apply (no property, no fixed floor, a floor not shown here) falls to the next: main → card → devices. */
+  /** #22: the floor the Home page starts on. "Opens on" (open_floor): main = the property's
+   * main floor; card = the Floorplan card's "Floor when the card opens"; devices = the floor (a plan with a level)
+   * with the most devices, ties: the ground floor. Unset: main with a property, else devices. A choice that
+   * doesn't apply (no property, no fixed floor, a floor not shown here) Falls to the next: main → card → devices. */
   _mainFloor(m) {
     const how = this._config.open_floor || (m.prop ? "main" : "devices");
     const main = m.prop ? (m.prop.rows.find((r) => r.main) || {}).id : null;
@@ -225,7 +225,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (a === "notifs" || a === "actback") return open({ ...(this._sheet || {}), step: a === "notifs" ? "notifs" : "act" });
     if (a === "ndismiss") return this._hass.callService("persistent_notification", "dismiss", { notification_id: v });
     if (a === "ndismissall") return this._hass.callService("persistent_notification", "dismiss_all", {});
-    if (a === "actexp") { // FEEDBACK-0.14.9.42-ACTTAP: a group row opens in place
+    if (a === "actexp") { // A group row opens in place
       const ex = new Set((this._sheet && this._sheet.exp) || []);
       if (ex.has(v)) ex.delete(v);
       else ex.add(v);
@@ -241,7 +241,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       }
       return this._kick(true);
     }
-    // FEEDBACK-0.14.9.39 NAVSHEET: a floor whose rooms are hidden: shown in place, the list stays open.
+    // A floor whose rooms are hidden: shown in place, the list stays open.
     if (a === "sheet-expand" && this._sheet) {
       this._sheet = { ...this._sheet, open: v };
       this._frozen = null;

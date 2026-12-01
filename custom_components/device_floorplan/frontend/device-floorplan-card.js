@@ -1,26 +1,6 @@
-/*
- * Device Floorplan – dashboard card (v0.13.9.19).
- *
- * The view is calm: the plan and the overlay buttons. Everything else (what
- * each overlay shows, icons, names, tap behaviour, rooms, scenes, custom
- * overlays, looks) is set in the card editor.
- *
- *   type: custom:device-floorplan-card
- *   plan: ground_floor            # plan id, or several floors:
- *   plans: [ground_floor, first_floor]
- *
- * Positions come from the plan sensor (sensor.device_floorplan_<plan>): a device's
- * entities share its position; a device's box/radio spot is used where the
- * hardware matters (Network, Health); helpers can be placed on their own;
- * bonded lights/switches/covers are one marker switched together.
- *
- * Other cards switch the overlay with the action device_floorplan.show_overlay
- * (card_id + overlay, every screen) or a link with ?overlay=<name>[&card=<card_id>].
- */
+// Device Floorplan 0.14.9.46: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
 
-const CARD_VERSION = "0.14.9.45";
-// 0.13.2: one tip per version for admins, closed per Home Assistant user (follows them across devices).
-// A version without a tip: set it to null. "go" opens the Floorplan Editor.
+const CARD_VERSION = "0.14.9.46";
 const RELEASE_TIP = { v: "0.14", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
 const TIP_KEY = "device_floorplan_release_tip";
 const PANEL_PATH = "/device-floorplan";
@@ -37,14 +17,11 @@ const OVERLAYS = {
   cleaning: { get label() { return dfT("ov.cleaning"); }, icon: "mdi:robot-vacuum" },
   people: { get label() { return dfT("ov.people"); }, icon: "mdi:account-group-outline" },
 };
-/** 0.11: overlays added by recent updates (offered once to cards that list their own overlays). */
 const NEW_OVERLAYS = ["energy"];
 const OVERLAY_ORDER = ["live", "lights", "comfort", "security", "network", "health"];
 
-// 0.8.2 Overlay Bar Reloaded: a status on a bar button (icon colour, dot, count, short value, other icon).
 const BAR_ON = ["on", "open", "opening", "playing", "home", "unlocked", "printing", "cleaning", "running", "heat", "cool", "heat_cool", "dry", "fan_only", "auto"];
 const BAR_SHAPES = ["pill", "tiles", "circles"];
-/** Entities of a status (groups expanded). */
 function barEnts(hass, st) {
   const list = Array.isArray(st.entity) ? st.entity : st.entity ? [st.entity] : [];
   return list.flatMap((e) => {
@@ -53,7 +30,6 @@ function barEnts(hass, st) {
     return Array.isArray(g) && g.length && !["person", "zone"].includes(domainOf(e)) ? g : [e];
   }).filter((e) => hass.states[e]);
 }
-/** Does an entity count as active? `when` = "on, open" or ">50" / "<20" (any of them); default: on / open / armed… */
 function barActive(hass, e, when) {
   const s = hass.states[e];
   if (!s) return false;
@@ -69,7 +45,6 @@ function barActive(hass, e, when) {
     return m[1] === ">" ? v > w : m[1] === "<" ? v < w : m[1] === ">=" ? v >= w : v <= w;
   });
 }
-/** A state in at most 4 characters, for a badge ("62%", "21.5" → "22", "on"). */
 function barShort(st) {
   const v = st.state;
   if (!num(v)) return String(v).slice(0, 4);
@@ -77,8 +52,6 @@ function barShort(st) {
   const unit = st.attributes.unit_of_measurement === "%" ? "%" : "";
   return `${Math.abs(n) >= 10 ? Math.round(n) : Math.round(n * 10) / 10}${unit}`.slice(0, 4);
 }
-/** The look of a status: { color } (icon colour), { dot } or { badge, color? }. Never changes a button's size.
- *  Colour and dot: the first rule whose states match wins (e.g. printing → green, error → red). */
 function barStatus(hass, st) {
   if (!st || !hass) return null;
   const ents = barEnts(hass, st);
@@ -102,9 +75,6 @@ function barStatus(hass, st) {
   return null;
 }
 
-// What Live (and custom overlays) can show, by kind.
-// 0.12.1: the names of the one category list (the keys stay, so saved choices keep working; a moved member
-// follows its old switch: fans with Switches & plugs, robots with Appliances, garage doors with Covers).
 const LIVE_KINDS = {
   lights: "Lights",
   switches: "Switches & plugs (and fans)",
@@ -121,8 +91,8 @@ const LIVE_KINDS = {
 const LIVE_DEFAULT = ["lights", "switches", "covers", "climate", "motion", "openings", "locks", "media", "appliances"];
 const READING_KINDS = { temperature: "Temperature", humidity: "Humidity", battery: "Battery" };
 const CUSTOM_KINDS = { ...LIVE_KINDS, ...READING_KINDS };
-const NO_VALUE = new Set(["button", "input_button", "update", "event", "scene", "script"]); // 0.12.6: actions, no value to show
-const READ_KIND = new Set(["temperature", "humidity", "battery", "sensor", "reading"]); // 0.12.6: kinds with a value, no switch
+const NO_VALUE = new Set(["button", "input_button", "update", "event", "scene", "script"]);
+const READ_KIND = new Set(["temperature", "humidity", "battery", "sensor", "reading"]);
 
 const TAP_KINDS = {
   light: "Lights",
@@ -140,10 +110,9 @@ const TAP_OPTIONS = [
   { value: "readings", label: "Readings popup with history" },
   { value: "navigate", label: "Open a dashboard" },
   { value: "popup", label: "Popup with a card (browser_mod)" },
-  { value: "press", label: "Press a button" }, // 0.13.9.19 #63
+  { value: "press", label: "Press a button" },
   { value: "none", label: "Nothing" },
 ];
-// 0.12.6: long press per kind / per device; "default" = details (a phantom: graphs; a bond of lamps: its info card).
 const HOLD_OPTIONS = [
   { value: "default", label: "Details (default; a bond of lamps: its info card)" },
   { value: "info", label: "Info card" },
@@ -153,9 +122,8 @@ const HOLD_OPTIONS = [
   { value: "none", label: "Nothing" },
 ];
 const HOLD_DEFAULT = Object.fromEntries(Object.keys(TAP_KINDS).map((k) => [k, "default"]));
-const CLEAN_AREA = 16384; // VacuumEntityFeature.CLEAN_AREA (HA 2026.3)
+const CLEAN_AREA = 16384;
 
-// Network (#49)
 const CONNS = {
   zigbee: { label: "Zigbee", icon: "mdi:zigbee" },
   zwave: { label: "Z-Wave", icon: "mdi:z-wave" },
@@ -168,11 +136,11 @@ const CONN_ORDER = ["zigbee", "zwave", "matter", "network", "bluetooth", "radio"
 const ROLES = {
   coordinator: { get label() { return dfT("role.coordinator"); }, color: "#f5a623", shape: "diamond" },
   ap: { get label() { return dfT("role.ap"); }, color: "#f5a623", shape: "diamond" },
-  btproxy: { get label() { return dfT("role.btproxy"); }, color: "#f5a623", shape: "diamond" }, // test12: Bluetooth's access point
+  btproxy: { get label() { return dfT("role.btproxy"); }, color: "#f5a623", shape: "diamond" },
   router: { get label() { return dfT("role.router"); }, color: "#3b82f6", shape: "square" },
   hub: { get label() { return dfT("role.hub"); }, color: "#3b82f6", shape: "square" },
   end: { get label() { return dfT("role.end"); }, color: "#43a047", shape: "round" },
-  gp: { get label() { return dfT("role.gp"); }, color: "#9ccc65", shape: "round" }, // 0.8.1: HA 2026.11, no parent line
+  gp: { get label() { return dfT("role.gp"); }, color: "#9ccc65", shape: "round" },
   device: { get label() { return dfT("role.device"); }, color: "#78909c", shape: "round" },
   unavailable: { get label() { return dfT("role.unavailable"); }, color: "#e53935", shape: "round" },
   unknown: { get label() { return dfT("role.unknown"); }, color: "#9e9e9e", shape: "round" },
@@ -183,9 +151,8 @@ const LQI_BANDS = [
   { min: 100, color: "#fb8c00", label: "100–149" },
   { min: 0, color: "#e53935", label: "0–99" },
 ];
-// 0.7.3: Wi-Fi / LAN topology, one colour per access point.
 const AP_COLORS = ["#29b6f6", "#ab47bc", "#26a69a", "#ffa726", "#ec407a", "#9ccc65"];
-const DFC_BRAND = {}; // test11: brand marks asked from Home Assistant once per page
+const DFC_BRAND = {};
 const lqiColor = (v) => (LQI_BANDS.find((b) => v >= b.min) || LQI_BANDS[3]).color;
 
 const CLIMATE_MODES = {
@@ -198,7 +165,6 @@ const CLIMATE_MODES = {
   off: { icon: "mdi:power", color: "#9e9e9e" },
 };
 
-// Climate chip v2: what the unit is doing (hvac_action) or its mode.
 const CLIMATE_ACTION = {
   cooling: { get word() { return dfT("climate.cooling"); }, color: "#29b6f6" },
   heating: { get word() { return dfT("climate.heating"); }, color: "#ff7043" },
@@ -226,12 +192,10 @@ function climateIcon(eid, st) {
   if (modes.length && modes.every((m) => m === "heat" || m === "off")) return "mdi:radiator";
   return "mdi:thermostat";
 }
-/** 0.8.1: the HA floor level as a number ("0", "1", "-1"); the name's first letters when no level. */
 function floorLabel(level, name) {
   if (typeof level === "number" && Number.isFinite(level)) return String(level);
   return (name || "?").slice(0, 2);
 }
-/** 0.8.1: a bond's name, the Floorplan Editor's rule: its own name, else the members' common beginning ×N, else the first member. */
 function bondName(b) {
   if (b.name) return b.name;
   const names = b.names || [];
@@ -243,8 +207,6 @@ function bondName(b) {
   p = p.replace(/[\s\-_·.,]+$/, "").trim();
   return p.length >= 3 ? `${p} ×${names.length}` : names[0] || dfT("bond");
 }
-/** 0.8.1: an entity's display name. HA 2026.11 plans to drop friendly_name: then device name + entity name from the
- *  registries (hass.devices / hass.entities), else the entity id. One place for every name on the card and in the Editor. */
 function entName(hass, e) {
   const st = hass && hass.states && hass.states[e];
   const fn = st && st.attributes && st.attributes.friendly_name;
@@ -258,27 +220,17 @@ function entName(hass, e) {
   }
   return e;
 }
-/** 0.8.2: screen sizes for the card editor's preview (CSS pixels). */
-// 0.11.1 Home Replay
-const RP_RANGES = [6, 12, 24, 48]; // hours
-// test10: Energy is out again: it is hourly amounts, with its own hours under the plan (the last 24 hours).
-const RP_SKIP = new Set(["plan", "energy"]); // test11: Network replays too (online / offline, signal where recorded)
-const CAM_SIZES = { s: [120, 0.22], m: [160, 0.3], l: [240, 0.42] }; // max px, max share of the plan width
+const RP_RANGES = [6, 12, 24, 48];
+const RP_SKIP = new Set(["plan", "energy"]);
+const CAM_SIZES = { s: [120, 0.22], m: [160, 0.3], l: [240, 0.42] };
 const rpClock = (t) => new Date(t).toLocaleTimeString(dfLocale(), { hour: "2-digit", minute: "2-digit" });
-/** 0.11.1 test8: the replay timeline. One rule: it shows only what the overlay itself shows, in three forms
- *  with one meaning each: bars = how much happened in a slot, spans = how long something ran, a line = a measured
- *  value. Kinds (and colours): lt lights, dv devices, op doors / windows / shutters / locks / doorbell, mv motion,
- *  off a device went offline, bat a battery went low. */
 const RP_COL = {
   lt: "var(--dfc-accent)", dv: "color-mix(in srgb, var(--dfc-accent) 55%, #9aa4ae)", op: "var(--warning-color, #f0a020)", mv: "#9aa4ae",
   off: "#9aa4ae", bat: "var(--warning-color, #f0a020)",
 };
-// Home Assistant's own Energy colours (the hour bars, the legend and the flow lines use the same).
 const E_COL = { grid: "var(--energy-grid-consumption-color, #488fc2)", solar: "var(--energy-solar-color, #ff9800)", battery_out: "var(--energy-battery-out-color, #4db6ac)" };
 const RP_ON = new Set(["on", "open", "opening", "unlocked", "playing", "detected"]);
-// States in which a device is running (a span): the same words the card treats as busy elsewhere.
 const RP_RUN = new Set(["on", "playing", "cleaning", "returning", "mowing", "heating", "cooling", "drying", "running", "printing", "washing", "spinning", "rinsing", "streaming", "recording"]);
-/** The kind of a single event (a bar), or null. */
 function rpKind(e, st) {
   const d = domainOf(e);
   const dc = st && st.attributes ? st.attributes.device_class : null;
@@ -288,7 +240,6 @@ function rpKind(e, st) {
   if (d === "binary_sensor" && MOTION_DC.has(dc)) return "mv";
   return null;
 }
-/** Is this row a "running" state? Climate counts only while it really heats / cools when it says so. */
 function rpRunning(e, r) {
   const d = domainOf(e);
   if (d === "climate") {
@@ -299,7 +250,6 @@ function rpRunning(e, r) {
   if (d === "event") return false;
   return RP_RUN.has(String(r.s).toLowerCase());
 }
-/** start → stop intervals of one entity while running (clipped to [t0, t1]). */
 function rpSpans(e, rows, t0, t1) {
   const out = [];
   let from = null;
@@ -315,7 +265,6 @@ function rpSpans(e, rows, t0, t1) {
   if (from != null && t1 > from) out.push([from, t1]);
   return out;
 }
-/** The value of a row list at time t (last row at or before t). */
 function rpAt(rows, t) {
   let lo = 0, hi = rows.length - 1, i = -1;
   while (lo <= hi) {
@@ -339,21 +288,16 @@ const lsSet = (k, v) => {
   try {
     localStorage.setItem(k, JSON.stringify(v));
   } catch (_e) {
-    /* private mode */
   }
 };
 
 const OPEN_DC = new Set(["door", "window", "opening", "garage_door"]);
 const MOTION_DC = new Set(["motion", "occupancy", "presence", "moving"]);
-// 0.12.1 (rule 5): "problem" and "sound" sensors are no safety alarms.
 const SAFETY_DC = new Set(["smoke", "gas", "moisture", "carbon_monoxide", "safety", "tamper", "heat"]);
 const TOGGLE_DOMAINS = new Set(["light", "switch", "fan", "input_boolean", "cover", "siren", "humidifier"]);
 
 const cesc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const live = (st) => !!st && st.state !== "unavailable" && st.state !== "unknown";
-/** 0.12: a device is offline when its entities are "unavailable" (all of them). "unknown" is online without a
- *  reading (a sensor that hasn't reported), not offline. `mainOnly`: only the main entity counts (Replay: only its
- *  history is loaded). */
 const devOffline = (hass, item, mainOnly = false) => {
   const off = (st) => !!st && st.state === "unavailable";
   const main = hass.states[item.main_entity];
@@ -361,29 +305,22 @@ const devOffline = (hass, item, mainOnly = false) => {
   const sts = (item.entities || []).map((e) => hass.states[e]).filter(Boolean);
   return sts.length ? sts.every(off) : off(main);
 };
-/** 0.13.1: the slot name of a camera's live video player. */
 const vidSlot = (eid) => `dfcv-${String(eid).replace(/[^a-z0-9_]/gi, "_")}`;
-/** Re-render a shadow root but keep what other cards put in it (card-mod's <card-mod> style). */
 function setShadow(el, html) {
   const keep = [...el.shadowRoot.children].filter((n) => n.localName === "card-mod");
   const oldImg = el.shadowRoot.querySelector("img.plan");
   el.shadowRoot.innerHTML = html;
   for (const n of keep) el.shadowRoot.appendChild(n);
-  // 0.7.5: the same plan image stays (no reload / blink on every redraw).
   const ni = el.shadowRoot.querySelector("img.plan");
   if (oldImg && ni && oldImg.getAttribute("src") === ni.getAttribute("src")) ni.replaceWith(oldImg);
   alignAnims(el.shadowRoot);
 }
-/** 0.13.9.1: a redraw makes new elements, and their animations would start again from 0 (a spinning fan jumps).
- *  Every endless animation is set to the page's clock instead: a redrawn element carries on exactly where the old
- *  one was (per-element delays, like the twinkle's, still apply). One-off animations are left alone. */
 function alignAnims(root) {
   if (!root || typeof root.getAnimations !== "function") return;
   for (const an of root.getAnimations()) {
     try {
       if (an.startTime !== 0 && an.effect && an.effect.getTiming().iterations === Infinity) an.startTime = 0;
     } catch (_e) {
-      /* not adjustable: leave it */
     }
   }
 }
@@ -392,10 +329,6 @@ const num = (v) => v !== "" && v != null && Number.isFinite(Number(v));
 const domainOf = (eid) => (eid ? eid.split(".")[0] : "");
 const ieeeKey = (i) => String(i || "").toLowerCase().replace(/^0x/, "").replace(/:/g, "");
 
-
-// ---- shared (joined from src/shared by tools/build.mjs) ----
-// 0.15 (FEEDBACK-0.14.9.17 #5): shared by the Floorplan Editor and the cards (joined into both by tools/build.mjs).
-/** A room's icon when neither the Floorplan nor Home Assistant has one: by the words in its name. */
 function dfRoomIcon(name) {
   const n = String(name || "").toLowerCase();
   const by = [
@@ -408,28 +341,19 @@ function dfRoomIcon(name) {
   return hit ? hit[1] : "mdi:floor-plan";
 }
 
-// ---- end of shared ----
-
-// ---- translations (joined from src/i18n by tools/build.mjs: edit those files) ----
 const DF_I18N = {"de":{"action":"Aktion","actions":"Aktionen","admin.new_place":"{n} neu · Platzieren","admin.new_short":"{n} neu","admin.new_title":{"one":"{n} neues Gerät · nur Admins sehen das","other":"{n} neue Geräte · nur Admins sehen das"},"alloff.n_on":{"one":"{n} Licht ist an.","other":"{n} Lichter sind an."},"alloff.none":"Gerade ist kein Licht an.","alloff.q":"Alle Lichter ausschalten?","appl.appliances":"Haushaltsgeräte","appl.done_unload":"Fertig · zum Ausräumen tippen","appl.door_open":"Tür offen","appl.drying":"Trocknet","appl.error":"Fehler","appl.finished":"Fertig","appl.idle":"Inaktiv","appl.min_elapsed":"seit {n} Min.","appl.min_left":"noch {n} Min.","appl.paused":"Pausiert","appl.pct_done":"{n}% erledigt","appl.run_coffee":"Brüht","appl.run_oven":"Gart","appl.run_printer":"Druckt","appl.running":"Läuft","appl.unavailable":"Status nicht verfügbar","appl.unloaded":"Ausgeräumt","bar.more":"Weitere Schaltflächen","bar.overlays":"Ansichten","bar.scroll_back":"Zurückscrollen","battery":"Batterie","bond":"Gruppe","cancel":"Abbrechen","card.choose_plan":"Wähle einen Plan (plan: <plan id>)","card.description":"Dein Grundriss mit Live-Ansichten: Live, Licht, Komfort, Sicherheit, Netzwerk, Zustand und deine eigenen.","card.plan_missing":"Plan „{p}“ nicht gefunden. Prüfe die Plan-ID oder öffne den Floorplan Editor in der Seitenleiste.","chip.n_of_on":"{n} von {t} an","chip.n_of_open":"{n} von {t} offen","chip.n_on":"{n} an","chip.n_open":"{n} offen","chip.off":"Aus","chip.on":"An","clean.cant_room":"Dein Roboter kann aus Home Assistant keinen einzelnen Raum reinigen (braucht seine Raumzuordnung, Home Assistant 2026.3+).","clean.clean_now":"Jetzt reinigen","clean.cleaned":"Gereinigt {t}.","clean.cleaned_by":"Gereinigt {t} von {by}.","clean.cleaning_l":"wird gereinigt","clean.cleaning_now":"Wird gerade gereinigt","clean.due":"Fällig","clean.every_d":"alle {n} T.","clean.in_d":"in {n} T.","clean.last7":"Letzte 7 Tage","clean.last_cleaned":"Zuletzt gereinigt","clean.last_time":"Beim letzten Mal gereinigt","clean.leg_fresh":"Frisch","clean.leg_now":"Jetzt","clean.map_hint":"Ordne diesen Raum in den Einstellungen des Roboters einem seiner Räume zu (Map vacuum segments to areas), um ihn von hier zu reinigen.","clean.never":"nie","clean.none_yet":"Hier wurde noch keine Reinigung erfasst.","clean.not_cleaned":"nicht gereinigt","clean.now":"jetzt","clean.now_with":"Jetzt mit {r} reinigen","clean.robot_usually":"Roboter reinigt meist","clean.usually_takes":"Dauert meist","climate.auto":"Auto","climate.cooling":"Kühlen","climate.defrosting":"Abtauen","climate.dry":"Entfeuchten","climate.drying":"Entfeuchten","climate.fan":"Lüfter","climate.heating":"Heizen","climate.idle":"Inaktiv","climate.off":"Aus","climate.preheating":"Vorheizen","close":"Schließen","conn.radio":"Funk","cover.all":"Alle","cover.close":"Schließen","cover.close_all":"Alle schließen","cover.open":"Öffnen","cover.open_all":"Alle öffnen","cover.position":"Position","cover.stop":"Stopp","cover.stop_all":"Alle stoppen","details":"Details","details_more":"Details ›","edit.hide_here":"Hier ausblenden (nur in dieser Ansicht)","energy.grid":"Netz","energy.last24":"Letzte 24 h","energy.loading":"Energie wird geladen…","energy.no_data":"Energiedaten nicht verfügbar","energy.none_yet":"Noch keine Geräte in den Energie-Einstellungen von Home Assistant. Füge sie unter Einstellungen → Dashboards → Energie hinzu, dann erscheinen sie hier.","energy.not_on_plan":"Nicht auf diesem Plan","energy.now_live":"Jetzt (live)","energy.on_plan":"Auf dem Plan","energy.panel":"Stromverteiler","energy.place_panel":"Platziere den Stromverteiler im Floorplan Editor (Schritt 3, Energiepunkte), um die Flusslinien zu sehen.","energy.rooms_darker":"Räume: dunkler = mehr Energie","energy.scrub":"Energie: die letzten 24 Stunden, Stunde für Stunde","energy.solar":"Solar","floor.change_a":"Etage {f}, Etage wechseln","floor.change_t":"{f}: Etage wechseln","floor.down":"Etage nach unten","floor.floors":"Etagen","floor.left":"Plan links","floor.right":"Plan rechts","floor.up":"Etage nach oben","graphs_more":"Verläufe ›","heat.estimated":"Geschätzt zwischen den Sensoren","heat.room_temp":"Raumtemperatur","heat.strength":"Stärke der Heatmap","hist.not_enough":"Noch nicht genug Verlauf","humidity":"Luftfeuchtigkeit","humidity_details":"Details zur Luftfeuchtigkeit","humidity_l":"Luftfeuchtigkeit","lay.air":"Luftstrom der Klimageräte","lay.all_sensors":"Alle Sensoren","lay.cams":"Kameras","lay.cams_not_replay":"Kameras (nicht im Replay)","lay.clim":"Klimageräte","lay.fill":"Raumschattierung","lay.flow":"Flusslinien","lay.heat":"Heatmap","lay.house":"Hausplan","lay.labels":"Temperaturanzeigen","lay.no_cam_replay":"Kein Kameravideo im Replay","lay.pall":"Ringe um alle Proxys","lay.path":"Reinigungsweg","lay.path_last":"Weg der letzten Reinigung","lay.pdist":"Abstand von Personen","lay.reset":"Zurück zu den Standards der Karte","lay.rooms":"Raumnamen","layers":"Ebenen","leg.colour_strength":"Farbstärke","mob.afternoon":"Guten Tag","mob.air_good":"Luft gut","mob.air_l":"Luft","mob.air_mod":"Luft mäßig","mob.air_poor":"Luft schlecht","mob.alarm_panel":"Alarmanlage","mob.alert":"Alarm","mob.all_closed":"Alles zu","mob.all_devices":"Alle Geräte","mob.all_fine":"Alles in Ordnung","mob.all_good":"Alles gut","mob.all_good_s":"alles gut","mob.all_off":"Alles aus","mob.all_online":"Alles online","mob.appliances":"Haushaltsgeräte","mob.aq_0":"Gut","mob.aq_1":"Mäßig","mob.aq_2":"Schlecht","mob.as_grid":"Als Raster zeigen","mob.as_row":"Als Reihe zeigen","mob.away":"Unterwegs","mob.back":"Zurück","mob.battery":"Batterie {n}%","mob.brightness":"Helligkeit","mob.cameras":"Kameras","mob.card_desc":"Dein Zuhause auf dem Handy: Räume, Geräte und Ebenen aus dem Floorplan.","mob.card_name":"Device Floorplan (Handy)","mob.cfg_hide_header":"Obere Leiste von Home Assistant auf Handys ausblenden","mob.cfg_hide_help":"Nur auf diesem Dashboard und solange es offen ist; ☰ unten öffnet das Menü. Zum Bearbeiten ?edit=1 an die Adresse anhängen.","mob.cfg_layout":"Layout","mob.cfg_layout_help":"Automatisch: der Haus-Explorer, wenn das Handy quer gehalten wird.","mob.cfg_people":"Haushalt","mob.cfg_people_help":"Die Personen, die als zu Hause / weg zählen. Leer: alle in Home Assistant.","mob.cfg_room_order":"Reihenfolge der Räume","mob.cfg_sections":"Abschnitte der Startseite","mob.cfg_sections_help":"Welche Abschnitte die Startseite zeigt, in dieser Reihenfolge.","mob.cfg_source":"Einstellungen von","mob.cfg_source_auto":"Automatisch (die erste gefundene Floorplan-Karte)","mob.cfg_source_help":"Die Floorplan-Karte, deren Overlays, Geräte, Personen, Szenen und Aussehen die Mobilkarte übernimmt (nie ihr Layout).","mob.climate_to":"{s} auf {t}°","mob.control":"Steuerung","mob.details":"Details","mob.devices":"Geräte","mob.door":"Tür","mob.door_open":"Tür offen","mob.energy":"Energie","mob.evening":"Guten Abend","mob.floor_down":"Etage darunter","mob.floor_up":"Etage darüber","mob.floors":"Etagen","mob.g_appl":"Haushaltsgeräte","mob.g_comfort":"Komfort","mob.g_lights":"Licht","mob.g_media":"Medien","mob.g_other":"Sonstiges","mob.g_security":"Sicherheit","mob.hide":"Ausblenden","mob.hint_land":"Tippen Sie auf einen Raum, um ihn zu öffnen, oder auf ein Gerät, um es zu steuern","mob.hint_port":"Tippen Sie auf einen Raum, um ihn zu öffnen","mob.home":"Zuhause","mob.home_control":"Haussteuerung","mob.house_hint":"Tippe auf eine Etage, um sie zu öffnen","mob.in_room":"in {room}","mob.inside":"Drinnen","mob.k_of_n_home":"{k}/{n} zu Hause","mob.last":"Zuletzt","mob.last_run":"Zuletzt {t}","mob.layout_auto":"Automatisch","mob.layout_landscape":"Immer quer","mob.layout_portrait":"Immer hochkant","mob.lights_on":{"one":"{n} Licht an","other":"{n} Lichter an"},"mob.measured":"jetzt, aus den Geräten mit Leistungsmessung","mob.menu":"Home-Assistant-Menü","mob.morning":"Guten Morgen","mob.n_attention":{"one":"{n} braucht Aufmerksamkeit","other":"{n} brauchen Aufmerksamkeit"},"mob.n_devices":{"one":"{n} Gerät","other":"{n} Geräte"},"mob.n_floors":{"one":"{n} Etage","other":"{n} Etagen"},"mob.n_home":{"one":"{n} Person zu Hause","other":"{n} Personen zu Hause"},"mob.n_low":{"one":"{n} Batterie schwach","other":"{n} Batterien schwach"},"mob.n_offline":{"one":"{n} offline","other":"{n} offline"},"mob.n_on":{"one":"{n} an","other":"{n} an"},"mob.n_rooms":{"one":"{n} Raum","other":"{n} Räume"},"mob.n_shown":{"one":"{n} angezeigt","other":"{n} angezeigt"},"mob.n_warn":{"one":"{n} Warnung","other":"{n} Warnungen"},"mob.need_att":{"one":"{n} braucht Aufmerksamkeit","other":"{n} brauchen Aufmerksamkeit"},"mob.needs_look":"Braucht Aufmerksamkeit","mob.next_room":"Nächster Raum","mob.no_people":"Keine Personen","mob.no_plans":"Noch keine Pläne: zeichne einen im Floorplan Editor.","mob.no_room":"Kein Raum","mob.nothing":"Nichts hier","mob.now_n":{"one":"{n} Sache läuft","other":"{n} Sachen laufen"},"mob.offline":"Offline","mob.open":"Offen","mob.open_n":{"one":"{n} offen","other":"{n} offen"},"mob.openings":"Öffnungen","mob.order_active":"Aktivste zuerst","mob.order_alpha":"Alphabetisch","mob.order_plan":"Reihenfolge im Plan","mob.outside":"draußen","mob.outside_l":"Draußen","mob.people":"Personen","mob.power":"Leistung","mob.prev_room":"Vorheriger Raum","mob.program":"Programm","mob.quiet":"Ruhig","mob.rooms":"Räume","mob.search":"Geräte oder Räume suchen","mob.sec_appliances":"Haushaltsgeräte","mob.sec_cameras":"Kameras","mob.sec_control":"Haussteuerung","mob.sec_rooms":"Räume","mob.see_all":"Alle","mob.show_plan":"Plan zeigen","mob.shutters":"Rollläden","mob.status":"Status","mob.too_cold":"Kälter als der angenehme Bereich","mob.too_dry":"Trockener als der angenehme Bereich","mob.too_humid":"Feuchter als der angenehme Bereich","mob.too_warm":"Wärmer als der angenehme Bereich","mob.whole_home":"ganzes Zuhause","motion.clear":"Keine Bewegung","motion.detected":"Bewegung","mow.cleaned":"Gemäht {t}.","mow.cleaned_by":"Gemäht {t} von {by}.","mow.cleaning_l":"wird gemäht","mow.cleaning_now":"Mäht gerade","mow.last_cleaned":"Zuletzt gemäht","mow.last_cleaning":"Letztes Mähen","mow.last_time":"Beim letzten Mal gemäht","n_devices":{"one":"{n} Gerät","other":"{n} Geräte"},"net.ap":"Zugangspunkt","net.cable":"Kabel","net.cable_lan":"Kabel (LAN)","net.connected_devices":"Verbundene Geräte ({n})","net.connected_here":"Hier verbunden","net.connection":"Verbindung","net.connections":"Verbindungen","net.default":"Standard","net.fair":"mittel","net.good":"gut","net.hub_links":"Verbindungen über Hub / Bridge","net.includes":"Enthält","net.legend":"Legende","net.link":"Verbindung","net.no_lqi":"Noch keine Verbindungsqualität bekannt (ZHA-Daten werden für Admins geladen).","net.no_signal":"Kein Signalwert: aktiviere den Signalsensor dieses Geräts in Home Assistant, um ihn hier zu sehen.","net.not_connected":"nicht verbunden","net.not_on_floor":"nicht auf dieser Etage","net.on_floor":"auf dieser Etage","net.path":"Weg","net.refresh":"Aktualisieren","net.rescan":"Zigbee-Netzwerk neu scannen","net.role":"Rolle","net.router":"Router","net.scanning":"Scannt…","net.show_hide":"Ein- / ausblenden","net.show_hide_range":"Verbindungen in diesem Bereich ein- / ausblenden","net.signal":"Signal","net.through":"Über {d}","net.through_k":"Über","net.via_hub":"über Hub / Bridge","net.weak":"schwach","net.wifi_links":"WLAN- / LAN-Verbindungen","net.wifi_net":"WLAN-Netz","net.zha_at":"Zigbee-Daten aktualisiert um {t}","net.zigbee_links":"Zigbee-Verbindungen","newov.add":"Zu dieser Karte hinzufügen","newov.energy":". Platziere dann deine Energiesensoren im Floorplan Editor (Schritt 3, Energiepunkte) für die Flusslinien.","newov.not_now":"Nicht jetzt","newov.text":"Neu: Ansicht {o}","offline":"Offline","open_more":"Öffnen ›","ov.cleaning":"Reinigung","ov.comfort":"Komfort","ov.custom":"Eigene","ov.energy":"Energie","ov.health":"Zustand","ov.lights":"Licht","ov.live":"Live","ov.network":"Netzwerk","ov.people":"Personen","ov.plan":"Plan","ov.security":"Sicherheit","people.home":"Zuhause","people.home_unknown":"zuhause, Raum unbekannt","people.not_sure":"unsicher","ph.average":"Durchschnitt","ph.highest":"höchster Wert","ph.lowest":"niedrigster Wert","ph.one":"ein Sensor","phantom":"Phantom","phantom.place_hint":"Platziere diese Geräte im Floorplan Editor auf dem Plan, um jedes einzeln zu sehen.","press.do":"Drücken","press.q":"„{b}“ drücken?","robot.area":"Fläche","robot.charging":"Lädt","robot.charging_l":"lädt","robot.cleaning":"Reinigt","robot.consumables":"Verschleißteile","robot.continue":"Fortsetzen","robot.dock":"Station","robot.docked":"In der Station","robot.error":"Fehler","robot.idle":"Inaktiv","robot.last_cleaning":"Letzte Reinigung","robot.pause":"Pause","robot.paused":"Pausiert","robot.returning":"Kehrt zurück","robot.settings":"Einstellungen","robot.start":"Start","robot.this_run":"Dieser Durchgang","robot.took":"Dauer","role.ap":"Router / Zugangspunkt","role.btproxy":"Bluetooth-Proxy","role.coordinator":"Koordinator","role.device":"Gerät","role.end":"Endgerät","role.gp":"Batterielos (Green Power)","role.hub":"Hub / Bridge","role.router":"Router / Repeater","role.unavailable":"Nicht verfügbar","role.unknown":"Unbekannt","rp.avg_temp":"Durchschnittliche Raumtemperatur ({u}), niedrigste–höchste","rp.back_now":"Zurück zu jetzt","rp.before":"Vor den geladenen {n} h: ihr Anfang wird gezeigt","rp.close":"Home Replay schließen","rp.day":"Tag","rp.future":"Diese Zeit liegt noch in der Zukunft: Jetzt wird gezeigt","rp.go":"Los","rp.goto":"Zu Tag und Uhrzeit springen","rp.name":"Home Replay","rp.next":"Nächstes Ereignis","rp.no_switch":"Replay: tippe auf ← Jetzt, um Geräte zu schalten","rp.now":"Jetzt","rp.overlay":"Ansicht für das Replay","rp.pause":"Pause","rp.play":"Abspielen","rp.prev":"Vorheriges Ereignis","rp.range":"Zeitraum","rp.short":"Replay","rp.speed":"Geschwindigkeit","rp.tap_goto":"Tippen, um zu Tag und Uhrzeit zu springen","rp.time":"Replay-Zeit","rp.time_input":"Uhrzeit (Sekunden optional)","rp.today":"Heute","rp.yesterday":"Gestern","save.cam_failed":"Die Kameraposition konnte nicht gespeichert werden.","scene.all_off":"Alle aus","scene.all_on":"Alle an","scene.bar":"Lichtszenen","scene.n":"Szene {n}","sec.all_closed":"Alles zu","sec.all_secure":"Alles sicher","sec.n_open":"{n} offen","shortcut":"Kurzbefehl","temperature":"Temperatur","temperature_details":"Details zur Temperatur","temperature_l":"Temperatur","this_device":"Dieses Gerät","time.ago":"vor {t}","time.just_now":"gerade eben","time.now":"jetzt","tip.close":"Tipp schließen","tip.go":"Ausprobieren","tip.new_in":"Neu in {v}","tip.text":"Weihnachtslichter & Bäume und ein Dashboard fürs Handy","toast.cleaning_started":"Reinigung gestartet","toast.no_shortcuts_editing":"Kurzbefehle laufen beim Bearbeiten nicht","toast.pressed":"Gedrückt · {b}","toast.preview_not_run":"Vorschau: „{b}“ läuft beim Bearbeiten nicht","toast.unavailable":"{d} ist nicht verfügbar","toast.would_open":"Würde öffnen: {u}","toast.would_press":"Würde drücken: {b}","turn_off":"Ausschalten","turn_on":"Einschalten","unavailable_l":"nicht verfügbar","unit.d":"{n} T.","unit.h":"{n} Std.","unit.min":"{n} Min.","yes":"ja","mob.cfg_scope":"Was das Dashboard zeigt","mob.cfg_scope_help":"Das ganze Grundstück folgt Ihrem Grundstück, wenn Sie Etagen hinzufügen oder ändern. Nur ausgewählte Pläne zeigt genau die Grundrisse unten.","mob.scope_property":"Das ganze Grundstück","mob.scope_selected":"Nur ausgewählte Pläne","mob.cfg_plans":"Grundrisse","mob.cfg_plans_help":"Gilt mit „Nur ausgewählte Pläne“ (und ohne Grundstück). Leer: alle Grundrisse.","mob.cfg_open_floor":"Öffnet auf","mob.cfg_open_floor_help":"Wo die Startseite beginnt.","mob.open_main":"Hauptetage","mob.open_card":"Wie die Floorplan-Karte","mob.open_devices":"Etage mit den meisten Geräten","people.on_plan":"{room}, auf {plan}","mob.site_floors":{"one":"Grundstück + {n} Etage","other":"Grundstück + {n} Etagen"},"mob.whole_property":"{name} (ganzes Grundstück)","zoom.fit":"Einpassen","mob.cfg_zoom":"Zoomen mit zwei Fingern","mob.cfg_zoom_help":"Querformat: zwei Finger zoomen den Plan, ein Finger verschiebt ihn, solange gezoomt ist.","mob.zoom_on":"An (Standard)","mob.zoom_off":"Aus","mob.close":"Schließen","act.title":"Aktivität","act.tab_just":"Gerade passiert","act.tab_review":"Tagesrückblick","act.live":"Live · letzte 2 Stunden","act.filter":"Anzeigen","act.f_all":"Alle Aktivitäten","act.f_att":"Braucht Aufmerksamkeit","act.h_hour":"Letzte Stunde","act.h_earlier":"Früher","act.h_review":"Rückblick auf heute","act.h_notable":"Wichtiges heute","act.more":"Frühere Aktivität zeigen","act.empty":"In den letzten 2 Stunden ist nichts passiert.","act.empty_att":"In den letzten 2 Stunden brauchte nichts Aufmerksamkeit.","act.loading":"Wird geladen…","act.now":"gerade eben","act.min_ago":"vor {n} Min.","act.dur_m":"{m} Min.","act.dur_h":"{h} Std.","act.dur_hm":"{h} Std. {m} Min.","act.opened":"{n} geöffnet","act.closed":"{n} geschlossen","act.on":"{n} eingeschaltet","act.off":"{n} ausgeschaltet","act.openclose_opened":"{n} geöffnet und geschlossen","act.openclose_closed":"{n} geschlossen und geöffnet","act.onoff_on":"{n} ein- und ausgeschaltet","act.onoff_off":"{n} aus- und eingeschaltet","act.lock_locked":"{n} ver- und entriegelt","act.lock_unlocked":"{n} ent- und verriegelt","act.times":"{n} {k}-mal geschaltet","act.locked":"{n} verriegelt","act.unlocked":"{n} entriegelt","act.jammed":"{n} blockiert","act.leak_detected":"Leck erkannt","act.leak_cleared":"Leck behoben","act.smoke_detected":"Rauch erkannt","act.smoke_cleared":"Kein Rauch mehr","act.gas_detected":"Gas erkannt","act.gas_cleared":"Kein Gas mehr","act.co_detected":"Kohlenmonoxid erkannt","act.co_cleared":"Kein Kohlenmonoxid mehr","act.heat_detected":"Hitze erkannt","act.heat_cleared":"Hitze vorbei","act.safety_detected":"Sicherheitsalarm","act.safety_cleared":"Sicherheitsalarm beendet","act.clean_start":"{n} reinigt","act.mow_start":"{n} mäht","act.robot_finished":"{n} fertig","act.robot_stuck":"{n} steckt fest","act.finished":"{n} fertig","act.mode":"{n} auf {s}","act.armed":"Alarm scharf ({s})","act.alarm_disarmed":"Alarm unscharf","act.alarm_triggered":"Alarm ausgelöst","act.arrived":"{n} ist nach Hause gekommen","act.left":"{n} ist gegangen","act.zone":"{n} ist in {z}","act.offline":"{n} offline","act.online":"{n} wieder online","act.air_good":"Luftqualität wieder gut","act.air_mod":"Luftqualität mäßig","act.air_poor":"Luftqualität schlecht","act.t_low":"Kälter als angenehm","act.t_high":"Wärmer als angenehm","act.t_ok":"Wieder angenehm","act.h_low":"Trockener als angenehm","act.h_high":"Feuchter als angenehm","act.h_ok":"Wieder angenehm","act.g_light_on":"{k} Lichter eingeschaltet","act.g_light_off":"{k} Lichter ausgeschaltet","act.g_cover_opened":"{k} Rollläden geöffnet","act.g_cover_closed":"{k} Rollläden geschlossen","act.g_opening_opened":"{k} Türen und Fenster geöffnet","act.g_opening_closed":"{k} Türen und Fenster geschlossen","act.notifs":{"one":"{n} Benachrichtigung","other":"{n} Benachrichtigungen"},"act.notifs_sub":"Von Home Assistant","act.notif":"Benachrichtigung","act.no_notifs":"Keine Benachrichtigungen.","act.dismiss":"Verwerfen","act.dismiss_all":"Alle verwerfen","act.r_issues":"Aktuelle Probleme","act.r_issues_s":"Was jetzt Aufmerksamkeit braucht","act.r_air":"Luftqualität {r}","act.r_air_s":"Heute {d} schlecht","act.r_open_s":"Insgesamt {d} offen","act.r_resolved":"Heute, nach {d} behoben","act.r_active":"Heute, noch aktiv","act.r_today":"Heute","act.r_robot_done":"Reinigung abgeschlossen","act.r_robot_stuck":"Heute stecken geblieben","act.r_robot_run":"Heute gestartet","act.r_finished_at":"Fertig um {t}","act.r_family":"Ankünfte der Familie","act.r_family_s":{"one":"{n} Person nach Hause gekommen","other":"{n} Personen nach Hause gekommen"},"act.r_offline_s":"Heute {d} offline","act.r_quiet":"Ein ruhiger Tag: bisher nichts Besonderes.","ps.title":"Anzeige","ps.lead":"Nur für dich, auf jedem Handy, auf dem du angemeldet bist. Für alle anderen bleibt das Dashboard, wie es ist.","ps.density":"Dichte","ps.density_compact":"Kompakt","ps.density_balanced":"Ausgewogen","ps.density_detailed":"Ausführlich","ps.look":"Aussehen","ps.look_light":"Hell","ps.look_dark":"Dunkel","ps.look_auto":"Wie HA","ps.sections":"Bereiche der Startseite","ps.up":"Nach oben","ps.down":"Nach unten","ps.hide":"Ausblenden","ps.show":"Einblenden","ps.reset":"Auf die Einstellungen des Dashboards zurücksetzen","appl.since_restart":"Seit HA-Neustart","act.ha_restart":"Home Assistant neu gestartet","act.down":"{d} aus","act.r_ha":{"one":"Home Assistant neu gestartet","other":"Home Assistant {n}-mal neu gestartet"},"act.t_drop":"Temperatur um {d}° gefallen","act.t_rise":"Temperatur um {d}° gestiegen","act.h_drop":"Luftfeuchte um {d}% gefallen","act.h_rise":"Luftfeuchte um {d}% gestiegen","floor.views":"Ansichten"},"el":{"action":"Ενέργεια","actions":"Ενέργειες","admin.new_place":"{n} νέες · Τοποθέτησέ τες","admin.new_short":"{n} νέες","admin.new_title":{"one":"{n} νέα συσκευή · τη βλέπουν μόνο οι διαχειριστές","other":"{n} νέες συσκευές · τις βλέπουν μόνο οι διαχειριστές"},"alloff.n_on":{"one":"{n} φως είναι αναμμένο.","other":"{n} φώτα είναι αναμμένα."},"alloff.none":"Κανένα φως δεν είναι αναμμένο αυτή τη στιγμή.","alloff.q":"Να σβήσουν όλα τα φώτα;","appl.appliances":"Συσκευές","appl.done_unload":"Τελείωσε · πάτα όταν αδειάσει","appl.door_open":"Ανοιχτή πόρτα","appl.drying":"Στεγνώνει","appl.error":"Σφάλμα","appl.finished":"Τελείωσε","appl.idle":"Αδρανές","appl.min_elapsed":"{n} λεπ. από την έναρξη","appl.min_left":"απομένουν {n} λεπ.","appl.paused":"Σε παύση","appl.pct_done":"{n}% ολοκληρώθηκε","appl.run_coffee":"Παρασκευή","appl.run_oven":"Μαγείρεμα","appl.run_printer":"Εκτύπωση","appl.running":"Λειτουργεί","appl.unavailable":"Η κατάσταση δεν είναι διαθέσιμη","appl.unloaded":"Άδειασε","bar.more":"Περισσότερα κουμπιά","bar.overlays":"Επίπεδα","bar.scroll_back":"Κύλιση πίσω","battery":"Μπαταρία","bond":"Ομάδα","cancel":"Άκυρο","card.choose_plan":"Επίλεξε μια κάτοψη (plan: <plan id>)","card.description":"Η κάτοψή σου με ζωντανά επίπεδα: Ζωντανά, Φώτα, Άνεση, Ασφάλεια, Δίκτυο, Υγεία και τα δικά σου.","card.plan_missing":"Η κάτοψη “{p}” δεν βρέθηκε. Έλεγξε το plan id ή άνοιξε το Floorplan Editor από την πλαϊνή μπάρα.","chip.n_of_on":"{n} από {t} αναμμένα","chip.n_of_open":"{n} από {t} ανοιχτά","chip.n_on":"{n} αναμμένα","chip.n_open":"{n} ανοιχτά","chip.off":"Σβηστά","chip.on":"Αναμμένα","clean.cant_room":"Η σκούπα σου δεν μπορεί να καθαρίσει ένα μόνο δωμάτιο από το Home Assistant (χρειάζεται αντιστοίχιση δωματίων, Home Assistant 2026.3+).","clean.clean_now":"Καθάρισε τώρα","clean.cleaned":"Καθαρίστηκε {t}.","clean.cleaned_by":"Καθαρίστηκε {t} από {by}.","clean.cleaning_l":"καθαρίζεται","clean.cleaning_now":"Καθαρίζεται τώρα","clean.due":"Επόμενος","clean.every_d":"κάθε {n} ημ.","clean.in_d":"σε {n} ημ.","clean.last7":"Τελευταίες 7 ημέρες","clean.last_cleaned":"Τελευταίος καθαρισμός","clean.last_time":"Καθαρίστηκε την τελευταία φορά","clean.leg_fresh":"Πρόσφατα","clean.leg_now":"Τώρα","clean.map_hint":"Αντιστοίχισε αυτό το δωμάτιο με ένα από τα δωμάτια της σκούπας στις ρυθμίσεις της (Map vacuum segments to areas) για να το καθαρίζεις από εδώ.","clean.never":"ποτέ","clean.none_yet":"Δεν έχει καταγραφεί καθαρισμός εδώ ακόμα.","clean.not_cleaned":"δεν καθαρίστηκε","clean.now":"τώρα","clean.now_with":"Καθάρισε τώρα με {r}","clean.robot_usually":"Η σκούπα καθαρίζει συνήθως","clean.usually_takes":"Διαρκεί συνήθως","climate.auto":"Αυτόματο","climate.cooling":"Ψύξη","climate.defrosting":"Απόψυξη","climate.dry":"Αφύγρανση","climate.drying":"Αφύγρανση","climate.fan":"Ανεμιστήρας","climate.heating":"Θέρμανση","climate.idle":"Αδρανές","climate.off":"Κλειστό","climate.preheating":"Προθέρμανση","close":"Κλείσιμο","conn.radio":"Ασύρματο","cover.all":"Όλα","cover.close":"Κλείσιμο","cover.close_all":"Κλείσιμο όλων","cover.open":"Άνοιγμα","cover.open_all":"Άνοιγμα όλων","cover.position":"Θέση","cover.stop":"Στοπ","cover.stop_all":"Στοπ όλων","details":"Λεπτομέρειες","details_more":"Λεπτομέρειες ›","edit.hide_here":"Απόκρυψη εδώ (μόνο σε αυτό το επίπεδο)","energy.grid":"Δίκτυο ρεύματος","energy.last24":"Τελευταίες 24 ώρες","energy.loading":"Φόρτωση ενέργειας…","energy.no_data":"Τα δεδομένα ενέργειας δεν είναι διαθέσιμα","energy.none_yet":"Δεν υπάρχουν ακόμα συσκευές στις ρυθμίσεις Ενέργειας του Home Assistant. Πρόσθεσέ τες στις Ρυθμίσεις → Πίνακες εργαλείων → Ενέργεια και θα εμφανιστούν εδώ.","energy.not_on_plan":"Εκτός κάτοψης","energy.now_live":"Τώρα (ζωντανά)","energy.on_plan":"Στην κάτοψη","energy.panel":"Ηλεκτρικός πίνακας","energy.place_panel":"Τοποθέτησε τον Ηλεκτρικό πίνακα στο Floorplan Editor (Βήμα 3, Σημεία ενέργειας) για να δεις τις γραμμές ροής.","energy.rooms_darker":"Δωμάτια: πιο σκούρο = περισσότερη ενέργεια","energy.scrub":"Ενέργεια: οι τελευταίες 24 ώρες, ώρα με την ώρα","energy.solar":"Ηλιακά","floor.change_a":"Όροφος {f}, αλλαγή ορόφου","floor.change_t":"{f}: αλλαγή ορόφου","floor.down":"Όροφος κάτω","floor.floors":"Όροφοι","floor.left":"Κάτοψη αριστερά","floor.right":"Κάτοψη δεξιά","floor.up":"Όροφος πάνω","graphs_more":"Γραφήματα ›","heat.estimated":"Εκτίμηση ανάμεσα στους αισθητήρες","heat.room_temp":"Θερμοκρασία δωματίων","heat.strength":"Ένταση θερμικού χάρτη","hist.not_enough":"Δεν υπάρχει ακόμα αρκετό ιστορικό","humidity":"Υγρασία","humidity_details":"Λεπτομέρειες υγρασίας","humidity_l":"υγρασία","lay.air":"Ροή αέρα κλιματιστικών","lay.all_sensors":"Όλοι οι αισθητήρες","lay.cams":"Κάμερες","lay.cams_not_replay":"Κάμερες (όχι στην Αναπαραγωγή)","lay.clim":"Συσκευές κλιματισμού","lay.fill":"Σκίαση δωματίων","lay.flow":"Γραμμές ροής","lay.heat":"Θερμικός χάρτης","lay.house":"Κάτοψη σπιτιού","lay.labels":"Ετικέτες θερμοκρασίας","lay.no_cam_replay":"Χωρίς βίντεο κάμερας στην Αναπαραγωγή","lay.pall":"Κύκλοι γύρω από όλους τους proxies","lay.path":"Διαδρομή καθαρισμού","lay.path_last":"Διαδρομή του τελευταίου καθαρισμού","lay.pdist":"Απόσταση ατόμων","lay.reset":"Πίσω στις προεπιλογές της κάρτας","lay.rooms":"Ονόματα δωματίων","layers":"Στρώσεις","leg.colour_strength":"Ένταση χρώματος","mob.afternoon":"Καλό απόγευμα","mob.air_good":"Καλός αέρας","mob.air_l":"Αέρας","mob.air_mod":"Μέτριος αέρας","mob.air_poor":"Κακός αέρας","mob.alarm_panel":"Συναγερμός","mob.alert":"Συναγερμός","mob.all_closed":"Όλα κλειστά","mob.all_devices":"Όλες οι συσκευές","mob.all_fine":"Όλα εντάξει","mob.all_good":"Όλα εντάξει","mob.all_good_s":"όλα καλά","mob.all_off":"Όλα σβηστά","mob.all_online":"Όλα συνδεδεμένα","mob.appliances":"Οικιακές συσκευές","mob.aq_0":"Καλός","mob.aq_1":"Μέτριος","mob.aq_2":"Κακός","mob.as_grid":"Εμφάνιση σε πλέγμα","mob.as_row":"Εμφάνιση σε σειρά","mob.away":"Εκτός","mob.back":"Πίσω","mob.battery":"Μπαταρία {n}%","mob.brightness":"Φωτεινότητα","mob.cameras":"Κάμερες","mob.card_desc":"Το σπίτι σας στο κινητό: δωμάτια, συσκευές και επικαλύψεις από το Floorplan.","mob.card_name":"Device Floorplan (κινητό)","mob.cfg_hide_header":"Απόκρυψη της πάνω μπάρας του Home Assistant στα κινητά","mob.cfg_hide_help":"Μόνο σε αυτόν τον πίνακα και όσο είναι ανοιχτός· το ☰ κάτω ανοίγει το μενού. Για επεξεργασία, προσθέστε ?edit=1 στη διεύθυνση.","mob.cfg_layout":"Διάταξη","mob.cfg_layout_help":"Αυτόματα: η εξερεύνηση του σπιτιού όταν γυρίζετε το κινητό οριζόντια.","mob.cfg_people":"Νοικοκυριό","mob.cfg_people_help":"Τα άτομα που μετράνε ως στο σπίτι / εκτός. Κενό: όλοι στο Home Assistant.","mob.cfg_room_order":"Σειρά δωματίων","mob.cfg_sections":"Ενότητες αρχικής σελίδας","mob.cfg_sections_help":"Ποιες ενότητες δείχνει η αρχική σελίδα, με αυτή τη σειρά.","mob.cfg_source":"Ρυθμίσεις από","mob.cfg_source_auto":"Αυτόματα (η πρώτη κάρτα Floorplan που βρέθηκε)","mob.cfg_source_help":"Η κάρτα Floorplan της οποίας τα overlays, τις συσκευές, τα άτομα, τις σκηνές και την εμφάνιση χρησιμοποιεί η κάρτα κινητού (ποτέ τη διάταξή της).","mob.climate_to":"{s} στους {t}°","mob.control":"Έλεγχος","mob.details":"Λεπτομέρειες","mob.devices":"Συσκευές","mob.door":"Πόρτα","mob.door_open":"Πόρτα ανοιχτή","mob.energy":"Ενέργεια","mob.evening":"Καλησπέρα","mob.floor_down":"Όροφος από κάτω","mob.floor_up":"Όροφος από πάνω","mob.floors":"Όροφοι","mob.g_appl":"Οικιακές συσκευές","mob.g_comfort":"Άνεση","mob.g_lights":"Φώτα","mob.g_media":"Πολυμέσα","mob.g_other":"Άλλα","mob.g_security":"Ασφάλεια","mob.hide":"Απόκρυψη","mob.hint_land":"Πατήστε ένα δωμάτιο για να το ανοίξετε ή μια συσκευή για να τη χειριστείτε","mob.hint_port":"Πατήστε ένα δωμάτιο για να το ανοίξετε","mob.home":"Αρχική","mob.home_control":"Έλεγχος σπιτιού","mob.house_hint":"Πατήστε έναν όροφο για να τον ανοίξετε","mob.in_room":"στο {room}","mob.inside":"Μέσα","mob.k_of_n_home":"{k}/{n} στο σπίτι","mob.last":"Τελευταία λειτουργία","mob.last_run":"Τελευταία λειτουργία {t}","mob.layout_auto":"Αυτόματα","mob.layout_landscape":"Πάντα οριζόντια","mob.layout_portrait":"Πάντα κάθετα","mob.lights_on":{"one":"{n} φως αναμμένο","other":"{n} φώτα αναμμένα"},"mob.measured":"τώρα, από τις συσκευές με μέτρηση ισχύος","mob.menu":"Μενού Home Assistant","mob.morning":"Καλημέρα","mob.n_attention":{"one":"{n} θέλει προσοχή","other":"{n} θέλουν προσοχή"},"mob.n_devices":{"one":"{n} συσκευή","other":"{n} συσκευές"},"mob.n_floors":{"one":"{n} όροφος","other":"{n} όροφοι"},"mob.n_home":{"one":"{n} άτομο στο σπίτι","other":"{n} άτομα στο σπίτι"},"mob.n_low":{"one":"{n} χαμηλή μπαταρία","other":"{n} χαμηλές μπαταρίες"},"mob.n_offline":{"one":"{n} εκτός σύνδεσης","other":"{n} εκτός σύνδεσης"},"mob.n_on":{"one":"{n} ενεργό","other":"{n} ενεργά"},"mob.n_rooms":{"one":"{n} δωμάτιο","other":"{n} δωμάτια"},"mob.n_shown":{"one":"{n} εμφανίζεται","other":"{n} εμφανίζονται"},"mob.n_warn":{"one":"{n} προειδοποίηση","other":"{n} προειδοποιήσεις"},"mob.need_att":{"one":"{n} θέλει προσοχή","other":"{n} θέλουν προσοχή"},"mob.needs_look":"Θέλει προσοχή","mob.next_room":"Επόμενο δωμάτιο","mob.no_people":"Κανένα άτομο","mob.no_plans":"Δεν υπάρχουν χάρτες ακόμη: σχεδιάστε έναν στον Floorplan Editor.","mob.no_room":"Χωρίς δωμάτιο","mob.nothing":"Τίποτα εδώ","mob.now_n":{"one":"{n} πράγμα σε εξέλιξη","other":"{n} πράγματα σε εξέλιξη"},"mob.offline":"Εκτός σύνδεσης","mob.open":"Ανοιχτό","mob.open_n":{"one":"{n} ανοιχτό","other":"{n} ανοιχτά"},"mob.openings":"Ανοίγματα","mob.order_active":"Πιο ενεργά πρώτα","mob.order_alpha":"Αλφαβητικά","mob.order_plan":"Σειρά του χάρτη","mob.outside":"έξω","mob.outside_l":"Έξω","mob.people":"Άτομα","mob.power":"Ισχύς","mob.prev_room":"Προηγούμενο δωμάτιο","mob.program":"Πρόγραμμα","mob.quiet":"Ήσυχα","mob.rooms":"Δωμάτια","mob.search":"Αναζήτηση συσκευών ή δωματίων","mob.sec_appliances":"Οικιακές συσκευές","mob.sec_cameras":"Κάμερες","mob.sec_control":"Έλεγχος σπιτιού","mob.sec_rooms":"Δωμάτια","mob.see_all":"Όλα","mob.show_plan":"Εμφάνιση χάρτη","mob.shutters":"Ρολά","mob.status":"Κατάσταση","mob.too_cold":"Πιο κρύο από το άνετο εύρος","mob.too_dry":"Πιο ξηρό από το άνετο εύρος","mob.too_humid":"Πιο υγρό από το άνετο εύρος","mob.too_warm":"Πιο ζεστό από το άνετο εύρος","mob.whole_home":"όλο το σπίτι","motion.clear":"Καμία κίνηση","motion.detected":"Κίνηση","mow.cleaned":"Κουρεύτηκε {t}.","mow.cleaned_by":"Κουρεύτηκε {t} από {by}.","mow.cleaning_l":"κουρεύεται","mow.cleaning_now":"Κουρεύεται τώρα","mow.last_cleaned":"Τελευταίο κούρεμα","mow.last_cleaning":"Τελευταίο κούρεμα","mow.last_time":"Κουρεύτηκε την τελευταία φορά","n_devices":{"one":"{n} συσκευή","other":"{n} συσκευές"},"net.ap":"Σημείο πρόσβασης","net.cable":"καλώδιο","net.cable_lan":"Καλώδιο (LAN)","net.connected_devices":"Συνδεδεμένες συσκευές ({n})","net.connected_here":"Συνδεδεμένες εδώ","net.connection":"Σύνδεση","net.connections":"Συνδέσεις","net.default":"Προεπιλογή","net.fair":"μέτριο","net.good":"καλό","net.hub_links":"Συνδέσεις μέσω hub / γέφυρας","net.includes":"Περιλαμβάνει","net.legend":"Υπόμνημα","net.link":"Σύνδεσμος","net.no_lqi":"Δεν είναι γνωστή ακόμα η ποιότητα σύνδεσης (τα δεδομένα ZHA φορτώνονται για διαχειριστές).","net.no_signal":"Χωρίς τιμή σήματος: ενεργοποίησε τον αισθητήρα σήματος της συσκευής στο Home Assistant για να το δεις εδώ.","net.not_connected":"δεν είναι συνδεδεμένο","net.not_on_floor":"όχι σε αυτόν τον όροφο","net.on_floor":"σε αυτόν τον όροφο","net.path":"Διαδρομή","net.refresh":"Ανανέωση","net.rescan":"Νέα σάρωση του δικτύου Zigbee","net.role":"Ρόλος","net.router":"Router","net.scanning":"Σάρωση…","net.show_hide":"Εμφάνιση / απόκρυψη","net.show_hide_range":"Εμφάνιση / απόκρυψη συνδέσεων σε αυτό το εύρος","net.signal":"Σήμα","net.through":"Μέσω {d}","net.through_k":"Μέσω","net.via_hub":"μέσω hub / γέφυρας","net.weak":"αδύναμο","net.wifi_links":"Συνδέσεις Wi-Fi / LAN","net.wifi_net":"Δίκτυο Wi-Fi","net.zha_at":"Τα δεδομένα Zigbee ενημερώθηκαν στις {t}","net.zigbee_links":"Συνδέσεις Zigbee","newov.add":"Προσθήκη σε αυτή την κάρτα","newov.energy":". Μετά τοποθέτησε τους αισθητήρες ενέργειας στο Floorplan Editor (Βήμα 3, Σημεία ενέργειας) για τις γραμμές ροής.","newov.not_now":"Όχι τώρα","newov.text":"Νέο: επίπεδο {o}","offline":"Εκτός σύνδεσης","open_more":"Άνοιγμα ›","ov.cleaning":"Καθαρισμός","ov.comfort":"Άνεση","ov.custom":"Προσαρμοσμένο","ov.energy":"Ενέργεια","ov.health":"Υγεία","ov.lights":"Φώτα","ov.live":"Ζωντανά","ov.network":"Δίκτυο","ov.people":"Άτομα","ov.plan":"Κάτοψη","ov.security":"Ασφάλεια","people.home":"Σπίτι","people.home_unknown":"στο σπίτι, άγνωστο δωμάτιο","people.not_sure":"όχι σίγουρο","ph.average":"μέσος όρος","ph.highest":"υψηλότερη","ph.lowest":"χαμηλότερη","ph.one":"ένας αισθητήρας","phantom":"Εικονική","phantom.place_hint":"Τοποθέτησε αυτές τις συσκευές στην κάτοψη στο Floorplan Editor για να βλέπεις την καθεμία χωριστά.","press.do":"Πάτημα","press.q":"Πάτημα «{b}»;","robot.area":"Επιφάνεια","robot.charging":"Φορτίζει","robot.charging_l":"φορτίζει","robot.cleaning":"Καθαρίζει","robot.consumables":"Αναλώσιμα","robot.continue":"Συνέχεια","robot.dock":"Βάση","robot.docked":"Στη βάση","robot.error":"Σφάλμα","robot.idle":"Αδρανής","robot.last_cleaning":"Τελευταίος καθαρισμός","robot.pause":"Παύση","robot.paused":"Σε παύση","robot.returning":"Επιστρέφει","robot.settings":"Ρυθμίσεις","robot.start":"Έναρξη","robot.this_run":"Αυτός ο κύκλος","robot.took":"Διάρκεια","role.ap":"Router / σημείο πρόσβασης","role.btproxy":"Bluetooth proxy","role.coordinator":"Coordinator","role.device":"Συσκευή","role.end":"Τελική συσκευή","role.gp":"Χωρίς μπαταρία (Green Power)","role.hub":"Hub / γέφυρα","role.router":"Router / αναμεταδότης","role.unavailable":"Μη διαθέσιμη","role.unknown":"Άγνωστο","rp.avg_temp":"Μέση θερμοκρασία δωματίων ({u}), χαμηλότερη–υψηλότερη","rp.back_now":"Πίσω στο τώρα","rp.before":"Πριν από τις {n} ώρες που φορτώθηκαν: εμφανίζεται η αρχή τους","rp.close":"Κλείσιμο Home Replay","rp.day":"Ημέρα","rp.future":"Αυτή η ώρα δεν έχει έρθει ακόμα: εμφανίζεται το Τώρα","rp.go":"Μετάβαση","rp.goto":"Μετάβαση σε ημέρα και ώρα","rp.name":"Home Replay","rp.next":"Επόμενο συμβάν","rp.no_switch":"Αναπαραγωγή: πάτα ← Τώρα για να χειριστείς συσκευές","rp.now":"Τώρα","rp.overlay":"Επίπεδο για αναπαραγωγή","rp.pause":"Παύση","rp.play":"Αναπαραγωγή","rp.prev":"Προηγούμενο συμβάν","rp.range":"Εύρος","rp.short":"Αναπαραγωγή","rp.speed":"Ταχύτητα","rp.tap_goto":"Πάτα για να πας σε ημέρα και ώρα","rp.time":"Ώρα αναπαραγωγής","rp.time_input":"Ώρα (τα δευτερόλεπτα προαιρετικά)","rp.today":"Σήμερα","rp.yesterday":"Χθες","save.cam_failed":"Δεν ήταν δυνατή η αποθήκευση της θέσης της κάμερας.","scene.all_off":"Όλα σβηστά","scene.all_on":"Όλα αναμμένα","scene.bar":"Σκηνές φωτισμού","scene.n":"Σκηνή {n}","sec.all_closed":"Όλα κλειστά","sec.all_secure":"Όλα ασφαλή","sec.n_open":"{n} ανοιχτά","shortcut":"Συντόμευση","temperature":"Θερμοκρασία","temperature_details":"Λεπτομέρειες θερμοκρασίας","temperature_l":"θερμοκρασία","this_device":"Αυτή η συσκευή","time.ago":"πριν από {t}","time.just_now":"μόλις τώρα","time.now":"τώρα","tip.close":"Κλείσιμο συμβουλής","tip.go":"Δοκίμασέ τα","tip.new_in":"Νέο στην {v}","tip.text":"Χριστουγεννιάτικα φωτάκια & δέντρα, και ένα dashboard για το κινητό","toast.cleaning_started":"Ο καθαρισμός ξεκίνησε","toast.no_shortcuts_editing":"Οι συντομεύσεις δεν εκτελούνται κατά την επεξεργασία","toast.pressed":"Πατήθηκε · {b}","toast.preview_not_run":"Προεπισκόπηση: το “{b}” δεν εκτελείται κατά την επεξεργασία","toast.unavailable":"{d}: μη διαθέσιμη","toast.would_open":"Θα άνοιγε: {u}","toast.would_press":"Θα πατούσε: {b}","turn_off":"Σβήσιμο","turn_on":"Άναμμα","unavailable_l":"μη διαθέσιμο","unit.d":"{n} ημ.","unit.h":"{n} ώρ.","unit.min":"{n} λεπ.","yes":"ναι","mob.cfg_scope":"Τι περιλαμβάνει το dashboard","mob.cfg_scope_help":"Ολόκληρη η ιδιοκτησία ακολουθεί την ιδιοκτησία σας όταν προσθέτετε ή αλλάζετε ορόφους. Μόνο επιλεγμένες κατόψεις δείχνει ακριβώς τις κατόψεις παρακάτω.","mob.scope_property":"Ολόκληρη η ιδιοκτησία","mob.scope_selected":"Μόνο επιλεγμένες κατόψεις","mob.cfg_plans":"Κατόψεις","mob.cfg_plans_help":"Ισχύει με «Μόνο επιλεγμένες κατόψεις» (και όταν δεν υπάρχει ιδιοκτησία). Κενό: όλες οι κατόψεις.","mob.cfg_open_floor":"Ανοίγει στον","mob.cfg_open_floor_help":"Από πού ξεκινά η Αρχική σελίδα.","mob.open_main":"Κύριο όροφο","mob.open_card":"Όπως η κάρτα Floorplan","mob.open_devices":"Όροφο με τις περισσότερες συσκευές","people.on_plan":"{room}, στο {plan}","mob.site_floors":{"one":"Οικόπεδο + {n} όροφος","other":"Οικόπεδο + {n} όροφοι"},"mob.whole_property":"{name} (όλη η ιδιοκτησία)","zoom.fit":"Προσαρμογή","mob.cfg_zoom":"Ζουμ με δύο δάχτυλα","mob.cfg_zoom_help":"Οριζόντια: δύο δάχτυλα μεγεθύνουν την κάτοψη, ένα δάχτυλο τη μετακινεί όσο είναι μεγεθυμένη.","mob.zoom_on":"Ενεργό (προεπιλογή)","mob.zoom_off":"Ανενεργό","mob.close":"Κλείσιμο","act.title":"Δραστηριότητα σπιτιού","act.tab_just":"Μόλις έγιναν","act.tab_review":"Ανασκόπηση","act.live":"Ζωντανά · τελευταίες 2 ώρες","act.filter":"Εμφάνιση","act.f_all":"Όλη η δραστηριότητα","act.f_att":"Χρειάζονται προσοχή","act.h_hour":"Τελευταία ώρα","act.h_earlier":"Νωρίτερα","act.h_review":"Η σημερινή ανασκόπηση","act.h_notable":"Αξιοσημείωτα σήμερα","act.more":"Παλαιότερη δραστηριότητα","act.empty":"Τίποτα δεν έγινε τις τελευταίες 2 ώρες.","act.empty_att":"Τίποτα δεν χρειάστηκε προσοχή τις τελευταίες 2 ώρες.","act.loading":"Φόρτωση…","act.now":"μόλις τώρα","act.min_ago":"πριν {n} λεπ.","act.dur_m":"{m} λεπ.","act.dur_h":"{h} ώρ.","act.dur_hm":"{h} ώρ. {m} λεπ.","act.opened":"Άνοιξε: {n}","act.closed":"Έκλεισε: {n}","act.on":"Άναψε: {n}","act.off":"Έσβησε: {n}","act.openclose_opened":"Άνοιξε και έκλεισε: {n}","act.openclose_closed":"Έκλεισε και άνοιξε: {n}","act.onoff_on":"Άναψε και έσβησε: {n}","act.onoff_off":"Έσβησε και άναψε: {n}","act.lock_locked":"Κλείδωσε και ξεκλείδωσε: {n}","act.lock_unlocked":"Ξεκλείδωσε και κλείδωσε: {n}","act.times":"{n}: άλλαξε {k} φορές","act.locked":"Κλείδωσε: {n}","act.unlocked":"Ξεκλείδωσε: {n}","act.jammed":"Μπλοκαρισμένη κλειδαριά: {n}","act.leak_detected":"Εντοπίστηκε διαρροή","act.leak_cleared":"Η διαρροή σταμάτησε","act.smoke_detected":"Εντοπίστηκε καπνός","act.smoke_cleared":"Ο καπνός καθάρισε","act.gas_detected":"Εντοπίστηκε αέριο","act.gas_cleared":"Το αέριο καθάρισε","act.co_detected":"Εντοπίστηκε μονοξείδιο","act.co_cleared":"Το μονοξείδιο καθάρισε","act.heat_detected":"Εντοπίστηκε θερμότητα","act.heat_cleared":"Η θερμότητα έπεσε","act.safety_detected":"Ειδοποίηση ασφαλείας","act.safety_cleared":"Η ειδοποίηση ασφαλείας έληξε","act.clean_start":"{n}: ξεκίνησε καθαρισμό","act.mow_start":"{n}: ξεκίνησε κούρεμα","act.robot_finished":"{n}: τελείωσε","act.robot_stuck":"{n}: κόλλησε","act.finished":"{n}: τελείωσε","act.mode":"{n}: {s}","act.armed":"Ο συναγερμός οπλίστηκε ({s})","act.alarm_disarmed":"Ο συναγερμός αφοπλίστηκε","act.alarm_triggered":"Ο συναγερμός χτύπησε","act.arrived":"{n}: ήρθε σπίτι","act.left":"{n}: έφυγε από το σπίτι","act.zone":"{n}: {z}","act.offline":"{n}: εκτός σύνδεσης","act.online":"{n}: ξανά σε σύνδεση","act.air_good":"Η ποιότητα αέρα είναι ξανά καλή","act.air_mod":"Η ποιότητα αέρα έγινε μέτρια","act.air_poor":"Η ποιότητα αέρα έγινε κακή","act.t_low":"Πιο κρύο από το άνετο","act.t_high":"Πιο ζεστό από το άνετο","act.t_ok":"Ξανά άνετα","act.h_low":"Πιο ξηρό από το άνετο","act.h_high":"Πιο υγρό από το άνετο","act.h_ok":"Ξανά άνετα","act.g_light_on":"Άναψαν {k} φώτα","act.g_light_off":"Έσβησαν {k} φώτα","act.g_cover_opened":"Άνοιξαν {k} ρολά","act.g_cover_closed":"Έκλεισαν {k} ρολά","act.g_opening_opened":"Άνοιξαν {k} πόρτες και παράθυρα","act.g_opening_closed":"Έκλεισαν {k} πόρτες και παράθυρα","act.notifs":{"one":"{n} ειδοποίηση","other":"{n} ειδοποιήσεις"},"act.notifs_sub":"Από το Home Assistant","act.notif":"Ειδοποίηση","act.no_notifs":"Καμία ειδοποίηση.","act.dismiss":"Απόρριψη","act.dismiss_all":"Απόρριψη όλων","act.r_issues":"Τρέχοντα θέματα","act.r_issues_s":"Δες τι χρειάζεται προσοχή τώρα","act.r_air":"Αέρας: {r}","act.r_air_s":"Κακός για {d} σήμερα","act.r_open_s":"Ανοιχτό συνολικά {d}","act.r_resolved":"Σήμερα, λύθηκε μετά από {d}","act.r_active":"Σήμερα, ακόμα ενεργό","act.r_today":"Σήμερα","act.r_robot_done":"Ο καθαρισμός ολοκληρώθηκε","act.r_robot_stuck":"Κόλλησε σήμερα","act.r_robot_run":"Ξεκίνησε σήμερα","act.r_finished_at":"Τελείωσε στις {t}","act.r_family":"Αφίξεις οικογένειας","act.r_family_s":{"one":"{n} άτομο ήρθε σπίτι","other":"{n} άτομα ήρθαν σπίτι"},"act.r_offline_s":"Εκτός σύνδεσης {d} σήμερα","act.r_quiet":"Ήσυχη μέρα: τίποτα αξιοσημείωτο ακόμα.","ps.title":"Ρυθμίσεις εμφάνισης","ps.lead":"Μόνο για σένα, σε κάθε κινητό όπου συνδέεσαι. Για όλους τους άλλους ο πίνακας μένει ως έχει.","ps.density":"Πυκνότητα","ps.density_compact":"Συμπαγής","ps.density_balanced":"Ισορροπημένη","ps.density_detailed":"Αναλυτική","ps.look":"Εμφάνιση","ps.look_light":"Φωτεινή","ps.look_dark":"Σκοτεινή","ps.look_auto":"Όπως το HA","ps.sections":"Ενότητες Αρχικής","ps.up":"Πάνω","ps.down":"Κάτω","ps.hide":"Απόκρυψη","ps.show":"Εμφάνιση","ps.reset":"Επαναφορά στις ρυθμίσεις του πίνακα","appl.since_restart":"Από την επανεκκίνηση του HA","act.ha_restart":"Επανεκκίνηση του Home Assistant","act.down":"εκτός για {d}","act.r_ha":{"one":"Επανεκκίνηση του Home Assistant","other":"{n} επανεκκινήσεις του Home Assistant"},"act.t_drop":"Η θερμοκρασία έπεσε {d}°","act.t_rise":"Η θερμοκρασία ανέβηκε {d}°","act.h_drop":"Η υγρασία έπεσε {d}%","act.h_rise":"Η υγρασία ανέβηκε {d}%","floor.views":"Όψεις"},"en":{"action":"Action","actions":"Actions","admin.new_place":"{n} new · Place them","admin.new_short":"{n} new","admin.new_title":{"one":"{n} new device · only admins see this","other":"{n} new devices · only admins see this"},"alloff.n_on":{"one":"{n} light is on.","other":"{n} lights are on."},"alloff.none":"No light is on right now.","alloff.q":"Turn all lights off?","appl.appliances":"Appliances","appl.done_unload":"Done · tap to unload","appl.door_open":"Door open","appl.drying":"Drying","appl.error":"Error","appl.finished":"Finished","appl.idle":"Idle","appl.min_elapsed":"{n} min elapsed","appl.min_left":"{n} min remaining","appl.paused":"Paused","appl.pct_done":"{n}% done","appl.run_coffee":"Brewing","appl.run_oven":"Cooking","appl.run_printer":"Printing","appl.running":"Running","appl.unavailable":"Status unavailable","appl.unloaded":"Unloaded","bar.more":"More buttons","bar.overlays":"Overlays","bar.scroll_back":"Scroll back","battery":"Battery","bond":"Bond","cancel":"Cancel","card.choose_plan":"Choose a plan (plan: <plan id>)","card.description":"Your floorplan with live overlays: Live, Lights, Comfort, Security, Network, Health and your own.","card.plan_missing":"Plan “{p}” not found. Check the plan id, or open the Floorplan Editor in the sidebar.","chip.n_of_on":"{n} of {t} on","chip.n_of_open":"{n} of {t} open","chip.n_on":"{n} on","chip.n_open":"{n} open","chip.off":"Off","chip.on":"On","clean.cant_room":"Your robot can't clean a single room from Home Assistant (needs its room mapping, Home Assistant 2026.3+).","clean.clean_now":"Clean now","clean.cleaned":"Cleaned {t}.","clean.cleaned_by":"Cleaned {t} by {by}.","clean.cleaning_l":"cleaning","clean.cleaning_now":"Cleaning now","clean.due":"Due","clean.every_d":"every {n} d","clean.in_d":"in {n} d","clean.last7":"Last 7 days","clean.last_cleaned":"Last cleaned","clean.last_time":"Cleaned last time","clean.leg_fresh":"Fresh","clean.leg_now":"Now","clean.map_hint":"Map this room to one of the robot's rooms in its settings (Map vacuum segments to areas) to clean it from here.","clean.never":"never","clean.none_yet":"No cleaning recorded here yet.","clean.not_cleaned":"not cleaned","clean.now":"now","clean.now_with":"Clean now with {r}","clean.robot_usually":"Robot usually cleans","clean.usually_takes":"Usually takes","climate.auto":"Auto","climate.cooling":"Cooling","climate.defrosting":"Defrosting","climate.dry":"Dry","climate.drying":"Drying","climate.fan":"Fan","climate.heating":"Heating","climate.idle":"Idle","climate.off":"Off","climate.preheating":"Preheating","close":"Close","conn.radio":"Wireless","cover.all":"All","cover.close":"Close","cover.close_all":"Close all","cover.open":"Open","cover.open_all":"Open all","cover.position":"Position","cover.stop":"Stop","cover.stop_all":"Stop all","details":"Details","details_more":"Details ›","edit.hide_here":"Hide it here (in this overlay only)","energy.grid":"Grid","energy.last24":"Last 24 h","energy.loading":"Loading energy…","energy.no_data":"Energy data not available","energy.none_yet":"No devices in Home Assistant's Energy settings yet. Add them under Settings → Dashboards → Energy, and they show here.","energy.not_on_plan":"Not on this plan","energy.now_live":"Now (live)","energy.on_plan":"On the plan","energy.panel":"Electrical panel","energy.place_panel":"Place the Electrical panel in the Floorplan Editor (Step 3, Energy points) to see the flow lines.","energy.rooms_darker":"Rooms: darker = more energy","energy.scrub":"Energy: the last 24 hours, hour by hour","energy.solar":"Solar","floor.change_a":"Floor {f}, change floor","floor.change_t":"{f}: change floor","floor.down":"Floor down","floor.floors":"Floors","floor.left":"Plan to the left","floor.right":"Plan to the right","floor.up":"Floor up","graphs_more":"Graphs ›","heat.estimated":"Estimated between sensors","heat.room_temp":"Room temperature","heat.strength":"Heatmap strength","hist.not_enough":"Not enough history yet","humidity":"Humidity","humidity_details":"Humidity details","humidity_l":"humidity","lay.air":"AC air flow","lay.all_sensors":"All sensors","lay.cams":"Cameras","lay.cams_not_replay":"Cameras (not in Replay)","lay.clim":"Climate devices","lay.fill":"Room shading","lay.flow":"Flow lines","lay.heat":"Heatmap","lay.house":"House plan","lay.labels":"Temperature labels","lay.no_cam_replay":"No camera video in Replay","lay.pall":"Rings around all proxies","lay.path":"Cleaning path","lay.path_last":"Path of the last run","lay.pdist":"People distance","lay.reset":"Back to the card's defaults","lay.rooms":"Room names","layers":"Layers","leg.colour_strength":"Colour strength","mob.afternoon":"Good afternoon","mob.air_good":"Air good","mob.air_l":"Air","mob.air_mod":"Air moderate","mob.air_poor":"Air poor","mob.alarm_panel":"Alarm","mob.alert":"Alert","mob.all_closed":"All closed","mob.all_devices":"All devices","mob.all_fine":"All fine","mob.all_good":"All good","mob.all_good_s":"all good","mob.all_off":"All off","mob.all_online":"All online","mob.appliances":"Appliances","mob.aq_0":"Good","mob.aq_1":"Moderate","mob.aq_2":"Poor","mob.as_grid":"Show as a grid","mob.as_row":"Show as a row","mob.away":"Away","mob.back":"Back","mob.battery":"Battery {n}%","mob.brightness":"Brightness","mob.cameras":"Cameras","mob.card_desc":"Your home on the phone: rooms, devices and overlays from the Floorplan.","mob.card_name":"Device Floorplan (mobile)","mob.cfg_hide_header":"Hide Home Assistant's top bar on phones","mob.cfg_hide_help":"Only on this dashboard and while it is open; ☰ at the bottom opens the menu. To edit the dashboard, add ?edit=1 to its address.","mob.cfg_layout":"Layout","mob.cfg_layout_help":"Automatic: the house explorer when a phone is turned sideways.","mob.cfg_people":"Household","mob.cfg_people_help":"The people counted as home / away. Empty: everyone in Home Assistant.","mob.cfg_room_order":"Room order","mob.cfg_sections":"Home page sections","mob.cfg_sections_help":"Which sections the Home page shows, in this order.","mob.cfg_source":"Settings from","mob.cfg_source_auto":"Automatic (the first Floorplan card found)","mob.cfg_source_help":"The Floorplan card whose overlays, devices, people, scenes and look the mobile card uses (never its layout).","mob.climate_to":"{s} to {t}°","mob.control":"Control","mob.details":"Details","mob.devices":"Devices","mob.door":"Door","mob.door_open":"Door open","mob.energy":"Energy","mob.evening":"Good evening","mob.floor_down":"Floor below","mob.floor_up":"Floor above","mob.floors":"Floors","mob.g_appl":"Appliances","mob.g_comfort":"Comfort","mob.g_lights":"Lights","mob.g_media":"Media","mob.g_other":"Other","mob.g_security":"Security","mob.hide":"Hide","mob.hint_land":"Tap a room to open it, or a device to control it","mob.hint_port":"Tap a room to open it","mob.home":"Home","mob.home_control":"Home control","mob.house_hint":"Tap a floor to open it","mob.in_room":"in {room}","mob.inside":"Inside","mob.k_of_n_home":"{k}/{n} home","mob.last":"Last run","mob.last_run":"Last run {t}","mob.layout_auto":"Automatic","mob.layout_landscape":"Always landscape","mob.layout_portrait":"Always portrait","mob.lights_on":{"one":"{n} light on","other":"{n} lights on"},"mob.measured":"now, from the devices with a power reading","mob.menu":"Home Assistant menu","mob.morning":"Good morning","mob.n_attention":{"one":"{n} needs a look","other":"{n} need a look"},"mob.n_devices":{"one":"{n} device","other":"{n} devices"},"mob.n_floors":{"one":"{n} floor","other":"{n} floors"},"mob.n_home":{"one":"{n} person home","other":"{n} people home"},"mob.n_low":{"one":"{n} low battery","other":"{n} low batteries"},"mob.n_offline":{"one":"{n} offline","other":"{n} offline"},"mob.n_on":{"one":"{n} on","other":"{n} on"},"mob.n_rooms":{"one":"{n} room","other":"{n} rooms"},"mob.n_shown":{"one":"{n} shown","other":"{n} shown"},"mob.n_warn":{"one":"{n} warning","other":"{n} warnings"},"mob.need_att":{"one":"{n} needs attention","other":"{n} need attention"},"mob.needs_look":"Needs a look","mob.next_room":"Next room","mob.no_people":"No people","mob.no_plans":"No Floorplan plans yet: draw one in the Floorplan Editor.","mob.no_room":"No room","mob.nothing":"Nothing here","mob.now_n":{"one":"{n} thing going on","other":"{n} things going on"},"mob.offline":"Offline","mob.open":"Open","mob.open_n":{"one":"{n} open","other":"{n} open"},"mob.openings":"Openings","mob.order_active":"Most active first","mob.order_alpha":"Alphabetical","mob.order_plan":"Plan order","mob.outside":"outside","mob.outside_l":"Outside","mob.people":"People","mob.power":"Power","mob.prev_room":"Previous room","mob.program":"Program","mob.quiet":"Quiet","mob.rooms":"Rooms","mob.search":"Search devices or rooms","mob.sec_appliances":"Appliances","mob.sec_cameras":"Cameras","mob.sec_control":"Home control","mob.sec_rooms":"Rooms","mob.see_all":"See all","mob.show_plan":"Show the plan","mob.shutters":"Shutters","mob.status":"Status","mob.too_cold":"Colder than the comfortable range","mob.too_dry":"Drier than the comfortable range","mob.too_humid":"More humid than the comfortable range","mob.too_warm":"Warmer than the comfortable range","mob.whole_home":"whole home","motion.clear":"Clear","motion.detected":"Detected","mow.cleaned":"Mowed {t}.","mow.cleaned_by":"Mowed {t} by {by}.","mow.cleaning_l":"mowing","mow.cleaning_now":"Mowing now","mow.last_cleaned":"Last mowed","mow.last_cleaning":"Last mowing","mow.last_time":"Mowed last time","n_devices":{"one":"{n} device","other":"{n} devices"},"net.ap":"Access point","net.cable":"cable","net.cable_lan":"Cable (LAN)","net.connected_devices":"Connected devices ({n})","net.connected_here":"Connected here","net.connection":"Connection","net.connections":"Connections","net.default":"Default","net.fair":"fair","net.good":"good","net.hub_links":"Hub / bridge links","net.includes":"Includes","net.legend":"Legend","net.link":"Link","net.no_lqi":"No link quality known yet (ZHA data is loaded for admins).","net.no_signal":"No signal value: enable this device's signal sensor in Home Assistant to see it here.","net.not_connected":"not connected","net.not_on_floor":"not on this floor","net.on_floor":"on this floor","net.path":"Path","net.refresh":"Refresh","net.rescan":"Scan the Zigbee network again","net.role":"Role","net.router":"Router","net.scanning":"Scanning…","net.show_hide":"Show / hide","net.show_hide_range":"Show / hide links in this range","net.signal":"Signal","net.through":"Through {d}","net.through_k":"Through","net.via_hub":"through hub / bridge","net.weak":"weak","net.wifi_links":"Wi-Fi / LAN links","net.wifi_net":"Wi-Fi network","net.zha_at":"Zigbee data updated at {t}","net.zigbee_links":"Zigbee links","newov.add":"Add to this card","newov.energy":". Then place your energy sensors in the Floorplan Editor (Step 3, Energy points) for the flow lines.","newov.not_now":"Not now","newov.text":"New: {o} overlay","offline":"Offline","open_more":"Open ›","ov.cleaning":"Cleaning","ov.comfort":"Comfort","ov.custom":"Custom","ov.energy":"Energy","ov.health":"Health","ov.lights":"Lights","ov.live":"Live","ov.network":"Network","ov.people":"People","ov.plan":"Plan","ov.security":"Security","people.home":"Home","people.home_unknown":"home, room unknown","people.not_sure":"not sure","ph.average":"average","ph.highest":"highest","ph.lowest":"lowest","ph.one":"one sensor","phantom":"Phantom","phantom.place_hint":"Place these devices on the plan in the Floorplan Editor to see each one on its own.","press.do":"Press","press.q":"Press “{b}”?","robot.area":"Area","robot.charging":"Charging","robot.charging_l":"charging","robot.cleaning":"Cleaning","robot.consumables":"Consumables","robot.continue":"Continue","robot.dock":"Dock","robot.docked":"Docked","robot.error":"Error","robot.idle":"Idle","robot.last_cleaning":"Last cleaning","robot.pause":"Pause","robot.paused":"Paused","robot.returning":"Returning","robot.settings":"Settings","robot.start":"Start","robot.this_run":"This run","robot.took":"Took","role.ap":"Router / access point","role.btproxy":"Bluetooth proxy","role.coordinator":"Coordinator","role.device":"Device","role.end":"End device","role.gp":"Battery-free (Green Power)","role.hub":"Hub / bridge","role.router":"Router / repeater","role.unavailable":"Unavailable","role.unknown":"Unknown","rp.avg_temp":"Average room temperature ({u}), lowest–highest","rp.back_now":"Back to now","rp.before":"Before the loaded {n} h: showing their start","rp.close":"Close Home Replay","rp.day":"Day","rp.future":"That time is still to come: showing Now","rp.go":"Go","rp.goto":"Go to a day and time","rp.name":"Home Replay","rp.next":"Next event","rp.no_switch":"Replay: tap ← Now to switch devices","rp.now":"Now","rp.overlay":"Overlay to replay","rp.pause":"Pause","rp.play":"Play","rp.prev":"Previous event","rp.range":"Range","rp.short":"Replay","rp.speed":"Speed","rp.tap_goto":"Tap to go to a day and time","rp.time":"Replay time","rp.time_input":"Time (seconds optional)","rp.today":"Today","rp.yesterday":"Yesterday","save.cam_failed":"Couldn't save the camera spot.","scene.all_off":"All off","scene.all_on":"All on","scene.bar":"Light scenes","scene.n":"Scene {n}","sec.all_closed":"All closed","sec.all_secure":"All secure","sec.n_open":"{n} open","shortcut":"Shortcut","temperature":"Temperature","temperature_details":"Temperature details","temperature_l":"temperature","this_device":"This device","time.ago":"{t} ago","time.just_now":"just now","time.now":"now","tip.close":"Close this tip","tip.go":"Try them","tip.new_in":"New in {v}","tip.text":"Christmas lights & trees, and a dashboard for your phone","toast.cleaning_started":"Cleaning started","toast.no_shortcuts_editing":"Shortcuts aren't run while editing","toast.pressed":"Pressed · {b}","toast.preview_not_run":"Preview: “{b}” isn't run while editing","toast.unavailable":"{d} is unavailable","toast.would_open":"Would open: {u}","toast.would_press":"Would press: {b}","turn_off":"Turn off","turn_on":"Turn on","unavailable_l":"unavailable","unit.d":"{n} d","unit.h":"{n} h","unit.min":"{n} min","yes":"yes","mob.cfg_scope":"What the dashboard includes","mob.cfg_scope_help":"The whole property follows your property when you add or change floors. Only selected plans shows exactly the floorplans below.","mob.scope_property":"The whole property","mob.scope_selected":"Only selected plans","mob.cfg_plans":"Floorplans","mob.cfg_plans_help":"Used with Only selected plans (and when there is no property). Empty: every floorplan.","mob.cfg_open_floor":"Opens on","mob.cfg_open_floor_help":"Where the Home page starts.","mob.open_main":"Main floor","mob.open_card":"Same as the Floorplan card","mob.open_devices":"Floor with the most devices","people.on_plan":"{room}, on {plan}","mob.site_floors":{"one":"Site + {n} floor","other":"Site + {n} floors"},"mob.whole_property":"{name} (whole property)","zoom.fit":"Fit","mob.cfg_zoom":"Pinch to zoom","mob.cfg_zoom_help":"Landscape: two fingers zoom the plan, one finger moves it while zoomed.","mob.zoom_on":"On (default)","mob.zoom_off":"Off","mob.close":"Close","act.title":"Home activity","act.tab_just":"Just happened","act.tab_review":"Home review","act.live":"Live · last 2 hours","act.filter":"Show","act.f_all":"All activity","act.f_att":"Needs attention","act.h_hour":"Last hour","act.h_earlier":"Earlier","act.h_review":"Today's home review","act.h_notable":"Notable events today","act.more":"Show earlier activity","act.empty":"Nothing happened in the last 2 hours.","act.empty_att":"Nothing needed attention in the last 2 hours.","act.loading":"Loading…","act.now":"just now","act.min_ago":"{n} min ago","act.dur_m":"{m} min","act.dur_h":"{h} h","act.dur_hm":"{h} h {m} min","act.opened":"{n} opened","act.closed":"{n} closed","act.on":"{n} turned on","act.off":"{n} turned off","act.openclose_opened":"{n} opened and closed","act.openclose_closed":"{n} closed and opened","act.onoff_on":"{n} turned on and off","act.onoff_off":"{n} turned off and on","act.lock_locked":"{n} locked and unlocked","act.lock_unlocked":"{n} unlocked and locked","act.times":"{n} switched {k} times","act.locked":"{n} locked","act.unlocked":"{n} unlocked","act.jammed":"{n} is jammed","act.leak_detected":"Leak detected","act.leak_cleared":"Leak cleared","act.smoke_detected":"Smoke detected","act.smoke_cleared":"Smoke cleared","act.gas_detected":"Gas detected","act.gas_cleared":"Gas cleared","act.co_detected":"Carbon monoxide detected","act.co_cleared":"Carbon monoxide cleared","act.heat_detected":"Heat detected","act.heat_cleared":"Heat cleared","act.safety_detected":"Safety alert","act.safety_cleared":"Safety alert cleared","act.clean_start":"{n} started cleaning","act.mow_start":"{n} started mowing","act.robot_finished":"{n} finished","act.robot_stuck":"{n} is stuck","act.finished":"{n} finished","act.mode":"{n} set to {s}","act.armed":"Alarm armed ({s})","act.alarm_disarmed":"Alarm disarmed","act.alarm_triggered":"Alarm triggered","act.arrived":"{n} arrived home","act.left":"{n} left home","act.zone":"{n} is at {z}","act.offline":"{n} went offline","act.online":"{n} is back online","act.air_good":"Air quality is good again","act.air_mod":"Air quality became moderate","act.air_poor":"Air quality became poor","act.t_low":"Colder than comfort","act.t_high":"Warmer than comfort","act.t_ok":"Back to comfort","act.h_low":"Drier than comfort","act.h_high":"More humid than comfort","act.h_ok":"Back to comfort","act.g_light_on":"{k} lights turned on","act.g_light_off":"{k} lights turned off","act.g_cover_opened":"{k} shutters opened","act.g_cover_closed":"{k} shutters closed","act.g_opening_opened":"{k} doors and windows opened","act.g_opening_closed":"{k} doors and windows closed","act.notifs":{"one":"{n} notification","other":"{n} notifications"},"act.notifs_sub":"From Home Assistant","act.notif":"Notification","act.no_notifs":"No notifications.","act.dismiss":"Dismiss","act.dismiss_all":"Dismiss all","act.r_issues":"Current issues","act.r_issues_s":"See what needs attention now","act.r_air":"{r} air quality","act.r_air_s":"Poor for {d} today","act.r_open_s":"Open for a total of {d}","act.r_resolved":"Today, resolved after {d}","act.r_active":"Today, still active","act.r_today":"Today","act.r_robot_done":"Cleaning completed","act.r_robot_stuck":"Got stuck today","act.r_robot_run":"Started today","act.r_finished_at":"Finished at {t}","act.r_family":"Family arrivals","act.r_family_s":{"one":"{n} person returned home","other":"{n} people returned home"},"act.r_offline_s":"Offline for {d} today","act.r_quiet":"A quiet day: nothing notable so far.","ps.title":"Display settings","ps.lead":"Only for you, on every phone where you sign in. The dashboard stays as it is for everyone else.","ps.density":"Density","ps.density_compact":"Compact","ps.density_balanced":"Balanced","ps.density_detailed":"Detailed","ps.look":"Look","ps.look_light":"Light","ps.look_dark":"Dark","ps.look_auto":"Follow HA","ps.sections":"Home sections","ps.up":"Move up","ps.down":"Move down","ps.hide":"Hide","ps.show":"Show","ps.reset":"Reset to the dashboard's settings","appl.since_restart":"Since HA restarted","act.ha_restart":"Home Assistant restarted","act.down":"down {d}","act.r_ha":{"one":"Home Assistant restarted","other":"Home Assistant restarted {n} times"},"act.t_drop":"Temperature dropped {d}°","act.t_rise":"Temperature rose {d}°","act.h_drop":"Humidity dropped {d}%","act.h_rise":"Humidity rose {d}%","floor.views":"Views"}};
-// 0.14 (L1): the card's texts in the user's Home Assistant language (English when a text has no translation).
-// tools/build.mjs joins this file and the language files of src/i18n into each bundle that uses dfT().
 let dfLang = "en";
 let dfLoc = "en";
-/** Pick the language: "el", "de", "de-CH" → "de"; anything else → English. */
 function dfSetLang(lang) {
   const s = String(lang || "en");
   const low = s.toLowerCase();
   dfLoc = s;
   dfLang = DF_I18N[low] ? low : DF_I18N[low.split("-")[0]] ? low.split("-")[0] : "en";
 }
-/** The language of this Home Assistant user (profile → Language). */
 function dfLangOf(hass) {
   if (hass) dfSetLang((hass.locale && hass.locale.language) || hass.language);
 }
-/** For dates and times: the user's language, so "Mon" / "Δευ" / "Mo." follow it. */
 const dfLocale = () => dfLoc;
-/** A text by key, with {name} placeholders; a {one, other} text picks its plural from vars.n. */
 function dfT(key, vars) {
   let s = (DF_I18N[dfLang] || {})[key];
   if (s == null) s = DF_I18N.en[key];
@@ -446,12 +370,7 @@ function dfT(key, vars) {
   return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? String(vars[k]) : m)) : s;
 }
 dfSetLang(typeof document !== "undefined" && document.documentElement ? document.documentElement.lang : "en");
-// ---- end of translations ----
-// 0.14.9.42 (FEEDBACK-0.14.9.41-RESTART): Home Assistant's restarts, from the integration (it records stop / start /
-// started). A restart restores every entity, so what changed inside a restart window isn't a real change: history
-// (Activity, Home Review, "x ago", appliance times) leaves it out. One copy per page (window), fetched at most once a minute.
-const DF_RESTART_PAD = 120000; // after HA has started, entities still settle for a while
-/** The restart windows [{a, b, stop, start, started}] (ms), oldest first; [] until loaded (then refreshed in the background). */
+const DF_RESTART_PAD = 120000;
 function dfRestartWins(hass) {
   const R = (window.__dfRestarts = window.__dfRestarts || { at: 0, list: null, busy: false });
   if (hass && hass.callWS && !R.busy && Date.now() - R.at > 60000) {
@@ -466,28 +385,21 @@ function dfRestartWins(hass) {
   }
   return (R.list || []).filter((r) => r && r.start).map((r) => ({ ...r, a: r.stop || r.start, b: (r.started || r.start) + DF_RESTART_PAD }));
 }
-/** The restart window holding a time (ms or an ISO string), else null. */
 function dfInRestart(hass, t) {
   const v = typeof t === "number" ? t : Date.parse(t);
   if (!Number.isFinite(v)) return null;
   return dfRestartWins(hass).find((w) => v >= w.a && v <= w.b) || null;
 }
-/** Does a restart fall between two times? (things before and after one are never grouped) */
 function dfRestartBetween(hass, t0, t1) {
   const [lo, hi] = t0 < t1 ? [t0, t1] : [t1, t0];
   return dfRestartWins(hass).some((w) => w.b >= lo && w.a <= hi);
 }
-/** A span's length without the restart windows in it. */
 function dfSpanLive(hass, t0, t1) {
   let ms = Math.max(0, t1 - t0);
   for (const w of dfRestartWins(hass)) ms -= Math.max(0, Math.min(t1, w.b) - Math.max(t0, w.a));
   return Math.max(0, ms);
 }
-// ---- 0.10: robot vacuums. A map integration (Xiaomi Cloud Map Extractor, Dreame, Roborock Custom Map, AnyVac…)
-// gives the robot, dock, path and rooms in its own units; m turns them into % of the plan image.
-// FEEDBACK-0.14.9.31 #3: a lawn mower at work reports "mowing".
 const RB_ACTIVE = ["cleaning", "mowing", "returning", "paused", "error"];
-/** 0.10: two or more robots on a floor: each its own colour (marker and path), in the order they were added. */
 const RB_OWN = ["33,150,243", "142,36,170", "0,150,136", "255,112,67", "121,85,72", "233,30,99"];
 const rbOwn = (a, eid) => {
   const list = Object.keys((a && a.robots) || {});
@@ -499,7 +411,6 @@ function rbPt(v) {
   if (v && typeof v === "object" && !Array.isArray(v) && num(v.x) && num(v.y)) return { x: +v.x, y: +v.y, a: num(v.a) ? +v.a : num(v.angle) ? +v.angle : null };
   return null;
 }
-/** Every polyline inside a path attribute, whatever its nesting ({x,y} lists, [x,y] lists, flat numbers). */
 function rbLines(v, out = [], d = 0) {
   if (!v || d > 6 || typeof v !== "object") return out;
   if (Array.isArray(v)) {
@@ -523,7 +434,6 @@ function rbRooms(v) {
     return { id, name: String(r.name || r.room_name || ""), x0: Math.min(b[0], b[2]), y0: Math.min(b[1], b[3]), x1: Math.max(b[0], b[2]), y1: Math.max(b[1], b[3]) };
   }).filter(Boolean);
 }
-/** What a robot reports now: its vacuum entity's state plus the map entity's attributes. */
 function rbRead(hass, eid, cfg) {
   const vs = hass.states[eid];
   const ms = cfg && cfg.source ? hass.states[cfg.source] : null;
@@ -546,7 +456,6 @@ function rbRead(hass, eid, cfg) {
     attrs: A,
   };
 }
-/** Robots that do several floors: is it on the map this plan was aligned with? (Same rule as robots.py.) */
 function rbOnMap(saved, d) {
   if (!saved) return true;
   if (saved.name && d.mapName) return saved.name === d.mapName;
@@ -557,7 +466,6 @@ function rbOnMap(saved, d) {
 }
 const rbSig = (d) => ({ name: d.mapName, rooms: d.rooms.map((r) => r.id) });
 const rbApply = (m, p) => ({ x: m[0] * p.x + m[1] * p.y + m[2], y: m[3] * p.x + m[4] * p.y + m[5] });
-/** Best fit robot → plan (scale, turn, move; mirrored or not) from pairs {r:{x,y}, p:{x,y} in %}. */
 function rbFit(pairs, ratio) {
   if (pairs.length < 2) return null;
   let best = null;
@@ -584,13 +492,10 @@ function rbFit(pairs, ratio) {
     const tv = pc[1] - (ai * rc[0] + ar * rc[1]);
     let err = 0;
     for (let i = 0; i < n; i++) err += (ar * R[i][0] - ai * R[i][1] + tu - P[i][0]) ** 2 + (ai * R[i][0] + ar * R[i][1] + tv - P[i][1]) ** 2;
-    // Two rooms fit both ways: robot maps usually count y upwards, so mirrored wins a tie.
     if (!best || err < best.err - 1e-6) best = { err, m: [ar / ratio, (-ai * fy) / ratio, tu / ratio, ai, ar * fy, tv] };
   }
   return best && best.m;
 }
-/** Like rbFit, but a plan drawn a bit squeezed is allowed: turn (+ mirror), then a scale per plan axis.
- *  Used only with 4+ rooms and only when clearly better, so a few misplaced room names can't distort a good plan. */
 function rbFit2(pairs, ratio) {
   const sim = rbFit(pairs, ratio);
   if (!sim) return null;
@@ -624,7 +529,6 @@ function rbFit2(pairs, ratio) {
   for (let k = -32; k <= 32; k++) { const r = solve(th0 + (k * 0.25 * Math.PI) / 180); if (r && (!best || r.err < best.err)) best = r; }
   if (best) for (let k = -10; k <= 10; k++) { const r = solve(Math.atan2(best.m[3], best.m[0] * ratio) + (k * 0.025 * Math.PI) / 180); if (r && r.err < best.err) best = r; }
   if (!best) return out;
-  // Keep it only when clearly better than the plain fit (F-test, one extra parameter, ~95 %).
   const k = best.sx / best.sy;
   const dof = 2 * pairs.length - 5;
   const F = best.err > 1e-9 ? ((out.err - best.err) / best.err) * dof : Infinity;
@@ -632,10 +536,8 @@ function rbFit2(pairs, ratio) {
 }
 if (!window.__dfcRobot) window.__dfcRobot = { read: rbRead, apply: rbApply, fit: rbFit, fit2: rbFit2, sig: rbSig, onMap: rbOnMap, active: RB_ACTIVE, col: RB_COL };
 
-// ---- Night look and light pools (#74): pure CSS over the one plan image.
 const NIGHT_DEFAULT = { mode: "sun", start: "20:00", end: "07:00", strength: 70, style: "moon", overlays: ["live", "lights"], dim_quiet: true, shutters: true, warm_dusk: false };
 
-/** 0 = day … 1 = night for fixed times, with a 30 minute fade around each time. */
 function timesFactor(start, end, now) {
   const mins = (t) => {
     const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ""));
@@ -652,7 +554,6 @@ function timesFactor(start, end, now) {
   return Math.max(0, Math.min(0.5, (15 - before) / 30), Math.min(0.5, (15 - after) / 30));
 }
 
-/** "r,g,b" of a light that is on: its colour, else its colour temperature, else warm white. */
 function lightRgb(at) {
   if (Array.isArray(at.rgb_color) && at.rgb_color.length === 3) return at.rgb_color.map((v) => Math.round(Number(v) || 0)).join(",");
   const k = Number(at.color_temp_kelvin) || (Number(at.color_temp) ? Math.round(1e6 / Number(at.color_temp)) : 0);
@@ -660,8 +561,6 @@ function lightRgb(at) {
   return "255,190,110";
 }
 
-/** A light shape as ellipses in percent of the plan (x of width, y of height). r / w in % of width, h in % of height. */
-/** #112: a stored lamp colour ("k:2700" / "#ffaa00") → "r,g,b", or null. */
 function colourRgb(col) {
   if (!col || col === "auto") return null;
   if (col.startsWith("#") && col.length === 7) return [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16)).join(",");
@@ -676,12 +575,10 @@ function colourRgb(col) {
   return null;
 }
 
-/** The colour a light shows. 0.11: a colour set in the Editor always wins; "Auto" uses the bulb's own colour, else warm. */
 function bulbRgb(at, lampCol) {
   return colourRgb(lampCol) || lightRgb(at || {});
 }
 
-// 0.7.4: Comfort heatmap colours (cool -> warm) and the soft contour lines.
 const HEAT_STOPS = [[0, [90, 134, 230]], [0.33, [72, 197, 192]], [0.66, [233, 220, 160]], [1, [243, 166, 92]]];
 function heatRgb(t) {
   t = Math.max(0, Math.min(1, t));
@@ -711,8 +608,6 @@ function segsCross(a, b, c, d) {
   return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b);
 }
 
-/** Do two room shapes overlap (touch counts as overlap only when they really cross)? */
-/** 0.7.2: do two room shapes touch (an edge on an edge, a corner on an edge)? A gap between them is a wall. */
 function polysTouch(A, B, tol = 0.35) {
   const d2 = (p, a, b) => {
     const dx = b[0] - a[0];
@@ -731,7 +626,6 @@ function polysOverlap(A, B) {
   return false;
 }
 
-/** Room shapes connected to a start room through overlaps (#111). */
 function shapeGroup(areas, startAid) {
   const ids = Object.keys(areas).filter((k) => areas[k].shape && areas[k].shape.length >= 3);
   if (!ids.includes(startAid)) return null;
@@ -744,12 +638,10 @@ function shapeGroup(areas, startAid) {
   return [...seen].map((k) => areas[k].shape.map((q) => [q[0], q[1]]));
 }
 
-/** One SVG (as a CSS url) for light pools, each clipped to its room's shape (#111). */
 function poolSvg(pools, mode) {
   let defs = "";
   let body = "";
   pools.forEach((p, i) => {
-    // #111: the light's connected room shapes (overlap = open, gap = wall); several polygons = their union.
     const polys = p.shapes && p.shapes.length ? p.shapes : null;
     const clip = polys ? `c${i}` : null;
     if (clip) defs += `<clipPath id="${clip}">${polys.map((sh) => `<polygon points="${sh.map((q) => `${q[0]},${q[1]}`).join(" ")}"/>`).join("")}</clipPath>`;
@@ -765,18 +657,14 @@ function poolSvg(pools, mode) {
   const svg = mode === "mask"
     ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><defs>${defs}<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="#fff"/>${body}</mask></defs><rect width="100" height="100" fill="#000" mask="url(#m)"/></svg>`
     : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><defs>${defs}</defs>${body}</svg>`;
-  // Single quotes: this goes into a style="…" attribute.
   return `url('data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, "%27")}')`;
 }
 
-/** #119: white room shapes on transparent, as a CSS mask (single quotes: goes into style="…").
- *  0.9.1: a thin white stroke too, so rooms that meet on one line leave no hairline between them. */
 function shapesSvg(shapes) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">${shapes.map((sh) => `<polygon fill="#fff" stroke="#fff" stroke-width=".3" stroke-linejoin="round" points="${sh.map((q) => `${q[0]},${q[1]}`).join(" ")}"/>`).join("")}</svg>`;
   return `url('data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, "%27")}')`;
 }
 
-/** 0.7.0: is this entity a door / window / shutter? "cover" or "contact". */
 function openKind(eid, st) {
   const dom = domainOf(eid);
   if (dom === "cover") return "cover";
@@ -784,7 +672,6 @@ function openKind(eid, st) {
   return null;
 }
 
-/** 0.7.0: door, window or shutter: chosen in the Editor, else from the device class and the name. */
 function guessOpenAs(eid, hass, name, chosen) {
   if (["door", "window", "shutter"].includes(chosen)) return chosen;
   const st = eid && hass && hass.states[eid];
@@ -796,12 +683,8 @@ function guessOpenAs(eid, hass, name, chosen) {
   return "window";
 }
 
-// 0.7.4: appliances (washer, dryer, dishwasher). Colour by what the machine is doing:
-// water = aqua, heat = champagne, finished = green, attention = orange, error = red.
 const APPL_TYPES = ["washer", "dryer", "dishwasher"];
-// 0.13.9.18: every appliance type (Floorplan Editor → Appliance type); the first three have drums / cycles.
 const APPL_KINDS = ["washer", "dryer", "dishwasher", "oven", "fridge", "coffee", "air_purifier", "dehumidifier", "printer", "vacuum", "mower", "other"];
-// 0.15 #4: the library picture an appliance tile shows when the device has no picture of its own.
 const APPL_ICON = { washer: "mdi:washing-machine", dryer: "mdi:tumble-dryer", dishwasher: "mdi:dishwasher", oven: "mdi:stove", fridge: "mdi:fridge-outline", coffee: "mdi:coffee-maker-outline", air_purifier: "mdi:air-purifier", dehumidifier: "mdi:air-humidifier", printer: "mdi:printer-3d", vacuum: "mdi:robot-vacuum", mower: "mdi:robot-mower" };
 const APPL_COL = { water: "79,209,197", spin: "79,209,197", heat: "242,196,141", run: null, done: "76,175,80", attention: "251,140,0", error: "229,57,53" };
 function applGuess(text) {
@@ -811,8 +694,6 @@ function applGuess(text) {
   if (/wash|πλυντ|waschmaschine|lave-linge|lavatrice|lavadora/.test(t)) return "washer";
   return null;
 }
-/** 0.15 #26: the temperature ("t") or humidity ("h") sensor chosen for a room in Home Assistant (Settings → Areas →
- *  the area → Related sensors), when it reads a number; null otherwise (then the room's readings are averaged). */
 function areaSensor(hass, areaId, kind) {
   const ar = areaId && hass && hass.areas && hass.areas[areaId];
   const e = ar && ar[kind === "t" ? "temperature_entity_id" : "humidity_entity_id"];
@@ -820,7 +701,6 @@ function areaSensor(hass, areaId, kind) {
   return s && live(s) && num(s.state) ? Number(s.state) : null;
 }
 
-/** What a status text means: water / spin / heat / done / attention / error / idle / run. */
 function applPhase(text) {
   const t = String(text || "").toLowerCase().replace(/[_-]/g, " ");
   if (!t || ["unavailable", "unknown"].includes(t)) return null;
@@ -834,10 +714,6 @@ function applPhase(text) {
   return "run";
 }
 
-/** 0.7.7: AC air flow as a trapezoid from the unit's line on the wall. Works in square units (y / ratio).
- *  c: { x, y (marker, %), x1..y2 (the unit's line, % — optional), a (direction, deg), r (reach, %), s (spread, deg), L (default length, %) }
- *  The flow leaves the line at right angles towards a, widening by s / 2 on each side; arcs are centred on
- *  the point where the two sides meet, so the waves look like before. */
 function airGeom(c, ratio) {
   const rad = (d) => (d * Math.PI) / 180;
   const dir = [Math.cos(rad(c.a ?? 90)), Math.sin(rad(c.a ?? 90))];
@@ -868,8 +744,6 @@ function airGeom(c, ratio) {
   return { e1: P(e1), e2: P(e2), f1: P(f1), f2: P(f2), mid: P(mid), tip: P([mid[0] + n[0] * (R - d0), mid[1] + n[1] * (R - d0)]), apex: P(apex), d0, R, th: (th * 180) / Math.PI, h: (h * 180) / Math.PI, n };
 }
 
-/** 0.7.4: TV glow: the light leaves the whole screen (a line) and widens into the room.
- *  x/y in % of the image; reach r in % of the width; spread a in degrees; it faces (tx, ty). */
 function screenPoly(x, y, x2, y2, r, a, ratio, tx, ty) {
   const Y = (v) => v / ratio;
   const dx = x2 - x, dy = Y(y2) - Y(y);
@@ -902,7 +776,6 @@ function shapeEllipses(x, y, s, ratio) {
   return [{ x, y, rx: r, ry: r * ratio }];
 }
 
-/** Default shape for a light with none set: bulb ≈ 1.5 m when the plan is measured, else 6% of the width. */
 function defaultShape(type, realW) {
   const m = (v, pct) => (realW ? (v / realW) * 100 : pct);
   if (type === "spot") return { type, r: m(0.8, 3.5) };
@@ -913,8 +786,6 @@ function defaultShape(type, realW) {
   return { type: "bulb", r: m(1.5, 6) };
 }
 
-/** Phantom summary for chips outside the plan (#73): combined value from its entities. */
-/** 0.7.4: a phantom's members as counting units: members of one bond are one unit. */
 function phUnits(mem) {
   const by = new Map();
   mem.forEach((d, i) => {
@@ -928,12 +799,9 @@ function phUnits(mem) {
 
 function phantomSummary(hass, ph) {
   const all = (ph && ph.entities) || [];
-  // #126: lights, switches, doors and motion count by each member's main entity, as on the card;
-  // readings still use every temperature / humidity sensor of the members.
   const mains = (ph && ph.mains) || [];
   const mk = mains.map((e) => kindOf(e, hass.states[e]));
   if (mains.length && mk.some((k) => ["light", "switch", "fan"].includes(k)) && !mk.some((k) => ["temperature", "humidity", "opening", "motion"].includes(k))) {
-    // 0.7.4: a bond counts once (on while any of its members is on).
     const units = ((ph && ph.units) || mains.map((e) => [e])).filter((u) => u.some((e) => ["light", "switch", "fan"].includes(kindOf(e, hass.states[e]))));
     return `${units.filter((u) => u.some((e) => (hass.states[e] || {}).state === "on")).length} of ${units.length} on`;
   }
@@ -969,14 +837,8 @@ function planSensors(hass) {
   );
 }
 
-// 0.12.2 Device pictures: default look per state, and states that count as off.
 const PIC_LOOK = { on: "full", off: "faint", un: "dotted" };
 
-/** 0.12.6: ONE picture renderer for the card and the Floorplan Editor (window.__dfcPic), so the Editor always
- *  previews what the card draws: tint, inset outline, looks (full / faint / outline / dotted), busy, Highlight.
- *  Glow = a soft halo; Breathing = it fades in and out; Flow = a light runs around the outline; Tint = a 2nd colour. */
-/** part: "all" (the Editor's preview), "body" (the picture itself, under the room's light and night) or "hl" (only
- *  its highlight halo / sparkle, drawn above the night: it gives light). 0.13.3. */
 function picMarkup({ p, url, look, hl, busy = false, x, y, attrs = "", cls = "", part = "all" }) {
   const pic = look === "full" || look === "faint";
   const tint = pic && p.tint ? `<span class="ptint" style="background:${cesc(p.tint)};-webkit-mask-image:url('${cesc(url)}');mask-image:url('${cesc(url)}')"></span>` : "";
@@ -984,7 +846,6 @@ function picMarkup({ p, url, look, hl, busy = false, x, y, attrs = "", cls = "",
   const pts = (p.outline || [[2, 2], [98, 2], [98, 98], [2, 98]]).map(([px, py]) => `${(50 + (px - 50) * k).toFixed(1)},${(50 + (py - 50) * k).toFixed(1)}`).join(" ");
   const hcol = hl ? cesc(hl.color || "#2196f3") : "";
   const hk = hl ? (hl.look === "pulse" ? "breathing" : hl.look) : "";
-  // 0.13.2 Sparkle: twinkling dots inside the picture's outline (a decorated tree, anything festive).
   let spark = "";
   if (hl && hk === "sparkle") {
     const P = pts.split(" ").map((q) => q.split(",").map(Number));
@@ -1008,7 +869,6 @@ function picMarkup({ p, url, look, hl, busy = false, x, y, attrs = "", cls = "",
   return `<div class="pic ${look} ${busy ? "busy" : ""} ${hk === "spin" ? "spin" : ""} ${cls}" ${attrs} style="${geo}">${pic ? `<img src="${cesc(url)}" alt="" draggable="false"${hk === "spin" && hl && (hl.ox != null || hl.oy != null) ? ` style="transform-origin:${Number(hl.ox ?? 50)}% ${Number(hl.oy ?? 50)}%"` : ""}>${tint}${tint2}` : ""}${line}</div>`;
 }
 
-/** The Flow light's dash follows the outline's length on screen (after drawing). */
 function picSizeFlow(root) {
   for (const f of root.querySelectorAll(".pic .hf")) {
     const pic = f.closest(".pic");
@@ -1057,40 +917,27 @@ const PIC_CSS = `
 @keyframes dfbreath { 0%, 100% { opacity:.35; } 50% { opacity:1; } }
 @media (prefers-reduced-motion: reduce) { .pic svg .hl.breathing, .pic svg .hl .hf, .pic svg .spk .sp, .pic.spin img { animation:none; } .pic svg .spk .sp { opacity:.8; } }
 `;
-/** 0.13.2 Christmas lights: small round bulbs along a drawn line (corners allowed), in rings, or (0.13.3) in a
- *  spiral round a tree. One renderer for the card and the Floorplan Editor. Coordinates in % of the plan (x of its
- *  width, y of its height).
- *  0.13.3: bulb size in real centimetres (cm, 0.5..8; a plan that isn't measured counts as 12 m wide), spacing
- *  like a real string (5 bulb widths, at least 8 cm), never smaller than about 2 px on screen; the bulbs are crisp points (their
- *  light is one shared halo, drawn with the lamps' light pools); bulbs outside the walls of their room aren't drawn. */
-const XMAS_OLD = { s: 2, m: 3, l: 4 }; // 0.13.2's S / M / L become 2 / 3 / 4 cm (smaller, closer to real bulbs)
+const XMAS_OLD = { s: 2, m: 3, l: 4 };
 const XMAS_MULTI = ["255,59,48", "52,199,89", "255,214,10", "10,132,255"];
 function xmasCm(sh) {
   return Math.max(0.5, Math.min(8, Number(sh.cm) || XMAS_OLD[sh.size] || 3));
 }
-/** 0.13.6: the glow of each bulb in its own colour, as a diameter in cm: from the bulb's size up to 50 cm
- *  (default 3.2 × the bulb). */
 function xmasGlowCm(sh) {
   const cm = xmasCm(sh);
   return Math.max(cm, Math.min(50, Number(sh.gl) || cm * 3.2));
 }
-/** Bulb radius and spacing in % of the plan width. realW: the plan's width in metres; pxw: screen px per 1 %. */
 function xmasDims(sh, realW, pxw) {
   const W = realW > 0 ? realW : 12;
   const cm = xmasCm(sh);
-  const rb = Math.max(cm / (2 * W), pxw ? 1 / pxw : 0); // ≥ 1 px radius on screen
-  // Spacing as on a real string, from the real size (5 bulb widths, at least 8 cm), and ≥ 4 px on screen.
+  const rb = Math.max(cm / (2 * W), pxw ? 1 / pxw : 0);
   const gap = Math.max(Math.max(cm * 5, 8) / W, pxw ? 4 / pxw : 0);
   return { rb, gap };
 }
 function xmasBulbs(sh, ratio, realW, pxw) {
   const { rb, gap } = xmasDims(sh, realW, pxw);
   const out = [];
-  const Y = (v) => v / ratio; // to square units
+  const Y = (v) => v / ratio;
   if (sh.lay === "scatter") {
-    // 0.13.7: lights wound through a tree, seen from above: scattered at random but evenly (no clumps), the same
-    // every time for this light (seeded by its place and size); bulbs deeper in the tree (towards the edge) are
-    // smaller and fainter (k), and a few are half hidden by branches.
     const r = Math.max(gap, Number(sh.r) || 5);
     let seed = (Math.round(sh.x * 97) * 73856093) ^ (Math.round(sh.y * 89) * 19349663) ^ (Math.round(r * 101) * 83492791);
     const rnd = () => {
@@ -1099,7 +946,6 @@ function xmasBulbs(sh, ratio, realW, pxw) {
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    // Seen from above, a string wound through several layers of branches looks denser than its wire spacing.
     const want = Math.max(6, Math.round((Math.PI * r * r) / (gap * gap * 0.5)));
     const min = gap * 0.55;
     for (let tries = 0; tries < want * 40 && out.length < want; tries++) {
@@ -1116,7 +962,6 @@ function xmasBulbs(sh, ratio, realW, pxw) {
   if (sh.lay === "rings" || sh.lay === "spiral") {
     const r = Math.max(gap, Number(sh.r) || 5);
     if (sh.lay === "spiral") {
-      // One string winding outwards from the top of the tree, turns about 1.6 bulb gaps apart.
       const a = (gap * 1.6) / (2 * Math.PI);
       let t = (gap * 0.6) / a;
       for (let i = 0; i < 2000; i++) {
@@ -1150,38 +995,29 @@ function xmasBulbs(sh, ratio, realW, pxw) {
   }
   return { rb, gap, bulbs: out };
 }
-/** "r,g,b" of bulb i: Multicolour, a white (k:<kelvin>) or the light's own colour. */
 function xmasRgb(sh, i, own) {
   if (sh.bulb === "own") return own || "255,190,110";
   if (sh.bulb === "white") return colourRgb(`k:${Number(sh.k) || 2700}`);
   return XMAS_MULTI[i % XMAS_MULTI.length];
 }
-/** The colour of the shared halo: warm for multicolour strings (their colours mix to a warm light). */
 function xmasHaloRgb(sh, own) {
   return sh.bulb === "own" ? own || "255,190,110" : sh.bulb === "white" ? colourRgb(`k:${Number(sh.k) || 2700}`) : "255,196,140";
 }
-/** The room shapes the lights stay in: the room under them (smallest) and the rooms open to it (#111 rule). */
 function xmasRooms(shapes, sh) {
   const ids = Object.keys(shapes || {}).filter((k) => Array.isArray(shapes[k]) && shapes[k].length >= 3);
   if (!ids.length) return null;
-  // The room under the lights' own place (their centre, else the marker), as for the lamps' light pools.
   const cx = sh.x;
-  const cy = sh.y; // (Scattered, Spiral, Rings: their centre)
+  const cy = sh.y;
   const area = (P) => Math.abs(P.reduce((t, p, i) => t + p[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * p[1], 0)) / 2;
   const under = ids.filter((k) => inPoly(cx, cy, shapes[k])).sort((x, y) => area(shapes[x]) - area(shapes[y]))[0];
-  if (!under) return null; // outside every room (a balcony railing): not limited
+  if (!under) return null;
   return shapeGroup(Object.fromEntries(ids.map((k) => [k, { shape: shapes[k] }])), under);
 }
-/** Effect timing per speed (seconds): one twinkle cycle, one chase lap, one flash. */
 const XMAS_DUR = { twinkle: { slow: 4.5, normal: 2.6, fast: 1.3 }, chase: { slow: 2.4, normal: 1.4, fast: 0.7 }, flash: { slow: 2.2, normal: 1.2, fast: 0.6 } };
-/** SVG markup (viewBox 0 0 100 100, not keeping the aspect). 0.13.6: one soft halo per string drawn under the bulbs
- *  and animated with them (Flash: the area lights and goes dark with the bulbs; Twinkle / Chase: a gentle shimmer),
- *  blended so it lifts the night; bulbs are a bright core with a small bloom in their own colour; Twinkle is a quick
- *  blink-off at random moments, so the speed shows. Off: dark bulbs, no halo. */
 function xmasSvg(sh, ratio, { on = true, own = null, still = false, rooms = null, realW = 0, pxw = 0, id = "x" } = {}) {
   const { rb, bulbs } = xmasBulbs(sh, ratio, realW, pxw);
-  const rg = Math.max(rb, xmasGlowCm(sh) / (2 * (realW > 0 ? realW : 12))); // the bulb's own glow, radius in %
-  const gk = Math.max(0.45, 1 - (xmasGlowCm(sh) / 50) * 0.5); // a wide glow is softer, so neighbours blend, not white out
+  const rg = Math.max(rb, xmasGlowCm(sh) / (2 * (realW > 0 ? realW : 12)));
+  const gk = Math.max(0.45, 1 - (xmasGlowCm(sh) / 50) * 0.5);
   const fx = still || !on ? "steady" : sh.fx || "twinkle";
   const dur = fx === "steady" ? 0 : (XMAS_DUR[fx] || XMAS_DUR.twinkle)[sh.sp || "normal"] || 1.4;
   const inside = (b) => !rooms || rooms.some((P) => inPoly(b.x, b.y, P));
@@ -1191,7 +1027,7 @@ function xmasSvg(sh, ratio, { on = true, own = null, still = false, rooms = null
   let clip = "";
   if (on) {
     const W = realW > 0 ? realW : 12;
-    const reach = 28 / W; // about 28 cm of glow around the string
+    const reach = 28 / W;
     const c = xmasHaloRgb(sh, own);
     const multi = !sh.bulb || sh.bulb === "multi";
     const hfx = fx === "flash" ? `animation:dfx-flash ${dur}s infinite steps(1,end)` : fx === "steady" ? "" : `animation:${multi ? "dfx-drift-c" : "dfx-drift"} ${(dur * 2.4).toFixed(2)}s infinite ease-in-out`;
@@ -1204,12 +1040,11 @@ function xmasSvg(sh, ratio, { on = true, own = null, still = false, rooms = null
     } else {
       const pts = Array.isArray(sh.pts) && sh.pts.length >= 2 ? sh.pts : [[sh.x - 6, sh.y], [sh.x + 6, sh.y]];
       hdefs = `<filter id="xb${id}" filterUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><feGaussianBlur stdDeviation="${n(reach * 0.55)}"/></filter>`;
-      // The drift animates the CSS filter (hue), so it goes on a wrapper: the blur stays on the line itself.
       halo = `<g${cp}><g class="xhalo" style="${hfx}"><polyline points="${pts.map((q) => `${n(q[0])},${n(q[1])}`).join(" ")}" fill="none" stroke="rgb(${c})" stroke-opacity=".38" stroke-width="${n(reach * 1.6)}" stroke-linecap="round" stroke-linejoin="round" filter="url(#xb${id})"/></g></g>`;
     }
   }
   const body = bulbs.map((b, i) => {
-    if (!inside(b)) return ""; // walls: not outside its rooms
+    if (!inside(b)) return "";
     const c = on ? xmasRgb(sh, i, own) : "60,60,60";
     let anim = "";
     if (fx === "twinkle") {
@@ -1218,7 +1053,7 @@ function xmasSvg(sh, ratio, { on = true, own = null, still = false, rooms = null
       anim = ` style="animation:dfx-twinkle ${(dur * (0.7 + r2 * 0.6)).toFixed(2)}s ${(-r1 * dur * 3).toFixed(2)}s infinite"`;
     } else if (fx === "chase") anim = ` style="animation:dfx-chase ${dur}s ${(-(i % 6) * (dur / 6)).toFixed(2)}s infinite"`;
     else if (fx === "flash") anim = ` style="animation:dfx-flash ${dur}s infinite steps(1,end)"`;
-    const k = b.k || 1; // 0.13.7 Scattered: deeper in the tree = smaller and fainter
+    const k = b.k || 1;
     const R = rb * (0.55 + 0.45 * k);
     const G = rg * (0.55 + 0.45 * k);
     const bloom = on && G > R ? `<ellipse cx="${n(b.x)}" cy="${n(b.y)}" rx="${n(G)}" ry="${n(G * ratio)}" fill="url(#xo${id}-${c.replace(/,/g, "-")})"/>` : "";
@@ -1226,7 +1061,6 @@ function xmasSvg(sh, ratio, { on = true, own = null, still = false, rooms = null
     const op = on ? (k < 1 ? ` opacity="${(0.35 + 0.65 * k).toFixed(2)}"` : "") : ' opacity=".8"';
     return `<g class="xbulb"${anim}><g${op}>${bloom}<ellipse cx="${n(b.x)}" cy="${n(b.y)}" rx="${n(R)}" ry="${n(R * ratio)}" fill="rgb(${c})"/>${core}</g></g>`;
   }).join("");
-  // One soft bloom gradient per bulb colour used.
   const cols = on ? [...new Set(bulbs.map((_b, i) => xmasRgb(sh, i, own)))] : [];
   const odefs = cols.map((c) => `<radialGradient id="xo${id}-${c.replace(/,/g, "-")}"><stop offset="0" stop-color="rgb(${c})" stop-opacity="${(0.85 * gk).toFixed(2)}"/><stop offset=".35" stop-color="rgb(${c})" stop-opacity="${(0.45 * gk).toFixed(2)}"/><stop offset="1" stop-color="rgb(${c})" stop-opacity="0"/></radialGradient>`).join("");
   return `${clip || hdefs || odefs ? `<defs>${clip}${hdefs}${odefs}</defs>` : ""}${halo}${body}`;
@@ -1241,7 +1075,6 @@ const XMAS_CSS = `@keyframes dfx-twinkle { 0%, 72% { opacity:1 } 80% { opacity:.
 @media (prefers-reduced-motion: reduce) { .xmas .xbulb, .xmas .xhalo { animation:none !important; } }`;
 if (!window.__dfcXmas) window.__dfcXmas = { svg: xmasSvg, bulbs: xmasBulbs, rooms: xmasRooms, cm: xmasCm, glow: xmasGlowCm, css: XMAS_CSS };
 
-// 0.14.9.6: the Floorplan Editor's night preview uses these, so it looks exactly like the card.
 if (!window.__dfcNight) window.__dfcNight = { pools: poolSvg, shapes: shapesSvg, group: shapeGroup, ell: shapeEllipses, rgb: colourRgb, inPoly, def: NIGHT_DEFAULT };
 if (!window.__dfcPic) window.__dfcPic = { html: picMarkup, sizeFlow: picSizeFlow, css: PIC_CSS, looks: PIC_LOOK };
 const PIC_OFF = new Set(["off", "unknown", "idle", "standby", "closed", "docked", "paused", "not_home", "unavailable"]);
@@ -1257,7 +1090,6 @@ async function cardSign(hass, url) {
   return res.path;
 }
 
-// ZHA device data (role, LQI, RSSI, neighbours), shared by all cards on the page.
 let _zhaCache = null;
 async function zhaDevices(hass, maxAge = 120000) {
   if (_zhaCache && (_zhaCache.loading || Date.now() - _zhaCache.at < maxAge)) return _zhaCache.loading || _zhaCache.data;
@@ -1272,7 +1104,6 @@ async function zhaDevices(hass, maxAge = 120000) {
         if (!k) continue;
         const type = String(d.device_type || "").toLowerCase();
         byIeee[k] = {
-          // 0.8.1: Zigbee Green Power (HA 2026.11): battery-free switches, no parent, no links.
           role: /green|gpd/.test(type) || d.source_id != null || d.gpd_id != null ? "gp" : type.startsWith("coord") ? "coordinator" : type.startsWith("router") ? "router" : type.startsWith("end") ? "end" : null,
           lqi: num(d.lqi) ? Number(d.lqi) : null,
           rssi: num(d.rssi) ? Number(d.rssi) : null,
@@ -1292,7 +1123,6 @@ async function zhaDevices(hass, maxAge = 120000) {
   return loading;
 }
 
-/** What an entity is, for overlays and taps. */
 function kindOf(eid, st) {
   const d = domainOf(eid);
   const dc = st && st.attributes ? st.attributes.device_class : null;
@@ -1315,7 +1145,6 @@ function kindOf(eid, st) {
     return "binary";
   }
   if (d === "sensor") {
-    // test9: sensors without a device class: °C / °F is a temperature; a % sensor named "humid…" is humidity.
     const u = st && st.attributes ? st.attributes.unit_of_measurement : null;
     if (dc === "temperature" || (!dc && (u === "°C" || u === "°F"))) return "temperature";
     if (dc === "humidity" || (!dc && u === "%" && /humid/i.test(`${eid} ${st.attributes.friendly_name || ""}`))) return "humidity";
@@ -1326,7 +1155,6 @@ function kindOf(eid, st) {
   return "other";
 }
 
-/** 0.11 Electricity: the power of a sensor in W (W / kW / MW), or null. */
 function powerW(st) {
   if (!st || !st.attributes || st.attributes.device_class !== "power" || !live(st) || !num(st.state)) return null;
   const u = String(st.attributes.unit_of_measurement || "W").toLowerCase();
@@ -1334,20 +1162,15 @@ function powerW(st) {
   return Number(st.state) * f;
 }
 const isPower = (st) => !!(st && st.attributes && st.attributes.device_class === "power");
-/** "850 W", "1.24 kW". */
 function fmtW(w) {
   const a = Math.abs(w);
   return a >= 1000 ? `${(w / 1000).toFixed(a >= 10000 ? 1 : 2)} kW` : `${Math.round(w)} W`;
 }
-/** "0.42 kWh", "12.3 kWh". */
 function fmtKwh(v) {
   return `${v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(2)} kWh`;
 }
-/** Device colours, in the order Home Assistant's Energy dashboard uses for its devices. */
 const E_COLORS = ["#4269d0", "#efb118", "#ff725c", "#6cc5b0", "#3ca951", "#ff8ab7", "#a463f2", "#97bbf5", "#9c6b4e", "#9498a0"];
 
-/** Kind → Live / custom overlay setting key. */
-// 0.11: the overlay the card editor is working on: previews (HA's and the large one) keep showing it.
 let EDIT_OV = null;
 const LIVE_KEY = { light: "lights", switch: "switches", fan: "switches", cover: "covers", climate: "climate", motion: "motion", opening: "openings", lock: "locks", alarm: "locks", media: "media", appliance: "appliances", camera: "cameras", safety: "safety" };
 
@@ -1361,25 +1184,20 @@ function tapKind(kind) {
   return "other";
 }
 
-// 0.13.9.17 #70: Home Assistant's entity registry (hass.entities), kept by every card: entity categories
-// are there, never in a state's attributes.
 let dfcReg = null;
 const dfcCat = (eid) => (dfcReg && dfcReg[eid] && dfcReg[eid].entity_category) || null;
 const dfcHidden = (eid) => !!(dfcReg && dfcReg[eid] && dfcReg[eid].hidden);
 
-/** 0.13.9.17 #70: a reading no real room has: humidity 0 %, CO₂ / particles / VOC / NO₂ exactly 0 ("no such sensor"). */
 function impossibleReading(eid, st) {
   if (!st || !num(st.state) || Number(st.state) !== 0) return false;
   const dc = String(st.attributes.device_class || "");
   return /^(humidity|carbon_dioxide|pm1|pm25|pm10|volatile_organic_compounds(_parts)?|nitrogen_dioxide|aqi)$/.test(dc) || /voc|co2/i.test(eid);
 }
 
-/** Room temperature, not the chip temperature of a switch or contact sensor. */
 function ambientTemp(eid, st, item) {
   if (/(device_temperature|internal_temperature|cpu_temperature|processor_temperature|chip_temperature|_temperature_internal)/i.test(eid)) return false;
   if (dfcCat(eid) === "diagnostic" || (st && st.attributes && st.attributes.entity_category === "diagnostic")) return false;
   if (item.standalone) return true;
-  // 0.12.9: no computers (a NAS's or printer's temperature is its own); "Use its temperature in Comfort" adds one.
   return ["sensors", "climate", "motion"].includes(item.group);
 }
 
@@ -1389,7 +1207,7 @@ function signalTone(eid, st) {
   const unit = (st.attributes && st.attributes.unit_of_measurement) || "";
   if (/lqi|linkquality/i.test(eid) || (!unit && v >= 0)) return v >= 150 ? "good" : v >= 100 ? "fair" : "poor";
   if (unit === "%") return v >= 60 ? "good" : v >= 30 ? "fair" : "poor";
-  return v >= -65 ? "good" : v >= -80 ? "fair" : "poor"; // dBm
+  return v >= -65 ? "good" : v >= -80 ? "fair" : "poor";
 }
 
 const CARD_CSS = `
@@ -1410,7 +1228,7 @@ ha-card.tsd .tside button.on { background: var(--dfc-accent, var(--primary-color
 .tside button.ok { color:#43a047; cursor:default; }
 .tside .obadge, .tside .odot { position:absolute; top:-3px; right:-3px; font-size:10px; }
 .tinfo { position:absolute; left: 2px; top: var(--dfc-tools-top, 120px); z-index:7; max-width: min(80%, 620px); max-height: calc(100% - var(--dfc-tools-top, 120px) - 6px); overflow:auto; box-sizing:border-box; padding:10px 12px; border-radius:14px; background: var(--card-background-color, #fff); box-shadow: 0 6px 24px rgba(0,0,0,.22); }
-.tinfo .heatleg, .tinfo .netleg, .tinfo .leg { margin:0; flex-wrap:wrap; }
+.tinfo .heatleg, .tinfo .leg { margin:0; flex-wrap:wrap; }
 ha-card.dock-top { flex-direction: column-reverse; }
 ha-card.dock-left { flex-direction: row-reverse; }
 ha-card.dock-right { flex-direction: row; }
@@ -2047,7 +1865,7 @@ canvas.heat { position:absolute; inset:0; width:100%; height:100%; pointer-event
 .rail .pill { position:absolute; right: calc(100% + 8px); top:50%; transform: translateY(-50%); white-space:nowrap; font-size:12px; font-weight:500; padding: 4px 10px; border-radius: 12px; background: rgba(28,28,28,.88); color:#fff; pointer-events:none; opacity:0; transition: opacity .2s; }
 .lcorner.top-left .rail .pill, .lcorner.bottom-left .rail .pill { right:auto; left: calc(100% + 8px); }
 .rail button.fl:hover .pill { opacity:1; }
-/* FEEDBACK-0.14.9.30 #4: a building's part of the floor rail starts after a divider, with its own button. */
+/* A building's part of the floor rail starts after a divider, with its own button. */
 .rail .rsep { width:20px; height:1px; background: var(--divider-color); flex:none; }
 .rail button.fl.bhead { border-style:dashed; }
 /* climate chip v2 */
@@ -2106,16 +1924,12 @@ class DeviceFloorplanCard extends HTMLElement {
 
   setConfig(config) {
     if (!config || !(config.plan || (Array.isArray(config.plans) && config.plans.length))) throw new Error(dfT("card.choose_plan"));
-    this._raw = config; // as stored in the dashboard (to find and save this card, #97)
+    this._raw = config;
     const c = { ...config };
-    // 0.11: the Electricity overlay of the test builds is called Energy.
     if (Array.isArray(c.overlays)) c.overlays = c.overlays.map((o) => (o === "electricity" ? "energy" : o));
     if (c.electricity && !c.energy) c.energy = c.electricity;
-    // Older configs (0.4.x card, card v0.0x): keep them working.
     if (!c.default_overlay && c.default_view) c.default_overlay = "live";
-    // 0.7.4: the Plan overlay is gone; room names are a layer in every overlay. Old configs go to Live.
     if (c.default_overlay === "plan") c.default_overlay = "live";
-    // 0.8.2: the People overlay is gone; people show in Live (and the overlays chosen under People).
     if (c.default_overlay === "people") c.default_overlay = "live";
     if (Array.isArray(c.overlays)) c.overlays = c.overlays.filter((o) => o !== "people");
     this._config = c;
@@ -2126,18 +1940,16 @@ class DeviceFloorplanCard extends HTMLElement {
     const saved = lsGet(`dfc_net_${this._lsKey()}`) || {};
     const keep = (k, d) => (typeof saved[k] === "boolean" ? saved[k] : d);
     this._net = {
-      conns: Array.isArray(saved.conns) ? saved.conns : null, // null = the card's default
-      roles: Array.isArray(saved.roles) ? saved.roles : [], // hidden roles
+      conns: Array.isArray(saved.conns) ? saved.conns : null,
+      roles: Array.isArray(saved.roles) ? saved.roles : [],
       links: keep("links", net.links !== false),
       hubs: keep("hubs", net.hub_links !== false),
       wlinks: keep("wlinks", net.wifi_links !== false),
-      minLqi: Number(net.min_lqi || 0), // the card's setting; viewers switch LQI ranges in the legend (0.8.1)
+      minLqi: Number(net.min_lqi || 0),
       lqiOff: Array.isArray(saved.lqiOff) ? saved.lqiOff : [],
       legend: keep("legend", net.legend !== false),
     };
-    // 0.7.4: layers chosen by the viewer (per overlay), kept in this browser.
     this._lay = lsGet(`dfc_layers_${this._lsKey()}`) || {};
-    // Floors (#75): which plan is shown.
     if (!this._floor || !this._planIds().includes(this._floor)) this._pickFloor();
     this._key = null;
     this._popup = null;
@@ -2149,19 +1961,16 @@ class DeviceFloorplanCard extends HTMLElement {
   }
 
   set hass(hass) {
-    dfLangOf(hass); // 0.14 L1: texts in this user's language
+    dfLangOf(hass);
     if (hass && hass.entities) dfcReg = hass.entities;
     const first = !this._hass;
     this._live = hass;
-    // 0.11.1 Home Replay: while replaying, the card sees Home Assistant as it was at the replay time.
     this._hass = this._rpT() != null ? this._rpHass() : hass;
     if (first) this._subscribe();
-    if (!this._floorSure) this._pickFloor(); // the property's floors are known once Home Assistant is
+    if (!this._floorSure) this._pickFloor();
     this._update();
   }
 
-  /** The floor the card opens on. FEEDBACK-0.14.9.37 #3: the chosen "Floor when the card opens" (one of the
-   *  card's floors) wins; else the last one shown on this screen (remember); else the first. */
   _pickFloor() {
     const c = this._config || {};
     const ids = this._planIds();
@@ -2170,7 +1979,6 @@ class DeviceFloorplanCard extends HTMLElement {
     this._floorSure = !!this._hass;
   }
 
-  /** HA sets this while the dashboard is in edit mode (#97: ✎ Edit markers on the card). */
   set editMode(v) {
     const was = !!this._editMode;
     this._editMode = !!v;
@@ -2179,16 +1987,6 @@ class DeviceFloorplanCard extends HTMLElement {
 
   get editMode() {
     return !!this._editMode;
-  }
-
-  /** Walk up through slots and shadow roots. */
-  _up(test) {
-    let el = this;
-    while (el) {
-      if (test(el)) return el;
-      el = el.assignedSlot || el.parentElement || (el.getRootNode && el.getRootNode().host) || null;
-    }
-    return null;
   }
 
   getCardSize() {
@@ -2203,19 +2001,16 @@ class DeviceFloorplanCard extends HTMLElement {
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       const root = this.shadowRoot;
-      this._zoomBind(root); // 0.14.9.41: pinch-to-zoom and pan (zoom: true)
+      this._zoomBind(root);
       root.addEventListener("click", (e) => this._onClick(e));
       root.addEventListener("input", (e) => this._onInput(e));
       root.addEventListener("contextmenu", (e) => {
         const t = e.target.closest && e.target.closest("[data-k],[data-appl],[data-airent],[data-bh],[data-touch]");
         if (!t) return;
         e.preventDefault();
-        if (this._held || this._xOn) return; // a touch long press already did it
+        if (this._held || this._xOn) return;
         this._holdEl(t);
       });
-      // 0.7.5: tap = info card, hold = the marker's action. On touch screens hold, then slide = explore:
-      // the name and state of whatever is under the finger, like a mouse hover; lifting does nothing.
-      // 0.11.1: the camera strip shows a frame's line while the pointer is on it.
       root.addEventListener("pointerover", (e) => {
         const w = e.target.closest && e.target.closest(".cwin");
         const k = w ? w.dataset.wk : null;
@@ -2223,14 +2018,12 @@ class DeviceFloorplanCard extends HTMLElement {
         this._winHover = k;
         for (const pth of root.querySelectorAll("path.sl")) pth.classList.toggle("on", pth.dataset.wl === k || pth.classList.contains("ev"));
       });
-      // 0.11.1: camera windows move by dragging (before the hold / explore handler below).
       root.addEventListener("pointerdown", (e) => {
         const win = e.target.closest && e.target.closest(".cwin.dr");
         if (!win || e.button > 0 || e.target.closest("[data-camx]")) return;
         e.stopImmediatePropagation();
         this._winDragStart(e, win);
       });
-      // 0.11.1 Home Replay: its buttons act on finger down.
       root.addEventListener("pointerdown", (e) => {
         const c = e.target.closest && e.target.closest("[data-rpgo],[data-rpov],[data-rp]");
         if (!c || e.button > 0) return;
@@ -2238,7 +2031,6 @@ class DeviceFloorplanCard extends HTMLElement {
         e.stopImmediatePropagation();
         this._rpCtl(c);
       });
-      // test10 Energy: tap or drag over the last 24 hours; every column (Last 24 h, the hours, Now) is one step.
       root.addEventListener("pointerdown", (e) => {
         const tr = e.target.closest && e.target.closest(".etrack");
         if (!tr) return;
@@ -2261,18 +2053,14 @@ class DeviceFloorplanCard extends HTMLElement {
         window.addEventListener("pointerup", up);
         window.addEventListener("pointercancel", up);
       });
-      // 0.11.1 Home Replay: drag along the 24 hours (the plan follows; the end is Live).
       root.addEventListener("pointerdown", (e) => {
         const tr = e.target.closest && e.target.closest(".rptrack");
         if (!tr) return;
         e.preventDefault();
         this._rpStop();
         this._rp.drag = true;
-        // Measured once: every step redraws the card (the grabbed line is replaced, a removed one measures 0).
         const r = tr.getBoundingClientRect();
-        const vert = tr.classList.contains("v"); // a side rail: Now at the top
-        // test9: a slow drag moves minute by minute; a fast one glues to the step of the chosen speed (one second
-        // of play: 3600× = whole hours, 900× = quarters). The thumb stays under the finger; the time snaps.
+        const vert = tr.classList.contains("v");
         let lp = null;
         let lt = 0;
         let vel = 0;
@@ -2281,7 +2069,7 @@ class DeviceFloorplanCard extends HTMLElement {
           const f = Math.max(0, Math.min(1, vert ? (r.bottom - y) / r.height : (x - r.left) / r.width));
           const p = vert ? y : x;
           const tn = performance.now();
-          if (lp != null && tn > lt) vel = vel * 0.6 + (Math.abs(p - lp) / (tn - lt)) * 400; // px / s, smoothed
+          if (lp != null && tn > lt) vel = vel * 0.6 + (Math.abs(p - lp) / (tn - lt)) * 400;
           lp = p;
           lt = tn;
           const step = vel > 140 ? Math.max(60000, this._rp.speed * 1000) : 60000;
@@ -2313,10 +2101,9 @@ class DeviceFloorplanCard extends HTMLElement {
         if (e.button > 0) return;
         const inBox = e.target.closest && e.target.closest(".box");
         this._pd = { x: e.clientX, y: e.clientY };
-        if (inBox && e.pointerType !== "mouse" && !(this._zm && this._zm.z > 1.001)) this._armT = setTimeout(() => (this._xArm = true), 300); // zoomed: one finger pans
+        if (inBox && e.pointerType !== "mouse" && !(this._zm && this._zm.z > 1.001)) this._armT = setTimeout(() => (this._xArm = true), 300);
         const t = e.target.closest && e.target.closest("[data-k],[data-appl],[data-airent],[data-bh],[data-touch]");
         if (!t) return;
-        // A long press counts when the finger is lifted without having moved (moving = explore).
         this._pd.t = t;
         this._holdT = setTimeout(() => (this._pd && (this._pd.long = true)), 550);
       });
@@ -2333,17 +2120,17 @@ class DeviceFloorplanCard extends HTMLElement {
       });
       this.addEventListener("mouseleave", () => this._hideTip());
       root.addEventListener("touchmove", (e) => {
-        if (this._xArm && e.cancelable) e.preventDefault(); // exploring, not scrolling the dashboard
+        if (this._xArm && e.cancelable) e.preventDefault();
       }, { passive: false });
       for (const ev of ["pointerup", "pointercancel"]) root.addEventListener(ev, () => {
         clearTimeout(this._holdT);
         clearTimeout(this._armT);
         const pd = this._pd;
         if (this._xOn) {
-          this._held = true; // no tap after exploring
+          this._held = true;
           this._exploreEnd();
         } else if (ev === "pointerup" && pd && pd.long && pd.t && !pd.moved) {
-          this._held = true; // the click that follows is not a tap
+          this._held = true;
           this._holdEl(pd.t);
         }
         this._pd = null;
@@ -2370,15 +2157,12 @@ class DeviceFloorplanCard extends HTMLElement {
     });
     document.addEventListener("visibilitychange", this._onVisible);
     if (!this._ro && typeof ResizeObserver !== "undefined") this._ro = new ResizeObserver(() => this._layoutSoon());
-    // 0.13.2 (#22): the screen's free height changes on resize / turning the phone.
-    // FEEDBACK-0.14.9.29 #6: a new screen size may give the card a height of its own again.
     this._onWinResize = this._onWinResize || (() => {
       this._fitFollows = false;
       this._layoutSoon();
     });
     window.addEventListener("resize", this._onWinResize);
     this._connected = true;
-    // The night look follows the sun / the clock: check every two minutes (renders only on change).
     clearInterval(this._nightT);
     this._nightT = setInterval(() => this._update(), 120000);
     this._subscribe();
@@ -2390,7 +2174,7 @@ class DeviceFloorplanCard extends HTMLElement {
     this._connected = false;
     if (this._onWinResize) window.removeEventListener("resize", this._onWinResize);
     clearInterval(this._nightT);
-    this._netTimer(false); // 0.11: no Network polling after the card is gone
+    this._netTimer(false);
     clearTimeout(this._trigT);
     if (this._rp) this._rpStop();
     if (this._rpPop) this._rpPop();
@@ -2403,8 +2187,6 @@ class DeviceFloorplanCard extends HTMLElement {
     this._unsubscribe();
   }
 
-  // ------------------------------------------------------------- external control (#47)
-  /** device_floorplan.show_overlay → every screen showing a card with that card_id. */
   _subscribe() {
     const id = this._config && this._config.card_id;
     if (!this._connected || !this._hass || !this._hass.connection || !id) return this._unsubscribe();
@@ -2422,7 +2204,6 @@ class DeviceFloorplanCard extends HTMLElement {
     this._subFor = null;
   }
 
-  /** ?overlay=comfort[&card=hall] in the dashboard link switches this screen, on every navigation (#71). */
   _fromUrl() {
     if (!this._config) return;
     const q = new URLSearchParams(window.location.search);
@@ -2432,8 +2213,6 @@ class DeviceFloorplanCard extends HTMLElement {
     const card = q.get("card");
     if (card && card !== this._config.card_id) return;
     this._external({ card_id: this._config.card_id, overlay: o, floor: fl });
-    // Clean the address afterwards (after every card on the view had its turn), so the same link
-    // applies again next time.
     clearTimeout(_urlClean);
     _urlClean = setTimeout(() => {
       const u = new URL(window.location.href);
@@ -2455,7 +2234,6 @@ class DeviceFloorplanCard extends HTMLElement {
     this._setOverlay(o === "live_home" ? "live" : o);
   }
 
-  // ------------------------------------------------------------- floors (#75)
   _lsKey() {
     const c = this._config || {};
     return c.card_id || this._planIds().join(",");
@@ -2464,15 +2242,10 @@ class DeviceFloorplanCard extends HTMLElement {
   _planIds() {
     const c = this._config || {};
     const list = [...new Set((Array.isArray(c.plans) && c.plans.length ? c.plans : [c.plan]).filter(Boolean))];
-    // FEEDBACK-0.14.9.29 #7: a card on a plan of a finished property shows the whole property (site plan, House
-    // floors, buildings). FEEDBACK-0.14.9.37 #6: only the property; mixing in other plans is what property: false
-    // (Only selected plans) is for.
     const pr = this._propInfo();
     return pr ? pr.plans.map((r) => r.id) : list;
   }
 
-  /** FEEDBACK-0.14.9.29 #7: the property (from the sensor attribute of any of the card's own plans), else null.
-   *  Cached per hass object. */
   _propInfo(any = false) {
     const c = this._config || {};
     if ((c.property === false && !any) || !this._hass) return null;
@@ -2492,8 +2265,6 @@ class DeviceFloorplanCard extends HTMLElement {
     return v;
   }
 
-  /** FEEDBACK-0.14.9.29 #7: a plan's place in the property ("site", "house", "b:<building>"); "" without one.
-   *  FEEDBACK-0.14.9.37 #6: also with Only selected plans, so a plan outside the property never joins a house level. */
   _fgroup(id) {
     const pr = this._propInfo(true);
     const r = pr && pr.plans.find((x) => x.id === id);
@@ -2501,7 +2272,6 @@ class DeviceFloorplanCard extends HTMLElement {
     return r.group === "building" ? `b:${r.building}` : r.group;
   }
 
-  /** Floors of this card that exist, in the card's order: {id, sensor, level, name, label}. */
   _floors() {
     const all = planSensors(this._hass);
     return this._planIds().map((id) => {
@@ -2512,7 +2282,6 @@ class DeviceFloorplanCard extends HTMLElement {
     }).filter(Boolean);
   }
 
-  /** A floor by plan id, HA floor id, label ("G", "1") or name. */
   _findFloor(q) {
     const f = this._floors();
     const v = String(q).toLowerCase();
@@ -2522,7 +2291,6 @@ class DeviceFloorplanCard extends HTMLElement {
 
   _setFloor(id, render = true) {
     if (!id || id === this._floor || !this._planIds().includes(id)) return;
-    // 0.14.9.41 zoom: floors of the house share one frame, so the zoom stays; another plan starts at Fit.
     const fl = this._floors();
     const lvl = (q) => { const f = fl.find((x) => x.id === q); return f && Number.isFinite(f.level); };
     const same = this._propInfo(true) ? this._fgroup(this._floor) === "house" && this._fgroup(id) === "house" : lvl(this._floor) && lvl(id);
@@ -2534,17 +2302,13 @@ class DeviceFloorplanCard extends HTMLElement {
     if (this._config.remember_floor !== false) lsSet(`dfc_floor_${this._lsKey()}`, id);
     if (render) this._update(true);
     else this._key = null;
-    // test11: Replay holds the history of what is on screen: the new floor's loads at once (time and play stay).
     if (this._rpIn()) setTimeout(() => this._rpLoad(), 0);
   }
 
-  /** Floors stacked like a building: highest on top. */
   _floorStack() {
     const lv = (f) => (Number.isFinite(f.level) ? f.level : -99);
     const pr = this._propInfo(true);
     if (!pr) return this._floors().slice().sort((a, b) => lv(b) - lv(a));
-    // With a property: the site plan first, then the House, then each building (the property's order); top level
-    // first inside each.
     const gs = [];
     for (const r of pr.plans) {
       const g = this._fgroup(r.id);
@@ -2557,13 +2321,9 @@ class DeviceFloorplanCard extends HTMLElement {
     return this._floors().slice().sort((a, b) => gi(a) - gi(b) || lv(b) - lv(a));
   }
 
-  /** 0.12.1: the building as levels, highest on top. Plans with the same level number are one level with
-   *  several plans side by side (house + garden, east + west), in the card's order; a plan without a level
-   *  (a view) is a level of its own, as before. */
   _levels() {
     const out = [];
     for (const f of this._floorStack()) {
-      // FEEDBACK-0.14.9.29 #7: in a property, only plans of the same building share a level.
       const fg = this._fgroup(f.id);
       const g = Number.isFinite(f.level) ? out.find((x) => x.level === f.level && x.group === fg) : null;
       if (g) g.plans.push(f);
@@ -2572,7 +2332,6 @@ class DeviceFloorplanCard extends HTMLElement {
     return out;
   }
 
-  /** Where the shown plan is: [levels, index of its level, index of the plan in that level]. */
   _levelAt() {
     const lv = this._levels();
     const li = Math.max(0, lv.findIndex((g) => g.plans.some((f) => f.id === this._floor)));
@@ -2580,21 +2339,18 @@ class DeviceFloorplanCard extends HTMLElement {
     return [lv, li, si];
   }
 
-  /** Up / down a level. The side is kept when the other level has it, else its first plan. */
   _stepFloor(dir) {
     const [lv, li, si] = this._levelAt();
-    const n = lv[li - dir]; // dir +1 = up = earlier in the stack
+    const n = lv[li - dir];
     if (n) this._setFloor((n.plans[si] || n.plans[0]).id);
   }
 
-  /** Left / right to the next plan of the same level. dir +1 = right. */
   _stepSide(dir) {
     const [lv, li, si] = this._levelAt();
     const n = lv[li] && lv[li].plans[si + dir];
     if (n) this._setFloor(n.id);
   }
 
-  // ------------------------------------------------------------- settings
   _custom() {
     return (Array.isArray(this._config.custom_overlays) ? this._config.custom_overlays : []).filter((o) => o && o.id && !OVERLAYS[o.id]);
   }
@@ -2606,33 +2362,28 @@ class DeviceFloorplanCard extends HTMLElement {
   }
 
   _overlays() {
-    // 0.10: Cleaning joins the default list once a robot is set up on this plan (or when chosen in the card editor).
     const robots = Object.keys((this._a && this._a.robots) || {}).length ? ["cleaning"] : [];
-    // 0.11: Electricity joins the default list once a device on this plan has a power sensor.
     const st = (this._hass && this._hass.states) || {};
     const power = (this._eData && this._eData.devs.length) || Object.values((this._a && this._a.devices) || {}).some((d) => (d.entities || []).some((e) => isPower(st[e]))) ? ["energy"] : [];
     const list = Array.isArray(this._config.overlays) && this._config.overlays.length ? this._config.overlays : [...OVERLAY_ORDER, ...power, ...robots, ...this._custom().map((c) => c.id)];
     return list.filter((o) => o !== "plan" && this._ovDef(o));
   }
 
-  /** 0.7.4: a layer of an overlay, as the viewer left it (else the card's default). */
   _layerOn(ov, name, dflt) {
     const l = this._lay[ov] || {};
     const v = l[name];
-    // 0.11: a screen's choice counts only while the card's own setting is still the one it changed.
     if (typeof l[`${name}@d`] === "boolean" && l[`${name}@d`] !== dflt) return dflt;
-    if (ov === "energy" && typeof l[`${name}@d`] !== "boolean") return dflt; // choices from the 0.11 test builds
+    if (ov === "energy" && typeof l[`${name}@d`] !== "boolean") return dflt;
     return typeof v === "boolean" ? v : dflt;
   }
 
-  /** Default of a layer other than room names: as set in the card editor (Comfort: heatmap, readings, air flow). */
   _layerDefault(ov, name) {
     if (ov === "comfort") return this._ov("comfort")[{ heat: "heatmap", labels: "readings", air: "airflow", clim: "climate_shown" }[name] || name] !== false;
     if (ov === "security" && name === "all") return this._ov("security").show_quiet === true;
     if (ov === "energy") return { fill: true, flow: this._ov("energy").flow !== false }[name] ?? true;
     if ((ov === "live" || ov === "security") && name === "cams") return false;
-    if (name === "replay") return false; // 0.11.1 Home Replay (cards without a rail): off until a viewer turns it on
-    if (ov === "network" && name === "pall") return false; // 0.13.9.4: only the nearest proxy's ring by default
+    if (name === "replay") return false;
+    if (ov === "network" && name === "pall") return false;
     return true;
   }
 
@@ -2641,17 +2392,12 @@ class DeviceFloorplanCard extends HTMLElement {
     lsSet(`dfc_layers_${this._lsKey()}`, this._lay);
   }
 
-  /** Room names: shown by default in the overlays chosen in the editor (Live, when not set: where Plan was). */
   _roomsDefault(ov) {
     const si = (this._config.rooms || {}).show_in;
     if (!Array.isArray(si)) return ov === "live";
     return si.includes(ov) || (ov === "live" && si.includes("plan"));
   }
 
-  /** Where the Layers button is: a corner of the plan (default top right), the overlay bar, or hidden. */
-  /** Where the round buttons (floors · Layers · Replay) sit. test10: beside a side Overlay Bar they are always on
-   *  the plan's other side: a corner on the bar's side moves across (saved or not), so the bar keeps its whole
-   *  height and left and right are mirrors of each other. evenHidden: the corner even when Layers is hidden. */
   _layersPos(evenHidden = false) {
     const v = this._config.layers_button;
     let pos = ["top-right", "top-left", "bottom-left", "bottom-right", "bar", "hidden"].includes(v) ? v : this._ov("network").layers === false ? "hidden" : "top-right";
@@ -2662,16 +2408,12 @@ class DeviceFloorplanCard extends HTMLElement {
     return pos;
   }
 
-  /** test10: where the Home Replay button is: "layers" (a round button beside Layers, the default), "bar" (the
-   *  Overlay Bar's last button) or "hidden". Without a bar it is beside Layers, so it can't get lost. */
   _rpBtnPos(dockShown) {
     const c = this._config;
-    // #101: an overlay whose values are not recorded states (Energy: long-term statistics) has no Replay button.
     if (c.replay === false || c.replay_button === "hidden" || !this._rpOvs().length || RP_SKIP.has(this._overlay)) return "hidden";
     return c.replay_button === "bar" && dockShown ? "bar" : "layers";
   }
 
-  /** The round Replay button. In Replay it turns into the overlay that is replayed (with the list of the others). */
   _rpRoundBtn() {
     const on = !!(this._rp && this._rp.mode);
     return (on && this._rpOvBtn()) || `<button class="layers rpr ${on ? "on" : ""}" data-rpgo="1" title="${on ? dfT("rp.close") : dfT("rp.name")}" aria-label="${dfT("rp.name")}" aria-pressed="${on}"><ha-icon icon="mdi:history"></ha-icon></button>`;
@@ -2687,12 +2429,10 @@ class DeviceFloorplanCard extends HTMLElement {
     return { ...(this._config[name] || {}) };
   }
 
-  // ------------------------------------------------------------- day & night (#74)
   _night() {
     return { ...NIGHT_DEFAULT, ...(this._config.night || {}) };
   }
 
-  /** f: 0 = day … 1 = night; tint: dusk / dawn while the sun is near the horizon. */
   _nightState() {
     const n = this._night();
     const hass = this._hass;
@@ -2705,19 +2445,12 @@ class DeviceFloorplanCard extends HTMLElement {
     else if (mode === "dark") f = hass.themes && hass.themes.darkMode ? 1 : 0;
     else if (mode === "sun") {
       const e = Number(sun.attributes.elevation);
-      // #120: day until sunset, full night 6° below the horizon (civil dusk).
       f = e >= 0 ? 0 : e <= -6 ? 1 : -e / 6;
-      // #121: no warm dusk stage unless asked for.
       if (n.warm_dusk && f > 0 && f < 1) tint = sun.attributes.rising ? "dawn" : "dusk";
     } else if (mode === "times") f = timesFactor(n.start, n.end, new Date(this._now()));
     return { f: Math.round(f * 20) / 20, tint, mode };
   }
 }
-// 0.14.9.41 (FEEDBACK-0.14.9.38-ZOOM, Discussion #25): pinch-to-zoom and pan on the plan.
-// Two fingers zoom around the point between them (1× – 4×); while zoomed one finger moves the plan; Ctrl + wheel
-// (or a trackpad pinch) zooms towards the mouse; a quick tap still opens a marker. Markers, people and labels keep
-// their size on screen (their scale is divided by --dfz). A Fit button shows while zoomed. The card: `zoom: true`
-// (off by default); the mobile card turns it on in landscape.
 const DFZ_MAX = 4;
 
 Object.assign(DeviceFloorplanCard.prototype, {
@@ -2726,13 +2459,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return c.zoom === true || (c.look || {}).zoom === true;
   },
 
-  /** Zoomed in, or a gesture just happened (the mobile card holds its floor swipe then). */
   _zoomBusy() {
     const z = this._zm;
     return !!(z && (z.z > 1.001 || z.n > 1 || Date.now() - (z.at || 0) < 400));
   },
 
-  /** The transform of the plan box (on every redraw) and its Fit button. */
   _zoomStyle() {
     const z = this._zm;
     if (!this._zoomOn() || !z || z.z <= 1.001) return "";
@@ -2743,7 +2474,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return this._zoomOn() ? `<button class="zfit" data-zfit="1" aria-label="${dfT("zoom.fit")}" title="${dfT("zoom.fit")}"><ha-icon icon="mdi:fit-to-screen-outline"></ha-icon></button>` : "";
   },
 
-  /** Keep the plan inside its frame: the zoomed box always covers it. */
   _zoomClamp(z) {
     z.z = Math.min(DFZ_MAX, Math.max(1, z.z));
     z.x = Math.min(0, Math.max(1 - z.z, z.x));
@@ -2752,7 +2482,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return z;
   },
 
-  /** Apply the zoom to the live box without a redraw (gestures), and show / hide the Fit button. */
   _zoomApply(smooth = false) {
     const box = this.shadowRoot && this.shadowRoot.querySelector(".box");
     if (!box) return;
@@ -2775,7 +2504,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._zoomApply(smooth);
   },
 
-  /** The box's place on screen before the zoom (fractions are of this rectangle). */
   _zoomBase() {
     const box = this.shadowRoot.querySelector(".box");
     const fr = box && box.closest(".fr");
@@ -2784,7 +2512,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { left: r.left + box.offsetLeft, top: r.top + box.offsetTop, w: box.offsetWidth || 1, h: box.offsetHeight || 1 };
   },
 
-  /** Zoom by k around a screen point. */
   _zoomAt(k, cx, cy, b) {
     const z = this._zm || { z: 1, x: 0, y: 0 };
     const px = ((cx - b.left) / b.w - z.x) / z.z;
@@ -2793,10 +2520,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._zm = this._zoomClamp({ ...z, z: nz, x: (cx - b.left) / b.w - nz * px, y: (cy - b.top) / b.h - nz * py, at: Date.now() });
   },
 
-  /** Once per card (the shadow root keeps its listeners across redraws). */
   _zoomBind(root) {
     const pts = new Map();
-    let g = null; // the gesture: pinch {d0, z0, p} or pan {x0, y0, zx, zy, moved}
+    let g = null;
     const inPlan = (e) => this._zoomOn() && e.target.closest && e.target.closest(".box") && !e.target.closest(".zfit");
     root.addEventListener("pointerdown", (e) => {
       if (!inPlan(e)) return;
@@ -2848,13 +2574,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
         this._zm.n = pts.size;
         this._zm.at = Date.now();
       }
-      if (g && (g.pinch || g.moved)) this._zmNoTap = Date.now(); // the click that follows a pinch or a pan is not a tap
+      if (g && (g.pinch || g.moved)) this._zmNoTap = Date.now();
       if (!pts.size) g = null;
-      else if (g && g.pinch) g = null; // one finger left after a pinch: lift it to pan again
+      else if (g && g.pinch) g = null;
     };
     root.addEventListener("pointerup", end, true);
     root.addEventListener("pointercancel", end, true);
-    // Desktop: Ctrl + wheel (a trackpad pinch arrives the same way) zooms towards the mouse; the wheel alone scrolls.
     root.addEventListener("wheel", (e) => {
       if (!e.ctrlKey || !inPlan(e)) return;
       e.preventDefault();
@@ -2878,18 +2603,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
-  /** The lights on the plan with their shape source: one per item, or one per lamp of a bond set to "per lamp".
-   *  { item, src, chosen, lights, on }. Shared by the light pools and the Christmas lights (0.13.2). */
   _lightSrcs(a) {
     const hass = this._hass;
     const res = [];
     for (const item of this._items(a)) {
       if (item.phantom) continue;
-      // #84: lamps get a bulb by default; anything else with a light only when a shape was chosen.
-      // test9: "Acts as" (Floorplan Editor) decides when set: a plug Home Assistant shows as a light is no lamp.
       const asK = ["light", "switch", "fan"].includes(item.as) ? item.as : null;
       const lamp = asK ? asK === "light" : item.group === "lights" || ((!item.group || item.standalone) && domainOf(item.main_entity || "") === "light");
-      // 0.12.6: a bond can glow once for the whole bond (default) or once per lamp, each at its own place.
       const srcs = item.bond && item.lights === "lamp"
         ? (item.mlights || []).filter((m) => m.ent && domainOf(m.ent) === "light").map((m) => ({ light: m.light, lights: [m.ent] }))
         : [{ light: item.light, lights: null }];
@@ -2898,7 +2618,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
         if (!lamp && (!chosen || src.light.type === "none")) continue;
         const pool = item.bond ? item.entities : (item.allEntities || item.entities || []).concat(item.main_entity ? [item.main_entity] : []);
         let lights = src.lights || [...new Set(pool)].filter((e) => e && (domainOf(e) === "light" || (item.as === "light" && e === item.main_entity)));
-        // 0.13.2: a light shape on a smart plug (Category: Lights) follows the plug (its main entity).
         if (!lights.length && chosen && chosen !== "none" && item.main_entity && ["switch", "input_boolean"].includes(domainOf(item.main_entity))) lights = [item.main_entity];
         if (!lights.length) continue;
         const on = lights.map((e) => hass.states[e]).filter((s) => s && s.state === "on");
@@ -2908,8 +2627,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return res;
   },
 
-  /** 0.13.2: Christmas lights (Live, Lights): bulbs lit with their effect while the light or plug is on; when off,
-   *  dark bulbs, or nothing when its marker is set to hide when off (Edit markers, "When it is off"). */
   _xmasHtml(a) {
     const ov = this._overlay;
     if (ov !== "live" && ov !== "lights") return "";
@@ -2921,7 +2638,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     for (const { item, src, chosen, on } of this._lightSrcs(a)) {
       if (chosen !== "xmas" || this._hidden(item, ov)) continue;
       const lit = on.length > 0;
-      // Off: the marker's "When it is off" (else the card's Live setting): hidden = no bulbs, faint / shown = dark bulbs.
       if (!lit && (this._per(item, "live").off || (this._config.live || {}).show_off || "hidden") === "hidden") continue;
       const L = src.light;
       const sh = { ...L, x: Number.isFinite(L.cx) ? L.cx : item.x, y: Number.isFinite(L.cy) ? L.cy : item.y };
@@ -2931,7 +2647,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<svg class="air xmas" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><style>${XMAS_CSS}</style>${body}</svg>`;
   },
 
-  /** Lights that are on, as glowing pools from their shape in the Editor (default: a bulb). */
   _pools(a) {
     const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
     const out = [];
@@ -2940,38 +2655,31 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!on.length) continue;
       const shape = chosen ? { ...defaultShape(src.light.type, a.real_width_m), ...src.light } : defaultShape("bulb", a.real_width_m);
       if (["none", "screen", "drum", "line"].includes(shape.type)) continue;
-      // 0.12.6: a light shape can have its own centre (dragged away from the marker), else the marker's place.
       const cx = Number.isFinite(shape.cx) ? shape.cx : item.x;
       const cy = Number.isFinite(shape.cy) ? shape.cy : item.y;
       const bs = on.map((s) => (s.attributes.brightness != null ? Number(s.attributes.brightness) / 255 : 1));
       const b = Math.max(0.2, Math.min(1, bs.reduce((x, y) => x + y, 0) / bs.length)) * (0.6 + (0.4 * on.length) / lights.length);
-      // #111: the light stays inside its room's shape.
       const devs = a.devices || {};
       const aid = item.area_id || (item.of && devs[item.of] && devs[item.of].area_id) || (item.members && (devs[item.members[0]] || {}).area_id) || null;
       const areas = a.areas || {};
       const polyArea = (P) => Math.abs(P.reduce((t, p, i) => t + p[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * p[1], 0)) / 2;
       const under = Object.keys(areas).filter((k) => areas[k].shape && inPoly(cx, cy, areas[k].shape)).sort((x, y) => polyArea(areas[x].shape) - polyArea(areas[y].shape))[0] || null;
-      // 0.7.4: a split spot (a relay's light placed where it acts) glows in the room it sits in,
-      // not in its device's area (an NSPanel in the corridor switching the WC light).
       let start = item.of && !item.area_id && under ? under : aid && areas[aid] && areas[aid].shape ? aid : null;
       if (!start) start = under;
       if (!this._groups || this._groups.a !== a) this._groups = { a, by: {} };
       if (start && !(start in this._groups.by)) this._groups.by[start] = shapeGroup(areas, start);
-      // 0.13.3: Christmas lights glow as one soft halo around the string (their bulbs are drawn on top, crisp).
-      if (shape.type === "xmas") continue; // 0.13.6: Christmas lights draw their halo with their bulbs (animated)
+      if (shape.type === "xmas") continue;
       out.push({ rgb: bulbRgb(on[0].attributes || {}, src.light && src.light.color), b, ell: shapeEllipses(cx, cy, shape, ratio), shapes: start ? this._groups.by[start] : null });
       }
     }
     return out;
   },
 
-  /** 0.7.4: an appliance with a drum or line drawn in the Editor: its type and readings (null = not one). */
   _applOf(item) {
     if (!item || item.phantom || !item.light || !["drum", "line"].includes(item.light.type)) return null;
     return this._applModel(item);
   },
 
-  /** 0.13.9.18: the appliance type set in the Floorplan Editor (the device's or a bond member's), else null. */
   _applKind(item) {
     if (!item) return null;
     const devs = (this._a && this._a.devices) || {};
@@ -2981,9 +2689,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return APPL_TYPES.includes(item.as) ? item.as : (item.members || []).map((x) => (devs[x] || {}).as).find((v) => APPL_TYPES.includes(v)) || null;
   },
 
-  /** 0.15 #19: is this open door / window / shutter an alert right now? Card editor → Security → "Open doors and
-   *  windows are an alert": Always (default) / At night / Between two times. Outside that time a door or window
-   *  is still an alert when nobody is home, and anything is when the alarm is armed; a shutter only then. */
   _openAlert(eid, item) {
     const sec = this._config.security || {};
     const mode = sec.open_alert || "always";
@@ -3014,13 +2719,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return this._oaC.away;
   },
 
-  /** 0.15 #4: a robot vacuum or lawn mower (its vacuum / lawn_mower entity) is an appliance without any setup. */
   _robotKind(item) {
     const ents = [item && item.main_entity, ...((item && (item.allEntities || item.entities)) || [])];
     return ents.some((e) => e && domainOf(e) === "vacuum") ? "vacuum" : ents.some((e) => e && domainOf(e) === "lawn_mower") ? "mower" : null;
   },
 
-  /** 0.13.9.18: any appliance (type set, category Appliances or a drum / line): its type and readings. */
   _applModel(item) {
     if (!item || item.phantom) return null;
     const hass = this._hass;
@@ -3030,21 +2733,18 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const dc = (e) => (hass.states[e].attributes || {}).device_class;
     const status = ents.find((e) => domainOf(e) === "sensor" && !num(hass.states[e].state) && dc(e) !== "timestamp" && /(run_state|operation_state|current_status|program_phase|program_progress_status|machine_state|status|_state)$/.test(e))
       || ents.find((e) => domainOf(e) === "sensor" && /run_state|operation_state|current_status/.test(e))
-      || ents.find((e) => ["vacuum", "lawn_mower"].includes(domainOf(e))); // 0.15 #4: a robot's own state (cleaning, returning, docked…)
+      || ents.find((e) => ["vacuum", "lawn_mower"].includes(domainOf(e)));
     const remaining = ents.find((e) => domainOf(e) === "sensor" && /remain|time_left|finish_time|end_time/.test(e));
     const running = ents.find((e) => domainOf(e) === "binary_sensor" && (dc(e) === "running" || /running/.test(e)));
     const power = ents.find((e) => domainOf(e) === "sensor" && dc(e) === "power");
     const door = ents.find((e) => domainOf(e) === "binary_sensor" && ["door", "opening"].includes(dc(e)));
     const plug = ents.find((e) => domainOf(e) === "switch");
-    // 0.8.2: a progress sensor in % (Midea, SmartThings washers and dryers since HA 2026.11).
     const progress = ents.find((e) => domainOf(e) === "sensor" && /progress/.test(e) && (hass.states[e].attributes || {}).unit_of_measurement === "%");
-    // 0.13.9.18: the program / cycle (a select or a text sensor named so) and an energy meter, for the details.
     const program = ents.find((e) => ["select", "sensor"].includes(domainOf(e)) && !num(hass.states[e].state) && /program|cycle|mode_select|selected_program|course/.test(e));
     const energy = ents.find((e) => domainOf(e) === "sensor" && dc(e) === "energy");
     return { item, type, status, remaining, running, power, door, plug, progress, program, energy, ents };
   },
 
-  /** Current state of an appliance: phase, colour, label and the rows for its panel. */
   _applState(ap) {
     const hass = this._hass;
     const S = (e) => (e ? hass.states[e] : null);
@@ -3058,32 +2758,25 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     const unav = (ap.status ? deadStatus : true) && (deadPlug || (!ap.running && !ap.power));
     if (unav && !(ap.status && !deadStatus)) phase = "unavailable";
-    // 0.13.9.18: an appliance with no status / running / power reading (a coffee machine on a switch, a purifier):
-    // its own on / off says it.
     if (!ap.status && !ap.running && !ap.power) {
       const own = S(ap.plug) || S(ap.item.main_entity);
       phase = !own || !live(own) ? "unavailable" : ["on", "running", "printing", "heating", "cleaning", "brewing"].includes(own.state) ? "run" : "idle";
     }
     phase = phase || "idle";
     const key = ap.item.id;
-    // Finished: a cycle that was running and stopped keeps a check until the door opens or you tap "Unloaded".
     if (!this._applDone) this._applLoad();
     this._applDone = this._applDone || {};
     this._applPrev = this._applPrev || {};
     const active = ["water", "spin", "heat", "run", "attention"].includes(phase);
     const prev = this._applPrev[key];
-    // 0.8.1: when it finished (older saves: true = now), so "Done" clears by itself after 30 min (setting).
-    // 0.15: a robot back at its dock has nothing to unload: no "Finished" check for vacuums and mowers.
     if (!["vacuum", "mower"].includes(ap.type) && (phase === "done" || (prev && prev !== "idle" && prev !== "done" && prev !== "unavailable" && phase === "idle"))) {
       if (typeof this._applDone[key] !== "number") {
-        // 0.14.9.42: a time inside a restart is the restart's, not the finish: it finished by the time HA was back.
         const w = phase === "done" && S(ap.status) ? dfInRestart(this._hass, S(ap.status).last_changed) : null;
         this._applDone[key] = w ? Math.min(this._now(), w.started || w.start) : phase === "done" && S(ap.status) ? Math.min(this._now(), new Date(S(ap.status).last_changed).getTime() || this._now()) : this._now();
       }
     }
     if (active) delete this._applDone[key];
     if (ap.door && S(ap.door) && S(ap.door).state === "on" && !active) delete this._applDone[key];
-    // 0.7.5: when the phase last changed (the status pill shows for a few minutes after that).
     this._applChg = this._applChg || {};
     if (prev === undefined) {
       const since = [S(ap.running), S(ap.status)].find((x) => x && live(x));
@@ -3096,12 +2789,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (this._applDone[key] && doneFor !== "unloaded") {
       doneLeft = Number(this._applDone[key]) + Number(doneFor) * 60000 - this._now();
       if (doneLeft <= 0 && (phase === "done" || phase === "idle")) {
-        phase = "idle"; // cleared by time; the record stays until the next cycle so it doesn't come back
+        phase = "idle";
         doneLeft = 0;
       }
     }
     if (phase === "idle" && this._applDone[key] && (doneFor === "unloaded" || doneLeft > 0)) phase = "done";
-    // Time: a finish timestamp becomes a countdown, minutes stay minutes; else time since it started.
     let time = "";
     let tshort = "";
     const rem = S(ap.remaining);
@@ -3122,7 +2814,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (active && !time && pr && live(pr) && num(pr.state)) time = tshort = dfT("appl.pct_done", { n: Math.round(Number(pr.state)) });
     if (active && !time) {
       const since = [S(ap.running), S(ap.status)].find((x) => x && live(x));
-      // 0.14.9.42: a start inside a restart is the restart's: the time is "since HA restarted" (unknown before it)
       const w = since ? dfInRestart(this._hass, since.last_changed) : null;
       if (since && w) time = tshort = dfT("appl.since_restart");
       else if (since) {
@@ -3132,7 +2823,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
     }
     const pretty = (t) => String(t).replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-    const said = (s) => (this._hass.formatEntityState ? this._hass.formatEntityState(s) : pretty(s.state)); // 0.14 L1: HA's own translated state
+    const said = (s) => (this._hass.formatEntityState ? this._hass.formatEntityState(s) : pretty(s.state));
     const word = phase === "unavailable" ? dfT("appl.unavailable") : phase === "done" ? dfT("appl.finished") : phase === "attention" ? (ap.door && S(ap.door) && S(ap.door).state === "on" ? dfT("appl.door_open") : dfT("appl.paused")) : phase === "error" ? dfT("appl.error") : phase === "idle" ? dfT("appl.idle")
       : ap.status && !deadStatus ? said(S(ap.status)) : ap.type === "dryer" ? dfT("appl.drying") : ["coffee", "printer", "oven"].includes(ap.type) ? dfT(`appl.run_${ap.type}`) : dfT("appl.running");
     const w = ap.power && live(S(ap.power)) ? `${Math.round(Number(S(ap.power).state))} W` : "";
@@ -3140,8 +2831,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { phase, col, word, time, tshort, w, active, chg: this._applChg[key] || 0, doneLeft: phase === "done" ? doneLeft : 0 };
   },
 
-  /** Live: appliances glow on their drum (front view) or along their line (seen from above) while they work;
-   *  close ones share one label; tap opens a small panel (information, never the plug). */
   _applHtml(a) {
     this._appls = [];
     if (this._overlay !== "live") return "";
@@ -3175,15 +2864,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
         shown.push({ id: item.id, x: (x1 + x2) / 2, y: Math.min(y1, y2) - 2.5, st, ap });
       }
     }
-    // 0.7.5: a status pill shows for ~3 min after a change; one that needs you (finished, paused, error) stays
-    // until it's resolved. Per marker in Live: automatic / always / never.
     const PILL_MS = 180000;
     let next = 0;
     const pillOf = (o) => {
       const mode = this._per(o.ap.item, "live").pill || "";
-      if (this._pick && this._selId === o.ap.item.id) return true; // Edit markers: always while selected
+      if (this._pick && this._selId === o.ap.item.id) return true;
       if (mode === "never") return false;
-      if (o.st.doneLeft > 0) next = next ? Math.min(next, o.st.doneLeft) : o.st.doneLeft; // redraw when "Done" clears
+      if (o.st.doneLeft > 0) next = next ? Math.min(next, o.st.doneLeft) : o.st.doneLeft;
       if (["done", "attention", "error"].includes(o.st.phase) || mode === "always") return true;
       const left = o.st.chg + PILL_MS - this._now();
       if (left > 0) next = next ? Math.min(next, left) : left;
@@ -3192,7 +2879,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const labelled = shown.filter(pillOf);
     clearTimeout(this._applT);
     if (next) this._applT = setTimeout(() => this._update(true), next + 500);
-    // One label per group of appliances that sit close together.
     const used = new Set();
     for (const s0 of labelled) {
       if (used.has(s0.id)) continue;
@@ -3208,19 +2894,16 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return html;
   },
 
-  /** 0.8.1: "name · state · time" for the hover label, like the info card's headline. */
   _applTip(o) {
     const t = o.st.tshort || "";
     return [this._dev(o.ap.item.id).name || o.ap.item.name, o.st.phase === "done" ? dfT("appl.finished") : this._applWord(o), t].filter(Boolean).join(" · ");
   },
 
-  /** The appliance's word on its label: the leading entity chosen in Edit markers, else its status. */
   _applWord(o) {
     const l = this._per(o.ap.item, "live").lead;
     return l && this._hass.states[l] ? this._fmt(l) : o.st.word;
   },
 
-  /** 0.7.4: a TV that is on lights the room from its screen: a soft, slowly changing glow (Live, Lights). */
   _tvHtml(a) {
     const ov = this._overlay;
     if (ov !== "live" && ov !== "lights") return "";
@@ -3236,13 +2919,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (item.phantom || item.bond || this._hidden(item, ov)) continue;
       const mp = [item.main_entity, ...(item.entities || [])].find((e) => e && domainOf(e) === "media_player" && hass.states[e]);
       const st = mp && hass.states[mp];
-      // A TV glows by default; anything else only when set to Screen in the Editor.
       if (item.light ? item.light.type !== "screen" : !(st && st.attributes.device_class === "tv")) continue;
       if (!st || !live(st)) continue;
       const level = ["on", "playing"].includes(st.state) ? 1 : st.state === "paused" ? 0.45 : ["idle", "standby", "buffering"].includes(st.state) ? 0.25 : 0;
       if (!level) continue;
       const L = { ...defaultShape("screen", a.real_width_m), ...(item.light || {}) };
-      // The screen is its own line (both ends set in the Editor); older settings start at the marker.
       const x1 = L.x1 ?? (L.x2 != null ? item.x : item.x - 3);
       const y1 = L.y1 ?? item.y;
       const x2 = L.x2 ?? item.x + 3;
@@ -3265,10 +2946,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<svg class="air" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
   },
 
-  /** #115: air flowing from ACs while they cool / heat (Live, Comfort), kept inside the room shapes. */
-  /** 0.13.4: what you tap follows the old order even though light is drawn over pictures: room-wide tap areas
-   *  (a room's motion / presence, an AC's air flow) sit in one transparent layer UNDER the pictures, touch areas
-   *  and markers, so tapping a picture or a marker never opens the room. Same shapes as the drawings. */
   _tapLayer(pulseH, airH) {
     const pulse = (pulseH.match(/<polygon points="[^"]*" fill="transparent" class="ptap"[^>]*\/>/g) || []).join("");
     const air = (airH.match(/<g clip-path="url\(#[^)]*\)"><polygon class="atap"[^>]*\/>|<g><polygon class="atap"[^>]*\/>/g) || [])
@@ -3291,7 +2968,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     let n = 0;
     for (const item of this._items(a)) {
       if (item.phantom || this._hidden(item, ov)) continue;
-      // 0.14.9.8: a bond led by a climate (an IR air conditioner bonded with its remote and plug) has air flow too.
       if (item.bond && !(item.main_entity && domainOf(item.main_entity) === "climate")) continue;
       const clim = [item.main_entity, ...(item.entities || [])].find((e) => e && domainOf(e) === "climate" && hass.states[e]);
       if (!clim) continue;
@@ -3313,7 +2989,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const c = COL[mode];
       const clip = group ? ` clip-path="url(#ac${i})"` : "";
       if (!canCool) {
-        // Radiator / underfloor: a soft warm glow while heating.
         const r = W ? (1.5 / W) * 100 : 7;
         defs += `<radialGradient id="ag${i}"><stop offset="0" stop-color="rgb(${c})" stop-opacity=".62"/><stop offset="1" stop-color="rgb(${c})" stop-opacity="0"/></radialGradient>`;
         body += `<g${clip}><ellipse cx="${item.x}" cy="${item.y}" rx="${r}" ry="${r * ratio}" fill="url(#ag${i})">${still ? "" : `<animate attributeName="opacity" values=".7;1;.7" dur="4s" repeatCount="indefinite"/>`}</ellipse></g>`;
@@ -3322,11 +2997,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
       let ang = 90;
       const anc = aid && areas[aid];
       if (anc && (Math.abs(anc.x - item.x) > 0.5 || Math.abs(anc.y - item.y) > 0.5)) ang = (Math.atan2((anc.y - item.y) / ratio, anc.x - item.x) * 180) / Math.PI;
-      // 0.7.7: a trapezoid from the unit's line (drawn in the Editor; else a short line at the marker).
       const g = airGeom({ a: ang, r: W ? (2 / W) * 100 : 10, s: 60, L: W ? (0.8 / W) * 100 : 4, ...(item.air || {}), x: item.x, y: item.y }, ratio);
       const f = (q) => `${q[0].toFixed(2)},${q[1].toFixed(2)}`;
       defs += `<linearGradient id="ag${i}" gradientUnits="userSpaceOnUse" x1="${g.mid[0].toFixed(2)}" y1="${g.mid[1].toFixed(2)}" x2="${g.tip[0].toFixed(2)}" y2="${g.tip[1].toFixed(2)}"><stop offset="0" stop-color="rgb(${c})" stop-opacity=".62"/><stop offset="1" stop-color="rgb(${c})" stop-opacity="0"/></linearGradient>`;
-      // The arcs, as before: centred where the two sides meet, from the unit's line out to the reach.
       const arc = (k) => {
         const rr = g.R * k;
         const a1 = ((g.th - g.h * 0.92) * Math.PI) / 180, a2 = ((g.th + g.h * 0.92) * Math.PI) / 180;
@@ -3334,7 +3007,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       };
       const k0 = Math.min(0.9, g.d0 / g.R);
       const waves = still ? `<path d="${arc((1 + k0) / 2)}" fill="none" stroke="rgba(${c},.55)" stroke-width="2" vector-effect="non-scaling-stroke"/>` : [0, 1, 2].map((k) => `<g><path d="${arc(1)}" fill="none" stroke="rgba(${c},.95)" stroke-width="2.8" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity="0"><animateTransform attributeName="transform" type="scale" from="${k0.toFixed(3)}" to="1" dur="3s" begin="${k}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.9;0" dur="3s" begin="${k}s" repeatCount="indefinite"/></path></g>`).join("");
-      // 0.8.1: the air flow is the AC on the plan: tap and hold open it, hover names it.
       const tipA = `${item.name} · ${hass.formatEntityState ? hass.formatEntityState(st) : st.state}`;
       body += `<g${clip}><polygon class="atap" data-airent="${cesc(clim)}" data-airid="${cesc(item.id)}" aria-label="${cesc(tipA)}" points="${f(g.e1)} ${f(g.f1)} ${f(g.f2)} ${f(g.e2)}" fill="url(#ag${i})"/><g transform="translate(${g.apex[0].toFixed(2)} ${g.apex[1].toFixed(2)}) scale(1 ${ratio})">${waves}</g></g>`;
     }
@@ -3342,7 +3014,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<svg class="air" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
   },
 
-  /** 0.7.0: every door / window / shutter spot on the plan (devices and entity spots, bonded too). */
   _openSpots(a) {
     const hass = this._hass;
     if (this._osA === a && this._osH === hass) return this._os;
@@ -3353,14 +3024,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
       out.push({ id, eid, st, kind: openKind(eid, st), as: guessOpenAs(eid, hass, d.name, d.as), x: d.x, y: d.y, area_id: d.area_id, opening: d.opening });
     };
     for (const [id, d] of Object.entries(a.devices || {})) {
-      if (d.category === "moving") continue; // 0.12.3: a car's doors are no openings of the house
+      if (d.category === "moving") continue;
       const ents = d.entities || [];
       const eid = ents.find((e) => domainOf(e) === "cover" && hass.states[e]) || ents.find((e) => openKind(e, hass.states[e]) === "contact");
       if (eid) add(id, d, eid);
     }
     for (const [eid, d] of Object.entries(a.entities || {})) add(`entity:${eid}`, d, eid);
-    // 0.7.2: one bar per opening. A sensor without its own bar shares the bar of another one on the
-    // same spot (a twin, a few pixels beside it), or of the one it was set "Next to".
     const own = (o) => o.opening && o.opening.x1 != null;
     const sides = {};
     for (const o of out) if (own(o)) o.geo = o.opening;
@@ -3376,8 +3045,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       o.geo = base.opening;
       o.side = side * Math.ceil(n / 2);
     }
-    // 0.7.3: "Combine into one bar": a shutter and a contact of the same opening share one bar,
-    // driven by the shutter; the contact only raises an alert (closed shutter, open contact).
     for (const o of out) {
       if (!(o.opening && o.opening.merge && o.geo)) continue;
       const base = out.find((q) => q.id === o.opening.link);
@@ -3397,14 +3064,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return out;
   },
 
-  /** Entities that have a bar drawn: their markers step aside in Live. */
   _barEnts() {
     const a = this._a;
     if (!a || !this._hass) return new Set();
     return new Set(this._openSpots(a).filter((o) => o.geo).map((o) => o.eid));
   },
 
-  /** How far open, 0…1 (null = unknown). */
   _openFrac(o) {
     const st = o.st;
     if (!live(st)) return null;
@@ -3414,11 +3079,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return st.state === "closed" ? 0 : 1;
   },
 
-  /** 0.7.0: doors and windows as a light blue bar while open.
-   *  0.7.4: shutters as a white bar for the part that is closed: open = nothing, closed = full bar.
-   *  A sliding shutter grows from the bar's first end, a roller shutter from the centre to both ends.
-   *  Unknown / unavailable: a faint dashed bar, so it never looks open by mistake.
-   *  In Security every shutter shows (an open one as a faint outline), so each can be tapped. */
   _barsHtml(a) {
     const ov = this._overlay;
     if (!["live", "security"].includes(ov)) return "";
@@ -3430,7 +3090,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const { x1, y1, x2, y2 } = o.geo;
       const len = Math.hypot(x2 - x1, (y2 - y1) / ratio);
       const ang = (Math.atan2((y2 - y1) / ratio, x2 - x1) * 180) / Math.PI;
-      // Twins sit beside the bar: 7 px bar + 4 px gap per step.
       const geo = `left:${x1}%;top:${y1}%;width:${len.toFixed(3)}%;transform:translateY(-50%) rotate(${ang.toFixed(2)}deg)${o.side ? ` translateY(${o.side * 11}px)` : ""}`;
       const label = `${entName(this._hass, o.eid)}: ${this._hass.formatEntityState ? this._hass.formatEntityState(o.st) : o.st.state}`;
       const bar = (cls, inner = "", title = label) => `<button class="obar ${cls}" data-bar="${cesc(o.eid)}" aria-label="${cesc(title)}" title="${cesc(title)}" style="${geo}">${inner}</button>`;
@@ -3443,14 +3102,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
         html += bar("shut unk");
         continue;
       }
-      const shut = 1 - f; // how much of the opening the shutter covers
+      const shut = 1 - f;
       if (o.mate && shut > 0.99 && o.mate.st && o.mate.st.state === "on") {
-        // Shutter says closed, the contact says open: pulsing orange-red.
         const ml = `${label} · ${entName(this._hass, o.mate.eid)}: open`;
         html += bar("shut alert", `<i style="width:100%"></i>`, ml);
         continue;
       }
-      // Security shows every shutter (open ones as a faint outline you can tap); Live only what is closed.
       const track = ov === "security" ? " track" : "";
       if (shut < 0.01) {
         if (track) html += bar("shut track");
@@ -3463,12 +3120,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return html;
   },
 
-  /** 0.7.3: the shaped room a device sits in (its area, else the shape under it). */
   _roomOf(item, a = this._a) {
     const areas = (a && a.areas) || {};
     if (item.area_id && areas[item.area_id] && Array.isArray(areas[item.area_id].shape) && areas[item.area_id].shape.length >= 3) return item.area_id;
-    // 0.13.9.19 #87: an opening drawn as a bar counts by its middle; a device on a wall (outside every room shape)
-    // belongs to the nearest room within a few % of the plan (the integration's own `locate` rule).
     const op = item.opening;
     const x = op && Number.isFinite(op.x1) ? (op.x1 + op.x2) / 2 : item.x;
     const y = op && Number.isFinite(op.y1) ? (op.y1 + op.y2) / 2 : item.y;
@@ -3491,7 +3145,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return best ? best[0] : null;
   },
 
-  /** Motion and presence sensors on the plan, with their room. */
   _motionSpots(a) {
     const hass = this._hass;
     const out = [];
@@ -3512,9 +3165,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return out;
   },
 
-  /** 0.7.3: Room pulse. Motion: the room's edges glow and breathe; presence: a steady faint outline;
-   *  cleared: fades out over 2 s. Only along real walls: where a room overlaps another (open plan),
-   *  nothing is drawn, so no line runs through the open space. */
   _pulseHtml(a) {
     if (this._overlay !== "live") return "";
     const opts = (this._config.live || {});
@@ -3562,10 +3212,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return body ? `<svg class="pulse" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}</defs>${body}</svg>` : "";
   },
 
-  /** 0.7.2: daylight per room, spreading through the home.
-   *  Sources: a window lets light in whatever its state; a shutter by how far it's open; doors don't count.
-   *  A room with sources is mostly its own light; an inner room (no sources) takes the average of the
-   *  rooms its shape touches or overlaps (gap = wall: no light). Overlap (open plan) links stronger. */
   _daylight(a) {
     const areas = a.areas || {};
     const ids = Object.keys(areas).filter((k) => Array.isArray(areas[k].shape) && areas[k].shape.length >= 3);
@@ -3588,7 +3234,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       (src[aid] = src[aid] || []).push(v);
     }
     if (!anyShutter) return null;
-    // Links: overlap (open plan) 1, touch (doorway) 0.5.
     const links = {};
     for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
       const A = areas[ids[i]].shape;
@@ -3609,7 +3254,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         const sw = nb.reduce((t, [, w]) => t + w, 0);
         const sv = nb.reduce((t, [j, w]) => t + w * d[j], 0);
         if (src[k]) {
-          const S = src[k].length; // its own windows count most
+          const S = src[k].length;
           nd[k] = (S * own[k] + 0.6 * sv) / (S + 0.6 * sw);
         } else nd[k] = sw ? sv / sw : 0;
       }
@@ -3618,8 +3263,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { ids, d };
   },
 
-  /** #117 / 0.7.2: one shading layer by day; each spot gets one value (no doubling where shapes overlap),
-   *  soft between rooms that touch, crisp at walls and outside. */
   _shadeHtml(a, n, ns) {
     if (n.shutters === false || !(n.overlays || []).includes(this._overlay)) return "";
     const day = 1 - (ns.f || 0);
@@ -3629,15 +3272,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const areas = a.areas || {};
     const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
     const pts = (sh) => sh.map((q) => `${q[0]},${q[1]}`).join(" ");
-    const MAX = 0.55; // fully dark room ≈ half dark, never black
-    const order = [...res.ids].sort((x, y) => res.d[x] - res.d[y]); // darker last: overlaps take the darker
+    const MAX = 0.55;
+    const order = [...res.ids].sort((x, y) => res.d[x] - res.d[y]);
     let paint = "";
     let any = false;
     for (const k of order) {
       const alpha = Math.max(0, Math.min(1, res.d[k])) * MAX * day;
       if (alpha >= 0.03) any = true;
       const L = Math.round(255 * alpha);
-      // 0.9.1: a thin stroke in the same colour closes the hairline where two glued rooms meet.
       paint += `<polygon points="${pts(areas[k].shape)}" fill="rgb(${L},${L},${L})" stroke="rgb(${L},${L},${L})" stroke-width=".3" stroke-linejoin="round"/>`;
     }
     if (!any) return "";
@@ -3664,8 +3306,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (on) {
       const base = n.style === "dim" ? `rgba(0,0,0,${(0.82 * k).toFixed(3)})` : `rgba(10,16,38,${(0.86 * k).toFixed(3)})`;
       const mk = pools.length ? poolSvg(pools, "mask") : "";
-      // #119: with room shapes, only the inside of the home darkens; walls and outside keep their colour.
-      // Only when every room on the plan has a shape (else the unshaped rooms would stay bright).
       const rooms = Object.values(a.areas || {}).filter((x) => x.x != null || x.shape);
       const shapes = rooms.every((x) => Array.isArray(x.shape) && x.shape.length >= 3) ? rooms.map((x) => x.shape) : [];
       const sm = shapes.length ? shapesSvg(shapes) : "";
@@ -3678,7 +3318,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (pools.length) {
       const g = poolSvg(pools, "glow");
       if (on) html += `<div class="nglow" style="background-image:${g};background-size:100% 100%"></div><div class="nglow2" style="background-image:${g};background-size:100% 100%;opacity:${(0.25 + 0.3 * ns.f).toFixed(2)}"></div>`;
-      // By day, light pools tint the floor (multiply) so they stay visible on a bright plan.
       else html += `<div class="nglow day" style="background-image:${g};background-size:100% 100%"></div><div class="nglow2" style="background-image:${g};background-size:100% 100%;opacity:.35"></div>`;
     }
     return html;
@@ -3686,7 +3325,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
-  // ------------------------------------------------------------- people (#67)
   _people() {
     return Array.isArray(this._config.people) ? this._config.people.filter((p) => p && p.entity) : [];
   },
@@ -3697,7 +3335,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return ov === "live" || (Array.isArray(this._config.people_in) && this._config.people_in.includes(ov)) || this._pdOn();
   },
 
-  /** Which room a person is in: room sensor 1, else 2; state = area name, id or alias of a room pin. */
   _personRoom(p, a) {
     const hass = this._hass;
     for (const sid of [p.room, p.room2]) {
@@ -3716,7 +3353,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return null;
   },
 
-  /** FEEDBACK-0.14.9.37 #1: the room of a person on another plan this card shows: {room, plan, name}, else null. */
   _personElsewhere(p, a) {
     const all = planSensors(this._hass);
     for (const id of this._planIds()) {
@@ -3733,7 +3369,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const placed = [];
     const home = [];
     const rings = [];
-    const pd = this._pdOn(); // 0.13.9.4: Network → Bluetooth shows the people with a distance sensor
+    const pd = this._pdOn();
     const proxies = pd ? this._pdProxies(a) : [];
     for (const p of this._people()) {
       if (pd && this._overlay === "network" && !p.distance) continue;
@@ -3742,12 +3378,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const name = p.name || entName(this._hass, p.entity);
       const pic = st.attributes && st.attributes.entity_picture ? (this._hass.hassUrl ? this._hass.hassUrl(st.attributes.entity_picture) : st.attributes.entity_picture) : null;
       const initials = name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-      // 0.14.9.43: Sextant first (its position, else its room), then the room sensors.
       const sx = this._sxOf(p);
       const sxHere = sx && sx.plan === this._floor && sx.area && (a.areas || {})[sx.area];
       const r = sxHere ? { id: sx.area, ar: a.areas[sx.area], low: Number.isFinite(sx.conf) && sx.conf < 0.5 } : st.state === "home" || p.room || p.room2 ? this._personRoom(p, a) : null;
       const who = { eid: p.entity, name, pic, initials };
-      if (r && this._config.focus_area && r.id !== this._config.focus_area) continue; // 0.13.9.16: a room cut-out: its own people
+      if (r && this._config.focus_area && r.id !== this._config.focus_area) continue;
       if (r && st.state !== "not_home") {
         const rg = pd && p.distance ? this._pdRings(p, proxies) : [];
         rings.push(...rg);
@@ -3755,19 +3390,16 @@ Object.assign(DeviceFloorplanCard.prototype, {
         placed.push({ ...who, room: r.id, roomName: r.ar.name, low: r.low, x: spot ? spot.x : r.ar.x, y: spot ? spot.y : r.ar.y, pd: !!spot });
       }
       else if (sx && sx.plan && sx.plan !== this._floor && this._planIds().includes(sx.plan)) {
-        // Sextant has them on another plan of this card: named, and a tap goes there.
         const s2 = planSensors(this._hass).find((x) => x.attributes.plan_id === sx.plan);
         const ar2 = s2 && (s2.attributes.areas || {})[sx.area];
         home.push({ ...who, far: { room: (ar2 && ar2.name) || sx.room || "", plan: sx.plan, name: (s2 && s2.attributes.plan_name) || sx.plan } });
       }
       else if (st.state === "home") {
-        // FEEDBACK-0.14.9.37 #1: a room on another plan of this card: named, and a tap goes there.
         const far = this._personElsewhere(p, a);
         home.push(far ? { ...who, far } : who);
       }
     }
     home.sort((x, y) => !!y.far - !!x.far);
-    // Several people in one room: side by side under the room name.
     const W = this._boxW || 900;
     const H = W / (a.image_width && a.image_height ? a.image_width / a.image_height : 1.6);
     const size = (Number(this._look().size) || 34) * (this._scale || 1) * 1.15;
@@ -3791,7 +3423,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { plan, row };
   },
 
-  /** Tell chip cards on this screen which overlay is showing (#73). */
   _announce() {
     if (this._announced === this._overlay) return;
     this._announced = this._overlay;
@@ -3809,17 +3440,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
   _buttons() {
     const b = this._config.buttons || {};
     const dock = (this._config.look || {}).dock;
-    // 0.8.2: the Side Rail: full height at the card's left / right edge, plain icon buttons, dark by default.
     const rail = b.position === "rail_left" || b.position === "rail_right";
     return {
-      // 0.14.1: only known values reach the markup (class names); anything else falls back to the default.
       position: rail ? b.position.slice(5) : ["top", "bottom", "left", "right", "hidden"].includes(b.position) ? b.position : dock === "hidden" ? "hidden" : "bottom",
       rail,
       style: b.style || (dock === "icons" ? "icons" : "labels"),
       space: rail ? "reserve" : b.space || "reserve",
-      // 0.8.2: the bar (background) and the buttons are separate; old "sidebar" / "plain" shapes map onto them.
       shape: rail ? "rail" : BAR_SHAPES.includes(b.shape) ? b.shape : "pill",
-      // 0.9.1: "contrast" = the opposite of the theme (dark on a light theme, light on a dark one); the rail's default.
       bar: rail ? (["theme", "dark"].includes(b.bar) ? b.bar : "contrast") : b.space === "float_icons" || b.shape === "plain" ? "clear" : b.shape === "sidebar" ? (["theme", "clear", "contrast"].includes(b.bar) ? b.bar : "dark") : ["dark", "clear", "contrast"].includes(b.bar) ? b.bar : "theme",
       auto: b.auto_status === true,
       size: ["s", "l"].includes(b.size) ? b.size : "m",
@@ -3828,7 +3455,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     };
   },
 
-  /** 0.8.2: the automatic status of the built-in overlay buttons, from the devices on this floor. */
   _autoStatus() {
     const h = this._hass;
     const sen = this._sensor();
@@ -3838,7 +3464,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (!this._cx) this._cx = this._ctx(a);
     const lightItems = new Set(items.filter((i) => !this._hidden(i, "lights") && this._qualifies(i, "lights", a)).map((i) => i.id));
     const low = Number((this._config.health || {}).low ?? 20);
-    const litItems = new Set(); // 0.11: lights on are counted per marker, like on the plan (a bond counts once)
+    const litItems = new Set();
     let sec = false;
     let health = false;
     let net = false;
@@ -3881,15 +3507,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
     };
   },
 
-  /** Status of a bar button: "auto" (built-ins), "off", or your own (entity + how it shows). */
   _btnStatus(st, auto) {
     if (st && st.mode === "off") return null;
     if (st && st.mode === "custom") return barStatus(this._hass, st);
-    if (st && st.mode === "auto") return auto || null; // 0.13.1: chosen on this button, no need for the switch above
+    if (st && st.mode === "auto") return auto || null;
     return this._buttons().auto ? auto || null : null;
   },
 
-  /** One bar button (an overlay or a shortcut), with its status on the icon (colour, dot or badge). */
   _barBtn({ attrs, cls, icon, label, st }) {
     const s = st || {};
     const col = s.color && s.badge == null ? ` style="color:${cesc(s.color)}"` : "";
@@ -3897,7 +3521,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<button class="${cls}" ${attrs} title="${cesc(label)}"><span class="bi"><ha-icon icon="${cesc(icon)}"${col}></ha-icon>${mark}</span><span class="bl">${cesc(label)}</span></button>`;
   },
 
-  /** Tap / hold of a shortcut or an overlay's hold: Home Assistant actions, plus reload and back. */
   _barRun(act, ent) {
     if (!act || act.action === "none") return;
     if (this._pick) return this._toast(dfT("toast.no_shortcuts_editing"));
@@ -3953,8 +3576,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return planSensors(this._hass).find((s) => s.attributes.plan_id === id) || null;
   },
 
-  // ------------------------------------------------------------- data
-  /** Placed things: devices, helpers on their own, bonds (one item each). */
   _items(a) {
     const out = [];
     const bonds = a.bonds || {};
@@ -3967,7 +3588,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     for (const [eid, e] of Object.entries(a.entities || {})) {
       const id = `entity:${eid}`;
       if (inBond.has(id)) continue;
-      // Split device (#91): an entity of a device, shown where it acts.
       const of = e.of && (a.devices || {})[e.of];
       const group = e.of ? (domainOf(eid) === "light" ? "lights" : (of && of.group) || "plugs_switches") : "helpers";
       out.push({ id, ...e, main_entity: eid, entities: [eid], standalone: !e.of, group, ...(of ? { conns: of.conns || [], ofName: of.name } : {}) });
@@ -3980,13 +3600,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const conns = [...new Set(mem.flatMap((d) => d.conns || []))];
       const zb = mem.find((d) => d.ieee);
       const rtr = (mem.find((d) => d.router) || {}).router;
-      // 0.15 #9: a bond is the thing its leading member is (the member with the bond's main entity): its category
-      // and appliance type, so a printer bonded with its AMS units is one appliance, not a light.
       const lead = mem.find((d) => (d.entities || [d.main_entity]).includes((b.entities || [])[0])) || mem[0] || {};
       out.push({ id: `bond:${bid}`, category: b.category || lead.category, appliance: b.appliance || (b.category ? undefined : lead.appliance), kind: b.kind, photo: (mem.find((d) => d.photo) || {}).photo, mobile_pic: (mem.find((d) => d.mobile_pic) || {}).mobile_pic, bond: true, ...(mem.length && mem.every((d) => d.linked) ? { linked: mem[0].linked } : {}), h: b.h, router: rtr, light: (mem.find((d) => d.light) || {}).light, air: lead.air, lights: b.lights || "", mlights: mem.map((d) => ({ light: d.light, ent: d.main_entity })), name: bondName(b), icon: b.icon, tap: b.tap, show: b.show, x: b.x, y: b.y, px: b.px, py: b.py, main_entity: (b.entities || [])[0], entities: b.entities || [], allEntities: all, members: b.members || [], pic: (mem.find((d) => d.pic) || {}).pic, touch: (mem.find((d) => d.touch) || {}).touch, names: b.names || [], conns, ieee: zb ? zb.ieee : null, area: (mem[0] || {}).area, domain: b.domain, group: groups.includes("lights") || b.domain === "light" ? "lights" : groups[0] || "lights" });
     }
-    // Phantoms (#60): an extra item with a combined value; its devices keep their own markers.
-    // 0.13.9.8: mounting heights by marker id, so markers on one spot stack highest on top (see the layout).
     this._hIndex = this._hIndex || new Map();
     for (const it of out) {
       if (typeof it.h === "number") this._hIndex.set(it.id, it.h);
@@ -3999,14 +3615,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const mgroup = {};
       for (const [m, d] of mem) {
         byMember[m] = d.entities || [d.main_entity];
-        mgroup[m] = d.group || ""; // 0.12.9: which temperatures count as a room's (Comfort)
+        mgroup[m] = d.group || "";
       }
       out.push({ id: `ph:${pid}`, phantom: true, name: ph.name || dfT("phantom"), icon: ph.icon, x: ph.x, y: ph.y, px: ph.px, py: ph.py, members: ph.members, names: mem.map(([, d]) => d.name), mains: mem.map(([, d]) => d.main_entity).filter(Boolean), units: phUnits(mem.map(([, d]) => d)), entities: ph.entities || [], byMember, mgroup, value: ph.value || "average", one: ph.one, group: "phantoms", ...(ph.pic ? { pic: ph.pic } : {}), ...(ph.touch ? { touch: ph.touch } : {}) });
     }
     return out;
   },
 
-  /** 0.10.2: entities hidden in Home Assistant are never picked automatically (a raw sensor behind a template). */
   _hiddenInHA(e) {
     const re = this._hass && this._hass.entities && this._hass.entities[e];
     return !!(re && re.hidden);
@@ -4017,13 +3632,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return all.filter((e) => !this._hiddenInHA(e));
   },
 
-  /** 0.11: the selected marker in Edit markers when it's hidden or idle: a real, drawable marker (the quick
-   *  "does it qualify" answer is only a key, which drew as "undefined" in custom overlays). */
   _selSpec(item, ov, name) {
     const q = this._specsFor(item, ov, true).filter((x) => x && x.item);
     if (q.length) return q.slice(0, 1);
-    if (ov === "health") return item.main_entity ? [this._offChip(item, name)] : []; // shows only when offline
-    // 0.12.9: as it would look once shown (added): as itself, never a settings / technical value.
+    if (ov === "health") return item.main_entity ? [this._offChip(item, name)] : [];
     const sp = this._asItself(item, name, this._addedLead(item));
     return sp ? [this._withExtras(sp, item, ov)] : [];
   },
@@ -4048,7 +3660,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return kindOf(item.main_entity, this._hass.states[item.main_entity]);
   },
 
-  /** Context the Network overlay needs: which placed devices are hubs, ZHA data. */
   _ctx(a) {
     const placed = new Set(Object.keys(a.devices || {}));
     const hubs = new Set();
@@ -4056,13 +3667,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { hubs, zha: (this._zha && this._zha.byIeee) || {} };
   },
 });
-// 0.14.9.43 (IDEA-BERMUDA-POSITIONS, John 1 Dec 23:59): a person's position from Sextant, chosen per person in
-// People ("Position from Sextant") as their first source. The integration asks Sextant and maps its metres onto
-// our plans (device_floorplan/sextant); one fetch for every card on the page, every few seconds while needed.
 const DF_SX_EVERY = 5000;
-const DF_SX_FRESH = 120000; // a thing not heard for 2 min is no longer placed by Sextant
+const DF_SX_FRESH = 120000;
 
-/** The latest Sextant answer ({things, people}) or null; registers the card for the next update. */
 function dfSextant(hass, card) {
   const S = (window.__dfSextant = window.__dfSextant || { at: 0, data: null, busy: false, cards: new Set(), timer: null });
   if (card) S.cards.add(card);
@@ -4086,7 +3693,6 @@ function dfSextant(hass, card) {
   return S.data;
 }
 
-/** Sextant's choices for the People editor: each person Sextant places (owner set), then each thing. */
 function dfSextantChoices(hass) {
   const st = (hass && hass.states) || {};
   const out = [];
@@ -4102,7 +3708,6 @@ function dfSextantChoices(hass) {
 }
 
 Object.assign(DeviceFloorplanCard.prototype, {
-  /** Where Sextant has this person: {plan, x, y, area, conf} (fresh and at home), else null. */
   _sxOf(p) {
     if (!p.sextant) return null;
     const D = dfSextant(this._hass, this);
@@ -4115,7 +3720,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return t;
   },
 
-  /** A point kept inside a room's shape: pulled towards the room's pin until it is in (shapes in % of the plan). */
   _sxInside(x, y, ar) {
     const sh = Array.isArray(ar.shape) && ar.shape.length >= 3 ? ar.shape : null;
     if (!sh) return { x, y };
@@ -4140,7 +3744,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
-  /** Marker specs for the current overlay. */
   _markers(a) {
     const ov = this._overlay;
     const out = [];
@@ -4148,27 +3751,21 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._cx = this._ctx(a);
     this._skippedUnknown = 0;
     const name0 = (item) => this._dev(item.id).name || item.name;
-    const fa = this._config.focus_area; // 0.13.9.13: a room cut-out shows only that room's devices
+    const fa = this._config.focus_area;
     for (const item of this._items(a)) {
       if (fa && this._roomOf(item, a) !== fa && !(item.area_id === fa && !this._roomOf(item, a))) continue;
       const isSel = this._pick && this._selId === item.id;
       if (this._hidden(item, ov)) {
-        // 0.7.5: Edit markers: a selected marker hidden here is drawn faded, so changes can be seen.
         if (isSel) out.push(...this._selSpec(item, ov, name0(item)).map((x) => ({ ...x, ghost: true })));
         continue;
       }
       let sp = this._specsFor(item, ov, false);
-      // Off / idle right now (Live hides it): while selected it shows as it looks when active.
-      // (Appliances show their label instead, see _applHtml.)
       if (isSel && !sp.length && !((ov === "live" || ov === "lights") && this._applOf(item))) sp = this._selSpec(item, ov, name0(item)).map((x) => ({ ...x, on: true, dim: false, cls: "" }));
       out.push(...sp);
     }
     return this._robotSpecs(a, ov, out);
   },
 
-  /** 0.10: robots. Live: a robot out cleaning is one marker at its live position instead of its usual one.
-   *  Cleaning: every robot, live or at its dock. Health: a robot not placed by hand sits at its dock with its battery.
-   *  A robot that does several floors shows only on the plan whose map it is using. Path and dock: _robotHtml. */
   _robotSpecs(a, ov, out) {
     this._rb = [];
     if (!["live", "cleaning", "health"].includes(ov)) return out;
@@ -4179,7 +3776,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!cfg || !st) continue;
       let d = rbRead(this._hass, eid, cfg);
       if (!rbOnMap(cfg.map, d)) continue;
-      // 0.10: a robot without a map (or not aligned yet) shows where it is placed; that spot is its dock.
       if (!(Array.isArray(cfg.m) && cfg.m.length === 6)) d = { ...d, pos: null, dock: null, lines: [] };
       const active = RB_ACTIVE.includes(d.state);
       items = items || this._items(a);
@@ -4192,7 +3788,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         if (!active || !d.pos) continue;
         at = d.pos;
       } else if (ov === "health") {
-        if (placed) continue; // placed by hand: Health shows it there, like any device
+        if (placed) continue;
         at = d.dock || d.pos;
       } else at = active && d.pos ? d.pos : d.dock || d.pos;
       if (!at && !placed) continue;
@@ -4210,20 +3806,18 @@ Object.assign(DeviceFloorplanCard.prototype, {
         col = info.err ? RB_COL.error : info.battery != null && info.battery <= low ? "255,160,0" : info.charging ? "67,160,71" : RB_COL.docked;
         badge = info.battery != null ? `${info.charging ? "⚡" : ""}${Math.round(info.battery)}%` : "";
       } else {
-        if (rbOwn(a, eid)) col = rbOwn(a, eid); // which robot is which (state: tooltip, pulse and badge)
+        if (rbOwn(a, eid)) col = rbOwn(a, eid);
         if (ov === "cleaning" && (info.err || info.attn)) badge = "!";
       }
       const tone = info.err ? "err" : info.attn ? "warn" : "";
       this._rb.push({ eid, cfg, d, info, active });
       out = out.filter((x) => x.item.id !== item.id);
-      // Name and icon from Edit markers, also for a robot that isn't placed (item robot:<entity>).
       const dev = this._dev(item.id);
       out.push({ type: "robot", kind: "appliance", key: `robot:${eid}`, item, eid, ents: [eid], name: dev.name || item.name, x: +p.x.toFixed(3), y: +p.y.toFixed(3), on: true, color: `rgb(${col})`, head, state: d.state, icon: this._per(item, ov).icon || dev.icon || st.attributes.icon || "mdi:robot-vacuum", badge, tone: ov === "health" ? "" : tone, tip: this._rbTip(st, d, info, a, cfg) });
     }
     return out;
   },
 
-  /** Everything the robot's device tells (HA's entity list): battery, consumables, dock, last run, error. Generic: names and units. */
   _rbInfo(eid, d) {
     const h = this._hass;
     const vs = h.states[eid];
@@ -4239,7 +3833,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const parts = {};
     const station = [];
     const last = {};
-    // How it cleans: suction, water, mode (attributes and select entities of the robot).
     const settings = [];
     if (vs && vs.attributes.fan_speed != null && vs.attributes.fan_speed !== "") settings.push(String(vs.attributes.fan_speed));
     let err = d.state === "error" ? String((vs && (vs.attributes.error || vs.attributes.status)) || "") || "\u0000" : "";
@@ -4272,7 +3865,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { battery, charging, cons, station, last, err, settings: [...new Set(settings)], attn: cons.some((c) => c.low) || station.length > 0 };
   },
 
-  /** Hover line: state, room and battery, or the robot's own error text. */
   _rbTip(st, d, info, a, cfg) {
     const word = { cleaning: dfT("robot.cleaning"), returning: dfT("robot.returning"), paused: dfT("robot.paused"), error: dfT("robot.error"), docked: info.charging ? dfT("robot.charging") : dfT("robot.docked"), idle: dfT("robot.idle") }[d.state] || this._fmt(st.entity_id);
     if (info.err) return info.err === "\u0000" ? word : `${word}: ${info.err}`;
@@ -4280,7 +3872,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return [word, room, info.battery != null ? `${dfT("battery")} ${Math.round(info.battery)}%` : ""].filter(Boolean).join(" · ");
   },
 
-  /** The room the robot is in: where it is on the plan's room shapes. */
   _rbRoom(a, cfg, d) {
     if (!RB_ACTIVE.includes(d.state)) return "";
     const seg = d.room != null && (cfg.seg || {})[d.room];
@@ -4291,7 +3882,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return hit ? (this._rooms().names || {})[hit[0]] || hit[1].name : "";
   },
 
-  /** "just now", "5 min ago", "2 d ago". */
   _agoTxt(t) {
     const x = this._ageTxt(t);
     return x === dfT("time.just_now") || !x ? x : dfT("time.ago", { t: x });
@@ -4306,37 +3896,31 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return hrs < 24 ? dfT("unit.h", { n: hrs }) : dfT("unit.d", { n: Math.round(hrs / 24) });
   },
 
-  /** A robot's name on the card: from Edit markers (placed or not), else its HA name. */
   _rbLabel(a, eid) {
     const placed = this._items(a).find((it) => !it.phantom && [it.main_entity, ...(it.entities || [])].includes(eid));
     const st = this._hass.states[eid];
     return this._dev(placed ? placed.id : `robot:${eid}`).name || (st && st.attributes.friendly_name) || eid;
   },
 
-  /** Days between cleanings of a room (plan setting per room, else the plan's default; 0 = never due). */
   _pace(a, id) {
     const v = (a.pace || {})[id] ?? a.pace_default ?? (this._config.cleaning || {}).overdue ?? 7;
     return Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 7;
   },
 
-  /** 0.10: rooms tinted by how long ago a robot cleaned them (a layer of Cleaning; tap a room to clean it). */
   _freshHtml(a) {
     if (this._overlay !== "cleaning" || !this._layerOn("cleaning", "fresh", true)) return "";
     const polys = Object.entries(a.areas || {}).filter(([, r]) => Array.isArray(r.shape) && r.shape.length >= 3).map(([id, r]) => {
       const c = (a.cleaned || {})[id];
       const days = c && c.t ? (Date.now() - new Date(c.t).getTime()) / 86400000 : null;
-      // Smooth: fresh green fades out by 60% of the room's pace, amber grows once it is due.
       const pace = this._pace(a, id);
       const f = days == null ? null : pace ? days / pace : days / 7;
       const nw = (a.now || {})[id];
-      // Full strength here; the slider (or the card setting) sets how strongly the whole layer shows.
       const fill = nw ? "rgba(33,150,243,.55)" : f == null ? "rgba(0,0,0,0)" : f < 0.6 ? `rgba(76,175,80,${(0.85 * (1 - f / 0.6)).toFixed(3)})` : pace && f >= 1 ? `rgba(255,152,0,${Math.min(0.85, 0.45 + 0.4 * (f - 1)).toFixed(3)})` : "rgba(0,0,0,0)";
       return `<polygon data-croom="${cesc(id)}" points="${r.shape.map(([x, y]) => `${x},${y}`).join(" ")}" style="fill:${fill}"></polygon>`;
     }).join("");
     return `<svg class="fresh" viewBox="0 0 100 100" preserveAspectRatio="none" style="opacity:${this._cleanOp() / 100}">${polys}</svg>`;
   },
 
-  /** 0.10: the cleaning path (a layer, always blue) and the dock of each robot; the dock is green while charging. */
   _robotHtml() {
     if (!(this._rb || []).length || this._overlay === "health") return "";
     const path = this._layerOn(this._overlay, "rpath", true);
@@ -4367,7 +3951,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<button class="m robot on ${pulse} ${this._hl === s.key ? "hl" : ""}" style="left:${s.x}%;top:${s.y}%;--dfc-c:${s.color}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name} · ${s.tip}`)}"><span class="ic"><ha-icon icon="${cesc(s.icon)}"></ha-icon>${s.head != null ? `<i class="rhd" style="transform:rotate(${s.head.toFixed(1)}deg)"></i>` : ""}</span>${badge}<span class="tip">${cesc(s.name)}<span class="tst"> · ${cesc(s.tip)}</span></span></button>`;
   },
 
-  /** 0.10: the robot panel (tap on a robot): state, last run, consumables, dock, and start / pause / dock. */
   _robotPop(p) {
     const a = this._a || {};
     const eid = p.eid;
@@ -4397,8 +3980,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       <div class="rbcmds">${btns}</div><button class="more" data-mi="${cesc(eid)}">${dfT("details_more")}</button></div></div>`;
   },
 
-  /** FEEDBACK-0.14.9.32 #1: does a mower work this area? The robot that last did it (or is doing it now) decides;
-   *  without one, the plan's robots (only mowers → mowing words). area null = the plan as a whole. */
   _mowerFor(a, area) {
     const isM = (e) => String(e || "").startsWith("lawn_mower.");
     const by = area && ((((a.now || {})[area] || {}).by) || (((a.cleaned || {})[area] || {}).by));
@@ -4407,7 +3988,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return rb.length > 0 && rb.every(isM);
   },
 
-  /** 0.10: tap a room in Cleaning: when it was cleaned, and "Clean this room" (vacuum.clean_area, HA 2026.3). */
   _roomPop(p) {
     const a = this._a || {};
     const room = (a.areas || {})[p.area];
@@ -4422,7 +4002,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const pace = this._pace(a, p.area);
     const daysAgo = c && c.t ? (Date.now() - new Date(c.t).getTime()) / 86400000 : null;
     const due = !pace ? dfT("clean.never") : daysAgo == null ? dfT("clean.every_d", { n: pace }) : daysAgo >= pace ? dfT("clean.now") : dfT("clean.in_d", { n: Math.max(1, Math.round(pace - daysAgo)) });
-    // Visits of the last runs (the integration logs when a robot enters and leaves a room); one run = one clean.
     const runs = [];
     for (const v of ((a.clean_log || {})[p.area] || []).slice().sort((x, y) => (x.s < y.s ? -1 : 1))) {
       const s0 = new Date(v.s).getTime();
@@ -4453,7 +4032,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<div class="pop"><div class="popin" role="dialog" aria-label="${cesc(name)}"><h3>${cesc(name)}${close}</h3><div>${cesc(when)}</div>${stats}${hint ? `<div class="rbhint">${cesc(hint)}</div>` : ""}${btns ? `<div class="acts">${btns}</div>` : ""}</div></div>`;
   },
 
-  /** Does this item show up in this overlay at all (ignoring its current state)? Used by the editor (#52). */
   _qualifies(item, ov, a) {
     if (ov === "plan") return false;
     if (!this._cx && a) this._cx = this._ctx(a);
@@ -4464,28 +4042,19 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
   },
 
-  /** Card settings of one device in one overlay (#100/#101): { lead, extras, icon, tap }. */
-  /** 0.11: each camera its own colour (dot, line, picture border), stable: by its place among the plan's cameras. */
   _camColor(s) {
     const ids = this._a ? this._items(this._a).filter((it) => this._camOf(it)).map((it) => it.id).sort() : [];
     return E_COLORS[Math.max(0, ids.indexOf(s.item.id)) % E_COLORS.length];
   },
 
-  /** 0.11 Live camera, layer 3: a small dot where the camera is (spread like any marker). */
   _camHtml(s) {
-    // 0.14.9.8: a small marker in the camera's colour with a camera icon (or the camera's own picture in a ring of
-    // that colour), instead of a plain dot. Same colour pairing with its window; tap and hover unchanged.
     const col = this._camColor(s);
     const pic = s.item && s.item.pic && s.item.pic.src ? this._picUrl(s.item.pic.src) : "";
     const inner = pic ? `<img class="campic" src="${cesc(pic)}" alt="">` : `<ha-icon icon="mdi:cctv"></ha-icon>`;
     return `<button class="m camdot ${pic ? "haspic" : ""} ${edgeCls(s.x, s.y, this._em)}" style="left:${s.x}%;top:${s.y}%;--camc:${col}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(s.name)}">${inner}<span class="tip">${cesc(s.name)}</span></button>`;
   },
 
-  /** 0.13.1: live video windows: one Home Assistant camera player per camera, kept between redraws and moved into
-   *  its window in the same task (so the stream keeps playing); dropped when its window is gone. */
   _attachVids() {
-    // The players live in the card's own (light) DOM and are shown in their window through a <slot>: a redraw of the
-    // card never detaches them, so a stream isn't restarted on every state change.
     const want = new Set();
     for (const ph of this.shadowRoot.querySelectorAll(".cvid[data-vid]")) {
       const eid = ph.dataset.vid;
@@ -4503,25 +4072,22 @@ Object.assign(DeviceFloorplanCard.prototype, {
         this.appendChild(v);
       }
       v.hass = this._hass;
-      if (!v.stateObj || v.stateObj.last_updated !== st.last_updated) v.stateObj = st; // a new object only when it changed
+      if (!v.stateObj || v.stateObj.last_updated !== st.last_updated) v.stateObj = st;
     }
     for (const n of [...this.children]) if (n.localName === "ha-camera-stream" && !want.has(n.dataset.vid)) n.remove();
   },
 
-  /** Layer 4, windows: camera pictures. Placed by _placeWins() after the markers, next to their dot. */
   _winHtml() {
     if (this._overlay !== "live" && this._overlay !== "security") return "";
     const cams = [...(this._specs ? this._specs.values() : [])].filter((sp) => sp.cam && sp.win);
     if (!cams.length) return "";
     clearTimeout(this._snapT);
-    this._snapT = setTimeout(() => this._update(true), 10000); // a fresh still every 10 s
+    this._snapT = setTimeout(() => this._update(true), 10000);
     const tick = Math.floor(Date.now() / 10000);
     return `<div class="wins">${cams.map((sp) => {
       const pic = this._hass.states[sp.eid] && this._hass.states[sp.eid].attributes.entity_picture;
-      // 0.13.1: "Shows: live video" uses Home Assistant's own camera player (kept across redraws, see _attachVids).
       const vid = this._per(sp.item, "live").video === "live";
       const src = pic && !vid ? `${pic}${pic.includes("?") ? "&" : "?"}_=${tick}` : "";
-      // Readings in the name bar: what you picked under Also show; automatically only a low battery.
       const lowAt = Number(this._ov("health").low ?? 20);
       const isLow = (e) => {
         const st = this._hass.states[e];
@@ -4532,8 +4098,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
         const bat = [...new Set([...(sp.item.entities || []), ...(sp.item.allEntities || [])])].find(isLow);
         rd = bat ? [{ eid: bat, text: this._extraText(bat), icon: null }] : [];
       }
-      // 0.11: at most two readings on a picture (the editor stops at two), in the order picked; never cut, they
-      // shrink with "…". "22.0 °C" → "22 °C".
       const ord = rd.slice(0, 2);
       const pill = (x) => {
         const t = String(x.text).replace(/(\d)\.0(?=\D|$)/, "$1");
@@ -4546,11 +4110,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }).join("")}</div>`;
   },
 
-  /** After the markers are laid out: each window next to its marker's final spot (above-right; left / below
-   *  near the edges), clear of the other windows; an elbow line joins them. Returns the SVG lines. */
   _placeWins(box, W, H) {
     let out = "";
-    // Appliance status (layer 4): a line from each appliance up to its status pill.
     const br = box.getBoundingClientRect();
     for (const pill of box.querySelectorAll(".applbl[data-anc]")) {
       const pr = pill.getBoundingClientRect();
@@ -4568,10 +4129,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
     }
     const placed = [];
-    // 0.11.1: windows may sit in the frame around the plan (Frame: space around it), not only on the plan.
     const fe = box.parentElement && box.parentElement.classList.contains("fr") ? box.parentElement.getBoundingClientRect() : br;
     const lim = { x0: fe.left - br.left, y0: fe.top - br.top, x1: fe.right - br.left, y1: fe.bottom - br.top };
-    // 0.11.1: one size for every camera window of the card (S / M / L); "strip": all in one row like film.
     const camCfg = this._config.cameras || {};
     const [cmax, cshare] = CAM_SIZES[camCfg.cam_size] || CAM_SIZES.m;
     let ww = Math.min(cmax, W * cshare);
@@ -4583,7 +4142,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!dot) continue;
       const cx = parseFloat(dot.style.left) || 0;
       const cy = parseFloat(dot.style.top) || 0;
-      // 0.11.1: a window moved by hand stays where it was put (centre, % of the plan); the line follows.
       const pos = this._winPos(win.dataset.wk);
       let left = cx > W * 0.62;
       let up = cy > wh + 40;
@@ -4601,24 +4159,19 @@ Object.assign(DeviceFloorplanCard.prototype, {
       up = y + wh / 2 < cy;
       placed.push({ x, y, w: ww, h: wh });
       Object.assign(win.style, { left: `${x}px`, top: `${y}px`, width: `${ww}px`, height: `${wh}px` });
-      // Elbow: vertical from the dot, then horizontal into the window's side, rounded corner.
       const ey = y + wh / 2;
       const ex = left ? x + ww : x;
-      const r = Math.min(14, Math.abs(ey - cy), Math.abs(ex - cx)); // rounded like the Energy lines
+      const r = Math.min(14, Math.abs(ey - cy), Math.abs(ex - cx));
       const sy = ey < cy ? -1 : 1;
       const sx = ex < cx ? -1 : 1;
       out += `<path class="elbow" style="stroke:${win.dataset.c || "#26a69a"}" d="M${cx},${cy} L${cx},${ey - sy * r} Q${cx},${ey} ${cx + sx * r},${ey} L${ex},${ey}"/>`;
     }
-    // Snap guides while dragging (same height / same column as another window).
     const g = this._winDrag && this._winDrag.guide;
     if (g && g.y != null) out += `<line class="wguide" x1="0" y1="${(g.y / 100) * H}" x2="${W}" y2="${(g.y / 100) * H}"/>`;
     if (g && g.x != null) out += `<line class="wguide" x1="${(g.x / 100) * W}" y1="0" x2="${(g.x / 100) * W}" y2="${H}"/>`;
     return out;
   },
 
-  /** 0.11.1: the camera strip: every window in one row (film), in the frame space below or above the plan when
-   *  there is room (else along the plan's bottom), ordered like their cameras left → right so lines stay short.
-   *  Each frame and its dot share the camera's colour; a line only on hover or while the camera has an event. */
   _placeStrip(box, wins, W, H, lim, ww0) {
     const gap = 8;
     const below = lim.y1 - H;
@@ -4642,7 +4195,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const total = n * ww + (n - 1) * gap;
     let x = lim.x0 + (lim.x1 - lim.x0 - total) / 2;
     const x0 = x - 10;
-    // The film: a dark band with sprocket holes along both edges.
     let out = `<rect class="film" x="${x0}" y="${y - 8}" width="${total + 20}" height="${band}" rx="8"/><line class="holes" x1="${x0 + 8}" y1="${y - 4}" x2="${x0 + total + 12}" y2="${y - 4}"/><line class="holes" x1="${x0 + 8}" y1="${y + wh + 4}" x2="${x0 + total + 12}" y2="${y + wh + 4}"/>`;
     const lines = [];
     for (const it of items) {
@@ -4653,7 +4205,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         const sp = this._specs && this._specs.get(key);
         const on = (sp && sp.trig) || this._winHover === key;
         const ex = x + ww / 2;
-        const ey = y > it.cy ? y - 8 : y + wh + 8; // the band's edge facing the camera
+        const ey = y > it.cy ? y - 8 : y + wh + 8;
         const my = (it.cy + ey) / 2;
         lines.push(`<path class="elbow sl ${on ? "on" : ""} ${sp && sp.trig ? "ev" : ""}" data-wl="${cesc(key)}" style="stroke:${it.win.dataset.c || "#26a69a"}" d="M${it.cx},${it.cy} L${it.cx},${my} L${ex},${my} L${ex},${ey}"/>`);
       }
@@ -4663,7 +4215,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return out;
   },
 
-  /** 0.11.1: where a camera window was put by hand (its centre, % of the plan), if it was. */
   _winPos(key) {
     if (this._winDrag && this._winDrag.key === key) return this._winDrag;
     const sp = this._specs && this._specs.get(key);
@@ -4679,15 +4230,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return w && Number.isFinite(w.x) && Number.isFinite(w.y) ? w : null;
   },
 
-  /** Camera windows can be moved in the Card Editor, and on the dashboard by admins (saved in the card). */
   _winDraggable() {
-    if ((this._config.cameras || {}).cam_layout === "strip") return false; // the strip places them itself
+    if ((this._config.cameras || {}).cam_layout === "strip") return false;
     if (this._onWinMove) return true;
     return !this.preview && !this._editMode && !!(this._hass && this._hass.user && this._hass.user.is_admin);
   },
 
-  /** Drag a camera window: it snaps to the height or the column of another window; dropped on its own camera dot,
-   *  it goes back to its automatic spot. */
   _winDragStart(e, win) {
     const box = this.shadowRoot.querySelector(".box");
     const sp = this._specs && this._specs.get(win.dataset.wk);
@@ -4699,7 +4247,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const pxX = (v) => ((v - br.left) / br.width) * 100;
     const pxY = (v) => ((v - br.top) / br.height) * 100;
     const lim = { x0: pxX(fe.left), x1: pxX(fe.right), y0: pxY(fe.top), y1: pxY(fe.bottom) };
-    // The other windows' centres (fixed while dragging), in %.
     const others = [...box.querySelectorAll(".cwin")].filter((w) => w.dataset.wk !== key).map((w) => {
       const r = w.getBoundingClientRect();
       return { x: ((r.left + r.width / 2 - br.left) / br.width) * 100, y: ((r.top + r.height / 2 - br.top) / br.height) * 100 };
@@ -4710,7 +4257,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const y0 = e.clientY;
     let moved = false;
     let raf = 0;
-    const SNAP = 1.6; // % of the plan
+    const SNAP = 1.6;
     const mv = (ev) => {
       if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
       moved = true;
@@ -4732,10 +4279,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
       if (!moved) return;
-      this._winMoved = Date.now(); // the click after a drag doesn't open the camera
+      this._winMoved = Date.now();
       const d = this._winDrag;
       this._winDrag = null;
-      const dn = this.shadowRoot.querySelector(`.box [data-k="${CSS.escape(key)}"]`); // fresh: the card may have redrawn
+      const dn = this.shadowRoot.querySelector(`.box [data-k="${CSS.escape(key)}"]`);
       const dr = dn && dn.getBoundingClientRect();
       const home = dr && Math.hypot(ev.clientX - (dr.left + dr.width / 2), ev.clientY - (dr.top + dr.height / 2)) < 30;
       this._winSave(sp.item.id, home ? null : { x: Math.round(d.x * 10) / 10, y: Math.round(d.y * 10) / 10 });
@@ -4745,18 +4292,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
     window.addEventListener("pointercancel", up);
   },
 
-  /** 0.14.2: a window moved on the dashboard is kept in Device Floorplan's own storage (per card), never in the
-   *  dashboard. In the Card Editor it goes into the card's settings, saved the Home Assistant way. */
   _winSave(id, pos) {
     if (this._onWinMove) {
-      this._winStore(id, undefined); // the editor's choice replaces one made on the dashboard
+      this._winStore(id, undefined);
       return this._onWinMove(id, pos);
     }
-    this._winStore(id, pos || 0); // 0 = back at its automatic spot
+    this._winStore(id, pos || 0);
     this._update(true);
   },
 
-  /** Stored windows of this card: { device id: {x, y} | 0 }. */
   _winLoad() {
     if (this._winSt || this._winLoading || !this._hass) return;
     this._winLoading = true;
@@ -4767,7 +4311,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         this._update(true);
       })
       .catch(() => {
-        this._winSt = {}; // older backend: the card's own settings only
+        this._winSt = {};
       });
   },
 
@@ -4783,25 +4327,18 @@ Object.assign(DeviceFloorplanCard.prototype, {
       .catch(() => this._toast(dfT("save.cam_failed")));
   },
 
-  /** 0.11: the device's camera entity, if it has one. */
   _camOf(item) {
-    // A device is a camera only when its main entity is one: a tablet's or a robot's map "camera" doesn't count.
-    // Or when you pick the camera as what leads in Live (a doorbell whose main entity is its button).
-    // test9: any camera entity of the device counts (a doorbell whose main entity is its button), never a map;
-    // what you picked to lead in Live still wins (pick something else and the device is no camera there).
     const lead = (this._dev(item.id).per || {}).live?.lead;
     const ok = (e) => !!e && domainOf(e) === "camera" && !!this._hass.states[e] && !/map|valetudo|xiaomi_cloud_map/i.test(e);
     if (lead && this._hass.states[lead]) return ok(lead) ? lead : null;
     return [item.main_entity, ...(item.entities || [])].find(ok) || null;
   },
 
-  /** What brings a device into Live: the picked trigger, else (cameras) its own motion / person / ring sensor. */
   _liveWhen(item) {
     const p = this._per(item, "live");
     const cam = this._camOf(item);
-    if (cam && (p.popup === "off" || p.popup === false)) return null; // "Pop up on events" off: only with Layers → Cameras
+    if (cam && (p.popup === "off" || p.popup === false)) return null;
     if (p.when && this._hass.states[p.when]) return p.when;
-    // 0.12.6: a device you add to Live shows as itself and stays (no 30 s flash); "Show in Live when…" is the trigger.
     if (!cam) return null;
     const ents = [...new Set([...(item.entities || []), ...(item.allEntities || [])])];
     return ents.find((e) => {
@@ -4813,14 +4350,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }) || null;
   },
 
-  /** Closed with ✕ during this trigger event (opens again on the next one; per screen). */
-  /** 0.13.1: a trigger seen on while this card is open (for "Stays open: until I close it"). */
   _trigMark(e) {
     const st = this._hass.states[e];
     if (!st) return;
     this._trigSeen ||= new Set();
     if (domainOf(e) === "event") {
-      // An event (a doorbell press) counts from the first press after the card opened, not an old one.
       this._trigBase ||= new Map();
       if (!this._trigBase.has(e)) this._trigBase.set(e, st.state);
       else if (this._trigBase.get(e) !== st.state) this._trigSeen.add(e);
@@ -4832,19 +4366,16 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return !!(st && this._camX && this._camX[trig] === (domainOf(trig) === "event" ? st.state : st.last_changed));
   },
 
-  /** Is the trigger on (or was it, within the last 30 s; an event within the last minute)? */
   _trigOn(e, stay = "") {
     const st = this._hass.states[e];
     if (!st) return false;
     const now = this._now();
     let left = 0;
-    // 0.13.1: "Stays open" (per marker): automatic = 30 s after it ends (60 s after an event); "on" = only while
-    // it is on (an event, which is never "on", keeps its 60 s); a number of seconds; "x" = until closed with ✕.
     const ev = domainOf(e) === "event";
     const on = !ev && ["on", "open", "detected", "home", "playing", "cleaning", "heating", "cooling", "running", "printing", "recording", "streaming"].includes(st.state);
     if (on) return true;
     const t0 = ev ? Date.parse(st.state) : Date.parse(st.last_changed);
-    if (!ev && dfInRestart(this._hass, t0)) return false; // 0.14.9.42: a restart restoring it isn't a trigger
+    if (!ev && dfInRestart(this._hass, t0)) return false;
     if (stay === "x") return !!this._trigSeen && this._trigSeen.has(e);
     const keep = stay === "on" ? (ev ? 60 : 0) : Number(stay) > 0 ? Number(stay) : ev ? 60 : 30;
     left = keep * 1000 - (now - t0);
@@ -4861,26 +4392,16 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return (o.per && typeof o.per === "object" && o.per[ov]) || {};
   },
 
-  /** The ONE entity a device shows in an overlay (#100): per overlay → device → Editor main → best fitting. */
   _leadFor(item, ov, fits) {
     const o = this._dev(item.id);
     const exists = (e) => !!e && !!this._hass.states[e];
-    // 0.12.6: a Configuration / Diagnostic entity (a thermometer's "Show smiley" switch) never leads by itself.
     const ok = (e) => exists(e) && fits(e) && !this._hiddenInHA(e) && !this._aux(e);
-    // What you chose in Edit markers always leads, also a plain sensor (print status, programme…).
     const legacy = o.show_in && typeof o.show_in === "object" ? o.show_in[ov] : null;
     for (const e of [this._per(item, ov).lead, legacy]) if (exists(e)) return e;
     for (const e of [o.show, item.main_entity]) if (ok(e)) return e;
     return this._allowed(item).find(ok) || null;
   },
 
-  /** Kept for the editor (#90): the device-wide or per-overlay choice. */
-  _shownEntity(item, ov) {
-    const e = this._per(item, ov).lead || (this._dev(item.id).show_in || {})[ov] || this._dev(item.id).show;
-    return e && this._hass.states[e] ? e : null;
-  },
-
-  /** Value text of an extra line (#101). */
   _extraText(e) {
     const st = this._hass.states[e];
     if (!st) return "—";
@@ -4888,20 +4409,17 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return ["temperature", "humidity", "battery", "sensor"].includes(kindOf(e, st)) ? this._fmtNum(e) : this._fmt(e);
   },
 
-  /** Attach the "Also show" lines: per-overlay setting, else the defaults given by the overlay. */
   _withExtras(spec, item, ov, defaults = []) {
     if (!spec) return spec;
     const per = this._per(item, ov);
-    // 0.12.6: only entities with a value (a button or an update has none) and not already part of the marker.
     const list = (Array.isArray(per.extras) ? per.extras : defaults).filter((e) => e && this._hass.states[e] && !NO_VALUE.has(domainOf(e)) && !(spec.ents || []).includes(e) && e !== spec.eid);
-    spec.core = [...(spec.ents || [])]; // 0.12.9: the marker's own entities, before its extra lines
+    spec.core = [...(spec.ents || [])];
     if (per.icon) spec.icon = per.icon;
     if (per.noicon) {
       spec.icon0 = spec.icon;
       spec.icon = null;
       spec.noicon = true;
     }
-    // One extra can be a badge on the marker's corner instead of a line (#116: FP2 people count).
     if (per.badge && list.includes(per.badge)) {
       spec.badge = this._extraText(per.badge);
       list.splice(list.indexOf(per.badge), 1);
@@ -4915,12 +4433,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return spec;
   },
 
-  /** 0.8.2: space around the plan (+) or trimmed margin (-), % of the image per side: the card's own frame
-   *  ("custom"), else the plan's default from the Floorplan Editor. Positions stay relative to the image. */
   _frame(a, ratio) {
     const cf = this._focusFrame(a) || this._config.frame || {};
     const f = cf.mode === "custom" ? cf : (a && a.frame) || {};
-    // House frames (several floors) can be larger than 60 %: a big ground floor around a small upper floor.
     const v = (k) => Math.max(cf.focus ? -99 : -45, Math.min(500, Number(f[k]) || 0));
     const [t, r, b, l] = ["t", "r", "b", "l"].map(v);
     const W = 100 + l + r;
@@ -4928,15 +4443,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._em = { t: Math.max(0, t), r: Math.max(0, r), b: Math.max(0, b), l: Math.max(0, l) };
     if (!t && !r && !b && !l) return { ratio, style: "", crop: false };
     return {
-      // 0.8.2: a floor of a house uses the house's outer shape (its picture may be scaled per direction).
       ratio: cf.mode !== "custom" && Number(f.aspect) > 0 ? Number(f.aspect) : +(ratio * (W / H)).toFixed(4),
       crop: t < 0 || r < 0 || b < 0 || l < 0,
       style: `position:absolute;width:${(10000 / W).toFixed(3)}%;height:${(10000 / H).toFixed(3)}%;left:${((l * 100) / W).toFixed(3)}%;top:${((t * 100) / H).toFixed(3)}%;aspect-ratio:auto`,
     };
   },
 
-  /** 0.13.9.13 (mobile card): `focus_area`: the plan cut to one room, its box + about 10 % per side
-   *  (0.6–1.5 m on a measured plan), never padded beyond the picture. A room without a shape: around its pin. */
   _focusFrame(a) {
     const id = this._config.focus_area;
     const ar = id && a && (a.areas || {})[id];
@@ -4947,13 +4459,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     const marg = (size, mpp, px) => {
       const m = size * 0.1;
-      const perPct = Number(mpp) > 0 && Number(px) > 0 ? (Number(mpp) * Number(px)) / 100 : 0; // metres per 1 %
+      const perPct = Number(mpp) > 0 && Number(px) > 0 ? (Number(mpp) * Number(px)) / 100 : 0;
       return perPct ? Math.min(Math.max(m, 0.6 / perPct), 1.5 / perPct) : Math.max(m, 2);
     };
     const mx = marg(x1 - x0, a.metres_per_px_x, a.image_width);
     const my = marg(y1 - y0, a.metres_per_px_y || a.metres_per_px_x, a.image_height);
-    // 0.13.9.15: `focus_aspect` (width / height of the space the cut-out fills): the view keeps the room fitted
-    // and centred, and fills the rest with the plan around it (shifted to stay on the picture).
     const asp = Number(this._config.focus_aspect);
     const W = Number(a.image_width) || 1000;
     const H = Number(a.image_height) || 1000;
@@ -4975,9 +4485,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { mode: "custom", focus: true, t: cut(y0 - my), b: cut(100 - y1 - my), l: cut(x0 - mx), r: cut(100 - x1 - mx) };
   },
 
-  /** 0.8.1: the readings a marker shows when nothing is picked under "Also show": its lines on the plan, else
-   *  what its info card lists (appliances: time left and power; bonds and phantoms: their members). The
-   *  Marker Editor starts from exactly this list, so adding a reading keeps the others. */
   _autoReads(item, ov) {
     const ap = ov === "live" && this._applOf(item);
     if (ap) return [ap.remaining || ap.progress, ap.power].filter(Boolean);
@@ -4994,21 +4501,19 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return [...new Set([...(sp.ents || []), ...(sp.also || []), ...(item.entities || [])])].filter((e) => e && e !== lead && this._hass.states[e]);
   },
 
-  /** Lights as glow only in this overlay (#112). */
   _glowOnly(ov) {
     if (ov === "live") return (this._ov("live").lights_as || "glow") === "glow";
     const def = this._ovDef(ov);
     return !!(def && def.custom && def.custom.lights_as === "glow");
   },
 
-  /** One entity per kind key (custom overlays, #109). */
   _entityForKind(item, key, allowed) {
     const hass = this._hass;
     const ks = (e) => kindOf(e, hass.states[e]);
     if (key === "temperature") return allowed.find((e) => ks(e) === "temperature" && (ambientTemp(e, hass.states[e], item) || this._dev(item.id).comfort === true)) || allowed.find((e) => domainOf(e) === "climate" && hass.states[e] && hass.states[e].attributes.current_temperature != null) || null;
     if (key === "humidity") return allowed.find((e) => ks(e) === "humidity" && !impossibleReading(e, hass.states[e])) || allowed.find((e) => domainOf(e) === "climate" && hass.states[e] && Number(hass.states[e].attributes.current_humidity) > 0) || null;
     if (key === "battery") return (item.roles && item.roles.battery && allowed.includes(item.roles.battery) && item.roles.battery) || allowed.find((e) => ks(e) === "battery") || null;
-    const pick = allowed.filter((e) => LIVE_KEY[ks(e)] === key && !this._aux(e)); // 0.12.6: no setting switches
+    const pick = allowed.filter((e) => LIVE_KEY[ks(e)] === key && !this._aux(e));
     if (item.main_entity && pick.includes(item.main_entity)) return item.main_entity;
     return pick[0] || null;
   },
@@ -5016,29 +4521,22 @@ Object.assign(DeviceFloorplanCard.prototype, {
   _specsFor(item, ov, q) {
     const hass = this._hass;
     const name = this._dev(item.id).name || item.name;
-    if (ov === "cleaning") return []; // 0.10: only robots (and rooms) in Cleaning: _robotSpecs
+    if (ov === "cleaning") return [];
     if (item.phantom) return this._phantomSpecs(item, name, ov, q);
-    // Split device (#91): Network and Health show the device at its hardware spot only.
     if (item.of && (ov === "network" || ov === "health")) return [];
-    // #105: a split spot that "acts as" a light / switch / fan.
     if (["light", "switch", "fan"].includes(item.as)) item = { ...item, actsAs: item.as };
     const allowed = this._allowed(item);
     const cx = this._cx || { hubs: new Set(), zha: {} };
     const kindOfE = (e) => (item.actsAs && e === item.main_entity ? { light: "light", switch: "switch", fan: "fan" }[item.actsAs] : kindOf(e, hass.states[e]));
     const one = (spec, defaults) => (spec ? [this._withExtras(spec, item, ov, defaults)] : []);
-    // 0.7.4: an appliance with a drum / line is its own signal in Live (bonds too), and its plug is no light.
     if (!q && (ov === "live" || ov === "lights") && this._applOf(item)) return [];
     if (ov === "live") {
       const opts = this._ov("live");
       const kinds = opts.show || LIVE_DEFAULT;
-      // 0.11: "Show in Live when…": a camera (or any device with a picked trigger) shows only while its
-      // motion / ring / door sensor is on, and a little after. A camera without a trigger stays out of Live.
       const trig = this._liveWhen(item);
       const cam = this._camOf(item);
       if (trig || cam) {
         if (q) return [{ key: item.id }];
-        // A camera without a trigger shows only with Layers → Cameras; unavailable cameras never in Live.
-        // 0.11: Layers → Cameras shows every camera; on top of that a trigger pops one up by itself.
         const layer = !!cam && this._layerOn("live", "cams", false) && this._layerOn("live", `cam:${item.id}`, true);
         if (trig) this._trigMark(trig);
         const popped = !!trig && this._trigOn(trig, this._per(item, "live").stay) && !this._camShut(trig);
@@ -5047,7 +4545,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
         const lead = cam || this._per(item, ov).lead || this._addedLead(item);
         if (cam && !live(hass.states[cam])) return [];
         if (!hass.states[lead]) return [];
-        // 0.12.6: a device with a picked trigger shows as itself, with its value (a camera: its picture).
         const sp = cam ? this._liveSpec(item, name, lead, hass.states[lead], kindOfE(lead), { ...opts, values: false }) : this._asItself(item, name, lead);
         if (!sp) return [];
         return one({ ...sp, key: `${item.id}|${lead}`, on: true, dim: false, ents: trig ? [lead, trig] : [lead], trig: layer ? null : trig, cam: !!cam, win: true });
@@ -5064,7 +4561,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
         return one(bs);
       }
       const lead0 = this._leadFor(item, ov, (e) => kinds.includes(LIVE_KEY[kindOfE(e)]));
-      // 0.12.6: a device you added to Live shows as itself (a thermometer as its chip) and stays on the plan.
       const added = this._added(item, ov);
       if (!lead0 && !added) return [];
       if (!lead0 || (added && READ_KIND.has(kindOfE(lead0)))) {
@@ -5073,19 +4569,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
       const lead = lead0;
       const kind = kindOfE(lead);
-      // Live = what is happening now: things that are off are hidden (option: faint). Added: shown unless set.
       const hideOff = !q && (this._per(item, ov).off || (added ? "shown" : opts.show_off) || "hidden") === "hidden";
-      // 0.7.3: Room pulse: motion and presence in a room with a shape show as the room's glowing edges.
       if (!q && kind === "motion" && (opts.motion_as || "pulse") === "pulse" && this._roomOf(item)) return [];
-      // 0.7.0: a drawn opening is its own signal (the bar); shutters show only while moving.
       if (!q && this._barEnts().has(lead)) return [];
       if (!q && openKind(lead, hass.states[lead]) && guessOpenAs(lead, hass, item.name, item.as) === "shutter") {
         const st0 = hass.states[lead];
         if (!(domainOf(lead) === "cover" && st0 && ["opening", "closing"].includes(st0.state))) return [];
       }
       if (kind === "climate") {
-        // 0.8.0: Live shows climate only as its air flow / warm glow; temperatures live in Comfort.
-        // (The editor still sees it, so it can be hidden in Live, which also hides its air flow.)
         if (!q) return [];
         return one(this._climateChip(item, name, lead, null, null, { compact: true }));
       }
@@ -5123,7 +4614,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
         const k = kindOf(per.lead, hass.states[per.lead]);
         if (k === "climate") return one(this._climateChip(item, name, per.lead, null, null));
         if (k === "temperature" || k === "humidity") {
-          // An explicit lead shows itself (+ the extras you chose), no automatic humidity next to it.
           const t = k === "temperature" ? per.lead : null;
           const h = k === "humidity" ? per.lead : null;
           const lines = [t ? this._fmtNum(t) : "", h ? this._fmtNum(h) : ""].filter(Boolean);
@@ -5135,27 +4625,18 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (ov === "security") {
       const opts = this._ov("security");
       const sec = ["opening", "motion", "lock", "alarm", "safety", "camera"];
-      // 0.10.2: a relay's "opening" input (e.g. a Sonoff ZBMINIR2's wall-switch input) is no door:
-      // on a device with a switch or light it counts only when drawn as an opening or picked.
       const relay = !(item.opening && item.opening.x1 != null) && (item.allEntities || item.entities || []).some((e) => ["switch", "light"].includes(domainOf(e)));
       const fits = (e) => {
         const k = kindOf(e, hass.states[e]);
         if (k === "opening" && relay && domainOf(e) === "binary_sensor") return false;
-        // 0.11: shutters are no security alert (their bar on the window shows the position).
         if (domainOf(e) === "cover") return false;
-        // 0.11: a camera only when the device is one (its main entity), not a tablet's or robot's camera entity.
         return sec.includes(k) && !(k === "camera" && (opts.cameras === false || this._camOf(item) !== e));
       };
-      // #100: one marker per device; its other sensors are in the popup.
       const lead = this._leadFor(item, ov, fits);
       if (!lead) return [];
       const st = hass.states[lead];
       const k = kindOf(lead, st);
-      // 0.10.2: unavailable counts as an alert in Security (a silent sensor may be a threat).
-      // 0.15 #19: an open door / window / shutter outside its alert time is quiet (shown with "All sensors").
       const alert = (this._isOn(lead, st, k) && (k !== "opening" || this._openAlert(lead, item))) || !live(st);
-      // 0.11: a camera is a fixture: always on the Security map as its dot (unavailable: the usual red marker);
-      // its picture as in Live: when its trigger fires, or with Layers → Cameras.
       if (k === "camera" && live(st)) {
         if (q) return [{ key: item.id }];
         const trig = this._liveWhen(item);
@@ -5197,7 +4678,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (!temps.length && opts.humidity_alone === false) return [];
     const lines = [];
     if (item.bond && (temps.length > 1 || hums.length > 1)) {
-      // A bond of sensors: one chip, combined value (#58).
       if (temps.length) lines.push(this._combine(item, temps));
       if (hums.length) lines.push(this._combine(item, hums));
       return [{ ...this._chipSpec(item, name, { lines, ents: [...temps, ...hums], kind: "reading" }), rd: { t: temps.length ? lines[0] : "", h: hums.length ? lines[lines.length - 1] : "" } }];
@@ -5207,7 +4687,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return [{ ...this._chipSpec(item, name, { lines, ents: [...temps.slice(0, 1), ...hums.slice(0, 1)], kind: "reading" }), rd: { t: temps[0] ? lines[0] : "", h: hums[0] ? lines[lines.length - 1] : "" } }];
   },
 
-  /** Combined number for bonds and phantoms: average · lowest · highest · one (#58, #60). */
   _combine(item, ents) {
     const hass = this._hass;
     const o = this._dev(item.id);
@@ -5216,7 +4695,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const fromMember = item.phantom && item.one ? ents.find((e) => (item.byMember[item.one] || []).includes(e)) : null;
       return this._fmtNum((o.one && ents.includes(o.one) && o.one) || fromMember || ents[0]);
     }
-    // "climate.x" = its room temperature, "climate.x#h" = its humidity (#98).
     const valOf = (e) => {
       const [id, part] = e.split("#");
       const s = hass.states[id];
@@ -5236,7 +4714,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `${this._num1(v)}${unit === "%" || unit === "°" ? "" : " "}${unit}`.trim();
   },
 
-  /** Phantom items per overlay: one chip/marker with the combined value; tap lists its devices. */
   _phantomSpecs(item, name, ov, q) {
     const hass = this._hass;
     const ents = item.entities || [];
@@ -5248,7 +4725,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const icon = pick;
     if (ov === "comfort" || (custom && (custom.includes("temperature") || custom.includes("humidity")))) {
       const allT = kindsOf(ents, ["temperature"]);
-      // 0.12.9: a room temperature by the rule of the device it comes from (no plug's or NAS's own temperature).
       const ownerOf = (e) => (item.members || []).find((m) => (item.byMember[m] || []).includes(e));
       const room = (e) => {
         const m = ownerOf(e);
@@ -5256,7 +4732,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
         return g ? ambientTemp(e, hass.states[e], { group: g, standalone: false }) || this._dev(m).comfort === true : ambientTemp(e, hass.states[e], { standalone: true });
       };
       const amb = allT.filter(room);
-      // #98: ACs and thermostats count with the temperature / humidity they report themselves.
       const clim = ents.filter((e) => domainOf(e) === "climate" && hass.states[e]);
       const temps = [...amb, ...clim.filter((e) => hass.states[e].attributes.current_temperature != null)];
       const hums = [...kindsOf(ents, ["humidity"]).filter((e) => !impossibleReading(e, hass.states[e])), ...clim.filter((e) => Number(hass.states[e].attributes.current_humidity) > 0).map((e) => `${e}#h`)];
@@ -5280,7 +4755,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (kind === "opening") value = n ? dfT("sec.n_open", { n }) : dfT("sec.all_closed");
     else if (kind === "motion") value = n ? dfT("motion.detected") : dfT("motion.clear");
     else if (["light", "switch", "fan"].includes(kind)) {
-      // 0.7.4: a bond counts once (on while any of its members is on).
       const units = (item.units || list.map((e) => [e])).map((u) => u.filter((e) => list.includes(e))).filter((u) => u.length);
       value = `${units.filter((u) => u.some((e) => this._isOn(e, hass.states[e], kindOf(e, hass.states[e])))).length} of ${units.length} on`;
     }
@@ -5289,7 +4763,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return [{ key: item.id, type: "marker", item, name, ents: list, eid: list[0], st: null, kind, on: n > 0, dim: false, unavail: false, color, value: this._look().markers !== "icon" ? value : "", icon: icon || kindIcon[kind] || "mdi:shape-outline", x: item.x, y: item.y, phantom: true }];
   },
 
-  /** ACs and thermostats, chip v2: [icon] Cooling / Set 24° │ 25.1° / 💧 68%; only what the unit reports. */
   _climateChip(item, name, clim, tempEid, humEid, { compact = false } = {}) {
     const st = this._hass.states[clim];
     if (!st) return null;
@@ -5305,8 +4778,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       else if (a.target_temp_low != null && a.target_temp_high != null) set = `Set ${this._num1(a.target_temp_low)}–${this._num1(a.target_temp_high)}°`;
       else if (a.target_humidity != null) set = `Set ${a.target_humidity}%`;
     }
-    // 0.7.5: a real room thermometer bonded with the unit beats its built-in sensor; "own_temp: off"
-    // keeps the unit's own readings out of the chip, Comfort and the heatmap.
     const room = this._roomSensors(item, clim);
     const own = this._dev(item.id).own_temp !== "off";
     let temp = "";
@@ -5314,11 +4785,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     else if (own && a.current_temperature != null) temp = `${this._num1(a.current_temperature)}°`;
     else if (own && tempEid) temp = this._fmtNum(tempEid).replace(/\s?°C|\s?°F/, "°");
     let hum = "";
-    // #88: 0 / missing humidity = the unit has no humidity sensor.
     if (room.h && Number((this._hass.states[room.h] || {}).state) > 0) hum = this._fmtNum(room.h);
     else if (own && a.current_humidity != null && Number(a.current_humidity) > 0) hum = `${Math.round(Number(a.current_humidity))}%`;
     else if (own && humEid && Number((this._hass.states[humEid] || {}).state) > 0) hum = this._fmtNum(humEid);
-    // 0.12.10: where the chip's temperature / humidity come from (its readings popup charts these).
     const src = {
       t: room.t || (own && a.current_temperature != null ? clim : own ? tempEid : null) || null,
       h: (room.h && Number((this._hass.states[room.h] || {}).state) > 0 && room.h) || (own && Number(a.current_humidity) > 0 ? `${clim}#h` : own && humEid && Number((this._hass.states[humEid] || {}).state) > 0 ? humEid : null) || null,
@@ -5326,14 +4795,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const icon = this._dev(item.id).icon || climateIcon(clim, st);
     const ents = [clim];
     const heatEnts = room.t ? [room.t] : own ? [clim, tempEid].filter(Boolean) : [];
-    // Compact (Live, custom overlays, #99): icon + room temperature in the mode colour; "Off" when off.
-    // 0.7.4: off needs no word: the grey chip already says it (a narrower chip); offline still says so.
     const shown = live(st) && st.state === "off" ? "" : word;
     if (compact) return { key: `${item.id}|${clim}`, type: "chip", cl2: true, compact: true, item, name, lines: [temp || "—", word], word: on ? "" : shown, set: "", temp, hum: "", ents, src, heatEnts, kind: "climate", icon, cls: on ? "" : "off", color, x: item.x, y: item.y };
     return { key: `${item.id}|${clim}`, type: "chip", cl2: true, item, name, lines: [temp || "—", word], word: shown, set, temp, hum, ents, src, heatEnts, kind: "climate", icon, cls: on ? "" : "off", color, x: item.x, y: item.y };
   },
 
-  /** Room thermometer / humidity sensor bonded with a climate unit (from another device than the unit). */
   _roomSensors(item, clim) {
     if (!item.bond) return {};
     const hass = this._hass;
@@ -5358,14 +4824,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
   _healthSpecs(item, name, allowed, opts, q) {
     const hass = this._hass;
     const low = Number(opts.low ?? 20);
-    // 0.12.9: automatically the device's own battery (HA lists it under Diagnostic); "Follows" picks another
-    // (a UPS's or a car's charge level).
     const devBat = (eid) => kindOf(eid, hass.states[eid]) === "battery" && this._aux(eid);
     const pickd = this._per(item, "health").lead;
     const chosen = pickd && hass.states[pickd] ? pickd : null;
     let bat = chosen || (item.roles && item.roles.battery && allowed.includes(item.roles.battery) && devBat(item.roles.battery) && item.roles.battery) || allowed.find(devBat);
     if (item.bond && !chosen) {
-      // A bond: the lowest battery of its members.
       const bats = allowed.filter((eid) => devBat(eid) && live(hass.states[eid]) && num(hass.states[eid].state));
       if (bats.length) bat = bats.sort((x, y) => Number(hass.states[x].state) - Number(hass.states[y].state))[0];
     }
@@ -5379,23 +4842,19 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const icon = v == null ? "mdi:battery-unknown" : v <= low ? "mdi:battery-alert-variant-outline" : v >= 95 ? "mdi:battery" : `mdi:battery-${Math.max(10, Math.min(90, Math.round(v / 10) * 10))}`;
       return [this._chipSpec({ ...item, x: pos.x, y: pos.y }, name, { lines: [v != null ? `${Math.round(v)}%` : "—"], icon, ents: [bat], kind: "reading", cls: isLow ? "low" : unavailable ? "warn" : "" })];
     }
-    if (q) return item.main_entity && !item.bond ? [{ key: item.id, offlineOnly: true }] : []; // shows only when offline
+    if (q) return item.main_entity && !item.bond ? [{ key: item.id, offlineOnly: true }] : [];
     if (unavailable) return [this._offChip({ ...item, x: pos.x, y: pos.y }, name)];
     return [];
   },
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
-  // ------------------------------------------------------------------ 0.11 Energy
-  /** Energy data from Home Assistant's own Energy settings: the devices (with their kWh statistic and power
-   *  sensor) and the sources, plus today's hourly statistics. Refreshed every 5 minutes while Energy shows. */
   _eLoad(force) {
     const now = Date.now();
     const day = new Date().toDateString();
     if (!this._hass || this._eBusy) return;
     if (!force && this._eData && this._eData.day === day && now - this._eData.t < 300000) return;
     this._eBusy = true;
-    // test10: the last 24 hours (rolling, ending with the current hour), hour by hour.
     const start = new Date(Math.floor(now / 3600000) * 3600000 - 24 * 3600000);
     this._hass
       .callWS({ type: "energy/get_prefs" })
@@ -5409,14 +4868,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
             if (sr.stat_energy_to) srcs.push({ kind: "battery_in", stat: sr.stat_energy_to });
           }
           if (sr.type === "grid") for (const f of sr.flow_from || []) if (f.stat_energy_from) srcs.push({ kind: "grid", stat: f.stat_energy_from, rate: sr.stat_rate });
-          if (sr.type === "grid" && sr.stat_energy_from) srcs.push({ kind: "grid", stat: sr.stat_energy_from, rate: sr.stat_rate }); // HA 2026.11+
+          if (sr.type === "grid" && sr.stat_energy_from) srcs.push({ kind: "grid", stat: sr.stat_energy_from, rate: sr.stat_rate });
         }
         const ids = [...devs.map((d) => d.stat_consumption), ...srcs.map((x) => x.stat)];
         let stats = {};
         if (ids.length) {
           stats = await this._hass.callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), end_time: new Date().toISOString(), statistic_ids: ids, period: "hour", types: ["change"] });
         }
-        const hours = {}; // statistic → { hour start (ms): kWh }
+        const hours = {};
         for (const id of ids) {
           const by = {};
           for (const r of stats[id] || []) {
@@ -5438,8 +4897,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       });
   },
 
-  /** What Energy shows: "day" (kWh of the last 24 hours, rolling), "now" (live W), or one of those hours
-   *  (its start, ms: kWh in that hour). */
   _eSel() {
     const v = this._eAt;
     if (v === "now") return "now";
@@ -5450,7 +4907,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return "day";
   },
 
-  /** Value of one statistic (+ its power sensor) for the current selection: { v, unit }. */
   _eVal(stat, rate) {
     const sel = this._eSel();
     if (sel === "now") {
@@ -5463,7 +4919,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { v, unit: "kWh" };
   },
 
-  /** Energy devices per plan item (by any of the item's entities), each with its colour. */
   _eIndex(a) {
     if (!this._eData) return new Map();
     const key = `${this._eData.t}|${this._floor}`;
@@ -5474,7 +4929,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const byDev = new Map(this._items(a).map((it) => [it.id, it]));
     const devOf = (e) => (e && this._hass.entities && this._hass.entities[e] ? this._hass.entities[e].device_id : null);
     this._eData.devs.forEach((d, i) => {
-      // 0.11: by entity, else by the device the sensor belongs to (a plug's energy sensor, when the plug is placed).
       const item = byEnt.get(d.stat_consumption) || byEnt.get(d.stat_rate) || byDev.get(devOf(d.stat_consumption)) || byDev.get(devOf(d.stat_rate));
       if (!item) return;
       const list = map.get(item.id) || [];
@@ -5485,8 +4939,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return map;
   },
 
-  /** 0.11: Home Assistant's "Upstream device": the stat of the device whose meter already includes this one
-   *  (only when that device is in Energy too). Such a device keeps its chip but isn't added again to totals. */
   _eUp(stat) {
     const devs = (this._eData && this._eData.devs) || [];
     const d = devs.find((x) => x.stat_consumption === stat);
@@ -5494,7 +4946,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return up && devs.some((x) => x.stat_consumption === up) ? up : null;
   },
 
-  /** Totals, room shading and lines: what a chip adds (its top-level devices) and where its line goes. */
   _eTree(sp, devs) {
     sp.stats = new Set(devs.map((d) => d.stat));
     sp.eSum = devs.filter((d) => !this._eUp(d.stat)).reduce((t, d) => t + d.v, 0);
@@ -5514,8 +4965,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       unit = r.unit;
       tree.push({ stat: d.stat_consumption, v: r.v });
     }
-    if (q) return [{ key: item.id }]; // 0.11: in Energy whenever it's in HA's Energy settings, whatever it uses now
-    // 0.11: from 0 W by default (any use shows); a device using nothing never shows.
+    if (q) return [{ key: item.id }];
     const min = unit === "W" ? Number(this._ov("energy").min_w ?? 0) : 0.005;
     if (!(v > 0) || v < min) return [];
     const pos = item.box || item;
@@ -5528,7 +4978,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return [sp];
   },
 
-  /** Area of an entity (its own, else its device's). */
   _eAreaOf(e) {
     const en = e && this._hass.entities && this._hass.entities[e];
     if (!en) return null;
@@ -5537,8 +4986,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return dv ? dv.area_id || null : null;
   },
 
-  /** 0.11: energy devices with no marker on the plan show at their room's pin (so the plan adds up to HA's Energy);
-   *  what's on no room of this plan is summed as "Not on this plan". */
   _eRoomSpecs(a) {
     this._eOff = 0;
     if (!this._eData) return [];
@@ -5551,7 +4998,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const area = this._eAreaOf(d.stat_consumption) || this._eAreaOf(d.stat_rate);
       const ar = area && (a.areas || {})[area];
       if (!ar || ar.x == null) {
-        if (!this._eUp(d.stat_consumption)) this._eOff += r.v; // an upstream device already counts it
+        if (!this._eUp(d.stat_consumption)) this._eOff += r.v;
         return;
       }
       const g = (per[area] = per[area] || { ar, list: [], v: 0, unit: r.unit, i });
@@ -5580,7 +5027,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return out;
   },
 
-  /** Totals per room from the energy markers shown. */
   _eRooms(min = 1) {
     const by = {};
     const n = {};
@@ -5596,7 +5042,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return this._eSel() === "now" ? fmtW(v) : fmtKwh(v);
   },
 
-  /** Rooms shaded by their share, in Home Assistant's energy colour. */
   _eFillHtml(a) {
     if (this._overlay !== "energy" || !this._layerOn("energy", "fill", true)) return "";
     const by = this._eRooms();
@@ -5605,10 +5050,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return polys ? `<svg class="fresh efill" viewBox="0 0 100 100" preserveAspectRatio="none">${polys}</svg>` : "";
   },
 
-  /** Where the electrical panel and the solar / battery box are (placed in the Editor; else a good guess). */
   _ePoints(a) {
-    // 0.11: the real grid meter / solar / battery when it's on the plan (its device, or the sensor itself), else the
-    // point set in the Editor. No guessing: without an electrical panel there are no flow lines.
     const pts = a.energy_points || {};
     const srcs = (this._eData && this._eData.srcs) || [];
     const realAt = (kinds) => {
@@ -5626,11 +5068,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const panel = rP || pts.panel || null;
     const source = has(["solar"]) ? rS || pts.source || null : null;
     const battery = has(["battery_out", "battery_in"]) ? rB || pts.battery || null : null;
-    // A point you set (no real device on the plan) is dashed, like phantoms.
     return { panel, source, battery, dummy: { panel: !rP, source: !rS, battery: !rB } };
   },
 
-  /** The panel, the source and the flow lines: panel → every device using energy; source → panel. */
   _eFlowHtml(a) {
     this._eFlow = null;
     if (this._overlay !== "energy") return "";
@@ -5639,8 +5079,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (this._layerOn("energy", "flow", this._layerDefault("energy", "flow"))) {
       this._eFlow = { panel, source, battery, sol: this._eSum("solar"), out: this._eSum("battery_out"), chg: this._eSum("battery_in") };
     }
-    // 0.11: each point shows its value. The panel: Home Assistant's grid total (all grid meters together), else
-    // the total of the devices on this plan; the lines flow into a number, as in Home Assistant.
     const onPlan = [...(this._specs ? this._specs.values() : [])].reduce((t, sp) => t + (sp.energy > 0 ? sp.eSum ?? sp.energy : 0), 0);
     const val = { panel: this._eSum("grid") || onPlan, source: this._eSum("solar"), battery: this._eSum("battery_out") };
     const pin = (p, icon, label, cls) => {
@@ -5650,8 +5088,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `${pin(panel, "mdi:flash", dfT("energy.panel"), "panel")}${source ? pin(source, "mdi:solar-power-variant", dfT("energy.solar"), "source") : ""}${battery ? pin(battery, "mdi:home-battery", dfT("battery"), "battery") : ""}`;
   },
 
-  /** Flow lines in pixels (drawn after the layout, to each chip's final spot), like Home Assistant's energy
-   *  distribution: thin line, across then a rounded corner, one dot travelling along (faster = more). */
   _eFlowSvg(box, W, H, t0 = 0) {
     const f = this._eFlow;
     if (!f) return "";
@@ -5662,13 +5098,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const r = Math.min(14, Math.abs(dx), Math.abs(dy));
       return `M${p.x},${p.y} L${q.x - Math.sign(dx) * r},${p.y} Q${q.x},${p.y} ${q.x},${p.y + Math.sign(dy) * r} L${q.x},${q.y}`;
     };
-    // 0.11: the plan is redrawn whenever a value changes; each dot starts where the clock says it should be
-    // (not from the start), so the movement looks continuous. A per-line offset keeps the dots from bunching.
     let n = 0;
     const line = (d, c, dur, back) => {
       const t = Number(dur);
       const phase = ((Date.now() / 1000 + n++ * 0.37 * t) % t).toFixed(2);
-      // begin is on this SVG's own clock: "now" there minus how far the dot should already be.
       return `<path class="eln" d="${d}" style="stroke:${c}"/><circle r="4" style="fill:${c}"><animateMotion dur="${t}s" begin="${(t0 - phase).toFixed(2)}s" repeatCount="indefinite" path="${d}"${back ? ` keyPoints="1;0" keyTimes="0;1" calcMode="linear"` : ""}/></circle>`;
     };
     const specs = [...(this._specs ? this._specs.values() : [])].filter((sp) => sp.energy > 0);
@@ -5679,12 +5112,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
       return el && el.style.left.endsWith("px") ? { x: parseFloat(el.style.left), y: parseFloat(el.style.top) } : P(sp);
     };
     let out = specs.map((sp) => {
-      // Like Home Assistant: the dot travels from the device to the panel (same line, other direction). A device
-      // with an upstream device (a plug behind a sub-meter) flows into that one, when it's on the plan.
       const upSp = sp.up && specs.find((t) => t !== sp && t.stats && t.stats.has(sp.up));
       return line(elbow(upSp ? at(upSp) : pan, at(sp)), sp.color, (4 - 2.6 * (sp.energy / max)).toFixed(2), true);
     }).join("");
-    // Like HA's distribution: solar → panel, battery → panel (discharging), solar (or panel) → battery (charging).
     const sol = f.source && P(f.source);
     const bat = f.battery && P(f.battery);
     if (sol && f.sol > 0) out += line(elbow(sol, pan), "var(--energy-solar-color, #ff9800)", 2);
@@ -5693,21 +5123,18 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return out;
   },
 
-  /** Total of one kind of source for the current selection. */
   _eSum(kind) {
     if (!this._eData) return 0;
     return this._eData.srcs.filter((x) => x.kind === kind).reduce((t, x) => t + this._eVal(x.stat, x.rate).v, 0);
   },
 
-  /** Under the plan: total, top 3, sources, and the day scrubber (00:00 → now; left end Today, right end Now). */
   _eLegendHtml() {
     if (this._overlay !== "energy") return "";
     if (!this._eData) return `<div class="heatleg eleg">${dfT("energy.loading")}</div>`;
     if (!this._eData.devs.length) return `<div class="heatleg eleg">${this._eErr ? cesc(this._eErr) : dfT("energy.none_yet")}</div>`;
     const specs = [...(this._specs ? this._specs.values() : [])].filter((sp) => sp.energy > 0).sort((x, y) => y.energy - x.energy);
-    const sum = specs.reduce((x, sp) => x + (sp.eSum ?? sp.energy), 0); // an upstream device's meter counts once
+    const sum = specs.reduce((x, sp) => x + (sp.eSum ?? sp.energy), 0);
     const it = (icon, label, v, c) => `<span class="cl"><ha-icon icon="${icon}" style="color:${c}"></ha-icon>${cesc(label)} <b>${cesc(v)}</b></span>`;
-    // 0.11: no device list (the chips and their colours say it); explain the room shading instead.
     const top = this._layerOn("energy", "fill", true) && Object.keys(this._eRooms()).length ? `<span class="cl"><i class="eshade"></i>${dfT("energy.rooms_darker")}</span>` : "";
     const sol = this._eSum("solar");
     const grid = this._eSum("grid");
@@ -5720,8 +5147,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
-  // ------------------------------------------------------------- Home Replay (0.11.1)
-  /** The card's clock: the replay time while replaying, else now (night look, motion, "ago", timers). */
   _now() {
     return this._rpT() ?? Date.now();
   },
@@ -5730,22 +5155,18 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return this._rp && this._rp.t != null ? this._rp.t : null;
   },
 
-  /** Replay is in use: open (rail / bar) or at a past time. */
   _rpIn() {
     return !!(this._rp && (this._rp.mode || this._rp.t != null));
   },
 
-  /** Replay is open (the rail or the bar), at a past time or at Now. */
   _rpOn() {
     return !!(this._rp && (this._rp.mode || this._rp.t != null));
   },
 
-  /** A replay control was pressed (on finger down, so a redraw while playing can't swallow it). */
   _rpCtl(t) {
     if (t.closest("[data-rpgo]")) {
       const bar = this.shadowRoot.querySelector(".ovbar");
-      if (bar) this._railBox = { w: bar.offsetWidth, h: bar.offsetHeight }; // the replay rail keeps this size
-      // test10: without a rail the round button also closes Replay; on Energy / Network (no replay) it replays Live.
+      if (bar) this._railBox = { w: bar.offsetWidth, h: bar.offsetHeight };
       if (this._rp && this._rp.mode && !this._dockShown) return this._rpOpen(false);
       if (RP_SKIP.has(this._overlay)) this._setOverlay(this._rpOvs()[0] || "live");
       return this._rpOpen(true);
@@ -5776,37 +5197,31 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return (this._rp = this._rp || { t: null, mode: false, speed: Number(lsGet("dfc_rp_speed")) || 900, range: RP_RANGES.includes(Number(lsGet("dfc_rp_range"))) ? Number(lsGet("dfc_rp_range")) : 24 });
   },
 
-
-  /** The history of everything the current overlay reads (plus the sun and every light, for the night look),
-   *  for the chosen range; loaded again for another overlay or range, or after 5 min. */
   _rpLoad() {
     const rp = this._rpState();
     if (rp.loading) return rp.loading;
-    const key = `${this._overlay}|${rp.range}|${this._floor || ""}`; // test11: the floor too (each floor has its own devices)
+    const key = `${this._overlay}|${rp.range}|${this._floor || ""}`;
     if (rp.data && rp.key === key && Date.now() - rp.at < 300000) return Promise.resolve();
     const real = this._live || this._hass;
     const want = new Set([...(this._watch || []), "sun.sun"]);
     for (const item of this._items(this._a || {})) for (const e of item.bond ? item.entities : [item.main_entity]) if (e && domainOf(e) === "light") want.add(e);
-    // 0.12.3: the entities a picture follows, so it takes the replayed moment's look.
     for (const item of this._items(this._a || {})) {
       const b = this._bodyOf(item);
       if (b && b.pic) {
         const pl = this._per(item, "live");
-        // picked on purpose, or what decides the picture's On / Off (0.13.9.3: a sensor too): always replayed
         for (const e of [pl.when, pl.lead, pl.hl, ...b.sents]) if (e) want.add(e);
         for (const e of [b.lead, ...b.ents]) if (e && !["sensor", "button", "event", "update", "image"].includes(domainOf(e))) want.add(e);
       }
     }
     const ents = [...want].filter((e) => real.states[e]);
     const start = new Date(Date.now() - this._rpSpan()).toISOString();
-    // Sensors only need their state (their unit etc. come from now); everything else with attributes.
     const q = (ids, full) => (ids.length ? real.callWS({ type: "history/history_during_period", start_time: start, entity_ids: ids, minimal_response: !full, no_attributes: !full, significant_changes_only: false }) : Promise.resolve({}));
     rp.loading = Promise.all([q(ents.filter((e) => domainOf(e) !== "sensor"), true), q(ents.filter((e) => domainOf(e) === "sensor"), false)])
       .then(([x, y]) => {
         const data = {};
         for (const [e, rows] of Object.entries({ ...x, ...y })) data[e] = rows.map((r) => ({ t: (r.lu || r.lc) * 1000, s: r.s, a: r.a })).filter((r) => r.t).sort((m, n) => m.t - n.t);
         rp.data = data;
-        rp.own = new Set(this._watch || []); // the overlay's own entities (not the lights loaded for the night look)
+        rp.own = new Set(this._watch || []);
         rp.model = null;
         rp.key = key;
       })
@@ -5824,7 +5239,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return rp.loading;
   },
 
-  /** Home Assistant at the replay time: every entity's state from its history (now's for the rest). */
   _rpHass() {
     const rp = this._rp;
     const real = this._live;
@@ -5847,7 +5261,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const iso = new Date(r.t).toISOString();
       states[e] = { ...(cur || { entity_id: e }), state: r.s, attributes: r.a || (cur && cur.attributes) || {}, last_changed: iso, last_updated: iso };
     }
-    // Nothing is switched in the past: a tap says how to get back.
     const callService = () => {
       this._toast(dfT("rp.no_switch"));
       return Promise.resolve();
@@ -5865,15 +5278,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (t >= Date.now() - 20000) return this._rpLive();
     const enter = rp.t == null;
     rp.t = Math.max(Date.now() - this._rpSpan(), t);
-    if (enter) this._pulseT = {}; // motion pulses start fresh in the past
+    if (enter) this._pulseT = {};
     const sig = rp.sig;
     this._hass = this._rpHass();
-    // 0.11.1: while playing, nothing on the plan changed → only the thumb, the time and the pill move.
     if (light && !enter && rp.sig === sig && this._rpMove()) return;
     this._update(true);
   },
 
-  /** Move the thumb, the fill and the times in place (no redraw). False if the controls aren't there. */
   _rpMove() {
     const sr = this.shadowRoot;
     const tr = sr && sr.querySelector(".rptrack");
@@ -5896,14 +5307,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return true;
   },
 
-  /** test9: where the thumb is on the line (%). While dragging: under the finger. */
   _rpPct(T, t0, span) {
     const rp = this._rp;
     if (rp.drag && rp.dragPct != null) return rp.dragPct;
     return Math.max(0, Math.min(100, ((T - t0) / span) * 100));
   },
 
-  /** The time at the thumb, in words: the clock (+ the line's value). */
   _rpLabel() {
     const rp = this._rp;
     if (rp.t == null) return dfT("rp.now");
@@ -5918,7 +5327,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return lab;
   },
 
-  /** The pill on the plan: the day and the time. */
   _rpPillTxt() {
     const T = this._rp.t;
     return `${this._rpWhen(T).day} ${rpClock(T)}`;
@@ -5928,8 +5336,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return this._rpT() != null ? `<button class="rppill" data-rp="pill" title="${dfT("rp.tap_goto")}" aria-label="${dfT("rp.time")}: ${cesc(this._rpPillTxt())}. ${dfT("rp.tap_goto")}"><ha-icon icon="mdi:history"></ha-icon><span>${cesc(this._rpPillTxt())}</span></button>` : "";
   },
 
-  /** test9: on a side rail the time bubble is drawn on the card itself, level with the thumb and right beside it
-   *  (as a part of the rail the plan covered it). Shown while playing or dragging. */
   _rpBub() {
     const sr = this.shadowRoot;
     const b = sr && sr.querySelector(".rpbub");
@@ -5945,22 +5351,17 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const c = card.getBoundingClientRect();
     const t = th.getBoundingClientRect();
     const r = rail.getBoundingClientRect();
-    const left = r.left - c.left <= c.right - r.right; // the rail is on the card's left
+    const left = r.left - c.left <= c.right - r.right;
     b.textContent = rp.lab || "";
     b.style.top = `${t.top + t.height / 2 - c.top}px`;
-    // test10: right beside the handle (over the bars), not beyond the rail.
     b.style.left = left ? `${t.right - c.left + 6}px` : "";
     b.style.right = left ? "" : `${c.right - t.left + 6}px`;
     b.hidden = false;
   },
 
-  /** test9: tap the time pill → a small entry (day, time with optional seconds) → Replay goes there, paused.
-   *  The entry lives outside the card's own drawing, so the card can keep redrawing under it. */
   _rpAsk() {
     const rp = this._rp;
     if (!rp || this._rpPop) return;
-    // test10: the entry opens on the pill's own place (measured before the card redraws); with nothing to
-    // measure, at the top centre of the card. Never in a corner of the page.
     const box = (x) => {
       const r = x && x.getBoundingClientRect();
       return r && r.width > 0 && r.height > 0 ? r : null;
@@ -5989,7 +5390,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     el.style.cssText = "position:fixed;z-index:10001;display:flex;align-items:center;gap:6px;padding:8px;border-radius:12px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#111);box-shadow:0 8px 24px rgba(0,0,0,.35);font:14px var(--paper-font-body1_-_font-family, Roboto, sans-serif)";
     const fld = "font:inherit;color:inherit;background:transparent;border:1px solid var(--divider-color,#ccc);border-radius:8px;padding:6px 8px;min-height:36px;box-sizing:border-box";
     el.innerHTML = `<select aria-label="${dfT("rp.day")}" style="${fld}">${days.map((x) => `<option value="${x}" ${x === curDay ? "selected" : ""}>${cesc(this._rpWhen(x + 43200000).day)}</option>`).join("")}</select><input type="time" step="1" aria-label="${dfT("rp.time_input")}" value="${p2(cur.getHours())}:${p2(cur.getMinutes())}:00" style="${fld}"><button data-go="1" style="font:inherit;font-weight:600;border:0;border-radius:8px;padding:0 14px;min-height:36px;cursor:pointer;background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff)">${dfT("rp.go")}</button><button data-x="1" aria-label="${dfT("close")}" style="font:inherit;border:0;background:transparent;color:inherit;min-width:36px;min-height:36px;cursor:pointer">✕</button>`;
-    // Inside an open dialog (the Card Editor) the entry must live in that dialog to be reachable.
     let host = this;
     while (host && !(host instanceof HTMLDialogElement && host.open)) host = host.parentNode || host.host;
     (host || document.body).appendChild(el);
@@ -6003,7 +5403,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const y = Math.max(8, Math.min(window.innerHeight - h - 8, cy - h / 2));
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
-    // A page that moves fixed elements (a transformed container): put it where it was meant to be.
     const ar = el.getBoundingClientRect();
     if (Math.abs(ar.left - x) > 1 || Math.abs(ar.top - y) > 1) {
       el.style.left = `${2 * x - ar.left}px`;
@@ -6056,7 +5455,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     rp.play = false;
   },
 
-  /** To Now: the real Home Assistant (Replay stays open, at its end). */
   _rpLive(draw = true) {
     const rp = this._rpState();
     this._rpStop();
@@ -6066,20 +5464,17 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (draw) this._update(true);
   },
 
-  /** Replay on / off (the rail button; ← Now closes it). */
   _rpOpen(on) {
     const rp = this._rpState();
     this._rpLive(false);
     rp.mode = on;
     rp.menu = false;
     if (this._rpPop) this._rpPop();
-    // #105: "replay_global" (the mobile card): Replay is one mode for every overlay, not a layer per overlay.
     if (!this._dockShown && !this._config.replay_global) this._setLayer(this._overlay, "replay", on, false);
     if (on) this._rpLoad();
     this._update(true);
   },
 
-  /** Play / pause. From Now it starts at the beginning of the range; the end is Now again. */
   _rpPlay() {
     const rp = this._rp;
     if (!rp) return;
@@ -6104,8 +5499,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     });
   },
 
-  /** Previous / next moment worth seeing on this overlay's timeline (an event, a run starting, a busy hour);
-   *  past the last one: Now. */
   _rpJump(dir) {
     this._rpStop();
     const go = () => {
@@ -6125,7 +5518,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._rpLoad().then(go);
   },
 
-  /** Overlays Replay can play back (the ones on the rail, without Network). */
   _rpOvs() {
     return this._overlays().filter((o) => !RP_SKIP.has(o));
   },
@@ -6138,9 +5530,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { day, clock: rpClock(T) };
   },
 
-  /** 0.11.1 test8: what this overlay's timeline shows (REPLAY-TIMELINE): { n, bars: [{kind: amount}], spans:
-   *  [{lane, from, to, k}], line: [value | null] (per slot), jumps: [t] }. Bars and the line use n slots over the
-   *  range; Energy one slot per hour. Cached until the data, the overlay, the range or the minute changes. */
   _rpModel() {
     const rp = this._rpState();
     const ov = this._overlay;
@@ -6193,7 +5582,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       m.lanes = lane;
     };
     if (ov === "lights") {
-      // How many lights (and light switches) were on in each slot.
       bin();
       const lights = ents.filter((e) => ["light", "switch"].includes(domainOf(e)));
       for (const e of lights) {
@@ -6204,9 +5592,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
       m.linear = true;
     } else if (ov === "comfort") {
-      // A line: the average indoor temperature; spans: ACs / heating really running.
-      // test9: the same temperatures as the chips and the heatmap on the plan (each sensor once), not every
-      // temperature entity of the devices (chip / device temperatures made the average too warm).
       const shown = new Set();
       for (const sp of (this._specs || new Map()).values()) for (const e of sp.heatEnts || sp.ents || []) shown.add(String(e).split("#")[0]);
       const temps = ents.filter((e) => shown.has(e) && domainOf(e) === "sensor" && kindOf(e, states[e]) === "temperature");
@@ -6226,7 +5611,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
       runs(clim);
     } else if (ov === "health") {
-      // A device going offline (grey), a battery dropping under the low level (orange).
       bin();
       const low = Number(this._ov("health").low ?? 20);
       for (const e of ents) {
@@ -6244,8 +5628,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
         }
       }
     } else if (ov === "network") {
-      // test11: how many devices were offline in each slot (their own entity unavailable); a jump at each drop.
-      // A device offline for the whole range is left out.
       bin();
       const mains = new Set(this._items(this._a || {}).map((it) => it.main_entity).filter(Boolean));
       for (const e of ents) {
@@ -6258,7 +5640,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
           while (j + 1 < rows.length && rows[j + 1].s === "unavailable") j++;
           const b = j + 1 < rows.length ? rows[j + 1].t : now;
           i = j;
-          if (b <= t0 || (a <= t0 && b >= now)) continue; // offline the whole range: nothing happened (it is red on the plan)
+          if (b <= t0 || (a <= t0 && b >= now)) continue;
           for (let k = slot(a); k <= slot(b - 1); k++) m.bars[k].off = (m.bars[k].off || 0) + 1;
           if (rows[j].t > t0 || a > t0) m.jumps.push(a);
         }
@@ -6269,7 +5651,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     } else if (kindsOf[ov]) {
       events(kindsOf[ov]);
     } else {
-      // Your own overlays: things that run as spans, single events (doors, motion, doorbell) as bars.
       const evk = ents.filter((e) => ["binary_sensor", "cover", "lock", "event"].includes(domainOf(e)));
       events(["op", "mv"]);
       runs(ents.filter((e) => !evk.includes(e) && ["light", "switch", "fan", "media_player", "climate", "vacuum", "lawn_mower", "sensor", "select", "input_select"].includes(domainOf(e)) && data[e].some((x) => rpRunning(e, x))));
@@ -6279,8 +5660,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return m;
   },
 
-  /** The timeline (horizontal or vertical): this overlay's bars, spans and line beside the line of time
-   *  (REPLAY-TIMELINE), the line filled up to the thumb; the time shows on the thumb while dragging / playing. */
   _rpTrack(vert) {
     const rp = this._rp;
     const span = this._rpSpan();
@@ -6303,11 +5682,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
         acc += bn[k];
         return `${RP_COL[k]} ${from.toFixed(0)}% ${((acc / tot[i]) * 100).toFixed(0)}%`;
       }).join(", ");
-      // Amounts (lights on) grow in a straight line; event counts with the square root (one still shows).
       const h = Math.max(14, (m.linear ? tot[i] / max : Math.sqrt(tot[i] / max)) * 100).toFixed(0);
       return `<i style="${side}:${((i / N) * 100).toFixed(2)}%;--h:${h}%;--w:calc(100% / ${N} - 1px);background:linear-gradient(${vert ? "var(--rpgd)" : "to top"}, ${stops})"></i>`;
     }).join("");
-    // Spans: one lane per device that ran (up to 4), a band from start to stop.
     const lanes = Math.min(4, m.lanes || 0);
     const spans = m.spans.filter((x) => x.lane < 4).map((x) => {
       const a = Math.max(0, ((x.from - t0) / span) * 100);
@@ -6315,7 +5692,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const nm = cesc(entName(this._live || this._hass, x.e));
       return `<s title="${nm} · ${rpClock(x.from)}–${rpClock(x.to)}" style="${side}:${a.toFixed(2)}%;${vert ? "height" : "width"}:${len.toFixed(2)}%;--lane:${x.lane};background:${RP_COL[x.k]}"></s>`;
     }).join("");
-    // The line: a measured value (Comfort: average indoor temperature), scaled between its own min and max.
     let line = "";
     if (m.line && m.line.some((v) => v != null)) {
       const vs = m.line.filter((v) => v != null);
@@ -6325,14 +5701,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const pts = m.line.map((v, i) => (v == null ? null : [((i + 0.5) / N) * 100, 100 - ((v - lo) / rng) * 80 - 10])).filter(Boolean);
       const xy = pts.map(([a, b]) => (vert ? `${100 - b},${100 - a}` : `${a},${b}`)).join(" ");
       const f = (v) => String(Math.round(v * 10) / 10);
-      // test9: the line in the Comfort heatmap's own colours (cool where it was cooler, warm where warmer), on the
-      // heatmap's scale when it is shown, so the rail and the plan mean the same by a colour.
       const hm = this._heat && this._heat.hi > this._heat.lo ? this._heat : { lo, hi: lo + rng };
       const stops = [0, 0.25, 0.5, 0.75, 1].map((k) => `<stop offset="${k}" stop-color="rgb(${heatRgb(Math.max(0, Math.min(1, (lo + k * rng - hm.lo) / (hm.hi - hm.lo)))).map(Math.round).join(",")})"/>`).join("");
       const gr = vert ? 'x1="10" y1="0" x2="90" y2="0"' : 'x1="0" y1="90" x2="0" y2="10"';
       line = `<svg class="rpln" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="rpg" gradientUnits="userSpaceOnUse" ${gr}>${stops}</linearGradient></defs><polyline points="${xy}" style="stroke:url(#rpg)"/></svg><span class="rpmm" title="${dfT("rp.avg_temp", { u: cesc(m.unit || "°") })}">${cesc(f(lo))}–${cesc(f(hi))}°</span>`;
     }
-    // Hour marks on the line (every hour up to 24 h, every 2 h beyond): where a fast drag glues to.
     let ticks = "";
     const h1 = new Date(t0);
     h1.setMinutes(0, 0, 0);
@@ -6345,9 +5718,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<div class="rptrack ${vert ? "v" : "h"} ${line ? "ln" : ""}" style="--lanes:${lanes}" role="slider" aria-label="${dfT("rp.time")}" aria-valuetext="${cesc(lab)}"><div class="rpbars">${bars}</div>${spans ? `<div class="rpspans">${spans}</div>` : ""}${line}<div class="rpticks">${ticks}</div><div class="rpline"><b style="${vert ? "height" : "width"}:${pct.toFixed(2)}%"></b></div><span class="rpthumb" style="${side}:${pct.toFixed(2)}%"><em>${cesc(lab)}</em></span></div>`;
   },
 
-  /** 0.11.1: the replay rail: the overlay rail itself turned into Replay, same size, shape and colours
-   *  (← Now · play · previous / next · timeline · speed · range); vertical in a side rail. The overlay to
-   *  replay is picked beside Layers; the time is the pill on the plan (and on the thumb while it moves). */
   _rpRail(vert) {
     const rp = this._rpState();
     const now = this._config.replay_now === false ? "" : `<button class="rpnow" data-rp="exit" title="${dfT("rp.back_now")}"><ha-icon icon="mdi:arrow-left"></ha-icon><span>${dfT("rp.now")}</span></button>`;
@@ -6361,7 +5731,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       : `<div class="${cls}">${now}${play}${pn}<span class="rptl">${this._rpTrack(false)}<span class="rpscale"><span>−${rp.range}h</span><span>${dfT("rp.now")}</span></span></span>${speed}${range}</div>`;
   },
 
-  /** 0.11.1: in Replay, beside Layers: the overlay that is replayed (its icon), with the list of the others. */
   _rpOvBtn() {
     if (!this._rp || !this._rp.mode || !this._dockShown) return "";
     const ovs = this._rpOvs();
@@ -6372,13 +5741,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<span class="rpovw"><button class="layers rpov ${this._rp.menu ? "on" : ""}" data-rp="menu" title="${dfT("rp.overlay")}" aria-label="${dfT("rp.overlay")}"><ha-icon icon="${cesc(cur.icon || "mdi:home")}"></ha-icon></button>${menu}</span>`;
   },
 
-  /** Without a rail: the same controls as a bar under the plan (Layers → Home Replay). */
   _rpHtml() {
     return `<div class="rpbar">${this._rpRail(false)}</div>`;
   },
 
-  /** test10: the last 24 hours, hour by hour (the current hour last), each split by source (grid, solar,
-   *  battery; without sources: the devices' total). */
   _eHours() {
     const H = 3600000;
     const cur = Math.floor(Date.now() / H) * H;
@@ -6394,9 +5760,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     });
   },
 
-  /** test10: Energy's own hours are back under the plan (they were in Home Replay in test8 / test9): a bar per
-   *  hour of the last 24 hours, stacked in the Energy colours; "Last 24 h" (their sum) and "Now" (live W) at the
-   *  ends. Tap or drag: the plan and the legend show that hour; the day change is marked. */
   _eScrubHtml() {
     const hrs = this._eHours();
     const max = Math.max(...hrs.map((h) => h.tot), 1e-9);
@@ -6418,7 +5781,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<div class="escrub"><div class="etrack ${typeof sel === "number" ? "pick" : ""}" style="grid-template-columns:3fr repeat(24, minmax(0, 1fr)) 2.2fr"><i class="end ${sel === "day" ? "on" : ""}" data-at="day">${dfT("energy.last24")}</i>${cols}<i class="end ${sel === "now" ? "on" : ""}" data-at="now">${dfT("rp.now")}</i></div><input type="range" class="erange" min="0" max="25" step="1" value="${idx}" aria-label="${dfT("energy.scrub")}" aria-valuetext="${cesc(this._eWhen())}"></div>`;
   },
 
-  /** What the scrubber points at, in words. */
   _eWhen() {
     const sel = this._eSel();
     const p = (h) => String(h).padStart(2, "0");
@@ -6429,25 +5791,19 @@ Object.assign(DeviceFloorplanCard.prototype, {
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
-  /** Network (#49): connection icon, role colour/shape, LQI as the ring; values only in the popup. */
   _netSpecs(item, name, cx, q) {
     const hass = this._hass;
     const opts = this._ov("network");
-    // 0.8.2: a ZHA group (a device since HA 2026.11) has no radio of its own: not on the Network map.
     if (item.zha_group) return [];
     const conns = (item.conns || []).filter((c) => CONNS[c] && c !== "radio");
-    // No known connection but a signal sensor: still a wireless device.
     if (!conns.length && (item.entities || []).some((e) => kindOf(e, hass.states[e]) === "signal")) conns.push("radio");
     if (!conns.length) return [];
     if (q) return [{ key: item.id }];
     const show = this._netShow();
     const visible = conns.filter((c) => show.includes(c));
     if (!visible.length) return [];
-    // test12: a Bluetooth proxy (ESPHome, Shelly, …) shows as Bluetooth whenever Bluetooth is shown.
     const btp = !!item.bt_proxy && visible.includes("bluetooth");
     const conn = btp ? "bluetooth" : CONN_ORDER.find((c) => visible.includes(c));
-    // test11, Replay: only what was recorded counts. ZHA's LQI and "available" are now-values, so the role stays,
-    // the device's own entity says online / offline, and the ring comes from a recorded signal sensor only.
     const past = this._rpT() != null;
     const z0 = conns.includes("zigbee") && item.ieee ? cx.zha[ieeeKey(item.ieee)] : null;
     const z = z0 && past ? { ...z0, lqi: null, rssi: null, available: true } : z0;
@@ -6455,13 +5811,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const isAp = Object.values((this._a && this._a.aps) || {}).includes(item.id);
     let role = z && z.role ? z.role : isAp ? "ap" : cx.hubs.has(item.id) ? "hub" : conns.includes("zigbee") ? "end" : "device";
     if (btp && !["coordinator", "router", "hub"].includes(role)) role = "btproxy";
-    else if (conn === "bluetooth" && role === "device") role = "end"; // test12: a Bluetooth sensor / beacon is an end device
-    // test11: size by role (the role it has when online): hubs as before, routers a bit smaller, the rest small.
+    else if (conn === "bluetooth" && role === "device") role = "end";
     const sz = ["coordinator", "ap", "hub", "btproxy"].includes(role) ? "" : role === "router" ? "szm" : "szs";
     if (unavailable) role = "unavailable";
     if (!z && conns.includes("zigbee") && !unavailable && !cx.hubs.has(item.id) && !isAp) role = Object.keys(cx.zha || {}).length ? "unknown" : "end";
     if ((this._net.roles || []).includes(role)) return [];
-    // Signal: ZHA's LQI, else an enabled signal sensor.
     const sigEid = [...(item.entities || [])].find((e) => kindOf(e, hass.states[e]) === "signal" && live(hass.states[e]));
     let tone = "unknown";
     let ring = "";
@@ -6478,16 +5832,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     const pos = item.box || item;
     const label = opts.labels && this._look().markers !== "icon" ? conns.map((c) => CONNS[c].label).join(" + ") : "";
-    // 0.7.3: what the router says (access point, cable or Wi-Fi, network).
     const rs = item.router && hass.states[item.router];
     const rt = rs ? { eid: item.router, ap: rs.attributes.connected_to || "", lan: /lan|ethernet|cable/i.test(rs.attributes.connection_type || "") && !/wlan|wifi|wi-fi|wireless/i.test(rs.attributes.connection_type || ""), ssid: rs.attributes.ssid || "", ip: rs.attributes.ip || "", home: rs.state === "home" } : null;
     return [{ key: item.id, type: "net", item, name, conns, conn, role, ring, z, sigEid, rt, unavailable, ents: [item.main_entity].filter(Boolean), icon: conn === "network" && !(rt && rt.lan) ? { good: "mdi:wifi-strength-4", fair: "mdi:wifi-strength-2", poor: "mdi:wifi-strength-1" }[tone] || CONNS[conn].icon : CONNS[conn].icon, sz, tone, value: label, ieee: z ? item.ieee : null, x: pos.x, y: pos.y }];
   },
 
-  /** 0.8.1: devices of the other floors (where they sit there), by device id, ZHA IEEE and access point. */
   _otherIdx() {
     const idx = { byId: {}, byIeee: {}, aps: {} };
-    // 0.8.2: floors placed in one house (scaled and aligned): convert the other floor's spot into this floor's.
     const here = ((this._a || {}).frame || {}).box;
     for (const f of this._floors()) {
       if (f.id === this._floor) continue;
@@ -6508,9 +5859,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return idx;
   },
 
-  /** 0.8.1: a device here linked to one on another floor: that one is drawn faded at its spot, with a normal line.
-   *  Zigbee: a device with no router / coordinator next to it here gets its strongest link to one on another floor; Wi-Fi / LAN: its access
-   *  point; hubs and bridges: the hub. Only direct links, never the other floor's network. */
   _netGhosts(specs) {
     if (this._floors().length < 2) return [];
     const idx = this._otherIdx();
@@ -6526,7 +5874,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const here = {};
       for (const s of net) if (s.ieee) here[ieeeKey(s.ieee)] = s;
       const best = {};
-      // Only for devices without a router or coordinator next to them on this floor ("headless").
       const isRt = (k) => ["router", "coordinator"].includes((this._zha.byIeee[k] || {}).role);
       const local = new Set();
       for (const l of this._zha.links) if (here[l.a] && here[l.b] && l.a !== l.b) {
@@ -6560,21 +5907,19 @@ Object.assign(DeviceFloorplanCard.prototype, {
       for (const s of net) {
         const via = s.item.via;
         if (!via || this._specs.has(via) || !idx.byId[via]) continue;
-        if (s.conns.includes("zigbee") && (idx.byId[via].conns || []).includes("zigbee")) continue; // Zigbee: its own links above
+        if (s.conns.includes("zigbee") && (idx.byId[via].conns || []).includes("zigbee")) continue;
         add(idx.byId[via], { from: s.key, cls: "hub" });
       }
     }
     return [...out.values()];
   },
 
-  /** Connections shown in Network: the viewer's choice, else the card's default. */
   _netShow() {
     if (Array.isArray(this._net.conns) && this._net.conns.length) return this._net.conns;
     const opts = this._ov("network");
     return Array.isArray(opts.connections) && opts.connections.length && !opts.connections.includes("all") ? opts.connections : CONN_ORDER;
   },
 
-  /** 0.7.3: access points in a stable order (the one with most devices first) for their colours. */
   _apList() {
     const a = this._a || {};
     if (this._apA === a) return this._aps;
@@ -6589,12 +5934,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return this._aps;
   },
 
-  /** 0.11: appliance "done" state lives in Home Assistant, shared by every screen (was browser storage). */
   _applLoad() {
     if (this._applLoading || !this._hass) return;
     this._applLoading = true;
     const k = `appl_${this._lsKey()}`;
-    const old = lsGet(`dfc_${k}`); // one-time move from this browser
+    const old = lsGet(`dfc_${k}`);
     this._hass
       .callWS({ type: "device_floorplan/card_state/get" })
       .then((r) => {
@@ -6608,7 +5952,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         this._update(true);
       })
       .catch(() => {
-        this._applLoading = false; // older backend: try again later
+        this._applLoading = false;
       });
   },
 
@@ -6627,7 +5971,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
-  /** Custom overlays (#109): ordered kinds; the first matching kind leads, the others become extra lines. */
   _customSpecs(item, name, allowed, def, q, ov) {
     const hass = this._hass;
     const kinds = Array.isArray(def.kinds) ? def.kinds : [];
@@ -6635,7 +5978,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (def.mode === "manual" && !added) return [];
     let matches = def.mode === "manual" ? [] : kinds.map((k) => [k, this._entityForKind(item, k, allowed)]).filter((x) => x[1]);
     if (item.bond && matches.length) {
-      // A bond leads with its combined value (#104); readings still add their lines.
       const k0 = matches[0][0];
       if (LIVE_KEY[this._mainKind(item)] === k0) matches[0] = [k0, item.main_entity];
     }
@@ -6689,7 +6031,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (kind === "media") return s === "playing";
     if (kind === "climate") return s !== "off";
     if (kind === "appliance") return ["on", "cleaning", "mowing", "returning"].includes(s);
-    // A status sensor as leading entity (printer, washer…): busy states count as "on".
     if (kind === "sensor" || kind === "other") return /^(on|running|printing|prepare|preparing|heating|busy|working|washing|drying|cleaning|active|in_progress|paused?)$/i.test(String(s).replace(/\s+/g, "_"));
     return s === "on" || s === "open" || s === "detected";
   },
@@ -6704,7 +6045,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const sts = this._parts(item).map((e) => hass.states[e]).filter(Boolean);
       const n = sts.filter((s) => this._isOn(s.entity_id, s, kind)).length;
       on = n > 0;
-      // 0.12.9: "how many are on" only when chosen; otherwise on if any is on, as the setting says.
       const showMode = this._per(item, this._overlay).show || item.show;
       if (showMode === "count" && sts.length > 1) value = `${n}/${sts.length}`;
     } else {
@@ -6724,16 +6064,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { key: item.id, type: "marker", item, name, ents: bondAll ? this._parts(item) : [eid], eid, st, kind, on, dim, unavail, color, value: showVal ? value : "", icon: this._dev(item.id).icon || (bondAll ? item.icon : null), x: item.x, y: item.y };
   },
 
-  /** test9: a device that only measures (nothing to switch or run) shows its value as a chip, the Comfort look,
-   *  in every overlay it is in; a device you control keeps its icon. */
-  /** 0.12.6: what an added device follows: your pick, else its main entity, else its first reading (no settings). */
   _addedLead(item) {
     const ok = (e) => e && this._hass.states[e] && !this._aux(e) && !NO_VALUE.has(domainOf(e));
     const all = [item.main_entity, ...this._allowed(item)];
-    return all.find((e) => ok(e) && live(this._hass.states[e])) || all.find(ok) || null; // 0.12.9: none = nothing to draw
+    return all.find((e) => ok(e) && live(this._hass.states[e])) || all.find(ok) || null;
   },
 
-  /** 0.12.6: a device drawn as itself, the look of the overlay that owns its kind (Live and own overlays). */
   _asItself(item, name, lead) {
     const hass = this._hass;
     const st = lead && hass.states[lead];
@@ -6741,7 +6077,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const k = kindOf(lead, st);
     if (domainOf(lead) === "climate") return this._climateChip(item, name, lead, null, null, { compact: true });
     if (k === "temperature" || k === "humidity") {
-      // 0.12.9: the Comfort chip: temperature first, humidity under it, whichever HA calls its main entity.
       const ents = this._allowed(item);
       const of = (kk) => (k === kk ? lead : ents.find((e) => !this._aux(e) && kindOf(e, hass.states[e]) === kk) || null);
       const t = of("temperature");
@@ -6763,7 +6098,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { ...this._chipSpec(item, name, { lines: [line], ents: [e], kind: "reading" }), rd: { t: line, h: "" } };
   },
 
-  /** Health: a device without a battery shows only while offline, as this chip. */
   _offChip(item, name) {
     return { ...this._chipSpec(item, name, { lines: [dfT("offline")], icon: "mdi:alert-circle-outline", ents: [item.main_entity], kind: "other", cls: "warn" }), offline: true };
   },
@@ -6778,12 +6112,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     try {
       if (this._hass.formatEntityState) return this._hass.formatEntityState(st);
     } catch (_e) {
-      /* fall back */
     }
     return `${st.state}${st.attributes.unit_of_measurement ? ` ${st.attributes.unit_of_measurement}` : ""}`;
   },
 
-  /** Readings: the entity's own display precision if set, otherwise at most 1 decimal (#51). */
   _fmtNum(eid) {
     const st = this._hass.states[eid];
     if (!st || !live(st)) return "—";
@@ -6804,19 +6136,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
     try {
       if (this._hass.formatEntityAttributeValue) return this._hass.formatEntityAttributeValue(st, attr);
     } catch (_e) {
-      /* fall back */
     }
     return `${st.attributes[attr]}°`;
   },
 
-  // ------------------------------------------------------------- render
-  /** 0.13.9.13: a room cut-out: everything around the room dimmed and greyed. */
   _focusHtml(a) {
     const ar = this._config.focus_area && (a.areas || {})[this._config.focus_area];
     if (!ar) return "";
     const sh = Array.isArray(ar.shape) && ar.shape.length >= 3 ? ar.shape : null;
     const hole = sh ? `M${sh.map((p) => `${p[0]} ${p[1]}`).join("L")}Z` : `M${ar.x - 6} ${ar.y}a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z`;
-    // 0.13.9.16: light just outside the room, stronger towards the edges (a radial fade from the room's centre).
     const xs = sh ? sh.map((p) => p[0]) : [ar.x - 6, ar.x + 6];
     const ys = sh ? sh.map((p) => p[1]) : [ar.y - 6, ar.y + 6];
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -6828,10 +6156,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<svg class="focus" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><radialGradient id="dfcfg" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="${R}">${stop(0, 0.3)}${stop(k, 0.35)}${stop(Math.min(1, k + 0.25), 0.75)}${stop(1, 0.97)}</radialGradient></defs><path fill-rule="evenodd" fill="url(#dfcfg)" style="fill-opacity:1" d="M-200 -200H300V300H-200Z${hole}"/></svg>`;
   },
 
-  /** 0.13.9.13: show an overlay (the mobile card's tabs). */
-  /** What an overlay adds under the plan (scenes, actions, legends, Replay). #111: with "tools: side" (the mobile
-   *  card in landscape) the controls become one icon column beside the plan and the legends open from its ⓘ, so
-   *  the plan keeps the whole height; only the Replay bar stays under it. */
   _belowHtml(ov, specs, dockShown, layersInBar) {
     const scenes = ov === "lights" && !this._rpOn() ? this._sceneBarHtml(specs) : "";
     const acts = this._ovActsHtml(ov);
@@ -6841,7 +6165,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (this._config.tools !== "side") {
       return `${scenes}${acts}${legends()}${rp}${secOk ? `<div class="heatleg secok"><span class="cl"><ha-icon icon="mdi:shield-check-outline"></ha-icon>${dfT("sec.all_secure")}</span></div>` : ""}${ov === "network" ? this._legendHtml(specs, layersInBar && !dockShown) : ""}`;
     }
-    // #113: Network: the four connections as toggles (several at once); the legend in ⓘ.
     let net = "";
     let info = legends();
     if (ov === "network") {
@@ -6862,7 +6185,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `${/<button/.test(tools) ? `<div class="tside">${tools}</div>${pop}` : ""}${rp}`;
   },
 
-  /** #107: one room outlined on the plan (the mobile card's chosen room); null clears it. */
   dfOutlineRoom(id, txt = "") {
     if ((this._olRoom || null) === (id || null) && (this._olTxt || "") === txt) return;
     this._olRoom = id || null;
@@ -6880,10 +6202,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
   dfSetOverlay(ov) {
     if (!ov || ov === this._overlay || !this._config || !this._overlays().includes(ov)) return;
     if (this._rp && RP_SKIP.has(ov)) {
-      this._rp.mode = false; // #101: Energy can't be replayed: back to Now, never a silent replay of Live
+      this._rp.mode = false;
       this._rpLive(false);
     }
-    // #105: in Replay another overlay is replayed at the same time (its history loaded after the redraw).
     const rpKeep = this._rp && this._rp.mode && !RP_SKIP.has(ov);
     this._overlay = ov;
     if (rpKeep) {
@@ -6897,22 +6218,19 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   _update(force = false) {
     if (!this._hass || !this._config || !this.shadowRoot) return;
-    // Nothing to do while nobody can see it: catch up when visible again (#72).
     if (document.hidden || !this.isConnected) {
       this._dirty = true;
       return;
     }
-    if (!this._eData || this._overlay === "energy") this._eLoad(); // 0.11 Energy (only reloads every 5 min)
+    if (!this._eData || this._overlay === "energy") this._eLoad();
     const sensor = this._sensor();
     const parts = [sensor ? sensor.last_updated : "none", this._floor, this._overlay, this._img || "", this._imgFailed ? 1 : 0, JSON.stringify(this._popup || null), this._menu ? 1 : 0, JSON.stringify(this._net || {}), this._zha ? this._zhaAt : 0, this._hass.themes && this._hass.themes.darkMode ? 1 : 0];
-    // Only the entities the current overlay reads; a power sensor ticking elsewhere changes nothing.
     for (const eid of this._watch || []) {
       const st = this._hass.states[eid];
       if (!st) {
         parts.push("-");
         continue;
       }
-      // 0.11: any change of state or attributes (shutter position, AC activity, battery…) re-renders.
       parts.push(`${st.state}|${st.last_updated}`);
     }
     this._ns = this._nightState();
@@ -6928,14 +6246,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._render(sensor);
   },
 
-  /** Entities the current overlay reads for this item (what can change what it shows). */
   _reads(item, ov) {
     const hass = this._hass;
     const all = this._allowed(item);
     const ents = new Set(item.bond || item.phantom ? item.entities : []);
     const main = item.main_entity;
-    // The main entity matters where its state decides what shows: switchable/visible kinds, and
-    // availability in Health and Network. A plain sensor as main entity doesn't change Live.
     if (main && (ov === "health" || ov === "network" || LIVE_KEY[kindOf(main, hass.states[main])])) ents.add(main);
     const kinds = {
       comfort: ["temperature", "humidity", "climate"],
@@ -6956,7 +6271,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const btn = this._buttons();
     const dark = this._hass.themes && this._hass.themes.darkMode;
     const chipMode = look.chips === "auto" ? (dark ? "dark" : "light") : look.chips;
-    // 0.11: chips from the card editor (Look): style, background and text size as presets; a colour only for "Custom".
     const bgPct = { solid: 100, light: 60, clear: 35 }[look.chip_bg];
     const rgb = chipMode === "custom" && Array.isArray(look.chip_color) && look.chip_color.length === 3 ? look.chip_color.map((v) => Math.round(Number(v) || 0)) : null;
     const lum = rgb ? (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255 : null;
@@ -6990,26 +6304,22 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (ov === "network") this._loadZha();
     this._netTimer(ov === "network");
     const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
-    const fr = this._frame(a, ratio); // 0.10.2: first, so markers know the space around the plan
+    const fr = this._frame(a, ratio);
     this._a = a;
     let specs = this._markers(a);
     this._heat = null;
     if (ov === "comfort") {
       if (this._layerOn("comfort", "heat", this._layerDefault("comfort", "heat"))) this._heat = this._heatGrid(a, specs, ratio);
       if (!this._layerOn("comfort", "labels", this._layerDefault("comfort", "labels"))) specs = specs.filter((sp) => sp.kind !== "reading");
-      // 0.7.5: ACs / thermostats as their own layer (their temperatures still count in the heatmap above).
       if (!this._layerOn("comfort", "clim", this._layerDefault("comfort", "clim"))) specs = specs.filter((sp) => sp.kind !== "climate");
     }
     if (ov === "energy") specs = specs.concat(this._eRoomSpecs(a));
-    // 0.11.1 test8: no cameras in Replay (there is no recorded video to replay), in every overlay.
     if (this._rpOn()) specs = specs.filter((sp) => !sp.cam);
     this._specs = new Map(specs.map((s) => [s.key, s]));
     this._ghosts = ov === "network" && !this._rpIn() ? this._netGhosts(specs) : [];
     const watch = new Set();
-    // 0.7.0: doors, windows and shutters drive bars and room shading even without a marker.
     for (const o of this._openSpots(a)) watch.add(o.eid);
     if (ov === "live") for (const m of this._motionSpots(a)) watch.add(m.eid);
-    // 0.12.3: what the pictures follow (a car's tracker, a bond's members), so they change with it.
     if (ov === "live") for (const item of this._items(a)) { const b = this._bodyOf(item); if (b && b.pic) { const pl = this._per(item, "live"); for (const e of [b.lead, pl.when, pl.lead, pl.hl, ...b.sw]) if (e) watch.add(e); } }
     if (ov === "live" || ov === "security") for (const item of this._items(a)) { const tg = this._liveWhen(item); if (tg) watch.add(tg); }
     if (ov === "live") for (const item of this._items(a)) { const ap = this._applOf(item); if (ap) for (const e of [ap.status, ap.remaining, ap.progress, ap.running, ap.power, ap.door, ap.plug]) if (e) watch.add(e); }
@@ -7018,12 +6328,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (ov !== "plan") for (const item of this._items(a)) if (!this._hidden(item, ov)) for (const e of this._reads(item, ov)) watch.add(e);
     for (const s of specs) for (const e of s.ents || []) watch.add(e);
     if (ov === "lights") for (const sc of this._lights().scenes || []) for (const e of sc.lights || []) watch.add(e);
-    // Night look: every light's state shapes the pools; people: person + room sensors.
     if (ov === "lights" || ((this._ns || {}).f > 0 && (this._night().overlays || []).includes(ov))) {
       for (const item of this._items(a)) for (const e of item.bond ? item.entities : [item.main_entity]) if (e && domainOf(e) === "light") watch.add(e);
     }
     if (this._peopleShown()) for (const pp of this._people()) for (const e of [pp.entity, pp.room, pp.room2, pp.distance]) if (e) watch.add(e);
-    // 0.13.9.4 People distance: the Bermuda sensors of the same device (area, distance to each proxy)
     if (this._pdOn()) {
       const reg = this._hass.entities || {};
       for (const pp of this._people()) {
@@ -7036,7 +6344,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const ents = this._hass.entities || {};
       for (const [eid, r] of Object.entries(a.robots || {})) {
         for (const e of [eid, r && r.source]) if (e) watch.add(e);
-        // The robot's own device (battery, consumables, dock) for Cleaning and Health.
         const dev = ov !== "live" && ents[eid] && ents[eid].device_id;
         if (dev) for (const x of Object.values(ents)) if (x.device_id === dev) watch.add(x.entity_id);
       }
@@ -7044,7 +6351,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._watch = [...watch].sort();
     const isAdmin = this._hass.user && this._hass.user.is_admin;
     const nNew = Number((this._hass.states["sensor.device_floorplan_new_devices"] || {}).state) || 0;
-    // 0.11.1: top left, away from Layers and the floor button; on a narrow card a short badge.
     const admin = isAdmin && nNew > 0 && !c.hide_admin_hint && !this._pick ? `<button class="admin" data-new="1" title="${dfT("admin.new_title", { n: nNew })}">${this._narrow ? dfT("admin.new_short", { n: nNew }) : dfT("admin.new_place", { n: nNew })}</button>` : "";
     const names = look.names === "always" ? "names-always" : look.names === "off" ? "names-off" : "";
     const dock = this._overlays();
@@ -7053,32 +6359,22 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const dockShown = (dock.length > 1 || btn.shortcuts.some((x) => !x.hidden)) && btn.position !== "hidden";
     this._dockShown = dockShown;
     const rpRail = dockShown && this._rp && this._rp.mode;
-    // Layers live in the floor rail when there is one, else in the button bar, never on the plan
-    // (#63, #75); without a bar, in the legend row.
     const rpPos = this._rpBtnPos(dockShown);
     const layersOn = this._layersPos() !== "hidden";
-    // test10: the round group is floors · Layers · Replay; with Layers hidden the Replay button keeps the corner.
     const lpos = layersOn || rpPos === "layers" ? this._layersPos(true) : "hidden";
     const grpOn = lpos !== "hidden";
     const floors = this._floorStack();
     const multi = floors.length > 1;
     const layersInBar = grpOn && lpos === "bar";
-    // 0.7.5: a Layers corner on the bar's side shares that row / column (at its own end); "bar" = right after
-    // the overlay buttons. Either way it sits outside the scrolling overlay buttons.
     const bp = btn.position;
     const touch = dockShown && grpOn && lpos !== "bar"
       && ((bp === "top" && lpos.startsWith("top")) || (bp === "bottom" && lpos.startsWith("bottom")) || (bp === "left" && lpos.endsWith("left")) || (bp === "right" && lpos.endsWith("right")));
     const atStart = touch && (vertical ? lpos.startsWith("top") : lpos.endsWith("left"));
-    // Layers on the plan when it does not share the overlay buttons row.
     const lCorner = grpOn && !(layersInBar && dockShown) && !touch;
-    // 0.13.3: admin notes (new overlay, release tip) float on the plan: they never push the Overlay Bar away.
     const notes = `${this._newOvHtml()}${this._tipHtml()}`;
     const pulseH = this._pulseHtml(a);
     const airH = this._airHtml(a);
     const cornerPos = ["top-left", "bottom-right", "bottom-left"].includes(lpos) ? lpos : "top-right";
-    // 0.8.1: with several floors the floor button sits right next to Layers, on its right (one group, wherever Layers is).
-    // test10: one order, counted from the plan's outer edge inwards: floors · Layers · Replay (so a group on the
-    // left is the mirror of one on the right).
     const lg = () => {
       const parts = [rpPos === "layers" ? this._rpRoundBtn() : this._rpOvBtn(), layersOn ? this._layersBtn(true) : "", multi ? `<span class="fwrap">${this._floorHtml(floors)}</span>` : ""].filter(Boolean);
       return parts.length > 1 ? `<span class="lgroup ${lpos.endsWith("left") ? "rev" : ""}">${parts.join("")}</span>` : parts[0] || "";
@@ -7086,7 +6382,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const lgShown = () => lCorner || touch || (layersInBar && dockShown);
     const slot = (on) => `<span class="lslot ${on ? "" : "lvoid"}">${on ? lg() : ""}</span>`;
     const autoSt = dockShown && (btn.auto || Object.values(btn.actions || {}).some((x) => x && x.status && x.status.mode === "auto")) ? this._autoStatus() : {};
-    // Card overlays · your own overlays · shortcuts, with a faint line where the group changes.
     const barItems = [
       ...dock.map((o) => {
         const d = this._ovDef(o);
@@ -7094,7 +6389,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
         return { g: OVERLAYS[o] ? 0 : 1, html: this._barBtn({ cls: o === ov ? "on" : "", attrs: `data-ov="${cesc(o)}" ${oa.hold_action ? 'data-bh="1"' : ""} aria-pressed="${o === ov}"`, icon: d.icon, label: labels[o] || d.label, st: this._btnStatus(oa.status, autoSt[o]) }) };
       }),
       ...btn.shortcuts.map((sc, i) => sc.hidden ? null : ({ g: 2, html: this._barBtn({ cls: "sc", attrs: `data-sc="${i}" data-bh="1"`, icon: sc.icon || "mdi:gesture-tap", label: sc.name || dfT("shortcut"), st: this._btnStatus(sc.status, null) }) })).filter(Boolean),
-      // 0.11.1: Replay is a mode, not an overlay: last, after a divider.
       ...(rpPos === "bar" ? [{ g: 3, html: this._barBtn({ cls: "rpgo", attrs: 'data-rpgo="1"', icon: "mdi:history", label: dfT("rp.short") }) }] : []),
     ];
     const barHtml = barItems.map((x, i) => (i && x.g !== barItems[i - 1].g ? '<i class="bsep" aria-hidden="true"></i>' : "") + x.html).join("");
@@ -7106,7 +6400,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const title = c.title ? `<div class="hdr">${cesc(c.title)}</div>` : "";
     let emptyMsg = "";
     const people = this._peopleHtml(a);
-    // 0.7.7: no "nothing to show" text on the plan: an empty overlay just means nothing is happening.
     const pos = btn.position === "hidden" ? "bottom" : btn.position;
     const scale = this._scale || 1;
     const nOn = this._ns.f > 0 && (this._night().overlays || []).includes(ov);
@@ -7125,9 +6418,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
       </div>${dockHtml}${layersOn && this._menu ? this._layersMenu(a) : ""}${multi && !lgShown() ? `<div class="fcorner"><span class="fwrap">${this._floorHtml(floors)}</span></div>` : ""}${this._popupHtml()}${rpRail && vertical ? '<div class="rpbub" hidden></div>' : ""}</ha-card>`);
     if (rpRail && vertical) {
       this._rpBub();
-      requestAnimationFrame(() => this._rpBub()); // again once the rail has its final height
+      requestAnimationFrame(() => this._rpBub());
     }
-    // #111: the side tools are icons only: their names as tooltips / for screen readers.
     for (const b of this.shadowRoot.querySelectorAll(".tside button")) {
       const t = b.textContent.trim();
       if (t) {
@@ -7150,7 +6442,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     for (const bm of this.shadowRoot.querySelectorAll("img.nbm")) {
       bm.addEventListener("error", () => {
         if (DFC_BRAND.matter.bad) return;
-        DFC_BRAND.matter.bad = true; // no image: our "M"
+        DFC_BRAND.matter.bad = true;
         this._update(true);
       }, { once: true });
     }
@@ -7159,7 +6451,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (this._ro && box) {
       this._ro.disconnect();
       this._ro.observe(box);
-      this._ro.observe(this); // 0.8.2: the card's own size (the plan fits its free area)
+      this._ro.observe(this);
     }
     this._layoutSoon();
     requestAnimationFrame(() => this._alignFloor());
@@ -7172,7 +6464,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
         if (pl) pl.classList.remove("show");
       }, this._pillUntil - Date.now());
     }
-    // 0.12.5: Flow: one light runs around the outline; its dash is sized to the outline's length on screen.
     picSizeFlow(this.shadowRoot);
     if (this._busy && this._busy.size && this._specs) {
       for (const el of this.shadowRoot.querySelectorAll("[data-k]")) {
@@ -7187,14 +6478,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if ((this._popup && this._popup.type === "info") || this._prevShown) requestAnimationFrame(() => this._placeInfo());
   },
 
-  /** Put the layers menu next to its button, inside the card (bar below, above, left or right). */
   _placeMenu() {
     const card = this.shadowRoot.querySelector("ha-card");
     const btn = this.shadowRoot.querySelector("[data-menu]");
     const menu = this.shadowRoot.querySelector(".lmenu");
     if (!card || !btn || !menu) return;
     const c = card.getBoundingClientRect();
-    // 0.8.1: a long menu scrolls inside the card.
     menu.style.maxHeight = `${Math.max(120, c.height - 12)}px`;
     const b = btn.getBoundingClientRect();
     const m = menu.getBoundingClientRect();
@@ -7204,7 +6493,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     let x;
     let y;
     if (pos.startsWith("s-")) {
-      // From a shared row / column the menu opens towards the plan.
       const bp = pos.slice(2);
       if (bp === "left" || bp === "right") {
         x = bp === "right" ? b.left - m.width - 8 : b.right + 8;
@@ -7250,7 +6538,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     });
   },
 
-  /** While Network is open: quietly reload ZHA data every 5 minutes (#66). */
   _netTimer(on) {
     if (on && !this._netT) this._netT = setInterval(() => this._loadZha(true), 300000);
     if (!on && this._netT) {
@@ -7259,7 +6546,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
   },
 
-  /** ↻ Refresh: ask ZHA for a new neighbour scan, then reload (#66). */
   async _refreshZha() {
     if (this._scanning) return;
     this._scanning = true;
@@ -7267,7 +6553,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     try {
       await this._hass.callWS({ type: "zha/topology/update" });
     } catch (_e) {
-      /* older HA / not ZHA: reload only */
     }
     await new Promise((r) => setTimeout(r, 6000));
     this._zhaBusy = false;
@@ -7278,18 +6563,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._loadZha(true);
   },
 
-  /** Floor rail (#75): Layers on top (Network), ▲ floors ▼. */
-  /** 0.8.1: one round button with the floor number; tapped, it becomes the floor rail (▲ · floors · ▼), on the plan. */
   _floorHtml(floors) {
     const cur = floors.find((f) => f.id === this._floor) || floors[0];
-    // 0.12.1: one rail button per level; a level with several plans also gets ◀ ▶ (only then).
     const [lv, li, si] = this._levelAt();
     const here = lv[li] ? lv[li].plans : [cur];
     const sides = here.length > 1;
     const hf = ((this._hass && this._hass.floors) || {})[cur.floor_id];
     const full = sides && hf && hf.name && hf.name.toLowerCase() !== cur.name.toLowerCase() ? `${hf.name} · ${cur.name}` : cur.name;
-    // FEEDBACK-0.14.9.30 #4: with a property the rail stays as it is, with the property on top (the site plan), the
-    // House's levels, then each building after a divider; the icons are the Floorplan Editor's.
     const pr = this._propInfo();
     const ICO = { site: "dfp:property", house: "mdi:home-outline" };
     const icoOf = (g) => (pr ? ICO[g] || "mdi:office-building-outline" : "mdi:office-building-outline");
@@ -7302,13 +6582,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const f = i === li ? cur : g.plans[si] || g.plans[0];
       const nm = g.group === "site" && pr ? pr.name || f.name : i === li ? full : f.name;
       const face = g.group === "site" && pr ? `<ha-icon icon="dfp:property"></ha-icon>` : cesc(f.label);
-      // A building's levels start with a divider and the building's own button (it opens its top floor).
       const prev = lv[i - 1];
-      // FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: the property's side views after a divider too, under "Views".
       const gname = g.group === "view" ? dfT("floor.views") : g.group.slice(2);
       const head = pr && (g.group.startsWith("b:") || g.group === "view") && (!prev || prev.group !== g.group)
         ? `<span class="rsep" aria-hidden="true"></span><button class="fl bhead" data-floor="${cesc(g.plans[0].id)}" aria-label="${cesc(gname)}" title="${cesc(gname)}"><ha-icon icon="${g.group === "view" ? "mdi:eye-outline" : "mdi:office-building-outline"}"></ha-icon><span class="pill">${cesc(gname)}</span></button>`
-        // FEEDBACK-0.14.9.37 #6: Only selected plans: plans outside the property come after a divider.
         : prev && !g.group && prev.group && this._propInfo(true) ? `<span class="rsep" aria-hidden="true"></span>` : "";
       return `${head}<button class="fl ${i === li ? "on" : ""}" data-floor="${cesc(f.id)}" aria-pressed="${i === li}" aria-label="${cesc(nm)}" title="${cesc(nm)}">${face}<span class="pill">${cesc(nm)}</span></button>`;
     };
@@ -7321,7 +6598,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       <button class="arrow" data-step="-1" aria-label="${dfT("floor.down")}" ${li >= lv.length - 1 ? "disabled" : ""}><ha-icon icon="mdi:chevron-down"></ha-icon></button>${side}</div>`;
   },
 
-  /** 0.8.1: the floor rail opens towards the plan: downwards from a button in the upper half, else upwards. */
   _alignFloor() {
     const sr = this.shadowRoot;
     const card = sr && sr.querySelector("ha-card");
@@ -7333,7 +6609,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     });
   },
 
-  /** Swipe up / down on the plan changes the floor (touch; option floors.swipe). */
   _bindSwipe(box) {
     box._swipe = true;
     let st = null;
@@ -7342,7 +6617,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       st = { x: e.clientX, y: e.clientY, t: Date.now() };
     });
     box.addEventListener("pointerup", (e) => {
-      // FEEDBACK-0.14.9.42-ZOOMPLACE: zoomed in (or just pinched), a drag moves the plan, never the floor.
       if (!st || this._floorStack().length < 2 || this._config.floor_swipe === false || (this._zoomBusy && this._zoomBusy())) return (st = null);
       const dx = e.clientX - st.x;
       const dy = e.clientY - st.y;
@@ -7352,14 +6626,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
         this._swiped = true;
         this._stepFloor(dy < 0 ? 1 : -1);
       } else if (fast && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6 && this._levelAt()[0][this._levelAt()[1]].plans.length > 1) {
-        // 0.12.1: sideways between the plans of this level (only when the level has more than one).
         this._swiped = true;
         this._stepSide(dx < 0 ? 1 : -1);
       }
     });
   },
-  /** 0.15 Property: on the site plan, the main floor's picture over the house (Layers → House plan; card default in Look). */
-  /** The house layer's default: the card's own Look setting, else the property's Site plan display. */
   _houseDefault(a) {
     const look = (this._config && this._config.look) || {};
     if (typeof look.house_plan === "boolean") return look.house_plan;
@@ -7386,24 +6657,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     if (!this._hImg) return "";
     const op = Math.min(100, Math.max(10, Number(look.house_opacity) || Number(h.opacity) || 70)) / 100;
-    // FEEDBACK-0.14.9.29 #6: the turned picture is clipped to the plan (markers near the edge are not).
-    return `<div class="hclip"><img class="hplan" src="${cesc(this._hImg)}" alt="" draggable="false" style="left:${h.x}%;top:${h.y}%;width:${h.w}%;height:${h.h}%;transform:translate(-50%,-50%) rotate(${h.a}deg);opacity:${op}"></div>`; // FEEDBACK-0.14.9.32 #3: no button on the house (the floor rail goes there)
+    return `<div class="hclip"><img class="hplan" src="${cesc(this._hImg)}" alt="" draggable="false" style="left:${h.x}%;top:${h.y}%;width:${h.w}%;height:${h.h}%;transform:translate(-50%,-50%) rotate(${h.a}deg);opacity:${op}"></div>`;
   },
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
-  /** 0.7.4: Comfort heatmap. Each shaped room is coloured from the temperatures on the plan: its own
-   *  sensors count fully, rooms open to it (shapes that overlap) count less, the rest only a little, so a
-   *  room with one sensor still gets a warmer and a cooler side. 0.8.1: rooms are open to each other where
-   *  their shapes touch or overlap (as for daylight), and a room without a sensor takes a gradient from the
-   *  rooms it opens into, also step by step (hallway → corridor → bedroom), slightly faded as an estimate.
-   *  Only a room with no way to any sensor stays uncoloured. Scale: lowest to highest reading shown now. */
   _heatGrid(a, specs, ratio) {
     const rooms = Object.entries(a.areas || {}).filter(([, r]) => Array.isArray(r.shape) && r.shape.length >= 3);
     if (!rooms.length) return null;
-    // The temperatures Comfort shows, each sensor once and at its own spot: a phantom counts with its real
-    // member sensors where they are placed (also when they are hidden from Comfort), at the phantom's
-    // spot only when a member has no spot of its own. A sensor shown both on its own and in a phantom counts once.
     const hass = this._hass;
     const spotOf = {};
     for (const d of Object.values(a.devices || {})) if (d.x != null) for (const e of d.entities || []) if (!spotOf[e]) spotOf[e] = d;
@@ -7430,7 +6691,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const GW = 120;
     const GH = Math.max(20, Math.round(GW / ratio));
     const cellRooms = new Array(GW * GH);
-    // Open to each other: shapes that touch or overlap; hops = steps between two rooms.
     const n = rooms.length;
     const link = rooms.map(() => new Set());
     for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
@@ -7497,7 +6757,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
         val[j * GW + i] = sv / sw;
       }
     }
-    // Smooth twice (only inside the coloured area) so the bands and contour lines come out soft.
     for (let pass = 0; pass < 2; pass++) {
       const src = val.slice();
       for (let j = 0; j < GH; j++) {
@@ -7550,7 +6809,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       img.data.set([r, g, b, est && est[k] ? 165 : 255], k * 4);
     }
     sx.putImageData(img, 0, 0);
-    // Only inside the rooms that get a colour.
     ctx.save();
     ctx.beginPath();
     for (const sh of h.rooms) {
@@ -7564,7 +6822,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     ctx.drawImage(small, 0, 0, W, H);
     ctx.filter = "none";
     ctx.globalAlpha = 1;
-    // Soft white contour lines (marching squares on the smoothed grid).
     ctx.strokeStyle = "rgba(255,255,255,0.28)";
     ctx.lineWidth = 0.7;
     ctx.lineCap = "round";
@@ -7602,15 +6859,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     ctx.restore();
   },
 
-  /** Heatmap strength in % (viewer's slider, else the card's setting, else 52). */
-  /** Strength of the Last cleaned colours: this browser's slider, else the card setting. */
   _cleanOp() {
     const v = (this._lay.cleaning || {}).op;
     const d = Number((this._config.cleaning || {}).opacity);
     return Number.isFinite(v) ? v : Number.isFinite(d) && d > 0 ? d : 60;
   },
 
-  /** Under the plan in Cleaning: what the colours mean, and how strong they are. */
   _cleanLegendHtml() {
     if (this._overlay !== "cleaning" || !this._layerOn("cleaning", "fresh", true) || !Object.keys((this._a || {}).robots || {}).length) return "";
     const sw = (c, t) => `<span class="cl"><i style="background:${c}"></i>${t}</span>`;
@@ -7630,18 +6884,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<div class="heatleg"><span class="ht">${dfT("heat.room_temp")}</span><div class="hb"><div class="bar" style="background:linear-gradient(90deg, ${grad})"></div><div class="tk"><span>${f(h.lo)}</span><span>${f((h.lo + h.hi) / 2)}</span><span>${f(h.hi)}</span></div></div><span class="est">${dfT("heat.estimated")}</span><label class="hop" title="${dfT("heat.strength")}"><ha-icon icon="mdi:circle-opacity"></ha-icon><input type="range" min="15" max="90" step="5" value="${this._heatOp()}" data-heatop="1" aria-label="${dfT("heat.strength")}"></label></div>`;
   },
 
-  /** Rooms (#53): names at their spots, in the overlays chosen in the editor. */
   _roomsHtml(a) {
     const r = this._rooms();
     const names = this._layerOn(this._overlay, "rooms", this._roomsDefault(this._overlay));
-    // 0.10: how long ago each room was cleaned belongs to the Last cleaned layer (alone when names are off).
     const ages = this._overlay === "cleaning" && this._layerOn("cleaning", "fresh", true);
-    const ew = this._overlay === "energy" ? this._eRooms(2) : null; // 0.11: energy per room
-    const rv = this._config.room_values && this._overlay === "live" ? this._roomVals(a) : null; // 0.13.9.15 (mobile)
+    const ew = this._overlay === "energy" ? this._eRooms(2) : null;
+    const rv = this._config.room_values && this._overlay === "live" ? this._roomVals(a) : null;
     const fa = this._config.focus_area;
     if (!names && !ages && !ew && !rv) return "";
     const size = { s: 11, m: 13, l: 16 }[r.size] || 13;
-    // A marker (or a robot's dock) right on a room name: the name steps aside, up or down, away from it.
     const pts = [...(this._specs ? this._specs.values() : [])].map((sp) => ({ x: +sp.x, y: +sp.y }));
     for (const rb of this._rb || []) if (rb.d.dock && Array.isArray(rb.cfg.m)) pts.push(rbApply(rb.cfg.m, rb.d.dock));
     const nudge = (room) => {
@@ -7657,19 +6908,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const name = (r.names && r.names[id]) || room.name;
       const icon = names && r.style === "pill_icon" ? `<ha-icon icon="${cesc(room.icon || "mdi:texture-box")}"></ha-icon>` : "";
       const cls = r.style === "label" ? "label" : "pill";
-      // Being cleaned now: progress instead of the age (it counts as cleaned when the run ends).
-      const cl = nw && this._mowerFor(a, id) ? dfT("mow.cleaning_l") : dfT("clean.cleaning_l"); // FEEDBACK-0.14.9.32 #1
+      const cl = nw && this._mowerFor(a, id) ? dfT("mow.cleaning_l") : dfT("clean.cleaning_l"); 
       const age = nw ? `<small class="rage now">${cesc(nw.pct != null ? `${cl} · ${nw.pct}%` : cl)}</small>` : c ? `<small class="rage">${cesc(this._ageTxt(c))}</small>` : "";
       const tap = this._overlay === "cleaning" && Object.keys(a.robots || {}).length ? ` data-croom="${cesc(id)}"` : "";
-      // #82: with values, two lines centred on the room; near the plan's edge the label stays inside it.
       const two = vv && names ? ` rvw${room.x < 12 ? " el" : room.x > 88 ? " er" : ""}` : "";
-      // #109: the room chosen on the mobile card's plan: its own label becomes the mark (name + values).
       const ol = id === this._olRoom;
       return `<div class="room ${cls}${two}${tap ? " ctap" : ""}${names || ol ? "" : " solo"}${ol ? " olsel" : ""}"${tap} style="left:${room.x}%;top:${room.y}%;font-size:${size}px;${nudge(room)}" title="${cesc(name)}">${icon}${names || ol ? cesc(name) : ""}${age}${pw}${ol && this._olTxt ? `<small class="olv">${cesc(this._olTxt)}</small>` : vv}</div>`;
     }).join("");
   },
 
-  /** 0.13.9.15: each room's temperature · humidity (the average of all its readings, climate devices included). */
   _roomVals(a) {
     const S = this._hass.states;
     const acc = {};
@@ -7683,9 +6930,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
         r.seen.add(e);
         if (!live(s)) continue;
         const k = kindOf(e, s);
-        // 0.13.9.17 #70: the card's room-climate rule (no router / chip / diagnostic readings, no impossible zeros).
         if (dfcCat(e) === "diagnostic" || impossibleReading(e, s)) continue;
-        const aq = typeof dfmAir === "function" ? dfmAir(e, s) : null; // 0.13.9.16: air quality (mobile)
+        const aq = typeof dfmAir === "function" ? dfmAir(e, s) : null;
         if (aq) r.air.push(aq.r);
         if (k === "temperature" && num(s.state) && (ambientTemp(e, s, item) || this._dev(item.id).comfort === true)) r.t.push(Number(s.state));
         if (k === "humidity" && num(s.state)) r.h.push(Number(s.state));
@@ -7703,14 +6949,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const ah = areaSensor(this._hass, id, "h");
       if (at != null || r.t.length) p.push(`${Math.round((at ?? avg(r.t)) * 10) / 10}°`);
       if (ah != null || r.h.length) p.push(`${Math.round(ah ?? avg(r.h))}%`);
-      // #82: air as its coloured dot only (short labels stay inside the room)
       if (p.length || r.air.length) out[id] = { t: p.join(" · "), air: r.air.length ? Math.max(...r.air) : null };
     }
     return out;
   },
 
-  /** test11: the Matter mark = Home Assistant's own brand image (2026.3+: its local brands API, else the brands
-   *  site), drawn white like the other marks; our "M" until it is there and when it can't load. */
   _matterMark() {
     const b = (DFC_BRAND.matter = DFC_BRAND.matter || {});
     if (!b.asked && this._live) {
@@ -7727,7 +6970,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 
   _markerHtml(s) {
-    if (s.item && this._overlay === "live" && this._picStands(s.item)) return ""; // 0.12.2: its picture stands there
+    if (s.item && this._overlay === "live" && this._picStands(s.item)) return "";
     if (s.cam && (this._overlay === "live" || this._overlay === "security")) return this._camHtml(s);
     if (s.type === "net") {
       const r = ROLES[s.role] || ROLES.device;
@@ -7740,10 +6983,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
       : s.eid && this._hass.states[s.eid]
         ? `<ha-state-icon data-ent="${cesc(s.eid)}"></ha-state-icon>`
         : `<ha-icon icon="mdi:help-circle-outline"></ha-icon>`;
-    // 0.12.6: the icon is the fallback look: a device drawn by its touch area (or its light while on) has none.
     const noi = !!s.noicon || !!(s.item && this._per(s.item, this._overlay).noicon) || this._lookHere(s);
     const cls = ["m", edgeCls(s.x, s.y, this._em), s.kind, s.on ? "on" : "off", s.dim ? "dim" : "", s.unavail ? "unavail" : "", this._hl === s.key ? "hl" : "", s.glow ? "glow" : "", s.extras && s.extras.length ? "hasx" : "", noi ? "noi" : "", this._pick && this._selId === s.item.id ? "sel" : "", s.ghost ? "ghost" : ""].join(" ");
-    // #112: a light that's on shows its real colour (or the lamp colour from the Editor).
     let lc = "";
     if (s.kind === "light" && s.on) {
       const st0 = s.eid && this._hass.states[s.eid];
@@ -7751,7 +6992,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (rgb) lc = `;--dfc-lc:rgb(${rgb})`;
     }
     const xs = s.extras && s.extras.length ? `<span class="xs">${s.extras.map((x) => `<span class="xl">${x.icon ? `<ha-icon icon="${cesc(x.icon)}"></ha-icon>` : `<ha-state-icon data-ent="${cesc(x.eid)}"></ha-state-icon>`}${cesc(x.text)}</span>`).join("")}</span>` : "";
-    const bond = ""; // #86: a bond is one device on the card, no badge
+    const bond = "";
     const label = `${s.name}${s.st ? ` · ${this._fmt(s.eid)}` : ""}`;
     return `<button class="${cls}" style="left:${s.x}%;top:${s.y}%;--dfc-c:${s.color}${lc}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(label)}"><span class="ic">${icon}${bond}${s.badge && !noi ? `<span class="bdg">${cesc(s.badge)}</span>` : ""}</span>${s.badge && noi ? `<span class="bdg nb">${cesc(s.badge)}</span>` : ""}${s.value ? `<span class="val">${cesc(s.value)}</span>` : ""}${xs}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}${s.item.ofName ? `<br><small>${dfT("net.through", { d: cesc(s.item.ofName) })}${(s.item.conns || []).length ? ` · ${cesc(s.item.conns.map((c) => (CONNS[c] || { label: c }).label).join(" + "))}` : ""}</small>` : ""}</span></button>`;
   },
@@ -7769,7 +7010,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       return `<button class="chip cl2 ${s.cls} ${this._hl === s.key ? "hl" : ""} ${this._pick && this._selId === s.item.id ? "sel" : ""} ${s.ghost ? "ghost" : ""}" style="left:${s.x}%;top:${s.y}%;--dfc-c:${s.color}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name}: ${[s.word, s.set, s.temp, s.hum].filter(Boolean).join(", ")}`)}">${s.noicon ? "" : `<ha-icon icon="${cesc(s.icon)}"></ha-icon>`}${left}${right}${xl}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}</span></button>`;
     }
     if (s.rd && !s.icon) {
-      // #94: readings in the AC chip style: temperature large, 💧 humidity small under it.
       const t = s.rd.t ? `<span class="t">${cesc(s.rd.t.replace(/\s?°C|\s?°F/, "°"))}</span>` : "";
       const h = s.rd.h ? `<span class="${t ? "h" : "t"}"><ha-icon icon="mdi:water"></ha-icon>${cesc(s.rd.h)}</span>` : "";
       return `<button class="chip rd ${s.cls} ${this._hl === s.key ? "hl" : ""} ${this._pick && this._selId === s.item.id ? "sel" : ""} ${s.ghost ? "ghost" : ""}" style="left:${s.x}%;top:${s.y}%;${s.color ? `--dfc-c:${s.color}` : ""}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name}: ${s.lines.join(", ")}`)}"><span class="tc">${t}${h}</span>${xl}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}</span></button>`;
@@ -7778,7 +7018,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<button class="chip ${s.cls} ${this._hl === s.key ? "hl" : ""} ${this._pick && this._selId === s.item.id ? "sel" : ""} ${s.ghost ? "ghost" : ""}" style="left:${s.x}%;top:${s.y}%;${s.color ? `--dfc-c:${s.color}` : ""}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name}: ${s.lines.join(", ")}`)}">${first}${s.lines[1] ? `<span class="l2">${cesc(s.lines[1])}</span>` : ""}${xl}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}</span></button>`;
   },
 
-  /** Connections present on this plan (for the layers menu). */
   _connsPresent(a) {
     const set = new Set();
     for (const s of (this._specs || new Map()).values()) for (const cn of s.conns || []) set.add(cn);
@@ -7797,7 +7036,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const custom = Array.isArray(n.conns) && n.conns.length;
     const chk = (on) => `<ha-icon class="eye" icon="${on ? "mdi:checkbox-marked" : "mdi:checkbox-blank-outline"}"></ha-icon>`;
     const tick = (on) => `<ha-icon class="eye" icon="${on ? "mdi:eye" : "mdi:eye-off-outline"}"></ha-icon>`;
-    // 0.7.3: only what applies to the connections shown.
     const hasZ = present.includes("zigbee") && shown.includes("zigbee");
     const hasW = shown.includes("network") && [...(this._specs || new Map()).values()].some((s) => s.rt);
     const hasH = [...(this._specs || new Map()).values()].some((s) => s.type === "net" && s.item.via && this._specs.has(s.item.via));
@@ -7813,12 +7051,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const rpath = (ov === "live" && (this._rb || []).length) || ov === "cleaning" ? lay("rpath", "mdi:vector-polyline", ov === "cleaning" && !running ? dfT("lay.path_last") : dfT("lay.path")) : "";
     const fresh = ov === "cleaning" ? lay("fresh", "mdi:clock-check-outline", this._mowerFor(a || {}, null) ? dfT("mow.last_cleaned") : dfT("clean.last_cleaned")) : "";
     const secAll = ov === "security" ? lay("all", "mdi:shield-search", dfT("lay.all_sensors")) : "";
-    // 0.11: Cameras, and with 2+ cameras one tick per camera (this screen only; triggers still pop up).
     const camItems = (ov === "live" || ov === "security") && this._a ? this._items(this._a).filter((it) => this._camOf(it)) : [];
     const camsOn = camItems.length && this._layerOn(ov, "cams", false);
     const snaps = camItems.length && this._rpOn() ? `<button class="dis" disabled title="${dfT("lay.no_cam_replay")}"><ha-icon class="eye" icon="mdi:eye-off-outline"></ha-icon><ha-icon icon="mdi:cctv-off"></ha-icon>${dfT("lay.cams_not_replay")}</button>` : camItems.length ? lay("cams", "mdi:cctv", dfT("lay.cams")) + (camsOn && camItems.length > 1 ? camItems.map((it) => lay(`cam:${it.id}`, "mdi:circle-small", cesc(this._dev(it.id).name || it.name)).replace("<button ", '<button style="padding-left:28px" ')).join("") : "") : "";
     const elec = ov === "energy" ? `${lay("fill", "mdi:texture-box", dfT("lay.fill"))}${lay("flow", "mdi:transit-connection-variant", dfT("lay.flow"))}` : "";
-    // 0.15: the main floor's picture on the site plan (all overlays).
     const hOn = a && a.house_plan ? this._layerOn("_all", "house", this._houseDefault(a)) : null;
     const house = hOn == null ? "" : `<button class="${hOn ? "on" : ""}" data-lay="house">${tick(hOn)}<ha-icon icon="mdi:home-outline"></ha-icon>${dfT("lay.house")}</button>`;
     const general = `<h4>${dfT("layers")}</h4><button class="${rooms ? "on" : ""}" data-lay="rooms">${tick(rooms)}<ha-icon icon="mdi:label-outline"></ha-icon>${dfT("lay.rooms")}</button>${house}${comfort}${rpath}${fresh}${secAll}${snaps}${elec}`;
@@ -7836,7 +7072,6 @@ ${reset}
     </div>`;
   },
 
-  /** Roles of the devices in Network on this floor (incl. hidden ones, so they can be switched back on). */
   _rolesPresent() {
     const saved = this._net.roles;
     this._net.roles = [];
@@ -7848,10 +7083,9 @@ ${reset}
     } finally {
       this._net.roles = saved;
     }
-    return Object.keys(ROLES).filter((r) => set.has(r)); // 0.13.9.3: every role drawn gets its legend entry
+    return Object.keys(ROLES).filter((r) => set.has(r));
   },
 
-  /** 0.8.1: the legend shows only what is drawn now, in small groups (roles · LQI · lines · access points · Refresh). */
   _legendHtml(specs, withLayers) {
     const groups = [];
     const showWifi = this._netShow().includes("network");
@@ -7859,10 +7093,8 @@ ${reset}
       const hidden = this._net.roles || [];
       const roles = this._rolesPresent();
       if (roles.length) groups.push(roles.map((r) => `<button class="lg ${hidden.includes(r) ? "off" : ""}" data-role="${r}" aria-pressed="${!hidden.includes(r)}" title="${dfT("net.show_hide")}"><i class="${ROLES[r].shape}" style="background:${ROLES[r].color}"></i>${ROLES[r].label}</button>`).join(""));
-      // The LQI ranges switch their Zigbee links on and off, like the roles do.
       if (specs.some((s) => s.z && s.z.lqi != null)) groups.push(`<span class="lt">LQI</span>${LQI_BANDS.slice().reverse().map((b) => `<button class="lg ${(this._net.lqiOff || []).includes(b.min) ? "off" : ""}" data-lqi="${b.min}" aria-pressed="${!(this._net.lqiOff || []).includes(b.min)}" title="${dfT("net.show_hide_range")}"><i class="ring" style="border-color:${b.color}"></i>${b.label}</button>`).join("")}`);
       if (specs.some((s) => s.sigEid && !(s.z && s.z.lqi != null))) groups.push(`<span class="lt">${dfT("net.signal")}</span><span><i class="ring" style="border-color:#43a047"></i>${dfT("net.good")}</span><span><i class="ring" style="border-color:#fb8c00"></i>${dfT("net.fair")}</span><span><i class="ring" style="border-color:#e53935"></i>${dfT("net.weak")}</span>`);
-      // Lines: only the kinds actually drawn (same rules as the lines themselves).
       const lines = [];
       const hubDrawn = this._net.hubs && (specs.some((s) => {
         const pa = s.item && s.item.via && this._specs.get(s.item.via);
@@ -7897,11 +7129,9 @@ ${reset}
     return groups.length ? `<div class="legend">${groups.map((g) => `<span class="lgrp">${g}</span>`).join("")}</div>` : "";
   },
 
-  /** Lights overlay: All off / All on / the user's scenes (#54). */
   _sceneBarHtml(specs) {
     const L = this._lights();
     const pid = (this._a || {}).plan_id;
-    // Scenes for some floors only show on those floors (indices stay those of the whole list).
     const scenes = (Array.isArray(L.scenes) ? L.scenes : []).map((s, i) => [s, i]).filter(([s]) => !(Array.isArray(s.plans) && s.plans.length && !s.plans.includes(pid)));
     if (!L.all_off && !L.all_on && !scenes.length) return "";
     const ents = this._lightEnts(specs);
@@ -7915,21 +7145,18 @@ ${reset}
     return `<div class="bar" role="toolbar" aria-label="${dfT("scene.bar")}">${b.join("")}</div>`;
   },
 
-  /** 0.10: Overlay actions: your own buttons under the plan, per overlay and per floor (any HA action, a popup…);
-   *  in Cleaning first the robots' own Start / Pause / Dock. */
   _ovActs() {
     return Array.isArray(this._config.overlay_actions) ? this._config.overlay_actions : [];
   },
 
-  /** 0.13.2: "New in <version>" pill for admins (card setting release_tips: false hides it), until closed (✕). */
   _tipHtml() {
     const h = this._hass;
     if (!RELEASE_TIP || this.preview || this._config.release_tips === false || this._config.embedded || !h || !h.user || !h.user.is_admin) return "";
     if (window.__dfcTipSeen === undefined) {
-      window.__dfcTipSeen = null; // asked once per page
+      window.__dfcTipSeen = null;
       Promise.resolve(h.callWS({ type: "frontend/get_user_data", key: TIP_KEY }))
         .then((r) => (window.__dfcTipSeen = (r && r.value) || ""))
-        .catch(() => (window.__dfcTipSeen = RELEASE_TIP.v)) // can't tell: stay quiet
+        .catch(() => (window.__dfcTipSeen = RELEASE_TIP.v))
         .finally(() => window.dispatchEvent(new CustomEvent("dfc-tip")));
       return "";
     }
@@ -7943,12 +7170,9 @@ ${reset}
     Promise.resolve(this._hass.callWS({ type: "frontend/set_user_data", key: TIP_KEY, value: RELEASE_TIP.v })).catch(() => {});
   },
 
-  /** 0.11: a card that lists its own overlays doesn't get new ones by itself: admins see a tip, once per overlay. */
   _newOvHtml() {
     const raw = this._raw || {};
-    // #120: a plan inside another card (the mobile card) has no settings of its own to add to or dismiss in.
     if (this._config.embedded) return "";
-    // 0.14.2: asked only in the Card Editor, which saves the answer the Home Assistant way (config-changed).
     if (!this._onNewOv) return "";
     if (!this._hass || !this._hass.user || !this._hass.user.is_admin || !Array.isArray(raw.overlays) || !raw.overlays.length) return "";
     const seen = new Set([...raw.overlays, ...(raw.dismissed_overlays || [])].map((o) => (o === "electricity" ? "energy" : o)));
@@ -8050,8 +7274,6 @@ ${reset}
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
-  // ------------------------------------------------------------- layout
-  /** 0.8.2: the bar as long as the plan with its frame (next to it), and the scroll chevrons. */
   _barFit() {
     const sr = this.shadowRoot;
     const card = sr && sr.querySelector("ha-card");
@@ -8062,7 +7284,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const r = fr.getBoundingClientRect();
     const vert = card.classList.contains("dock-left") || card.classList.contains("dock-right");
     if (card.classList.contains("srail")) {
-      // The Side Rail: the card's full height (a card that sizes itself: as tall as the plan's column).
       const h = Math.round(this.hasAttribute("fit") ? card.clientHeight : this._natH || card.clientHeight);
       if (Math.abs((parseFloat(this.style.getPropertyValue("--dfc-rail-len")) || -99) - h) > 1) this.style.setProperty("--dfc-rail-len", `${h}px`);
     } else if (r.width && r.height) {
@@ -8075,7 +7296,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       set("--dfc-bar-len", len);
     }
     const nav = bar.querySelector("nav.dock");
-    if (!nav) return; // the replay rail has no overlay buttons to scroll
+    if (!nav) return;
     const upd = () => {
       const v = nav.getAttribute("aria-orientation") === "vertical";
       const pos = v ? nav.scrollTop : nav.scrollLeft;
@@ -8095,14 +7316,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._lraf = requestAnimationFrame(() => this._layout());
   },
 
-  /** Keep close markers readable: spread them in a small grid, then push any remaining overlaps apart; a leader line points to the real spot. */
-  /** 0.8.2: in a card with a fixed height (panel view, sections grid, wall panel, preview) the plan fills the area
-   *  left after the buttons, legend and people: as large as possible, never stretched. Elsewhere (masonry) the
-   *  card grows with the plan, which then uses the full width as before. */
-  /** 0.13.2 (#22): a bar a theme keeps fixed along the bottom of the dashboard (Material You's navigation bar).
-   *  The plan's height reserve (170 px for Home Assistant's header and the card around the plan) grows by its
-   *  height. Home Assistant has no such bar, so with the standard layout (phones with a notch included) nothing
-   *  changes. */
   _screenBars() {
     const deep = (x, y) => {
       let el = document.elementFromPoint(x, y);
@@ -8131,17 +7344,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const b = fixedUp(deep(x, H - 1));
       if (b && !mine(b)) {
         const r = b.getBoundingClientRect();
-        if (r.top > H / 2) bottom = Math.max(0, H - r.top); // a bar along the bottom, not a full-screen layer
+        if (r.top > H / 2) bottom = Math.max(0, H - r.top);
       }
     } catch (_e) {
-      /* keep the standard reserve */
     }
     return Math.round(bottom);
   },
 
   _fitPlan() {
     const sr = this.shadowRoot;
-    // 0.13.2 (#22): the reserve follows what the screen really leaves free.
     const extra = typeof document !== "undefined" && document.elementFromPoint ? this._screenBars() : 0;
     if (extra > 0) this.style.setProperty("--dfc-chrome", `${170 + extra}px`);
     else this.style.removeProperty("--dfc-chrome");
@@ -8158,18 +7369,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const main = wrap.parentElement;
     const cs = getComputedStyle(wrap);
     const padV = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-    // Title, legend, people and scene bar take their share; a bar above / below the plan too.
     let others = 0;
     for (const c of main.children) if (c !== wrap && getComputedStyle(c).position !== "absolute") others += c.offsetHeight;
     const dock = sr.querySelector(".dockrow");
     if (dock && (card.classList.contains("dock-top") || card.classList.contains("dock-bottom")) && getComputedStyle(dock).position !== "absolute") others += dock.offsetHeight;
     const natural = others + padV + fr.offsetHeight;
-    // 0.8.2: a card whose container sets its height (a stack or a layout with a fixed height) is a
-    // fixed-height card too, wherever it sits: a card that sizes itself is always exactly its content.
-    // (A vertical bar never sets the height: it is as long as the plan, or as tall as the card.)
     this._natH = Math.max(natural, others + 120);
     if (!fixed && Math.abs(card.clientHeight - this._natH) > 2) fixed = this._fitAuto = true;
-    // In a fixed-height card the plan sits at the top (option: centred), the bar right next to it.
     this.toggleAttribute("fit", fixed);
     if (!fixed) {
       this.style.removeProperty("--dfc-fit-h");
@@ -8179,10 +7385,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (Math.abs(cardH - natural) <= 2) return;
     const h = Math.max(120, cardH - others - padV - 2);
     const cur = parseFloat(this.style.getPropertyValue("--dfc-fit-h")) || 0;
-    // FEEDBACK-0.14.9.29 #6: the plan fills the height its container gives the card, never the card's own
-    // height. If the card grew by what the plan grew last time, its height follows its content (a panel view, a
-    // masonry column): growing again would feed itself (each overlay switch a little bigger, Energy without end).
-    // From then on the plan only shrinks, until the screen size changes.
     const last = this._fitLast;
     if (last && last.d > 1 && Math.abs(cardH - last.cardH - last.d) <= 3) this._fitFollows = true;
     if (this._fitFollows && h > cur) return;
@@ -8192,8 +7394,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
   },
 
-
-
   _layout() {
     this._fitPlan();
     this._barFit();
@@ -8202,12 +7402,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const W = box.clientWidth;
     const H = box.clientHeight;
     if (!W || !H) return;
-    // 0.13.3: Christmas bulbs keep a minimum size on screen: redraw once when the plan's width changes a lot.
     const wasW = this._boxW || 0;
     this._boxW = W;
     if (Math.abs(wasW - W) > 40 && box.querySelector("svg.xmas")) this._update(true);
     this._alignFloor();
-    // Markers follow the card size (#76): full size from ~900 px width, smaller below.
     const look = this._look();
     const sc = look.scale === false ? 1 : Math.max(0.55, Math.min(1, W / 900));
     const narrow = W < 520;
@@ -8221,7 +7419,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
       return this._layoutSoon();
     }
-    // 0.11: a Live camera (dot + picture) keeps its own layout: never spread apart as two markers.
     const els = [...box.querySelectorAll("[data-k]")];
     const rects = els.map((el) => {
       const w = el.offsetWidth || 30;
@@ -8244,7 +7441,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
         } else next.push(g);
       }
       groups = next;
-      // 0.13.9.8: devices on one spot that all have a mounting height stack in one column, highest on top.
       const hOf = (r) => {
         const v = this._hIndex && this._hIndex.get(String(r.el.dataset.k || "").split("|")[0]);
         return typeof v === "number" ? v : null;
@@ -8262,7 +7458,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
         const cy = g.reduce((n, r) => n + r.ay, 0) / g.length;
         const left = Math.max(2, Math.min(W - gw - 2, cx - gw / 2));
         const top = Math.max(2, Math.min(H - gh - 2, cy - gh / 2));
-        // Rows top to bottom; inside a row, left to right as on the plan (so neighbours never swap sides).
         const byY = tower ? [...g].sort((p, q) => hOf(q) - hOf(p)) : [...g].sort((p, q) => p.ay - q.ay || p.ax - q.ax);
         const ordered = [];
         for (let k = 0; k < byY.length; k += cols) ordered.push(...byY.slice(k, k + cols).sort((p, q) => p.ax - q.ax));
@@ -8276,7 +7471,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
       if (!merged) break;
     }
-    // Remaining overlaps (grids next to other grids, chips of different sizes): push apart (#51).
     const clamp = (r) => {
       r.x = Math.max(1, Math.min(W - r.w - 1, r.x));
       r.y = Math.max(1, Math.min(H - r.h - 1, r.y));
@@ -8319,10 +7513,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
   },
 
-  /** Zigbee links (all ZHA neighbours, coloured by LQI) and hub/bridge links (Matter bridges, hubs). */
   _linkLines(W, H) {
     if (this._overlay !== "network" || !this._specs) return "";
-    if (this._rpIn()) return ""; // test11: links are only known for now, so Replay draws none
+    if (this._rpIn()) return "";
     const specs = [...this._specs.values()].filter((s) => s.type === "net");
     let out = "";
     const P = (s) => [(s.x / 100) * W, (s.y / 100) * H];
@@ -8344,7 +7537,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
     }
     if (this._net.wlinks && this._a && this._a.aps && this._netShow().includes("network")) {
-      // 0.7.3: each device to its access point; solid = cable, dashed = Wi-Fi; colour = access point.
       const aps = this._apList();
       for (const s of specs) {
         if (!s.rt || !s.rt.home || !s.rt.ap) continue;
@@ -8366,7 +7558,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
         out += `<line class="hub ${this._hl && (this._hl === s.key || this._hl === parent.key) ? "hl" : ""}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       }
     }
-    // 0.8.1: links to a device on another floor, drawn like any other link.
     for (const g of this._ghosts || []) {
       for (const l of g.links) {
         const s = this._specs.get(l.from);
@@ -8384,26 +7575,22 @@ Object.assign(DeviceFloorplanCard.prototype, {
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
-  // ------------------------------------------------------------- actions
   _tapAction(s) {
     if (s.type === "net") return "network";
     const o = this._dev(s.item.id);
     const pt = this._per(s.item, this._overlay).tap;
     if (pt) return pt;
     if (o.tap) return o.tap;
-    // 0.10: a robot opens its panel (the setting above can change that).
     if (s.type === "robot" || (s.ents || []).some((e) => domainOf(e) === "vacuum") || domainOf(s.item.main_entity || "") === "vacuum") return "robot";
     if (s.item.bond && s.item.tap === "more") return "more-info";
     const taps = { ...TAP_DEFAULT, ...(this._config.tap || {}) };
     const k = s.type === "chip" && s.kind === "reading" ? "reading" : tapKind(s.kind);
     const act = taps[k] || "more-info";
     if (act === "toggle" && !s.ents.some((e) => TOGGLE_DOMAINS.has(domainOf(e)))) return "more-info";
-    // 0.12.8: Health is for checking (batteries, connections): a tap there opens details, it never switches.
     if (act === "toggle" && this._overlay === "health") return "more-info";
     return act;
   },
 
-  /** 0.12.8: the device's own word for "active": a door is open, motion is detected, an appliance is running. */
   _onWords(item, sp) {
     const e = (sp && sp.eid) || item.main_entity;
     const st = e && this._hass.states[e];
@@ -8419,19 +7606,16 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return "it's on";
   },
 
-  /** Marker editing: ✕ on the selected marker hides it in this overlay (#108). */
   _xb(s) {
     return this._pick && s.item && this._selId === s.item.id ? `<span class="xb" data-xb="1" title="${dfT("edit.hide_here")}">✕</span>` : "";
   },
 
   _onClick(e) {
     const t = e.target;
-    // 0.11.1: the click that ends a camera window drag does nothing (wherever it lands after a redraw).
     if (this._winMoved && Date.now() - this._winMoved < 500) {
       this._winMoved = 0;
       return;
     }
-    // Edit markers: the info card preview is only a preview, its buttons are not run.
     if (this._pick && t.closest(".pop.prev")) {
       if (t.closest("[data-close]")) {
         this._prevHide = this._selId;
@@ -8441,10 +7625,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (b) this._toast(dfT("toast.preview_not_run", { b: b.textContent.trim().slice(0, 40) }));
       return;
     }
-    // 0.10: robot panel buttons, "Clean this room", tap on a room in Cleaning.
     const rc = t.closest("[data-rbcmd]");
     if (rc) {
-      // FEEDBACK-0.14.9.31 #3: a lawn mower has its own services for the same buttons.
       const mower = rc.dataset.rb.startsWith("lawn_mower.");
       const svc = mower ? { start: "start_mowing", pause: "pause", return_to_base: "dock" }[rc.dataset.rbcmd] : rc.dataset.rbcmd;
       this._hass.callService(mower ? "lawn_mower" : "vacuum", svc, { entity_id: rc.dataset.rb });
@@ -8483,7 +7665,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const ov = t.closest("[data-ov]");
     const scb = t.closest("[data-sc]");
     if ((ov || scb) && this._held) {
-      this._held = false; // a long press already ran the hold action
+      this._held = false;
       return;
     }
     if (ov) return this._setOverlay(ov.dataset.ov);
@@ -8502,12 +7684,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
       return this._update(true);
     }
     if (t.closest("[data-tinfo]")) {
-      this._tinfo = !this._tinfo; // #111: the legends of the side tools
+      this._tinfo = !this._tinfo;
       return this._update(true);
     }
     const scn = t.closest("[data-sconn]");
     if (scn) {
-      // #113: side tools: a connection on / off, starting from what is shown; at least one stays.
       const cur = new Set(this._netShow());
       const v = scn.dataset.sconn;
       if (cur.has(v)) {
@@ -8563,7 +7744,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     const sd = t.closest("[data-side]");
     if (sd) {
-      // 0.12.1: ◀ ▶ keep the rail open, so several plans of a level can be stepped through.
       this._stepSide(Number(sd.dataset.side));
       return;
     }
@@ -8576,7 +7756,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       return;
     }
     if (this._fopen) {
-      this._fopen = false; // a tap anywhere else closes the floor list
+      this._fopen = false;
       this._update(true);
       if (!t.closest("[data-k]")) return;
     }
@@ -8586,7 +7766,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         this._held = false;
         return;
       }
-      if (this._pick) return this._pick(air.dataset.airid); // Edit markers: select the AC
+      if (this._pick) return this._pick(air.dataset.airid);
       return this._moreInfo(air.dataset.airent);
     }
     const pl = t.closest("[data-pulse]");
@@ -8614,7 +7794,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         return;
       }
       const keys = apl.dataset.appl.split(",");
-      if (this._pick) return this._pick(keys[0]); // Edit markers: select it
+      if (this._pick) return this._pick(keys[0]);
       this._popup = keys.length > 1 ? { type: "appl", keys } : { type: "info", appl: keys[0] };
       return this._update(true);
     }
@@ -8645,15 +7825,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const ly = t.closest("[data-lay]");
     if (ly) {
       const name = ly.dataset.lay;
-      const ov = name === "house" ? "_all" : this._overlay; // 0.15: the house plan is one choice for every overlay
+      const ov = name === "house" ? "_all" : this._overlay;
       const dflt = name === "rooms" ? this._roomsDefault(ov) : name === "house" ? this._houseDefault(this._a || (this._sensor() || {}).attributes || {}) : this._layerDefault(ov, name);
       this._setLayer(ov, name, !this._layerOn(ov, name, dflt), dflt);
-      if (name === "replay") return this._rpOpen(this._layerOn(ov, "replay", false)); // no rail: Replay from Layers
+      if (name === "replay") return this._rpOpen(this._layerOn(ov, "replay", false));
       return this._update(true);
     }
-    // 0.11.1 Home Replay: the rail button, ← Now, play, previous / next, the overlay to replay.
     if (t.closest("[data-rpgo],[data-rpov],[data-rp]")) {
-      if (e.detail === 0) this._rpCtl(t); // keyboard (Enter / Space): a click without a pointer
+      if (e.detail === 0) this._rpCtl(t);
       return;
     }
     if (this._rp && this._rp.menu) {
@@ -8693,7 +7872,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (mi) return this._moreInfo(mi.dataset.mi);
     const rs = t.closest("[data-rdsub]");
     if (rs && this._popup && this._popup.type === "readings") {
-      this._popup = { ...this._popup, sub: rs.dataset.rdsub || null }; // 0.12.10: a device's own chart, "‹" back
+      this._popup = { ...this._popup, sub: rs.dataset.rdsub || null };
       return this._update(true);
     }
     const io = t.closest("[data-iopen]");
@@ -8719,7 +7898,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       return;
     }
     const gp = t.closest("[data-goplan]");
-    if (gp) return this._setFloor(gp.dataset.goplan); // FEEDBACK-0.14.9.37 #1: the person's room is on that plan
+    if (gp) return this._setFloor(gp.dataset.goplan);
     const pe = t.closest("[data-person]");
     if (pe) return this._moreInfo(pe.dataset.person);
     const wk = t.closest("[data-wk]");
@@ -8748,27 +7927,22 @@ Object.assign(DeviceFloorplanCard.prototype, {
       this._held = false;
       return;
     }
-    // 0.12.6: in the card editor a tap selects the device AND does its real tap (the preview acts like the card).
     if (tz) {
-      if (this._rpIn()) return null; // Replay is for looking
+      if (this._rpIn()) return null;
       this._pickNote(tz.dataset.touch);
       return this._touchTap(tz.dataset.touch);
     }
     return this._tapSpec(this._specs && this._specs.get(k.dataset.k));
   },
 
-  /** A marker's tap (also a phantom's picture / touch area, which has no single device to switch). */
   _tapSpec(s) {
     if (!s) return;
-    this._pickNote(s.item.id, s); // marker editing (#87/#95): select, then act
+    this._pickNote(s.item.id, s);
     if (s.elist) {
       this._popup = { type: "elist", key: s.key };
       return this._update(true);
     }
-    // 0.11.1: a bond of lights is one lamp: tap switches all its bulbs (unless a tap is set for it).
     if (s.type !== "net" && this._lampBond(s.item) && !this._dev(s.item.id).tap && !this._per(s.item, this._overlay).tap) return this._toggle({ ...s, ents: this._parts(s.item) });
-    // 0.7.5: bonds and phantoms (several things in one marker) open the info card; a single device does its tap action.
-    // 0.12.10: a phantom of readings works like one thermometer: its tap opens the readings (the info card is the long press).
     if (s.type !== "net" && (s.phantom || s.item.bond || s.item.phantom) && !this._rdPhantom(s)) {
       this._popup = { type: "info", key: s.key };
       return this._update(true);
@@ -8776,10 +7950,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return this._runAction(s);
   },
 
-  /** The marker's own action ("Open ›" in the info card, a tap); 0.12.6: also a chosen long press (pre "hold_"). */
   _runAction(s, act = this._tapAction(s), pre = "") {
     if (act === "none") return;
-    // 0.12.1: an unavailable device says so instead of trying to switch.
     if (act === "toggle") {
       const sts = (s.ents || []).map((e) => this._hass.states[e]).filter(Boolean);
       if (sts.length && sts.every((x) => x.state === "unavailable")) return this._toast(dfT("toast.unavailable", { d: this._dev(s.item.id).name || s.item.name || dfT("this_device") }));
@@ -8791,18 +7963,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
         return this._update(true);
       }
     }
-    // 0.10: open a dashboard / a browser_mod popup (set per device in Edit markers).
     if (act === "navigate" || act === "popup") {
       const o0 = { ...this._dev(s.item.id), ...this._per(s.item, this._overlay) };
       const o = { nav: o0[`${pre}nav`], popup_title: o0[`${pre}popup_title`], popup_card: o0[`${pre}popup_card`] };
-      // 0.12.6: in the card editor's preview a dashboard is only named (leaving would close the editor).
       if (act === "navigate" && o.nav && this._isPreview()) return this._toast(dfT("toast.would_open", { u: o.nav }));
       const cfg = act === "navigate" ? (o.nav ? { action: "navigate", navigation_path: o.nav } : null) : o.popup_card ? { action: "fire-dom-event", browser_mod: { service: "browser_mod.popup", data: { ...(o.popup_title ? { title: o.popup_title } : {}), content: o.popup_card } } } : null;
       if (cfg) this.dispatchEvent(new CustomEvent("hass-action", { detail: { config: { entity: s.ents[0], tap_action: cfg }, action: "tap" }, bubbles: true, composed: true }));
       else this._moreInfo(s.ents[0]);
       return;
     }
-    // 0.13.9.17 #63: press a button (the one picked, else the device's / bond's first real button); asks first unless turned off.
     if (act === "press") {
       const e0 = this._pressEnt(s, pre);
       if (!e0) return this._moreInfo(s.ents[0]);
@@ -8817,10 +7986,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     if (act === "toggle") return this._toggle(s);
     if (act === "readings") return this._openReadings(s);
-    // Covers: the shutter controls (position, open / stop / close), also when a cover leads a bond
-    // (shutter + window contact): only the covers are in the popup.
-    // 0.10.2: any marker with a cover gets them, also when its main entity is a sensor
-    // (an unsplit Shelly 2PM drawn as a bar).
     const covs = [...new Set([...s.ents, ...(s.item.allEntities || s.item.entities || [])])].filter((e) => e && domainOf(e) === "cover" && this._hass.states[e]);
     if (covs.length) {
       this._popup = { type: "covers", key: s.key, ents: covs };
@@ -8832,7 +7997,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   _onInput(e) {
     const t = e.target;
-    // test10 Energy: the hours by keyboard (the hidden slider over the bars).
     if (t && t.classList && t.classList.contains("erange")) {
       const i = Number(t.value);
       this._eAt = i <= 0 ? "day" : i >= 25 ? "now" : this._eHours()[i - 1].ts;
@@ -8869,12 +8033,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
   },
 
-  /** Hold / right-click: Home Assistant's details (graphs for a phantom). In Edit markers it's only simulated. */
   _holdEl(t) {
     if (t.dataset.bh) this._barHold(t);
     else if (t.dataset.k) this._hold(t.dataset.k);
     else if (t.dataset.airent) this._moreInfo(t.dataset.airent);
-    else if (t.dataset.touch) this._touchHold(t.dataset.touch, t.dataset.ent); // 0.12.6: the device's own long press
+    else if (t.dataset.touch) this._touchHold(t.dataset.touch, t.dataset.ent);
     else this._holdAppl(t.dataset.appl);
   },
 
@@ -8885,7 +8048,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._runHold(s);
   },
 
-  /** 0.12.6: the long press chosen for a marker: per overlay, the device, the card's per kind; "" = the default. */
   _holdAction(s) {
     if (s.type === "net") return "";
     const pt = this._per(s.item, this._overlay).hold;
@@ -8896,7 +8058,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return (this._config.hold || {})[k] || "";
   },
 
-  /** 0.12.6: run the long press: the chosen action, else the default (details; graphs for a phantom; a lamp bond's info card). */
   _runHold(s) {
     const act = this._holdAction(s);
     if (!act || act === "default") return this._details(s);
@@ -8909,7 +8070,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return this._runAction({ ...s, ents }, act, "hold_");
   },
 
-  /** 0.12.6: what a tap / long press does, in words (Edit markers, the card editor). */
   _actWords(s, hold) {
     const multi = (s.phantom || s.item.bond || s.item.phantom) && !this._rdPhantom(s);
     const W = { "more-info": "details", toggle: "switch on / off", readings: "readings with history", navigate: "open a dashboard", popup: "a popup card", none: "nothing", press: "press a button", network: "network info", robot: "robot panel", info: "info card" };
@@ -8923,15 +8083,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return W[this._tapAction(s)] || this._tapAction(s);
   },
 
-  /** 0.12.6: tell the card editor which device was tapped / held (big editor: select it; HA's preview: open
-   *  its settings). The action itself still runs, as on the dashboard. */
   _pickNote(id, s) {
     if (!id) return;
     if (this._pick) this._pick(id, s);
     else if (this._isPreview()) window.dispatchEvent(new CustomEvent("dfc-preview-pick", { detail: { id, ov: this._overlay } }));
   },
 
-  /** 0.12.6: inside the card editor's preview (HA sets .preview on preview cards; the dialog as a fallback). */
   _isPreview() {
     if (this.preview === true || this.hasAttribute("preview")) return true;
     let n = this;
@@ -8942,8 +8099,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return false;
   },
 
-  /** Home Assistant's details of a marker: graphs for a phantom, the leading entity's dialog otherwise. */
-  /** 0.12.10: a phantom chip of readings (thermometers): tap = readings, long press = info card. */
   _rdPhantom(s) {
     return !!(s && s.phantom && s.type === "chip" && s.kind === "reading");
   },
@@ -8954,7 +8109,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       return this._update(true);
     }
     if (s.phantom) return s.type === "chip" ? this._openReadings(s) : this._openList(s);
-    // 0.11.1: a lamp bond's long press opens its info card (its tap switches it).
     if (s.type !== "net" && this._lampBond(s.item)) {
       this._popup = { type: "info", key: s.key };
       return this._update(true);
@@ -8962,7 +8116,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._moreInfo(s.eid || (s.ents || [])[0]);
   },
 
-  /** Hold on an appliance: its details. */
   _holdAppl(ids) {
     const o = (this._appls || []).find((x) => x.ap.item.id === String(ids).split(",")[0]);
     if (!o) return;
@@ -8971,8 +8124,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._moreInfo(ap.status || ap.running || ap.power || ap.plug || ap.item.main_entity);
   },
 
-  /** A short message on the card (Edit markers simulation). */
-  /** 0.13.9.17 #63: the button a "Press a button" tap presses. */
   _pressEnt(s, pre = "") {
     const o = { ...this._dev(s.item.id), ...this._per(s.item, this._overlay) };
     const want = o[`${pre}press`];
@@ -9004,7 +8155,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._toastT = setTimeout(() => el.classList.remove("show"), 2600);
   },
 
-  /** "Name · state" of the thing at a screen point (markers, chips, openings, appliances, people). */
   _tipAt(x, y) {
     const root = this.shadowRoot;
     const hit = root.elementFromPoint ? root.elementFromPoint(x, y) : null;
@@ -9019,7 +8169,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { text, el };
   },
 
-  /** The one tooltip, placed inside the card above the point (finger or mouse). */
   _showTip(text, x, y, el, finger) {
     const card = this.shadowRoot && this.shadowRoot.querySelector("ha-card");
     if (!card) return;
@@ -9055,7 +8204,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (tip) tip.classList.remove("show");
   },
 
-  /** PC hover: after a short pause over a thing, its name and state. */
   _hoverSoon(x, y) {
     if (this._hovRaf) return;
     this._hovRaf = requestAnimationFrame(() => {
@@ -9069,10 +8217,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     });
   },
 
-  /** Explore (touch): show the name and state of what's under the finger. */
   _explore(x, y) {
     const { text } = this._tipAt(x, y);
-    this._showTip(text, x, y, null, true); // above the finger, never under it
+    this._showTip(text, x, y, null, true);
   },
 
   _exploreEnd() {
@@ -9083,7 +8230,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }, 1000);
   },
 
-  /** "Name · state" for the hover tooltip and explore. */
   _tipText(s) {
     return `${s.name}${this._tipState(s) ? ` · ${this._tipState(s)}` : ""}`;
   },
@@ -9091,36 +8237,31 @@ Object.assign(DeviceFloorplanCard.prototype, {
   _tipState(s) {
     if (s.type === "net") return "";
     let t = "";
-    if (s.type === "chip") return ""; // 0.11: a chip already shows its values: the tip only names it
+    if (s.type === "chip") return "";
     else if (s.eid || (s.ents || [])[0]) t = this._fmt(s.eid || s.ents[0]);
     return t && t !== "—" ? t : t === "—" ? dfT("unavailable_l") : "";
   },
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
-  /** 0.11.1: a bond whose members are all lights acts as one lamp. */
   _lampBond(item) {
     const e = this._parts(item);
     return !!(item && item.bond) && e.length > 0 && e.every((x) => domainOf(x) === "light");
   },
 
-  /** 0.12.9: a bond's real parts: its entities without settings / technical ones (an "Internet access" switch). */
   _parts(item) {
     const e = (item && item.entities) || [];
     const r = e.filter((x) => !this._aux(x));
     return r.length ? r : e;
   },
 
-  /** Entities the info card can switch (lights, switches, fans, helpers). */
   _infoToggles(s) {
     const ents = [...new Set(s.ents || [])].filter((e) => ["light", "switch", "fan", "input_boolean"].includes(domainOf(e)) && this._hass.states[e] && !this._aux(e));
-    // Only lamp bonds get on / off, and only their lights: never an appliance's plug or a config switch.
     if (this._applOf(s.item)) return [];
     const lamp = domainOf(s.eid || "") === "light" || s.item.group === "lights" || s.item.actsAs === "light" || s.item.as === "light";
     return lamp ? ents.filter((e) => domainOf(e) === "light" || (s.item.group === "lights" && e === s.eid)) : [];
   },
 
-  /** A configuration or diagnostic entity (Home Assistant's category): never listed or switched. */
   _aux(e) {
     const reg = this._hass.entities && this._hass.entities[e];
     const st = this._hass.states[e];
@@ -9128,7 +8269,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return cat === "config" || cat === "diagnostic";
   },
 
-  /** Edit markers (0.7.5): the selected bond / phantom / appliance shows its info card as a preview. */
   _previewPop() {
     const id = this._pick && this._selId;
     if (!id || this._prevHide === id) return null;
@@ -9137,7 +8277,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return sp && (sp.phantom || sp.item.bond || sp.item.phantom) ? { type: "info", key: sp.key, prev: true } : null;
   },
 
-  /** 0.7.5: the info card: name, state, every reading, buttons; "Open ›" = the marker's action. */
   _infoHtml(p) {
     const hass = this._hass;
     const close = `<button data-close="1" aria-label="${dfT("close")}">×</button>`;
@@ -9164,15 +8303,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
       name = s.name;
       const on = s.type === "chip" ? s.cls !== "off" : s.on;
       dot = on ? s.color || "var(--dfc-accent)" : "#9e9e9e";
-      // 0.12.9: a chip says its value (what the plan shows) and lists its own readings too.
       state = this._tipState(s) || (s.type === "chip" ? (s.lines || []).filter(Boolean).join(" · ") : "") || "—";
-      state = state.split(" · ").filter((x) => x && x !== "—").join(" · ") || "—"; // no "— · Off"
+      state = state.split(" · ").filter((x) => x && x !== "—").join(" · ") || "—";
       lead = s.type === "chip" ? null : s.eid || (s.ents || [])[0];
       const picked = Array.isArray(this._per(item, this._overlay).extras) ? this._per(item, this._overlay).extras : null;
       reads = picked || [...(s.ents || []), ...(s.also || []), ...(item.entities || [])];
-      // 0.11.1: a bond lists every member (its leading one too); each row opens that member's details.
-      if (s.phantom || item.bond) lead = null; // a phantom has no one leading entity: all its sensors are listed
-      // 0.12.7: a bond always lists all its parts, then the picked "Also show" lines.
+      if (s.phantom || item.bond) lead = null;
       if (item.bond) reads = [...(item.entities || []), ...(picked || s.also || [])];
       else if (s.phantom && picked) reads = [...(s.ents || []), ...picked];
       toggles = this._infoToggles(item.bond ? { ...s, ents: item.entities || [] } : s);
@@ -9183,26 +8319,22 @@ Object.assign(DeviceFloorplanCard.prototype, {
         attention = `<button class="ibig" data-itg="${cesc(s.key)}">${anyOn ? dfT("turn_off") : dfT("turn_on")}</button>`;
       }
     }
-    // A chip's own readings are listed even when HA files them under Diagnostic (Health's battery).
     const sp0 = !p.appl && this._specs && this._specs.get(p.key);
-    const own = new Set(sp0 ? sp0.ents || [] : []); // what the plan draws (its picked lines too); a Diagnostic one only as a number
+    const own = new Set(sp0 ? sp0.ents || [] : []);
     reads = [...new Set([...own, ...reads])].filter((e) => e && e !== lead && hass.states[e] && (!this._aux(e) || (own.has(e) && num(hass.states[e].state))) && !NO_VALUE.has(domainOf(e)));
-    // 0.12.9: readings before switches and settings (a bond keeps its parts first).
     const rank = (e) => (["sensor", "climate", "weather"].includes(domainOf(e)) ? 0 : domainOf(e) === "binary_sensor" ? 1 : 2);
     if (!(item && (item.bond || item.phantom))) reads = reads.map((e, i) => [e, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map((x) => x[0]);
     const pool = [...new Set([...(item.entities || []), ...(item.allEntities || [])])];
-    const presses = pool.filter((e) => ["button", "input_button"].includes(domainOf(e)) && hass.states[e] && hass.states[e].state !== "unavailable" && !this._aux(e)).slice(0, 3); // 0.13.9.17: a never-pressed button is "unknown", still a button
-    // 0.12.9: names without the card's name or Home Assistant's device name in front.
+    const presses = pool.filter((e) => ["button", "input_button"].includes(domainOf(e)) && hass.states[e] && hass.states[e].state !== "unavailable" && !this._aux(e)).slice(0, 3);
     const strip = (e) => this._shortName(item, e, name, !!(item && (item.bond || item.phantom)));
     const seen = new Set();
     const rows = reads.filter((e) => {
-      const k = `${strip(e)}|${this._extraText(e)}`; // one row per name and value (D1)
+      const k = `${strip(e)}|${this._extraText(e)}`;
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
     }).slice(0, 8).map((e) => `<button class="irow" data-mi="${cesc(e)}"><span>${cesc(strip(e))}</span><b>${cesc(this._extraText(e))}</b></button>`).join("");
     const pr = presses.map((e) => `<button class="ipress" data-press="${cesc(e)}">${cesc(strip(e))}</button>`).join("");
-    // 0.8.1: redrawn for new values at the spot it already had (no fade out and in).
     const was = this._icPos && this._icPos.anc === anchor ? this._icPos : null;
     return `<div class="pop ip ${p.prev ? "prev" : ""}"><div class="icard ${was ? "placed" : ""}" ${was ? `style="left:${was.left}px;top:${was.top}px"` : ""} role="dialog" aria-label="${cesc(name)}" data-anc="${cesc(anchor)}"><div class="ih"><b>${cesc(name)}</b>${close}</div><div class="ist"><i style="background:${dot}"></i><span>${cesc(state)}</span></div>${rows ? `<div class="irows">${rows}</div>` : ""}${attention || pr ? `<div class="ibtns">${attention}${pr}</div>` : ""}${open ? `<div class="iacts">${open}</div>` : ""}</div></div>`;
   },
@@ -9211,7 +8343,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return entName(this._hass, e);
   },
 
-  /** 0.12.9: an entity's name without its device's name in front (the card's name, HA's device names). */
   _shortName(item, e, name, multi) {
     const hass = this._hass;
     const full = this._entName(e);
@@ -9221,7 +8352,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     for (const n of pre) {
       if (full.toLowerCase().startsWith(n.toLowerCase()) && full.length > n.length) {
         const rest = full.slice(n.length).replace(/^[\s\-_·:]+/, "");
-        // 0.12.10: in a marker of several devices the device's name tells the rows apart ("TH01 · Temperature").
         const dn = dv && (dv.name_by_user || dv.name);
         if (rest && multi && dn && n !== name && n !== (item && item.name)) return `${dn} · ${rest.replace(/^\w/, (c) => c.toUpperCase())}`;
         if (rest) return rest.replace(/^\w/, (c) => c.toUpperCase());
@@ -9230,7 +8360,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return full;
   },
 
-  /** Put the info card next to its marker, inside the card. */
   _placeInfo() {
     const ic = this.shadowRoot && this.shadowRoot.querySelector(".icard");
     if (!ic) return;
@@ -9257,7 +8386,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._icPos = { anc: ic.dataset.anc, left, top };
   },
 
-  /** 0.11: was this just turned off in Live (still within its few undo seconds)? */
   _undoFor(eids) {
     const u = this._undo;
     return !!(u && Date.now() < u.until && eids.some((e) => u.ents.includes(e)));
@@ -9265,9 +8393,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
-  /** 0.12.1 Touch areas: invisible tap areas for devices already drawn in the plan picture (a TV, an AC), set
-   *  in the Floorplan Editor. Live only; they work when the device is off too. The smaller one wins where two
-   *  overlap (drawn last). Card setting live.touch_hint: flash (when you tap empty plan), outline, or none. */
   _touchHtml(a) {
     if (this._overlay !== "live" || this._rpIn()) return "";
     const hint = ((this._config.live || {}).touch_hint) || "flash";
@@ -9284,26 +8409,18 @@ Object.assign(DeviceFloorplanCard.prototype, {
       .join("");
   },
 
-  /** 0.12.2 Device pictures (Live): the picture stands at the device and is its tap area (tap = the device's
-   *  tap, hold = details, also when off). One look per state, changeable per device in the Floorplan Editor:
-   *  on = full, off = faint, unavailable = dotted outline. The outline is traced from the picture's transparency
-   *  when it is picked; "inset" pulls it a little inside. A tint keeps the picture's shading (blend "color"). */
   _picHtml(a, part = "body") {
     if (this._overlay !== "live") return "";
-    const replay = this._rpIn(); // 0.12.3: in Replay the picture takes the look of the replayed moment
+    const replay = this._rpIn();
     const out = [];
     for (const it of this._items(a)) {
       const body = this._bodyOf(it);
       const p = body && body.pic;
       if (!p || !Number.isFinite(it.x)) continue;
-      // 0.12.4: one rule for every picture. The entity picked in Edit markers ("Show in Live when…") decides
-      // On / Off (with an optional "counts as on when"); without one, the item's own entities do.
       const pl = this._per(it, "live");
-      const st = this._picState(body.sents, pl.when || pl.lead, pl.when_on); // 0.12.5: else the entity that leads
+      const st = this._picState(body.sents, pl.when || pl.lead, pl.when_on);
       const state = st;
       const look = (p.looks || {})[state] || PIC_LOOK[state];
-      // Highlight: with an entity picked in Edit markers it follows that entity (by default only while On);
-      // 0.13.3: without one, every highlight look shows while the picture is On.
       const hl = !p.hl || !p.hl.look ? null
         : pl.hl ? ((pl.hl_any || state === "on") && this._picState([pl.hl], pl.hl, pl.hl_on) === "on" ? p.hl : null)
           : state === "on" ? p.hl : null;
@@ -9320,41 +8437,28 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return out.join("");
   },
 
-  /** 0.12.6: does the device have a look of its own here (Live: a touch area; its chosen light shape while on)?
-   *  Then its marker draws no icon. Same rule for every marker; pictures replace the marker anyway. */
   _lookHere(s) {
     if (!s || !s.item || this._overlay !== "live" || s.type === "net") return false;
     const b = this._bodyOf(s.item);
-    return !!(b && b.touch); // 0.12.7: a light shape is not a look (Live's "Lights as" decides for lamps)
+    return !!(b && b.touch);
   },
 
-  /** Does a picture stand for this item (itself or its bond)? Its marker is then not drawn in Live. */
   _picStands(it) {
     return !!it.pic;
   },
 
-  /** 0.12.3: the "body" of an item (its picture / touch area). A bond is one item on the card (members merged),
-   *  carrying the picture / touch area of the member that has one. Works the same for a device, a bond and an
-   *  entity placed on its own. */
   _bodyOf(it) {
     if (!it || (!it.pic && !it.touch)) return null;
     const ents = [...new Set([it.main_entity, ...(it.allEntities || it.entities || [])].filter(Boolean))];
     const lead = it.main_entity || ents[0];
     if (!lead) return null;
-    const sw = it.bond ? it.entities || [lead] : [lead]; // a bond switches its members' main entities together
-    // 0.13.9.1: what the picture's own On / Off follows: the same as its marker (a bond: its members' main
-    // entities; a device: its main entity); without one, only the device's primary entities (Home Assistant's
-    // own label: no "config" / "diagnostic" category, not hidden), so a setting such as a delay number never
-    // keeps it On.
+    const sw = it.bond ? it.entities || [lead] : [lead];
     const reg = (this._hass && this._hass.entities) || {};
     const primary = ents.filter((e) => { const r = reg[e]; return !r || (!r.entity_category && !r.hidden); });
     const sents = it.bond ? sw : it.main_entity ? [it.main_entity] : primary.length ? primary : ents;
     return { pic: it.pic, touch: it.touch, ents, sents, lead, sw, name: this._dev(it.id).name || it.name || "", bond: !!it.bond };
   },
 
-  /** 0.12.4: "on" / "off" / "un" of a picture. With an entity picked: its state, "on" by the Overlay Bar rule
-   *  (on, open, home, playing…) or by "counts as on when" (same syntax: "charging, CHARGING", ">0"). Without one:
-   *  on when any of the item's entities is on; unavailable when all are. */
   _picState(ents, when, whenOn) {
     if (when && this._hass.states[when]) {
       const s0 = this._hass.states[when];
@@ -9366,7 +8470,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return sts.some((x) => !PIC_OFF.has(x.state)) ? "on" : "off";
   },
 
-  /** The picture's address: the library is a static file; an own picture needs a signed address (async). */
   _picUrl(src) {
     if (src.startsWith("lib:")) return `${STATIC_BASE}/pictures/${src.slice(4)}.webp`;
     this._picSigned = this._picSigned || new Map();
@@ -9389,18 +8492,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const it = this._items(this._a || {}).find((x) => x.id === id);
     const b = it && this._bodyOf(it);
     if (!b) return;
-    // 0.13.2: a phantom's picture / touch area does what its marker does (readings, or its info card).
     if (it.phantom) {
       const sp = [...((this._specs && this._specs.values()) || [])].find((x) => x && x.item && x.item.id === id);
       if (sp) return this._tapSpec(sp);
       this._popup = { type: "info", key: id };
       return this._update(true);
     }
-    // 0.12.3: a bond's picture / touch area switches the whole bond (its members' main entities), as its marker.
     this._runAction({ type: "dev", key: `touch:${id}`, item: it, ents: b.bond ? b.sw : b.ents, eid: b.lead, kind: kindOf(b.lead, this._hass.states[b.lead]) });
   },
 
-  /** 0.12.6: a touch area / picture held = its device's long press (a lamp bond: its info card). */
   _touchHold(id, ent) {
     const sp = [...((this._specs && this._specs.values()) || [])].find((x) => x && x.item && x.item.id === id);
     this._pickNote(id);
@@ -9411,7 +8511,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._runHold({ type: "dev", key: `touch:${id}`, item: it, ents: b.bond ? b.sw : b.ents, eid: b.lead, kind: kindOf(b.lead, this._hass.states[b.lead]) });
   },
 
-  /** Tapping empty plan briefly shows where the touch areas are (hint "flash"). */
   _flashTouch() {
     if (((this._config.live || {}).touch_hint || "flash") !== "flash") return;
     const zs = this.shadowRoot.querySelectorAll(".touch");
@@ -9421,7 +8520,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._flashT = setTimeout(() => zs.forEach((z) => z.classList.remove("flash")), 700);
   },
 
-  /** 0.12.1: after a tap, a short "working" pulse until the device answers (slow IR ACs, shutters), max 8 s. */
   _markBusy(item, ents) {
     if (!item || !item.id) return;
     this._busy = this._busy || new Map();
@@ -9451,7 +8549,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       return;
     }
     const anyOn = ents.some((e) => (this._hass.states[e] || {}).state === "on");
-    // 0.11: turned off in Live, it stays a few seconds, faded, so one more tap turns it back on.
     if (anyOn && this._overlay === "live") {
       this._undo = { ents, until: Date.now() + 6000 };
       clearTimeout(this._undoT);
@@ -9466,7 +8563,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (svc && ents.length) this._hass.callService("cover", svc, { entity_id: ents });
   },
 
-  /** Highlight a marker for a few seconds (from a popup list, #65). */
   _highlight(key) {
     this._popup = null;
     this._hl = key;
@@ -9480,7 +8576,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
-  /** Zigbee: each device's best parent (strongest link to a router / the coordinator). */
   _zbParents() {
     const out = {};
     if (!this._zha) return out;
@@ -9494,7 +8589,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return out;
   },
 
-  /** Path from the top (coordinator / hub) to this device, as names. */
   _chain(s) {
     const names = [s.name];
     const specsByIeee = {};
@@ -9516,7 +8610,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return names;
   },
 
-  /** Devices connected through this one: via a hub/bridge, or Zigbee children (best parent). */
   _children(s) {
     const out = [];
     const parents = this._zbParents();
@@ -9526,7 +8619,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (x.item.via === s.item.id) out.push(x);
       else if (me && x.ieee && parents[ieeeKey(x.ieee)] && parents[ieeeKey(x.ieee)].p === me) out.push(x);
     }
-    // Devices of this hub that aren't on the plan (or on another floor): names only.
     const placed = new Set(out.map((x) => x.item.id));
     const extra = [];
     for (const f of this._floors()) {
@@ -9549,8 +8641,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 
   _openReadings(s) {
-    // 0.12.11: the popup charts what the marker shows: its own values (for a chip, where its numbers come from)
-    // and every reading picked in "Also shows".
     const core = s.core || s.ents;
     const extra = s.ents.filter((e) => !core.includes(e));
     const vals = s.src ? [s.src.t, s.src.h].filter(Boolean) : core;
@@ -9650,8 +8740,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return this._rdHtml(s, p, close);
   },
 
-  /** 0.12.10: the readings popup. Temperature and humidity share one chart; a marker of several devices (a phantom,
-   *  a bond) shows its total first, then one row per device; a row opens that device's own chart. */
   _rdHtml(s, p, close) {
     const hass = this._hass;
     const groups = this._rdGroups(s, p.ents && p.ents.length ? p.ents : s.ents || []);
@@ -9674,7 +8762,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const big = domainOf(e) === "climate" && st ? this._attrVal(st, "current_temperature") : this._fmtNum(e);
       return `<div class="rd" data-hist="${cesc(e)}"><div class="top"><ha-icon icon="${icon}"></ha-icon>${cesc(label)}<span class="big">${cesc(big)}</span></div><svg viewBox="0 0 300 56" preserveAspectRatio="none"></svg><div class="mm"><span>${dfT("time.ago", { t: dfT("unit.h", { n: 24 }) })}</span><span class="range"></span><span>${dfT("time.now")}</span></div><button class="more" data-mi="${cesc(e)}">${dfT("details_more")}</button></div>`;
     };
-    // One button per charted entity; named by its device where a kind has several lines.
     const det = (g) => [...new Set([p.lead, ...g.ts, ...g.hs].filter(Boolean).map((e) => e.replace(/#h$/, "")))].map((e) => {
       const kd = domainOf(e) === "climate" ? "" : kindOf(e, hass.states[e]) === "temperature" ? "temperature" : "humidity";
       const many = kd && (kd === "temperature" ? g.ts : g.hs).length > 1;
@@ -9683,11 +8770,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }).join("");
     let body;
     if (!view) {
-      // The total, worked out as the marker works it out (average, lowest, highest, one sensor).
       const mode = this._dev(s.item.id).value || (s.item.phantom && s.item.value) || this._ov("comfort").combine || "average";
       const ts = groups.map((g) => g.t).filter(Boolean);
       const hs = groups.map((g) => g.h).filter(Boolean);
-      // 0.13.2: the icon the user gave it, else what it measures (no ghost: the ghost only marks phantoms in the Editor).
       const phIcon = s.icon || this._dev(s.item.id).icon || (s.item.icon && s.item.icon !== "dfp:phantom" ? s.item.icon : ts.length ? "mdi:thermometer" : "mdi:water-percent");
       const sum = `<div class="phsum">${s.phantom ? `<ha-icon icon="${cesc(phIcon)}"></ha-icon>` : ""}<b>${cesc((s.lines || []).join(" · "))}</b><small>${cesc({ min: dfT("ph.lowest"), max: dfT("ph.highest"), one: dfT("ph.one") }[mode] || dfT("ph.average"))} · ${dfT("n_devices", { n: groups.length })}</small></div>`;
       const rows = groups.map((g) => `<button class="rcrow" data-rdsub="${cesc(g.id)}"><span class="nm">${cesc(g.name)}${g.t || g.h ? now(g, "rcv") : `<small>${cesc(g.ents.map((e) => this._fmt(e)).join(" · "))}</small>`}</span>${g.t || g.h ? chart(g.t ? [g.t] : [], g.h ? [g.h] : [], "one", true) : ""}<span class="go">›</span></button>`).join("");
@@ -9701,8 +8786,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<div class="pop"><div class="popin" role="dialog" aria-label="${cesc(title)}"><h3>${cesc(title)}${close}</h3>${body}</div></div>`;
   },
 
-  /** The devices behind a readings marker: a phantom's members, otherwise HA's devices of its entities. Each with its
-   *  temperature (t), humidity (h) and other readings. */
   _rdGroups(s, ents) {
     const hass = this._hass;
     const item = s.item;
@@ -9725,7 +8808,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     });
   },
 
-  /** A chart line's name: its device (an AC, a room thermometer), else the entity's name. */
   _rdName(e) {
     const hass = this._hass;
     const id = e.replace(/#h$/, "");
@@ -9734,7 +8816,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return (dv && (dv.name_by_user || dv.name)) || entName(hass, id);
   },
 
-  /** A humidity value; "climate.x#h" = the thermostat's own humidity. */
   _hv(e) {
     if (!e.endsWith("#h")) return this._fmtNum(e);
     const st = this._hass.states[e.slice(0, -2)];
@@ -9746,11 +8827,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const k = (e) => (e.endsWith("#h") ? "humidity" : domainOf(e) === "climate" ? "temperature" : kindOf(e, hass.states[e]));
     const ts = es.filter((e) => k(e) === "temperature");
     const hs = es.filter((e) => k(e) === "humidity");
-    // t / h: the first of each (the marker's own value comes first); ts / hs: all of them, all charted.
     return { t: ts[0] || null, h: hs[0] || null, ts, hs, ents: es, other: es.filter((e) => !ts.includes(e) && !hs.includes(e)) };
   },
 
-  /** 24 h history sparklines for the readings popup. */
   async _fillHistory() {
     const p = this._popup;
     if (!p || p.type !== "readings") return;
@@ -9761,17 +8840,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const clim = p.ents.filter((e) => domainOf(e) === "climate");
       try {
         if (plain.length) Object.assign(data, await this._hass.callWS({ type: "history/history_during_period", start_time: start, entity_ids: plain, minimal_response: true, no_attributes: true, significant_changes_only: false }));
-        // Thermostats keep their room temperature in an attribute.
         if (clim.length) {
           const base = [...new Set(clim.map((e) => e.replace(/#h$/, "")))];
           const res = await this._hass.callWS({ type: "history/history_during_period", start_time: start, entity_ids: base, minimal_response: false, no_attributes: false, significant_changes_only: false });
           for (const e of clim) {
-            const at = e.endsWith("#h") ? "current_humidity" : "current_temperature"; // 0.12.10: its humidity too
+            const at = e.endsWith("#h") ? "current_humidity" : "current_temperature";
             data[e] = ((res || {})[e.replace(/#h$/, "")] || []).map((r) => ({ s: r.a ? r.a[at] : null, lu: r.lu || r.lc }));
           }
         }
       } catch (_e) {
-        /* no history: the popup still shows the current values */
       }
       this._hist = { key: p.key, data };
     }
@@ -9796,7 +8873,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     for (const el of this.shadowRoot.querySelectorAll("[data-rc]")) this._drawRc(el, (this._rdCharts || [])[Number(el.dataset.rc)]);
   },
 
-  /** 0.12.10: one 24 h series on a 10-minute grid (the value then), or several combined as the marker combines them. */
   _rdSeries(eids, mode) {
     const N = 145;
     const t0 = Date.now() - 24 * 3600 * 1000;
@@ -9825,8 +8901,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return res.filter((v) => v != null).length >= 2 ? res : null;
   },
 
-  /** 0.12.10: temperature (left axis) and humidity (right axis) in one chart; touch it for the values at a time.
-   *  Colours and text follow the theme (--dfc-rt / --dfc-rh can be set, e.g. with card-mod). */
   _drawRc(el, def) {
     if (!def) return;
     const hass = this._hass;
@@ -9878,7 +8952,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
       s0.min = Math.min(...vs);
       s0.max = Math.max(...vs);
     }
-    // Smooth lines (Catmull-Rom as curves), broken where there is no value.
     const path = (s0) => {
       const P = s0.v.map((v, i) => (v == null ? null : [X(i), s0.Y(v)]));
       let d = "";
@@ -9916,7 +8989,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const times = [0, 0.5, 1].map((f) => `<text x="${(x0 + f * (x1 - x0)).toFixed(1)}" y="140" text-anchor="${f === 0 ? "start" : f === 1 ? "end" : "middle"}" font-size="10" fill="currentColor" opacity=".6">${f === 1 ? dfT("time.now") : dfT("time.ago", { t: dfT("unit.h", { n: f ? 12 : 24 }) })}</text>`).join("");
     svg.innerHTML = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${first.c};stop-opacity:.28"/><stop offset="1" style="stop-color:${first.c};stop-opacity:0"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#${gid})"/>${ser.map((s0) => `<path d="${path(s0)}" fill="none" stroke="${s0.c}" stroke-width="2.2" stroke-linecap="round"${s0.dash ? ' stroke-dasharray="5 4"' : ""}/>`).join("")}${times}<line class="cx" y1="${y0}" y2="${y1}" stroke="currentColor" stroke-opacity=".35" visibility="hidden"/>${ser.map((s0, k) => `<circle class="cd${k}" r="3.5" fill="${s0.c}" stroke="var(--card-background-color, #fff)" stroke-width="1.5" visibility="hidden"/>`).join("")}`;
     el.querySelector(".rcl").innerHTML = ser.map((s0) => `<span class="${s0.dash ? "dash" : ""}" style="--c:${s0.c}">${s0.nm ? `${cesc(s0.nm)} ` : ""}${cesc(fmt(s0, s0.min))}–${cesc(fmt(s0, s0.max))}</span>`).join("");
-    // Touch / hover: the values at that time.
     const tip = el.querySelector(".rctip");
     const cx = svg.querySelector(".cx");
     const show = (ev) => {
@@ -9953,15 +9025,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 
   _setOverlay(o) {
-    if (o === "plan" || o === "people") o = "live"; // 0.7.4: Plan is gone, 0.8.2: People too (people are in Live)
+    if (o === "plan" || o === "people") o = "live";
     if (!this._ovDef(o)) return;
-    // 0.11.1: in Replay another overlay keeps the replay time (its history is loaded); Energy / Network end Replay.
     const rpKeep = this._rp && this._rp.mode && this._dockShown && !RP_SKIP.has(o);
     if (this._rp && !rpKeep) {
       if (this._rp.mode) this._rp.mode = false;
       this._rpLive(false);
     }
-    if (rpKeep) setTimeout(() => this._rpLoad(), 0); // after the render: the new overlay's entities
+    if (rpKeep) setTimeout(() => this._rpLoad(), 0);
     this._overlay = o;
     if (this.preview || this._fitHost) EDIT_OV = o;
     this._popup = null;
@@ -9972,16 +9043,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
-  /** 0.13.9.4 People distance (test; Network with Bluetooth shown). A person with a distance sensor (Bermuda:
-   *  metres to the nearest Bluetooth proxy) gets a ring around that proxy and stands on it, inside the room
-   *  that room sensor 1 / 2 says. With Bermuda's "Distance to <proxy>" sensors on, every proxy that hears the
-   *  person adds a ring and the spot is the room's point that fits all of them best. Needs a measured floor. */
   _pdOn() {
     return this._overlay === "network" && !this._rpIn() && this._netShow().includes("bluetooth")
       && this._people().some((p) => p.distance) && this._layerOn("network", "pdist", true);
   },
 
-  /** The Bluetooth proxies on this floor: where they stand (%), their HA area and device name. */
   _pdProxies(a) {
     const h = this._hass;
     const reg = h.entities || {};
@@ -9996,8 +9062,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return out;
   },
 
-  /** The rings of one person: [{x, y (%), d (m), near}]. The nearest proxy comes from the device's area
-   *  sensor (Bermuda: the area of the nearest proxy); the others from its "Distance to <proxy>" sensors. */
   _pdRings(p, proxies) {
     const h = this._hass;
     const reg = h.entities || {};
@@ -10009,7 +9073,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const d0 = num(p.distance);
     const dev = (reg[p.distance] || {}).device_id;
     const mine = dev ? Object.keys(reg).filter((e) => e !== p.distance && e.startsWith("sensor.") && reg[e].device_id === dev && h.states[e]) : [];
-    // A proxy by its name ("Distance to <name>"), else the only proxy in that area.
     const find = (area, label) => {
       const n = String(label || "").toLowerCase();
       return proxies.find((x) => x.name && n.endsWith(`to ${x.name}`)) || (area && proxies.filter((x) => x.area === area).length === 1 ? proxies.find((x) => x.area === area) : null);
@@ -10033,8 +9096,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return rings.map((r, i) => ({ x: r.px.x, y: r.px.y, d: r.d, near: r.px === near || (!near && i === 0) }));
   },
 
-  /** Where the person stands (%): the point of the room that fits the rings best (one ring: of those on it,
-   *  the one nearest the room's pin). Moves only when the new spot is 0.5 m or more away. */
   _pdSpot(eid, room, rings, a) {
     const W = Number(a.real_width_m);
     const shape = room.ar && room.ar.shape;
@@ -10062,7 +9123,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return (this._pdLast[eid] = { room: room.id, mx: best[0], my: best[1], x: (best[0] / W) * 100, y: (best[1] / H) * 100 });
   },
 
-  /** The rings as SVG in plan %: the nearest proxy's ring stronger; others only with "Rings around all proxies". */
   _pdRingsSvg(list, a) {
     const W = Number(a.real_width_m);
     if (!(W > 0) || !list.length) return "";
@@ -10078,10 +9138,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 });
 
-// =================================================================== editor
-/** JSON with sorted keys, to compare configs regardless of key order. */
-/** Near the card's edges, a marker's labels open towards the inside so they aren't cut off.
- *  0.10.2: measured in the card's frame (the plan plus the space around it), not the plan image. */
 function edgeCls(x, y, m) {
   const e = m || { t: 0, r: 0, b: 0, l: 0 };
   const fx = ((x + e.l) * 100) / (100 + e.l + e.r);
@@ -10135,8 +9191,6 @@ const ED_CSS = `
 .dfe details.csec[open] { border-color: var(--primary-color, #03a9f4); }
 .dfe p { margin: 0 0 8px; font-size: 12px; color: var(--secondary-text-color); }
 .dfe input.flt, .dfe select.flt { box-sizing: border-box; font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--primary-text-color); }
-.dfe .flts { display:flex; gap:8px; margin-bottom: 6px; }
-.dfe .flts input { flex:1; min-width:0; }
 .dfe .dev { border-bottom: 1px solid var(--divider-color); }
 /* 0.11: the line under a list row starts where its fields start. */
 .dfe .row { border-bottom: 0; }
@@ -10194,7 +9248,6 @@ const ED_CSS = `
 .dfe .fhint { font-size:12px; color: var(--secondary-text-color); margin: 4px 0 0; }
 `;
 
-/* 0.12.6: the marker settings, the same in the card editor and the big editor (styles travel with the panel). */
 const MP_CSS = `
 .mp { font-size:14px; color: var(--primary-text-color); }
 .mp .mpchips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 10px; }
@@ -10258,11 +9311,9 @@ dialog.dfe-big::backdrop { background: rgba(0,0,0,.4); }
 .dfe-big .bg-zoom button { border:1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff); color: inherit; border-radius:14px; padding:2px 8px; font: inherit; cursor:pointer; --mdc-icon-size:18px; display:inline-flex; align-items:center; }
 .dfe-big .bg-zv { min-width:44px; text-align:center; }
 .dfe-big .bg-set { flex:0 0 360px; overflow:auto; background: var(--card-background-color, #fff); border-radius:12px; border:1px solid var(--divider-color, #ddd); padding:4px 12px 12px; }
-.dfe-big .bg-set .mksec { display:none; }
 .dfe-big .bg-side { flex:0 0 280px; overflow:auto; background: var(--card-background-color, #fff); border-radius:12px; border:1px solid var(--divider-color, #ddd); padding:12px 14px; }
 .dfe-big .bg-t { margin:0 0 8px; font-size:16px; font-weight:500; }
 .dfe-big .bg-hint { color: var(--secondary-text-color); font-size:13px; }
-.dfe-big .bg-err { color: var(--error-color, #b3261e); font-size:13px; margin:0 0 8px; }
 .dfe-big .qbtn, .dfe .qbtn { border:1px solid var(--primary-color, #03a9f4); color: var(--primary-color, #03a9f4); background:transparent; border-radius:16px; padding:6px 14px; font: inherit; font-weight:500; cursor:pointer; margin-bottom:8px; }
 .dfe-big .shows h5 { margin:12px 0 6px; font-size:14px; font-weight:500; }
 .dfe-big .shows .sw { display:flex; align-items:center; justify-content:space-between; padding:4px 0; }
@@ -10276,7 +9327,7 @@ dialog.dfe-big::backdrop { background: rgba(0,0,0,.4); }
 .dfe-big .bg-sel { border-bottom:1px solid var(--divider-color, #ddd); padding-bottom:10px; margin-bottom:10px; }
 .dfe-big .bg-sel.inl { margin:2px 0 10px 8px; padding:8px 10px 10px; border:1px solid color-mix(in srgb, var(--primary-color, #03a9f4) 40%, transparent); border-left:3px solid var(--primary-color, #03a9f4); border-radius:8px; }
 .dfe-big .bg-sel.inl { padding:6px 10px 10px; }
-.dfe-big .bg-sel.inl .bg-t, .dfe-big .bg-sel.inl .qhide { display:none; }
+.dfe-big .bg-sel.inl .bg-t { display:none; }
 .dfe-big .lr.sel .lb { white-space:nowrap; }
 .dfe-big .bg-c2 { border:0; background:transparent; color: var(--secondary-text-color); font-size:15px; cursor:pointer; padding:2px 6px; }
 .dfe-big .bg-lh { display:flex; align-items:center; gap:6px; font-size:13px; margin-bottom:6px; }
@@ -10302,26 +9353,10 @@ dialog.dfe-big::backdrop { background: rgba(0,0,0,.4); }
 .dfe-big .mkn { font-size:13px; font-weight:500; color: var(--secondary-text-color); }
 .dfe-big .lb { border:1px solid var(--primary-color, #03a9f4); color: var(--primary-color, #03a9f4); background:transparent; border-radius:12px; padding:2px 9px; font: inherit; font-size:12px; cursor:pointer; }
 .dfe-big .na { color: var(--secondary-text-color); font-size:11px; }
-.dfe-big .ovsec h5 { margin:12px 0 6px; font-size:14px; font-weight:500; }
-.dfe-big .ovsec .pr { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; padding:4px 0; }
 .picbox .pics { flex-direction:column; align-items:stretch; gap:4px; }
-.picbox .pics select, .picbox .pics .pfind { width:100%; box-sizing:border-box; font:inherit; font-size:13px; padding:6px 8px; border-radius:6px; border:1px solid var(--divider-color, rgba(0,0,0,.2)); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
+.picbox .pics select { width:100%; box-sizing:border-box; font:inherit; font-size:13px; padding:6px 8px; border-radius:6px; border:1px solid var(--divider-color, rgba(0,0,0,.2)); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
 .picbox .pics .pis { font-size:12px; color: var(--secondary-text-color); }
 .picbox .pics .pv input { font:inherit; padding:4px 6px; }
-.dfe-big .ovsec .pr.rad { justify-content:flex-start; cursor:pointer; padding-left:4px; }
-.dfe-big .ovsec .pr.rad span { flex:1; text-align:left; }
-.dfe-big .ovsec select { max-width:60%; font: inherit; padding:4px; border-radius:6px; border:1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff); color: inherit; }
-.dfe-big .ovsec .xs { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; margin:6px 0; }
-.dfe-big .ovsec .xh { width:100%; color: var(--secondary-text-color); font-size:12px; }
-.dfe-big .ovsec .xchip { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:12px; background: color-mix(in srgb, var(--primary-color, #03a9f4) 10%, transparent); font-size:12px; }
-.dfe-big .ovsec .xchip button, .dfe-big .ovsec .lnk { border:0; background:transparent; color: var(--primary-color, #03a9f4); cursor:pointer; font: inherit; font-size:12px; padding:0 2px; }
-.dfe-big .ovsec .none { color: var(--secondary-text-color); }
-.dfe-big .ovsec .lbsw { display:inline-flex; border:1px solid color-mix(in srgb, var(--primary-color, #03a9f4) 45%, transparent); border-radius:10px; overflow:hidden; margin-left:2px; }
-.dfe-big .ovsec .xchip .lbsw button { padding:0 7px; font-size:11px; color: var(--secondary-text-color); border-radius:0; }
-.dfe-big .ovsec .xchip .lbsw button.on { background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
-.dfe-big .ovsec .xchip.isb { outline:1.5px solid var(--primary-color, #03a9f4); }
-.dfe-big .ovsec .xic { border:0; background:transparent; padding:0 2px 0 0; cursor:pointer; color: inherit; --mdc-icon-size:16px; display:inline-flex; }
-.dfe-big .ovsec .pr input[type=checkbox] { width:18px; height:18px; }
 /* 0.11.1: the plan comes first. Medium: one side panel with Settings | Markers tabs. Narrow: the plan on top, kept in view. */
 @media (max-width: 1400px) {
   .dfe-big .bg-pan { display:flex; flex-direction:column; flex: 0 0 380px; min-height:0; order:2; background: var(--card-background-color, #fff); border-radius:12px; border:1px solid var(--divider-color, #ddd); overflow:hidden; }
@@ -10339,14 +9374,11 @@ dialog.dfe-big::backdrop { background: rgba(0,0,0,.4); }
 
 class DeviceFloorplanCardEditor extends HTMLElement {
   setConfig(config) {
-    // HA hands every config we emit straight back. Redrawing then would replace the field being
-    // typed in, lose its focus and send the next keys to HA's shortcuts (#69).
     if (this._built && this._sent && stableJson(config) === this._sent) {
       this._config = { ...config };
       return;
     }
     this._config = { ...config };
-    // 0.11: the test builds' "electricity" is "energy" (the card does the same), so the editor lists it too.
     if (Array.isArray(this._config.overlays) && this._config.overlays.includes("electricity")) this._config.overlays = this._config.overlays.map((o) => (o === "electricity" ? "energy" : o));
     if (this._config.electricity && !this._config.energy) this._config.energy = this._config.electricity;
     delete this._config.electricity;
@@ -10354,13 +9386,11 @@ class DeviceFloorplanCardEditor extends HTMLElement {
   }
 
   set hass(hass) {
-    dfLangOf(hass); // 0.14 L1: texts in this user's language
+    dfLangOf(hass);
     const first = !this._hass;
     this._hass = hass;
     if (first) this._render();
     else this.querySelectorAll("ha-form").forEach((f) => (f.hass = hass));
-    // 0.12.7: the Card Editor window's card gets live states (its preview acts like the card); the settings
-    // column is not redrawn (only its fields get the new hass).
     if (this._big) {
       this._big.wrap.querySelectorAll("ha-form").forEach((f) => (f.hass = hass));
       if (this._big.card) this._big.card.hass = hass;
@@ -10368,7 +9398,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
   }
 
   connectedCallback() {
-    // 0.12.6: a tap / long press on a device in HA's preview opens its settings (in the Card Editor window, Markers).
     if (this._onPvPick) return;
     this._onPvPick = (e) => {
       if (!this.isConnected || !this._config || !e.detail || !e.detail.id) return;
@@ -10392,11 +9421,9 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       this._big.wrap.remove();
       this._big = null;
     }
-    // 0.11: the large preview belongs to the editor: it closes with it.
     EDIT_OV = null;
   }
 
-  /** Switch HA's own preview card (and ours) to the overlay being edited. */
   _previewOv(o) {
     const seen = new Set();
     const walk = (root) => {
@@ -10412,14 +9439,12 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       while (host.getRootNode && host.getRootNode() !== document) host = host.getRootNode().host || document;
       walk(host.shadowRoot || host);
     } catch (_e) {
-      /* the preview just keeps its overlay */
     }
   }
 
   _emit() {
     this._sent = stableJson(this._config);
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true }));
-    // 0.11.1 / 0.13.5: the Card Editor's preview follows every setting: every save comes through here.
     if (this._big && this._big.card) this._big.card.setConfig(this._config);
   }
 
@@ -10437,8 +9462,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     return [...new Set(list.filter(Boolean))];
   }
 
-  /** FEEDBACK-0.14.9.33 #7B: the property's plans when one of the card's own plans is part of it (as the card
-   *  shows them), else []. Opt out: property: false. */
   _propIds(any = false) {
     const c = this._config || {};
     if ((c.property === false && !any) || !this._hass) return [];
@@ -10451,9 +9474,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     return [];
   }
 
-  /** The card's floors as the card shows them. FEEDBACK-0.14.9.37 #6: Whole property = the property's plans
-   *  only; Only selected plans = the card's own plans. */
-  /** FEEDBACK-0.14.9.42-CARDHOUSE: the house picture of the card's site plan (none for a house cut out of it). */
   _housePic() {
     const all = planSensors(this._hass);
     for (const id of this._floorIds()) {
@@ -10468,7 +9488,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     return pr.length ? pr : this._planIds();
   }
 
-  /** All floors of this card merged (devices, rooms, bonds…), for the device and room lists. */
   _plan() {
     const all = planSensors(this._hass);
     const sens = this._floorIds().map((id) => all.find((s) => s.attributes.plan_id === id)).filter(Boolean);
@@ -10481,7 +9500,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
 
   _setPlans(ids) {
     const c = { ...this._config };
-    // #7B: the property's plans aren't stored on the card; one of its own plans in the property keeps it linked.
     const pr = this._propIds();
     if (pr.length) ids = [this._planIds().find((id) => pr.includes(id)) || pr[0], ...ids.filter((id) => !pr.includes(id))];
     ids = [...new Set(ids.filter(Boolean))];
@@ -10492,7 +9510,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       c.plan = ids[0] || "";
       delete c.plans;
     }
-    // FEEDBACK-0.14.9.37 #3: the floor the card opens on stays while the card shows it (a property floor too).
     this._config = c;
     const shown = this._floorIds();
     if (c.default_floor && (shown.length < 2 || !shown.includes(c.default_floor))) delete c.default_floor;
@@ -10500,7 +9517,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     this._renderFloors();
   }
 
-  /** Floors as tabs: 1 · 2 · + (#75). */
   _renderFloors() {
     const box = this.querySelector("#floors");
     if (!box) return;
@@ -10515,9 +9531,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     };
     const free = all.filter((s) => !ids.includes(s.attributes.plan_id));
     const cur = ids[this._ftab];
-    const inPr = pr.includes(cur); // #7B: a property floor: set by the property, not picked here
-    // FEEDBACK-0.14.9.35 #9: the scope, as when creating a dashboard: the whole property (it follows the property)
-    // or only the plans picked here (property: false).
+    const inPr = pr.includes(cur);
     const anyPr = this._propIds(true);
     const whole = !!pr.length;
     const scope = anyPr.length ? `<div class="fscope" role="group" aria-label="What the card includes"><button class="${whole ? "on" : ""}" data-fscope="prop">Whole property</button><button class="${whole ? "" : "on"}" data-fscope="sel">Only selected plans</button></div>` : "";
@@ -10534,7 +9548,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
         this._set(c, { sections: true });
         this._ftab = 0;
       } else if (c.property !== false) {
-        const ids = this._floorIds(); // start from what the card shows now
+        const ids = this._floorIds();
         c.property = false;
         delete c.plan;
         c.plans = ids;
@@ -10551,7 +9565,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     }));
     const bb = this.querySelector("#bigbtn span");
     if (bb) bb.textContent = "Open the Card Editor";
-    // 0.11.1: the home's one-line summary of this card.
     const ds = this.querySelector("#dsum");
     if (ds) {
       const c = this._config;
@@ -10559,7 +9572,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       const pos = (c.buttons || {}).position || "bottom";
       ds.textContent = `${ids.map(name).join(" + ") || "No plan yet"} · ${nOv} overlays · Overlay Bar: ${String(pos).replace("rail_", "rail ").replace("_", " ")}`;
     }
-    // 0.11.1: in the Card Editor the floor tabs also switch the preview.
     if (this._big && cur && this._big.card._floor !== cur) {
       this._big.card._floor = cur;
       this._big.card._update(true);
@@ -10571,7 +9583,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       const lv = (s) => (Number.isFinite(s.attributes.level) ? s.attributes.level : 99);
       const pick = free.slice().sort((x, y) => lv(x) - lv(y))[0];
       const next = [...ids, pick.attributes.plan_id];
-      // Ordered by floor level by default.
       next.sort((x, y) => lv(all.find((s) => s.attributes.plan_id === x) || { attributes: {} }) - lv(all.find((s) => s.attributes.plan_id === y) || { attributes: {} }));
       this._ftab = next.indexOf(pick.attributes.plan_id);
       this._setPlans(next);
@@ -10598,7 +9609,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     });
     const o = this.querySelector("#fopts");
     if (o) o.innerHTML = "";
-    // FEEDBACK-0.14.9.29 #7: on a plan of a property, the card shows the whole property unless turned off.
     const prSt = this.hass && ids.map((id) => planSensors(this.hass).find((x) => x.attributes.plan_id === id || x.attributes.plan_name === id)).find((x) => x && x.attributes.property);
     if (prSt && o) {
       o.appendChild(this._form(
@@ -10637,14 +9647,12 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     }
   }
 
-  /** A card instance (not on screen) that answers "does this device show in that overlay?". */
   _engine(reset = false) {
     if (!this._eng || reset) {
       this._eng = document.createElement("device-floorplan-card");
       try {
         this._eng.setConfig({ ...this._config, plan: this._planIds()[0] || "-" });
       } catch (_e) {
-        /* no plan yet */
       }
     }
     this._eng.hass = this._hass;
@@ -10659,7 +9667,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     return [...[...OVERLAY_ORDER, "energy", "cleaning"].map((o) => ({ value: o, label: NEW_OVERLAYS.includes(o) ? `${OVERLAYS[o].label} ✨ new` : OVERLAYS[o].label })), ...this._custom().map((c) => ({ value: c.id, label: c.name || "Custom" }))];
   }
 
-  /** The editor's settings forms, in display order (#70). */
   _schemas() {
     const ovOpts = this._ovOptions();
     const conns = [{ value: "all", label: "All connections" }, ...CONN_ORDER.map((c) => ({ value: c, label: CONNS[c].label }))];
@@ -10685,7 +9692,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
         { name: "release_tips", selector: { boolean: {} } },
         { type: "expandable", name: "overlay_names", title: "Overlay names", icon: "mdi:rename", schema: ovOpts.filter((o) => OVERLAYS[o.value]).map((o) => ({ name: o.value, selector: { text: {} } })) },
       ],
-      // 0.8.2: space around the plan for this card: the plan's default, or its own (linked or per side).
       frame: (() => {
         const f = this._config.frame || {};
         const custom = f.mode === "custom";
@@ -10757,8 +9763,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
             { name: "size", selector: { number: { min: 24, max: 56, step: 2, mode: "slider", unit_of_measurement: "px" } } },
             { name: "markers", selector: { select: { options: [{ value: "icon_text", label: "Icon and value (e.g. 45 % next to a shutter)" }, { value: "icon", label: "Icon only" }], mode: "dropdown" } } },
             { name: "names", selector: { select: { options: [{ value: "hover", label: "On hover" }, { value: "always", label: "Always" }, { value: "off", label: "Off" }], mode: "dropdown" } } },
-            // FEEDBACK-0.14.9.42-CARDHOUSE: only when a site plan has a house picture to lay over it (Option 2 / 3;
-            // a house cut out of the site plan has none); its strength only while it shows.
             ...(this._housePic() ? [{ name: "house_plan", selector: { boolean: {} } }] : []),
             ...(this._housePic() && ((this._config.look || {}).house_plan ?? !!this._housePic().on) ? [{ name: "house_opacity", selector: { number: { min: 10, max: 100, step: 5, mode: "slider", unit_of_measurement: "%" } } }] : []),
           ],
@@ -10776,7 +9780,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       tap: [
         { type: "expandable", name: "tap", title: "Tap", icon: "mdi:gesture-tap", schema: Object.keys(TAP_KINDS).map((name) => ({ name, selector: { select: { options: TAP_OPTIONS, mode: "dropdown" } } })) },
         { type: "expandable", name: "hold", title: "Long press", icon: "mdi:gesture-tap-hold", schema: Object.keys(TAP_KINDS).map((name) => ({ name, selector: { select: { options: HOLD_OPTIONS, mode: "dropdown" } } })) },
-        // FEEDBACK-0.14.9.42-ZOOMPLACE: the other gestures next to Tap and Long press.
         { type: "expandable", flatten: true, name: "gestures", title: "Pinch to zoom & swipe", icon: "mdi:gesture-pinch", schema: [{ name: "zoom", selector: { boolean: {} } }, { name: "floor_swipe", selector: { boolean: {} } }] },
       ],
     };
@@ -10833,7 +9836,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       frame_linked: (c.frame || {}).linked !== false,
       frame_all: Number((c.frame || {}).t) || 0,
       ...Object.fromEntries(["t", "r", "b", "l"].map((k) => [`frame_${k}`, Number((c.frame || {})[k]) || 0])),
-      // test9: nothing saved = Automatic (the card picks the corner away from a side Overlay Bar); it is not written.
       layers_button: c.layers_button || ((c.network || {}).layers === false ? "hidden" : "auto"),
       replay_button: c.replay === false ? "hidden" : c.replay_button || "layers",
       release_tips: c.release_tips !== false,
@@ -10844,11 +9846,11 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       security: { open_alert: "always", show_quiet: false, quiet_small: true, cameras: true, ...(c.security || {}) },
       network: { connections: ["all"], layers: true, links: true, min_lqi: 0, hub_links: true, wifi_links: true, legend: true, labels: false, only_weak: false, ...(c.network || {}) },
       health: { low: 20, only_problems: false, ...(c.health || {}) },
-      energy: { min_w: 0, flow: true, ...(c.energy || {}) }, // 0.11: the editor shows the values in use
+      energy: { min_w: 0, flow: true, ...(c.energy || {}) },
       cleaning: { opacity: 60, ...(c.cleaning || {}) },
       tap: { ...TAP_DEFAULT, ...(c.tap || {}) },
       hold: { ...HOLD_DEFAULT, ...(c.hold || {}) },
-      zoom: c.zoom === true || (c.look || {}).zoom === true, // FEEDBACK-0.14.9.42-ZOOMPLACE (older cards: look.zoom)
+      zoom: c.zoom === true || (c.look || {}).zoom === true,
       floor_swipe: c.floor_swipe !== false,
       look: { size: 34, chips: "dark", chip_bg: "normal", chip_size: "m", names: c.names || "hover", markers: look.markers || (look.values === false || c.show_states === false ? "icon" : "icon_text"), ...look },
       overlay_names: { ...(c.overlay_names || {}) },
@@ -10856,30 +9858,27 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     };
   }
 
-  /** Keep only what differs from the defaults, so the YAML stays short. */
   _prune(c) {
     const defaults = this._data.call({ _config: {}, _custom: () => [] });
     const out = { ...c };
-    delete out.names; // moved into look.names
-    delete out.show_states; // replaced by look.markers
-    delete out.default_view; // replaced by default_overlay
+    delete out.names;
+    delete out.show_states;
+    delete out.default_view;
     if (!out.hide_admin_hint) delete out.hide_admin_hint;
     if (out.layers_button === "auto") delete out.layers_button;
-    // test10: one setting for the Replay button (the older "replay: false" is folded into it); the default is not written.
     if (out.replay_button) delete out.replay;
     if (out.replay_button === "layers") delete out.replay_button;
-    if (out.release_tips !== false) delete out.release_tips; // shown by default: only "off" is written
-    // FEEDBACK-0.14.9.42-ZOOMPLACE: zoom is a gesture (top level); swipe is on unless turned off.
+    if (out.release_tips !== false) delete out.release_tips;
     if (out.look && out.look.zoom === true && out.zoom === undefined) out.zoom = true;
     if (out.zoom !== true) delete out.zoom;
     if (out.floor_swipe !== false) delete out.floor_swipe;
     if (out.look) {
       out.look = { ...out.look };
       delete out.look.zoom;
-      delete out.look.show_title; // 0.11: a title shows when there is one
+      delete out.look.show_title;
       delete out.look.title;
-      delete out.look.dock; // moved to buttons
-      delete out.look.values; // replaced by look.markers
+      delete out.look.dock;
+      delete out.look.values;
     }
     if (Array.isArray(out.people) && !out.people.length) delete out.people;
     if (Array.isArray(out.people_in) && !out.people_in.length) delete out.people_in;
@@ -10910,11 +9909,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     if (!this._built) {
       this._built = true;
       const sec = (icon, title, p, inner) => `<h4><ha-icon icon="${icon}"></ha-icon>${title}</h4>${p ? `<p>${p}</p>` : ""}${inner}`;
-      // 0.11: card settings as clear sections: title + one line; one open at a time.
       const csec = (icon, title, p, inner) => `<details class="csec"><summary><h4><ha-icon icon="${icon}"></ha-icon>${title}<ha-icon class="cv" icon="mdi:chevron-down"></ha-icon></h4>${p ? `<p>${p}</p>` : ""}</summary><div class="csb">${inner}</div></details>`;
-      // 0.8.1: per floor first (Markers, Rooms), then the settings for the whole card (all floors).
-      // 0.11.1: a short home (header, summary, the Card Editor button, one tip); every setting folded below,
-      // in two tabs: the card (whole house) and the floors. In the Card Editor the home hides and all is open.
       this.innerHTML = `<style>${ED_CSS}</style><div class="dfe">
         <div class="dhome">
           <div class="dh"><ha-icon icon="mdi:floor-plan"></ha-icon><b>Device Floorplan</b><span class="dv">${CARD_VERSION}</span><a href="https://johnkotrolos.github.io/ha-device-floorplan/" target="_blank" rel="noopener">Guide ↗</a></div>
@@ -10948,7 +9943,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
         for (const x of this.querySelectorAll("[data-dt]")) x.classList.toggle("on", x === b);
         for (const pn of this.querySelectorAll(".dpane")) pn.hidden = pn.dataset.pane !== b.dataset.dt;
       });
-      // One card-settings section open at a time; the opened one scrolls to the top.
       for (const d of this.querySelectorAll("details.csec")) d.addEventListener("toggle", () => {
         if (!d.open) return;
         for (const o of this.querySelectorAll("details.csec")) if (o !== d) o.open = false;
@@ -10967,7 +9961,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
         this._forms[key] = f;
       }
       this.querySelector("#bigbtn").addEventListener("click", () => this._openBig());
-      // 0.11: chips back to the defaults in one click.
       this.querySelector("#chipreset").addEventListener("click", () => {
         const look = { ...(this._config.look || {}) };
         for (const k of ["chips", "chip_bg", "chip_size", "chip_color", "chip_opacity", "chip_text"]) delete look[k];
@@ -10983,7 +9976,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     this._renderDevices();
   }
 
-  /** Top-level config keys a form owns (so a form never writes back stale values of another one). */
   _keysOf(schema) {
     const out = [];
     for (const s of schema) {
@@ -10994,7 +9986,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
   }
 
   _fromForm(key, v) {
-    // 0.11: the large preview shows the overlay you are changing (chips: Comfort has the most).
     const follow = { look: "comfort", live: "live", lights: "lights", comfort: "comfort", security: "security", network: "network", health: "health", energy: "energy", cleaning: "cleaning" }[key];
     if (follow) {
       EDIT_OV = follow;
@@ -11012,7 +10003,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
         const linked = v.frame_linked !== false;
         const old = this._config.frame || {};
         const all = Number(v.frame_all) || 0;
-        // Unlinking starts from the linked value; linking takes the top value.
         const side = (k) => (linked ? all : old.linked === false ? Number(v[`frame_${k}`]) || 0 : Number(old.t) || 0);
         c.frame = { mode: "custom", ...(linked ? {} : { linked: false }), t: side("t"), r: side("r"), b: side("b"), l: side("l") };
       }
@@ -11022,10 +10012,9 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     }
     if (key === "buttons") {
       const { space: _s, shape: _h, size: _z, bar: _b, auto_status: _a, ...keep } = this._config.buttons || {};
-      const space = v.buttons_space === "float_icons" ? "float" : v.buttons_space; // "buttons only" = a transparent bar now
+      const space = v.buttons_space === "float_icons" ? "float" : v.buttons_space;
       const rail = String(v.buttons_position || "").startsWith("rail_");
       const wasRail = String((this._config.buttons || {}).position || "").startsWith("rail_");
-      // Switching to / from the Side Rail: each keeps its own default background (rail dark, bar theme).
       let bar = v.buttons_space === "float_icons" ? "clear" : rail !== wasRail ? (rail ? "contrast" : _b && _b !== "contrast" && _b !== "dark" ? _b : "theme") : v.buttons_bar;
       if (rail && bar === "clear") bar = "contrast";
       const keepShape = rail ? _h : v.buttons_shape;
@@ -11033,7 +10022,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       c.buttons = { ...keep, position: v.buttons_position, style: v.buttons_style, ...(keepSpace && keepSpace !== "reserve" ? { space: keepSpace } : {}), ...(BAR_SHAPES.includes(keepShape) && keepShape !== "pill" ? { shape: keepShape } : {}), ...(rail ? (bar === "theme" || bar === "dark" ? { bar } : {}) : bar && bar !== "theme" ? { bar } : {}), ...(v.buttons_size && v.buttons_size !== "m" ? { size: v.buttons_size } : {}), ...(v.buttons_auto ? { auto_status: true } : {}) };
       for (const k of ["buttons_position", "buttons_style", "buttons_space", "buttons_shape", "buttons_bar", "buttons_size", "buttons_auto"]) delete c[k];
     }
-    // Only what depends on the changed form is redrawn; the form you type in is left alone.
     this._set(c, { sections: false });
     this._refreshForms(key);
     if (key === "buttons" || key === "general") {
@@ -11045,7 +10033,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     }
   }
 
-  /** Give every form the current data; schemas only when they changed (keeps focus and open panels). */
   _refreshForms(skip) {
     const schemas = this._schemas();
     const data = this._data();
@@ -11057,7 +10044,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
         f.schema = schemas[key];
       }
       if (key !== skip) f.data = data;
-      else f.data = { ...data }; // same values: ha-form keeps the field and its focus
+      else f.data = { ...data };
     }
   }
 
@@ -11072,12 +10059,10 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     this._renderNight();
   }
 
-  // ---- people (#67)
   _renderPeople() {
     const box = this.querySelector("#people");
     if (!box) return;
     box.innerHTML = "";
-    // Always read the current list: edits are saved without a redraw, so a list captured at draw time goes stale.
     const cur = () => (Array.isArray(this._config.people) ? this._config.people : []);
     const list = cur();
     const save = (next, redraw) => {
@@ -11089,7 +10074,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     list.forEach((pp, i) => {
       const row = document.createElement("div");
       row.className = "prow-ed";
-      const sxo = dfSextantChoices(this._hass); // 0.14.9.43: Sextant, the person's first source (only when installed)
+      const sxo = dfSextantChoices(this._hass);
       row.appendChild(this._form(
         [
           { name: "entity", selector: { entity: { domain: "person" } } },
@@ -11136,7 +10121,6 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     }
   }
 
-  // ---- day & night (#74)
   _renderNight() {
     const box = this.querySelector("#night");
     if (!box) return;
@@ -11187,11 +10171,10 @@ class DeviceFloorplanCardEditor extends HTMLElement {
 }
 Object.assign(DeviceFloorplanCardEditor.prototype, {
 
-  // ---- custom overlays (#55)
   _renderCustom() {
     const box = this.querySelector("#custom");
     if (!box) return;
-    const curList = () => this._custom(); // read fresh: edits save without a redraw
+    const curList = () => this._custom();
     box.innerHTML = curList().map((o, i) => `<div class="row" data-i="${i}"><button class="hd" data-copen="${i}"><ha-icon icon="${cesc(o.icon || "mdi:layers-outline")}"></ha-icon>${cesc(o.name || "Custom")}<small style="margin-left:auto">${cesc(o.mode === "manual" ? "devices you add" : `${(o.kinds || []).length} kind${(o.kinds || []).length === 1 ? "" : "s"}`)}</small><ha-icon class="cv ${this._copen === i ? "up" : ""}" icon="mdi:chevron-down"></ha-icon></button>${this._copen === i ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-cadd="1"><ha-icon icon="mdi:plus"></ha-icon>Add overlay</button>`;
     box.querySelector("[data-cadd]").addEventListener("click", () => {
       const used = new Set([...curList().map((o) => o.id), ...OVERLAY_ORDER]);
@@ -11224,7 +10207,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       { name: "Button name", icon: "Icon", mode: "Which devices", kinds: "Shows these kinds (the order below decides what leads)", lights_as: "Lights show as" },
       (v) => {
         const prev = curList()[i] || {};
-        // Keep the user's order for kinds that stay; new ones go to the end (#109).
         if (Array.isArray(v.kinds)) v.kinds = [...(prev.kinds || []).filter((k) => v.kinds.includes(k)), ...v.kinds.filter((k) => !(prev.kinds || []).includes(k))];
         if (v.mode === "kinds") delete v.mode;
         if (v.lights_as === "markers") delete v.lights_as;
@@ -11241,7 +10223,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         if (hd) hd.innerHTML = `<ha-icon icon="${cesc(v.icon || "mdi:layers-outline")}"></ha-icon>${cesc(v.name || "Custom")}<small style="margin-left:auto">${cesc(o.id)}</small>`;
       },
     ));
-    // Order of kinds (#109): the first one a device matches leads, the others become extra lines.
     if (o.mode !== "manual" && (o.kinds || []).length > 1) {
       const ord = document.createElement("div");
       ord.className = "kord";
@@ -11280,8 +10261,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     body.appendChild(btns);
   },
 
-  // ---- light scenes (#54)
-  // ---- 0.8.2 Overlay Bar Reloaded: hold, status, shortcuts
   _statusSchema(st, allowAuto) {
     const mode = st.mode || (allowAuto ? "auto" : st.entity ? "custom" : "off");
     const show = st.show === "icon" ? "color" : st.show || "dot";
@@ -11323,20 +10302,16 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     return st;
   },
 
-  /** 0.10: Overlay actions (buttons under the plan), per overlay and per floor. */
-  /** The floor picked in the tabs (its plan id). */
   _curFloor() {
     const ids = this._floorIds();
     return ids[Math.min(this._ftab || 0, Math.max(0, ids.length - 1))] || null;
   },
 
-  /** Is a per-floor list (actions, scenes: items with plans) in scope: this floor, or every floor (no plans)? */
   _inScope(x, scope) {
     const pl = Array.isArray(x.plans) ? x.plans : [];
     return scope ? pl.includes(scope) : !pl.length;
   },
 
-  /** 0.10: overlay actions on this floor (in the floor menu) and on every floor (card settings). */
   _renderActs() {
     this._actsIn("#oacts", null);
     this._actsIn("#oacts_f", this._curFloor());
@@ -11345,7 +10320,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
   _actsIn(sel, scope) {
     const box = this.querySelector(sel);
     if (!box) return;
-    const curList = () => Array.isArray(this._config.overlay_actions) ? this._config.overlay_actions : []; // read fresh: edits save without a redraw
+    const curList = () => Array.isArray(this._config.overlay_actions) ? this._config.overlay_actions : [];
     const idx = curList().map((_x, i) => i).filter((i) => this._inScope(curList()[i], scope));
     const plans = planSensors(this._hass).map((x) => ({ value: x.attributes.plan_id, label: x.attributes.plan_name || x.attributes.plan_id }));
     const ovName = (o) => (this._ovOptions().find((x) => x.value === o) || {}).label || o;
@@ -11471,7 +10446,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       const hk = (cur.hold_action || {}).action;
       const canAuto = !!AUTO[id];
       const stData = this._statusData(cur.status || {}, canAuto);
-      if (canAuto && !cur.status) stData.st_mode = b.auto_status ? "auto" : "off"; // 0.13.1: unset follows the switch above
+      if (canAuto && !cur.status) stData.st_mode = b.auto_status ? "auto" : "off";
       const data = { hold_kind: hk === "reload" || hk === "back" ? hk : cur.hold_action ? "action" : "none", hold_action: hk && hk !== "reload" && hk !== "back" ? cur.hold_action : undefined, ...stData };
       const schema = [
         { name: "hold_kind", selector: { select: { options: [{ value: "none", label: "Nothing" }, { value: "action", label: "A Home Assistant action" }, { value: "reload", label: "Reload this page" }, { value: "back", label: "Back to where you were" }], mode: "dropdown" } } },
@@ -11482,7 +10457,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         const nx = {};
         if (v.hold_kind === "reload" || v.hold_kind === "back") nx.hold_action = { action: v.hold_kind };
         else if (v.hold_kind === "action") nx.hold_action = v.hold_action && v.hold_action.action ? v.hold_action : { action: "navigate", navigation_path: "/" };
-        // 0.13.1: the status is written only once you change it; "Automatic" chosen here is kept for this button.
         const touched = !!cur.status || v.st_mode !== data.st_mode;
         const st = !touched ? null : v.st_mode === "auto" && canAuto ? { mode: "auto" } : this._statusFrom(v, canAuto);
         if (st) nx.status = st;
@@ -11524,7 +10498,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     ];
     body.appendChild(this._form(schema, data, LBL, (v) => {
       const nx = { name: v.name || "", icon: v.icon || "" };
-      if (v.shown === false) nx.hidden = true; // test10: kept with all its settings, not drawn in the Overlay Bar
+      if (v.shown === false) nx.hidden = true;
       if (v.tap_kind === "reload" || v.tap_kind === "back") nx.tap_action = { action: v.tap_kind };
       else if (v.tap_kind === "action") nx.tap_action = v.tap_action && v.tap_action.action ? v.tap_action : { action: "navigate", navigation_path: "/" };
       else if (v.tap_kind === "popup") nx.tap_action = { action: "fire-dom-event", browser_mod: { service: "browser_mod.popup", data: { ...(v.popup_title ? { title: v.popup_title } : {}), content: v.popup_card || { type: "markdown", content: "Pick a card" } } } };
@@ -11549,7 +10523,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     });
   },
 
-  /** Light scenes on this floor (floor menu) and on every floor (card settings). */
   _renderScenes() {
     this._scenesIn("#scenes", null);
     this._scenesIn("#scenes_f", this._curFloor());
@@ -11558,7 +10531,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
   _scenesIn(sel, scope) {
     const box = this.querySelector(sel);
     if (!box) return;
-    const curList = () => { const l = (this._config.lights || {}).scenes; return Array.isArray(l) ? l : []; }; // read fresh: edits save without a redraw
+    const curList = () => { const l = (this._config.lights || {}).scenes; return Array.isArray(l) ? l : []; };
     const idx = curList().map((_x, i) => i).filter((i) => this._inScope(curList()[i], scope));
     const setList = (next, sections = true) => {
       const lights = { ...(this._config.lights || {}), scenes: next };
@@ -11652,8 +10625,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     body.appendChild(note);
   },
 
-  // ---- rooms (#53)
-  /** The areas of the floor picked in the tabs (0.8.1: Rooms are set per floor). */
   _floorAreas() {
     const ids = this._floorIds();
     const id = ids[Math.min(this._ftab || 0, Math.max(0, ids.length - 1))];
@@ -11668,7 +10639,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       this._config = this._prune({ ...this._config, rooms: { ...r, ...(this._config.rooms || {}), ...patch } });
       this._emit();
     };
-    // Whole card: how names look and where they show.
     const g = this.querySelector("#roomsg");
     if (g) {
       g.innerHTML = "";
@@ -11683,7 +10653,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         (v) => save({ show_in: v.show_in, style: v.style, size: v.size }),
       ));
     }
-    // This floor: custom names and hidden Rooms (other floors' choices are kept).
     const box = this.querySelector("#rooms");
     if (!box) return;
     box.innerHTML = "";
@@ -11716,7 +10685,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
 });
 Object.assign(DeviceFloorplanCardEditor.prototype, {
 
-  // ---- devices (#52)
   _renderDevices() {
     const box = this.querySelector("#devs");
     if (!box) return;
@@ -11734,7 +10702,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       fov.innerHTML = `<option value="">All overlays</option>${ovs.map((o) => `<option value="${cesc(o)}" ${this._fov === o ? "selected" : ""}>Only in ${cesc(eng._ovDef(o).label)}</option>`).join("")}`;
     }
     const items = eng._items(a).map((it) => ({ ...it, label: it.bond || (it.parts && it.parts.length) ? `${it.name} (bonded)` : it.phantom ? `${it.name} (phantom)` : it.name }));
-    // 0.10: robots on the plan's robot list but not placed: their name and icon are set here too.
     const known = new Set(items.flatMap((it) => [it.main_entity, ...(it.entities || [])]));
     for (const eid of Object.keys(a.robots || {})) {
       if (known.has(eid) || !this._hass.states[eid]) continue;
@@ -11744,14 +10711,14 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     items.sort((x, y) => x.label.localeCompare(y.label));
     const devs = this._config.devices || {};
     const info = (it) => ovs.map((o) => {
-      const e = this._eng || eng; // fresh after each change
+      const e = this._eng || eng;
       let specs = [];
       try {
         specs = e._specsFor(it, o, true);
       } catch (_err) {
         specs = [];
       }
-      const q = specs.length > 0 && !specs.every((s) => s.offlineOnly); // "only when offline" isn't worth an icon
+      const q = specs.length > 0 && !specs.every((s) => s.offlineOnly);
       return { o, q, hidden: q && e._hidden(it, o) };
     }).filter((x) => x.q);
     const shown = items.filter((i) => (!this._flt || i.label.toLowerCase().includes(this._flt) || (devs[i.id] && (devs[i.id].name || "").toLowerCase().includes(this._flt))) && (!this._fov || info(i).some((x) => x.o === this._fov && !x.hidden)));
@@ -11782,7 +10749,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     });
   },
 
-  /** Save per-device card settings (devices.<id>), dropping empty values. */
   _saveDev(id, patch) {
     const cur = { ...((this._config.devices || {})[id] || {}), ...patch };
     for (const k of Object.keys(cur)) {
@@ -11801,10 +10767,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     return entName(this._hass, e);
   },
 
-  /** Save one overlay's settings of a device: devices.<id>.per.<ov> (#100/#101). */
-  /** 0.12.5: "Shows as On when [entity] is [value]" and "Highlight when [entity] is [value] [x] only while On".
-   *  The device's own entities first, by short name with their value; the values offered are the entity's real ones
-   *  (now + the last 7 days); numbers get "above …". Stored as when / when_on / hl / hl_on / hl_any (Live). */
   _picBox(item, id, p0, done) {
     const hass = this._hass;
     const box = document.createElement("div");
@@ -11841,7 +10803,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       return [...new Set([hass.states[e].state, ...this._picVals[e]])].filter((v) => v != null && !["unavailable", "unknown", ""].includes(v));
     };
     const sentence = (title, eKey, vKey, def) => {
-      // 0.12.8: the picture has no "Follows" line: an entity picked there before (lead) is its "Shows as On when".
       const e = p0[eKey] || (eKey === "when" ? p0.lead || "" : "");
       const ents = [...new Set([...own, ...(e ? [e] : [])])].sort((x, y) => short(x).localeCompare(short(y)));
       const opts = ents.map((x) => `<option value="${cesc(x)}" ${x === e ? "selected" : ""}>${cesc(short(x))} · ${cesc(val(x))}</option>`).join("");
@@ -11873,7 +10834,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         po.appendChild(this._form([{ name: "e", selector: { entity: {} } }], { e: "" }, { e: "Any entity" }, (v) => save({ [k]: v.e || "", [vk]: "", ...(k === "when" ? { lead: "" } : {}) })));
         return;
       }
-      save({ [k]: sel.value, [vk]: "", ...(k === "when" ? { lead: "" } : {}) }); // 0.12.8: one place decides
+      save({ [k]: sel.value, [vk]: "", ...(k === "when" ? { lead: "" } : {}) });
     });
     for (const el of box.querySelectorAll("[data-pv]")) el.addEventListener("change", () => {
       const k = el.dataset.pv;
@@ -11894,7 +10855,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     this._saveDev(id, { per });
   },
 
-  /** 0.12.6: a device's entities for the marker settings: its own (by short name, with value), the candidates. */
   _entTools(item) {
     const hass = this._hass;
     const devIds = item.bond ? item.members || [] : [item.id];
@@ -11918,8 +10878,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     return { own, cands, short, val, aux, devName: devNames[0] || "" };
   },
 
-  /** 0.12.6: one entity choice as a plain drop-down: the closed box always shows the current choice (or what
-   *  "automatic" uses), entities by short name with their value, "Another entity…" for anything else. */
   _entSelect(T, { cur, autoText, list, none = null, onPick }) {
     const w = document.createElement("div");
     w.className = "mpsel";
@@ -11939,9 +10897,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     return w;
   },
 
-  /** 0.12.6 marker settings (#108 reworked): overlay chips on top; the chosen overlay's settings as sentences that
-   *  always show their current value ("automatic" says what it uses); then the settings for every overlay.
-   *  Only settings that do something are shown, and they say what the plan really draws. */
   _markerPanel(body, item, a, eng, ovs, { saved = () => {}, rerender = () => {}, current = null, onOv = null } = {}) {
     const id = item.id;
     const hass = this._hass;
@@ -11952,7 +10907,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     };
     const T = this._entTools(item);
     const name = dev().name || item.name;
-    // Which overlays can show it: by their rules (hide), or by your choice (Live and own overlays: add).
     const stOf = (o) => {
       eng._ignoreAdded = true;
       let q = false;
@@ -11963,7 +10917,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       }
       const def = eng._ovDef(o) || {};
       if (q) return eng._hidden(item, o) ? "hidden" : "shown";
-      // 0.12.9: offered only when it has something to draw (not a dongle with settings entities only).
       if (o === "live" || def.custom) return eng._added(item, o) ? "added" : eng._addedLead(item) ? "off" : "na";
       return "na";
     };
@@ -11984,8 +10937,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const ST = { shown: "shown", hidden: "hidden here", added: "added by you", off: "not shown" };
     root.innerHTML = `<style>${MP_CSS}</style><div class="mpchips">${avail.map((o) => `<button class="mpc ${stOf(o)} ${o === ov ? "cur" : ""}" data-ov="${cesc(o)}" title="${cesc(`${labelOf(o)}: ${ST[stOf(o)]}`)}"><ha-icon icon="${cesc((eng._ovDef(o) || {}).icon || "mdi:layers")}"></ha-icon>${cesc(labelOf(o))}</button>`).join("") || `<p class="mpn">No overlay on this card shows this device.</p>`}</div>`;
     for (const b of root.querySelectorAll("[data-ov]")) b.addEventListener("click", () => pickOv(b.dataset.ov));
-    // A sentence: label, the current value (with "automatic"), and its control under it.
-    // 0.12.7: dd = a drop-down under it shows the value, so the label line keeps only the "automatic" tag.
     const row = (label, value, auto, ctrl, dd = false) => {
       const r = document.createElement("div");
       r.className = "mpr";
@@ -12001,7 +10952,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       const lbl = labelOf(ov);
       const shown = st === "shown" || st === "added";
       sec.insertAdjacentHTML("beforeend", `<p class="mpfor">These settings are for <b>${cesc(lbl)}</b> only</p>`);
-      // 1. Show in this overlay.
       const sw = document.createElement("label");
       sw.className = "mpr mpsw";
       sw.innerHTML = `<span class="mpk">Show here <small>${st === "added" || st === "off" ? "(you add it)" : `(${cesc(lbl)} shows it by itself)`}</small></span><ha-switch></ha-switch>`;
@@ -12019,7 +10969,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       sec.appendChild(sw);
       if (shown && ov !== "network") this._mpOverlay(sec, row, { item, id, a, eng, ov, lbl, per, dev, T, name, done, saved, rerender });
     }
-    // On every overlay: name, the value of several sensors, temperatures for Comfort.
     const all = document.createElement("details");
     all.className = "mpall";
     all.innerHTML = `<summary>For all overlays</summary>`;
@@ -12045,7 +10994,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         saved();
       }));
     }
-    // 0.12.9: only where Comfort doesn't use its temperature by itself (a thermometer needs no switch).
     const ownT = (item.entities || []).filter((e) => kindOf(e, hass.states[e]) === "temperature" && !T.aux(e));
     const usedT = ownT.some((e) => ambientTemp(e, hass.states[e], item));
     if (ownT.length && !usedT && !item.bond && !item.phantom) {
@@ -12054,31 +11002,25 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         saved();
       }));
     }
-    // 0.12.7: open when it holds only the name; folded (as you left it) when there is more.
     all.open = all.querySelectorAll("ha-form").length <= 1 || !!this._mpAllOpen;
     all.addEventListener("toggle", () => (this._mpAllOpen = all.open));
   },
 
-  /** 0.12.6: the settings of one shown overlay, in reading order. */
   _mpOverlay(sec, row, { item, id, eng, ov, per, dev, T, name, done, saved }) {
     const hass = this._hass;
     const p0 = per();
     const camE = ov === "live" && eng._camOf(item);
     const picE = ov === "live" && !!item.pic;
-    // What the plan draws now (the hidden-when-off ones as they would be drawn).
     let sp = null;
     try {
       sp = eng._specsFor(item, ov, false).find((x) => x && x.item) || eng._selSpec(item, ov, name)[0] || null;
     } catch (_e) {
       sp = null;
     }
-    // 0.12.9: Health without a battery draws only its "Offline" chip, while it is offline.
     const hOff = ov === "health" && !!(sp && sp.offline);
-    // 2. Follows (0.12.8): only where the followed entity changes the marker (Live, Lights, Security, own overlays),
-    // only with a real choice, never a settings / technical entity. A picture says it in "Shows as On when".
     const defO = eng._ovDef(ov) || {};
     const follows = ["live", "lights", "security"].includes(ov) || !!defO.custom;
-    const health = ov === "health"; // 0.12.9: Health follows a battery (its own, under Diagnostic, or another)
+    const health = ov === "health";
     const fits = (e) => {
       if (health) return kindOf(e, hass.states[e]) === "battery";
       if (T.aux(e) || NO_VALUE.has(domainOf(e))) return false;
@@ -12101,11 +11043,10 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         done();
       } }), true));
     }
-    // Bonds: on if any is on, or how many (only where on / off changes the marker).
     if (item.bond && follows) {
       const cur = p0.show || item.show || "";
       const s = document.createElement("select");
-      const part = eng._lampBond(item) ? "lamp" : "part"; // 0.12.8: "lamp" only for a bond of lamps
+      const part = eng._lampBond(item) ? "lamp" : "part";
       s.innerHTML = `<option value="">if any ${part} is on</option><option value="count" ${cur === "count" ? "selected" : ""}>how many are on (2 of 3)</option>`;
       s.addEventListener("change", () => {
         this._savePer(id, ov, { show: s.value });
@@ -12113,21 +11054,18 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       });
       sec.appendChild(row("Counts as on", "", !p0.show, s, true));
     }
-    // 3. Shown as: its own look (picture, chip, touch area, light) or, without one, an icon.
     const body = eng._bodyOf(item);
     const looks = [];
-    // 0.12.9: said from what the plan draws: a chip's icon, a camera's dot, Health's offline chip.
     const chipIcon = !!(sp && sp.type === "chip" && (sp.cl2 || (!sp.rd && (sp.icon || sp.icon0))));
     if (picE) looks.push("picture");
     if ((sp && sp.cam) || camE) looks.push("a dot in the camera's colour, its camera beside it when it shows");
     if (hOff) looks.push("an “Offline” chip with its icon, only while it is offline");
     else if (sp && sp.type === "chip") looks.push(sp.rd && !chipIcon ? "chip with its values" : chipIcon ? "chip with its icon" : "chip");
     if (ov === "live" && body && body.touch && !picE) looks.push("touch area");
-    // 0.12.7: lamps follow the overlay's "Lights as" (glow only = no icon); a light shape is not a look.
     const glowOnly = !!(sp && sp.kind === "light" && eng._glowOnly(ov) && !looks.length);
     if (glowOnly) looks.push("its glow (Lights as: Glow)");
     const markerIcon = !picE && !camE && !hOff && !(sp && sp.cam) && !glowOnly && !(sp && sp.type === "chip") && !(ov === "live" && body && body.touch);
-    const legacyOff = !!p0.noicon && (markerIcon || chipIcon); // only where an icon would be drawn
+    const legacyOff = !!p0.noicon && (markerIcon || chipIcon);
     const iconDrawn = markerIcon && !legacyOff;
     const shownAs = looks.length ? looks.join(" + ") : "an icon";
     const iconBox = document.createElement("div");
@@ -12151,9 +11089,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       const when = hOff ? "only while it is offline" : only ? "only when its battery is low or it is offline (card setting)" : "always (marked when its battery is low)";
       sec.appendChild(row("When it shows", cesc(when), true, null));
     }
-    // 4. Also shows: the real lines, with their values, where they are drawn.
     if (!picE || ov !== "live") this._mpExtras(sec, row, { item, id, ov, per, eng, T, sp, camE, done, saved });
-    // 5. When it shows (Live): a trigger, when off; a camera's picture; a picture's two sentences.
     if (ov === "live") {
       const added = eng._added(item, "live");
       if (camE) {
@@ -12165,7 +11101,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
           done();
         });
         sec.appendChild(row("Shows the camera", "", pops, s, true));
-        // 0.13.1: its picture (a still, refreshed) or live video (Home Assistant's camera player).
         {
           const v = document.createElement("select");
           v.innerHTML = `<option value="">Automatic (its picture, refreshed every 10 s)</option><option value="live" ${p0.video === "live" ? "selected" : ""}>Live video</option>`;
@@ -12186,7 +11121,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
           done();
         } });
         sec.appendChild(row("When it shows", "", !cur, ctl, true));
-        // 0.13.1: how long it stays after its trigger, for every marker that has one (cameras and any device).
         if (p0.when || (camE && autoT)) {
           const ev = domainOf(p0.when || autoT) === "event";
           const st0 = p0.stay || "";
@@ -12223,11 +11157,9 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         }));
       }
     }
-    // 6. Tap and long press, in words; try them on the plan.
     this._mpActions(sec, row, { item, id, ov, per, dev, eng, sp, done });
   },
 
-  /** 0.12.6: "Also shows": the lines drawn with the marker, each with its value; a pick the plan can't draw says so. */
   _mpExtras(sec, row, { item, id, ov, per, eng, T, sp, camE, done, saved }) {
     const hass = this._hass;
     const p0 = per();
@@ -12235,7 +11167,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const extras = Array.isArray(p0.extras) ? p0.extras : null;
     const inMarker = new Set([...((sp && (sp.core || sp.ents)) || []), sp && sp.eid, item.bond ? item.main_entity : null, ...(item.bond ? item.entities || [] : [])].filter(Boolean));
     const why = (e) => (!hass.states[e] ? "not shown: it no longer exists" : NO_VALUE.has(domainOf(e)) ? "not shown: it has no value (it is an action)" : inMarker.has(e) ? `not shown: already part of this ${item.bond ? "bond" : "marker"}` : "");
-    // 0.12.8: automatic = only what is drawn; your own picks that can't be drawn still say why.
     const listed = (extras || auto.filter((e) => !why(e))).filter((e) => !(camE && domainOf(e) === "camera"));
     const box = document.createElement("div");
     box.className = "mpx";
@@ -12296,7 +11227,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     });
   },
 
-  /** 0.12.6: Tap and Long press, said in words, each changeable (a dashboard / a popup asks for its target). */
   _mpActions(sec, row, { item, id, ov, per, dev, eng, sp, done }) {
     const p0 = per();
     const robot = [item.main_entity, ...(item.entities || [])].some((e) => e && domainOf(e) === "vacuum");
@@ -12322,7 +11252,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         if (robot && !isHold) this._saveDev(id, { [key]: act, ...extra });
         else this._savePer(id, ov, { [key]: act, ...extra });
       };
-      // 0.12.7: a plain drop-down like the others; "Automatic (what it does)".
       const sel = document.createElement("select");
       sel.innerHTML = opts.map((o) => `<option value="${cesc(o.value)}" ${(cur || "default") === o.value ? "selected" : ""}>${cesc(o.value === "default" ? `Automatic (${say(words)})` : o.label)}</option>`).join("");
       sel.addEventListener("change", () => {
@@ -12334,7 +11263,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         const schema = cur === "navigate" ? [{ name: "nav", selector: { navigation: {} } }] : [{ name: "popup_title", selector: { text: {} } }, { name: "popup_card", selector: { object: {} } }];
         box.appendChild(this._form(schema, { nav: src[`${pre}nav`] || "", popup_title: src[`${pre}popup_title`] || "", popup_card: src[`${pre}popup_card`] }, { nav: "Dashboard to open", popup_title: "Popup title", popup_card: "Card in the popup (YAML, like any card)" }, (v) => save(cur, v)));
       }
-      // 0.13.9.17 #63: which button, and ask first (on by default).
       if (cur === "press") {
         const ents = [...new Set([...(item.entities || []), ...(item.allEntities || [])])].filter((e) => ["button", "input_button"].includes(domainOf(e)));
         box.appendChild(this._form([{ name: "press", selector: { entity: { domain: ["button", "input_button"] } } }, { name: "ask", selector: { boolean: {} } }], { press: src[`${pre}press`] || "", ask: src[`${pre}ask`] !== false }, { press: `Button (empty: ${ents.filter((e) => !/_identify$/.test(e))[0] || "the device's first button"})`, ask: "Ask first" }, (v) => save(cur, v)));
@@ -12349,9 +11277,8 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     mk("hold", "hold_", hopts, hcur, holdW, true);
   },
 
-  /** People in Edit markers (#107): the same fields as card editor → People. */
   _personPanel(body, entity, rerender) {
-    const curList = () => Array.isArray(this._config.people) ? this._config.people : []; // read fresh: edits save without a redraw
+    const curList = () => Array.isArray(this._config.people) ? this._config.people : [];
     const idx = curList().findIndex((x) => x.entity === entity);
     if (idx < 0) {
       body.innerHTML = `<p class="bg-hint">This person isn't in this card's People list.</p>`;
@@ -12385,14 +11312,11 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     body.appendChild(del);
   },
 
-  /** The Marker Editor (#108): the card full-screen; click a marker, settings for THIS overlay. */
   _openBig({ direct = false, onClose = null } = {}) {
     if (this._big) return;
     const wrap = document.createElement("dialog");
     wrap.className = "dfe-big";
     wrap.innerHTML = `<style>${BIG_CSS}</style><div class="bg-h"><b>Card Editor</b><span></span><button class="bg-x" aria-label="Close">${direct ? "Done" : "Close the window and Press Save"}</button></div><div class="bg-b tab-set"><div class="bg-mid"><div class="bg-zoom"><button data-z="-1" aria-label="Zoom out"><ha-icon icon="mdi:minus"></ha-icon></button><span class="bg-zv">100 %</span><button data-z="1" aria-label="Zoom in"><ha-icon icon="mdi:plus"></ha-icon></button><button data-z="0" class="bg-fit" hidden>Fit</button></div><div class="bg-plan"></div></div><div class="bg-pan"><div class="bg-tabs"><button data-bt="set" class="on">Settings</button><button data-bt="side">Markers</button></div><aside class="bg-set"></aside><aside class="bg-side"></aside></div></div>`;
-    // Inside HA's card editor dialog everything outside it is inert: keep the big plan inside the
-    // editor (still drawn on top, from the top layer). From the ✎ pen the editor isn't on the page.
     (this.isConnected ? this : document.body).appendChild(wrap);
     try {
       wrap.showModal();
@@ -12400,13 +11324,12 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       wrap.setAttribute("open", "");
     }
     for (const ev of ["keydown", "keyup", "keypress"]) wrap.addEventListener(ev, (e) => e.stopPropagation());
-    // 0.11.1: the card settings move into the left column (the same sections, moved back on Done).
     const setBox = wrap.querySelector(".bg-set");
     const dfe = this.querySelector(":scope > .dfe");
     const dfeStyle = dfe && dfe.previousElementSibling;
     const dall = dfe && dfe.querySelector("#dall");
     const dallWas = dall ? dall.open : false;
-    if (dall) dall.open = true; // all settings open in the Card Editor
+    if (dall) dall.open = true;
     if (dfe) setBox.append(...[dfeStyle, dfe].filter(Boolean));
     else {
       setBox.remove();
@@ -12421,11 +11344,9 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       for (const b of wrap.querySelectorAll("[data-bt]")) b.classList.toggle("on", b.dataset.bt === t);
     };
     for (const b of wrap.querySelectorAll("[data-bt]")) b.addEventListener("click", () => showTab(b.dataset.bt));
-    // Zoom: the card is drawn wider in its scroll box (its markers and Rooms scale with it); Fit = 100 %.
     let zoom = 1;
     const zv = wrap.querySelector(".bg-zv");
     const fitB = wrap.querySelector(".bg-fit");
-    // At 100 % the plan fits the column (height and width); zoomed, it is drawn wider and scrolls.
     const setZoom = (z) => {
       zoom = Math.max(1, Math.min(4, z));
       card._fitHost = zoom === 1;
@@ -12437,14 +11358,14 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     };
     for (const b of wrap.querySelectorAll("[data-z]")) b.addEventListener("click", () => setZoom(b.dataset.z === "0" ? 1 : zoom * (b.dataset.z === "1" ? 1.25 : 0.8)));
     wrap.querySelector(".bg-plan").addEventListener("wheel", (e) => {
-      if (!e.ctrlKey) return; // ctrl + wheel / trackpad pinch zooms; a plain wheel scrolls
+      if (!e.ctrlKey) return;
       e.preventDefault();
       setZoom(zoom * (e.deltaY < 0 ? 1.1 : 0.9));
     }, { passive: false });
     const card = document.createElement("device-floorplan-card");
     card.setConfig(this._config);
     const fid = this._floorIds()[this._ftab || 0];
-    if (!direct && fid) card._floor = fid; // 0.8.1: the floor picked in the card editor
+    if (!direct && fid) card._floor = fid;
     card._fitHost = true;
     card.style.height = "100%";
     card.hass = this._hass;
@@ -12464,7 +11385,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       const ovs = eng._overlays().filter((o) => o !== "plan");
       const def = eng._ovDef(ov);
       const items = card._items(a);
-      // 0.11.1 test8: a strong header like the settings column: title, the overlay as a chip, the count, one line, search.
       const ovName = def ? (this._config.overlay_names || {})[ov] || def.label : "";
       side.innerHTML = `<div class="dcol"><h3><ha-icon icon="mdi:map-marker-multiple-outline"></ha-icon>Markers${def ? `<span class="ovchip"><ha-icon icon="${cesc(def.icon || "mdi:layers")}"></ha-icon>${cesc(ovName)}</span><span class="mkn"></span>` : ""}</h3><p>${ov === "plan" || !def ? "Pick an overlay under the plan to edit its markers." : `Every device in ${cesc(ovName)}. Pick one here or on the plan to change what it shows, its icon and what a tap does.`}</p></div><div class="bg-sel"></div><div class="bg-list"><div class="bg-lh"><input class="bg-q" placeholder="Search…" value="${cesc(q)}"></div><div class="bg-groups"></div></div>`;
       const selBox = side.querySelector(".bg-sel");
@@ -12488,20 +11408,17 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       const list = () => {
         const box = side.querySelector(".bg-groups");
         if (!box) return;
-        if (box.contains(selBox)) side.prepend(selBox); // keep the open settings while the list is rebuilt
+        if (box.contains(selBox)) side.prepend(selBox);
         const e2 = this._engine();
         const ql = q.trim().toLowerCase();
         const name = (it) => ((this._config.devices || {})[it.id] || {}).name || it.name;
         const rows = { hidden: [], on: [], off: [] };
-        // 0.13.9.1: search matches the name, the entities, the category and the room; "lights" also finds "light".
         const qs = ql ? [...new Set([ql, ql.replace(/(?<=\w{3})s$/, "")])] : [];
         const hay = (it) => {
           const r = e2._roomOf(it, a) || it.area_id;
           const room = r ? (e2._rooms().names || {})[r] || ((a.areas || {})[r] || {}).name || "" : "";
           return `${name(it)} ${it.id} ${(it.entities || []).join(" ")} ${it.main_entity || ""} ${it.group || ""} ${LIVE_KINDS[it.group] || ""} ${room}`.toLowerCase();
         };
-        // FEEDBACK-0.14.9.33 #7A: only this plan's own markers; those shown here from another plan of the property
-        // (the house on the site plan, the site inside the house) are changed on their own plan.
         const from = new Map();
         for (const it of items) {
           if (it.linked) {
@@ -12516,16 +11433,12 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
           else rows.off.push(it);
         }
         for (const k of Object.keys(rows)) rows[k].sort((x, y) => name(x).localeCompare(name(y), undefined, { sensitivity: "base" }));
-        const hideBtn = () => ""; // 0.12.7: the "Show here" switch in the settings does it
+        const hideBtn = () => "";
         const closeBtn = (it) => (sel === it.id ? `<button class="bg-c2" data-unpick="1" aria-label="Close">✕</button>` : "");
         const row = (it, btn) => `<div class="lr ${sel === it.id ? "sel" : ""}" data-id="${cesc(it.id)}"><button class="lnm" data-pick="${cesc(it.id)}">${((this._config.devices || {})[it.id] || {}).icon ? `<ha-icon class="lic" icon="${cesc(this._config.devices[it.id].icon)}"></ha-icon>` : it.main_entity ? `<ha-state-icon class="lic" data-ent="${cesc(it.main_entity)}"></ha-state-icon>` : `<ha-icon class="lic" icon="mdi:devices"></ha-icon>`}${cesc(name(it))}${it.bond ? " <small>(bonded)</small>" : it.phantom ? " <small>(phantom)</small>" : ""}</button>${btn}${hideBtn(it)}${closeBtn(it)}</div>`;
         const custom = def && def.custom;
-        // 0.11: three groups, one style: arrow, bold title with count, collapsible (remembered while editing).
         const lbl = def ? def.label : "";
         const og = (this._grpOpen = this._grpOpen || { on: true, hidden: true, off: false });
-        // 0.11.1: the shown devices grouped by room (as Home Assistant groups by area).
-        // 0.13.9.1: the room is where the marker stands on THIS floor (any kind of spot, bonds included), else the
-        // Home Assistant area it is in.
         const roomName = (it) => {
           const r = e2._roomOf(it, a) || (it.area_id && (a.areas || {})[it.area_id] ? it.area_id : null);
           return r ? (e2._rooms().names || {})[r] || ((a.areas || {})[r] || {}).name || r : "No room";
@@ -12570,7 +11483,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
           this._saveDev(b.dataset.hide, { hide_in: [...new Set([...(cur.hide_in || []), ov])] });
           render(b.dataset.hide);
         });
-        // 0.7.5: the selected marker's settings open right under its row, and the row scrolls into view.
         const r0 = sel && !String(sel).startsWith("person:") && box.querySelector(`.lr[data-id="${CSS.escape(sel)}"]`);
         if (r0) {
           const det = r0.closest("details");
@@ -12602,7 +11514,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     };
     this._big.rerender = () => render(null);
     card._pick = (id) => {
-      if (id) showTab("side"); // a marker picked on the plan opens Markers
+      if (id) showTab("side");
       render(id);
     };
     card._onOv = () => render(sel);
@@ -12625,10 +11537,9 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       try {
         wrap.close();
       } catch (_e) {
-        /* already closed */
       }
       if (dall) dall.open = dallWas;
-      if (dfe) this.prepend(...[dfeStyle, dfe].filter(Boolean)); // the settings go back to Home Assistant's editor
+      if (dfe) this.prepend(...[dfeStyle, dfe].filter(Boolean));
       wrap.remove();
       this._big = null;
       if (onClose) onClose();
@@ -12654,8 +11565,6 @@ if (!window.customCards.some((c) => c.type === "device-floorplan-card")) {
     documentationURL: "https://johnkotrolos.github.io/ha-device-floorplan/reference/card",
   });
 }
-// ------------------------------------------------------------------ companion chip card (#73)
-/** A chip outside the plan: icon, label, optional value (entity or phantom); glows while its overlay shows. */
 class DeviceFloorplanChip extends HTMLElement {
   static getConfigElement() {
     return document.createElement("device-floorplan-chip-editor");
@@ -12672,7 +11581,7 @@ class DeviceFloorplanChip extends HTMLElement {
   }
 
   set hass(h) {
-    dfLangOf(h); // 0.14 L1: texts in this user's language
+    dfLangOf(h);
     this._hass = h;
     this._tplSub();
     this._render();
@@ -12714,7 +11623,6 @@ class DeviceFloorplanChip extends HTMLElement {
     const s = planSensors(this._hass).find((x) => x.attributes.plan_id === plan);
     const ph = s && s.attributes.phantoms ? s.attributes.phantoms[pid] || null : null;
     if (!ph) return null;
-    // #126: like the card, a member counts with its main entity (not every entity of its device).
     const devs = s.attributes.devices || {};
     const ents = s.attributes.entities || {};
     const mem = (ph.members || []).map((m) => (String(m).startsWith("entity:") ? { ...(ents[String(m).slice(7)] || {}), main_entity: String(m).slice(7) } : devs[m] || {}));
@@ -12722,7 +11630,6 @@ class DeviceFloorplanChip extends HTMLElement {
     return { ...ph, mains, units: phUnits(mem) };
   }
 
-  /** #96: a bond ("plan_id:bond_id") as the value source. */
   _bond() {
     const c = this._config || {};
     if (!c.bond || !this._hass) return null;
@@ -12746,7 +11653,6 @@ class DeviceFloorplanChip extends HTMLElement {
     return on === 0 ? dfT("chip.off") : on === ents.length ? dfT("chip.on") : dfT("chip.n_of_on", { n: on, t: ents.length });
   }
 
-  /** 0.7.4: what the value counts, when it counts something: { n, total, word: "on" | "open" }. */
   _count() {
     const c = this._config || {};
     const h = this._hass;
@@ -12757,8 +11663,6 @@ class DeviceFloorplanChip extends HTMLElement {
     if (c.entity && h.states[c.entity]) {
       const grp = h.states[c.entity].attributes.entity_id;
       if (!Array.isArray(grp) || !grp.length || c.count === false) return null;
-      // 0.11: count the group's own members, as Home Assistant does (a nested group is one);
-      // entities of one bond (e.g. 3 bulbs in one lamp) count as one, like on the plan.
       const all = grp;
       const bondOf = {};
       for (const sen of planSensors(h)) for (const [bid, bd] of Object.entries(sen.attributes.bonds || {})) for (const e of bd.entities || []) bondOf[e] = `${sen.attributes.plan_id}:${bid}`;
@@ -12791,7 +11695,6 @@ class DeviceFloorplanChip extends HTMLElement {
     if (!h) return "";
     const k = this._count();
     if (k) {
-      // 0.7.4: value style: full "3 of 8 on" (default) or short "3 on" / "All off".
       if (c.value_style === "short") return k.n ? dfT(`chip.n_${k.word}`, { n: k.n }) : k.word === "open" ? dfT("sec.all_closed") : dfT("scene.all_off");
       return dfT(`chip.n_of_${k.word}`, { n: k.n, t: k.total });
     }
@@ -12802,7 +11705,6 @@ class DeviceFloorplanChip extends HTMLElement {
     return ph ? phantomSummary(h, ph) : "";
   }
 
-  /** 0.7.4: the icon's glow colour ("" = none). Standard: while something is on; custom: a template. */
   _glow() {
     const c = this._config || {};
     if (c.glow === "custom") return String(this._tplRes || "").trim();
@@ -12815,7 +11717,6 @@ class DeviceFloorplanChip extends HTMLElement {
     return k && k.word === "open" ? "#5aa9ff" : c.overlay === "lights" || (k && k.word === "on") ? "#F2B84B" : "var(--primary-color)";
   }
 
-  /** Custom glow: Home Assistant renders the template and sends every new result. */
   _tplSub() {
     const c = this._config || {};
     const want = c.glow === "custom" && c.glow_template && this.isConnected && this._hass && this._hass.connection ? c.glow_template : null;
@@ -12837,7 +11738,6 @@ class DeviceFloorplanChip extends HTMLElement {
     if (!this._config) return;
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
-      // 0.7.4: tap, and hold (hold_action: any Home Assistant action, e.g. a browser_mod popup).
       const R = this.shadowRoot;
       R.addEventListener("pointerdown", (e) => {
         if (e.button > 0 || !(this._config || {}).hold_action) return;
@@ -12904,7 +11804,6 @@ class DeviceFloorplanChip extends HTMLElement {
       return;
     }
     if (!c.overlay) return;
-    // 0.7.4: tapping the chip of the overlay that already shows goes back to the card's default overlay.
     const back = c.toggle !== false && this._active();
     window.dispatchEvent(new CustomEvent("device-floorplan-action", { detail: { card_id: c.card_id || null, overlay: back ? "reset" : c.overlay } }));
   }
@@ -12924,7 +11823,7 @@ class DeviceFloorplanChipEditor extends HTMLElement {
   }
 
   set hass(h) {
-    dfLangOf(h); // 0.14 L1: texts in this user's language
+    dfLangOf(h);
     this._hass = h;
     this._render();
   }
@@ -12990,45 +11889,31 @@ if (!window.customCards.some((c) => c.type === "device-floorplan-chip")) {
 }
 console.info(`%c DEVICE-FLOORPLAN-CARD %c ${CARD_VERSION} `, "background:#03a9f4;color:#fff;border-radius:3px 0 0 3px", "background:#555;color:#fff;border-radius:0 3px 3px 0");
 
-// ---------------------------------------------------------------------------------------------------------------
-// 0.13.9.13 Mobile card (PLAN-MOBILE.md): `custom:device-floorplan-mobile`, a phone shell around the Floorplan.
-// Only Floorplan data: plans = floors, plan rooms = rooms, placed devices / bonds / entities. The plan itself is the
-// normal card (one code path), embedded without its card look; the shell adds pages, lists and the landscape explorer.
-// ---------------------------------------------------------------------------------------------------------------
-// #96: the Home page sections the editor can show / hide / order.
 const DFM_SECTIONS = ["rooms", "control", "appliances", "cameras"];
 const DFM_GROUPS = ["lights", "comfort", "security", "appl", "media", "other"];
 const DFM_GICON = { lights: "mdi:lightbulb-group-outline", comfort: "mdi:thermometer", security: "mdi:shield-home-outline", appl: "mdi:washing-machine", media: "mdi:television-classic", other: "mdi:dots-horizontal-circle-outline" };
 const DFM_GOV = { lights: "lights", comfort: "comfort", security: "security", appl: "live", media: "live", other: "live" };
 const DFM_TOGGLE = new Set(["light", "switch", "fan", "input_boolean", "humidifier", "media_player", "cover", "siren"]);
-// Settings of a Floorplan card that the mobile card takes over (how things look and who the people are), never its layout.
 const DFM_COPY = ["plans", "plan", "property", "default_floor", "card_id", "people", "people_in", "rooms", "look", "live", "lights", "comfort", "security", "network", "health", "energy", "cleaning", "night", "custom_overlays", "overlays", "overlay_names", "devices", "markers", "overlay_actions"];
-// The overlays' colours on the mobile card (tiles, badges).
 const DFM_OVC = { security: "#e5534b", lights: "#e8b923", comfort: "#3b9ad9", energy: "#f0a030", network: "#7e8ea3", health: "#d08a2c", cleaning: "#26a69a", people: "#8e7cc3", live: "#5c9ded" };
-// #51: air quality: one rating per reading (good / moderate / poor), the worst wins.
 const DFM_AIR = [
   [/pm25/, "PM2.5", [15, 35]], [/pm10/, "PM10", [45, 100]], [/carbon_dioxide/, "CO₂", [800, 1200]],
   [/volatile_organic_compounds|voc/, "VOC", [150, 250]], [/^aqi$/, "AQI", [50, 100]], [/nitrogen_dioxide/, "NO₂", [25, 50]],
 ];
-/** An air reading of an entity: { k, label, v, unit, r: 0 good | 1 moderate | 2 poor } or null. */
 function dfmAir(eid, st) {
   if (!st || !num(st.state) || !eid.startsWith("sensor.")) return null;
-  if (impossibleReading(eid, st) || dfcCat(eid) === "diagnostic") return null; // 0.13.9.17 #70
+  if (impossibleReading(eid, st) || dfcCat(eid) === "diagnostic") return null;
   const dc = String(st.attributes.device_class || "");
   const key = dc || (/voc/i.test(eid) || /voc/i.test(st.attributes.friendly_name || "") ? "voc" : "");
   const hit = key && DFM_AIR.find(([re]) => re.test(key));
   if (!hit) return null;
   let v = Number(st.state);
-  // ppb VOC (volatile_organic_compounds_parts) is not the 1–500 index: no rating from it.
   const idx = hit[1] === "VOC" && dc === "volatile_organic_compounds_parts" ? null : hit[2];
   const r = idx ? (v <= idx[0] ? 0 : v <= idx[1] ? 1 : 2) : 0;
   v = Math.round(v * 10) / 10;
   return { k: hit[1], label: hit[1], v, unit: st.attributes.unit_of_measurement || "", r };
 }
-// #67: kinds whose rows say when they last changed (not readings: they change all the time).
 const DFM_AGO = new Set(["opening", "motion", "light", "switch", "fan", "cover", "lock", "media", "appliance", "safety", "binary", "alarm", "camera"]);
-/** #96: every Floorplan card on every dashboard: { key, label, cfg } (key = "dashboard|id:card_id" or "|n:index").
- *  firstOnly: stop at the first one (the automatic choice). */
 async function dfmFloorplanCards(hass, firstOnly = false) {
   if (!hass) return [];
   const boards = await hass.callWS({ type: "lovelace/dashboards/list" }).catch(() => []);
@@ -13061,7 +11946,6 @@ async function dfmFloorplanCards(hass, firstOnly = false) {
   return out;
 }
 
-/** FEEDBACK-0.14.9.37 #2: what a Floorplan card shows, in words: "{property} (whole property)" or its plans' names. */
 function dfmCardShows(hass, x) {
   const ids = (Array.isArray(x.plans) && x.plans.length ? x.plans : [x.plan]).filter(Boolean);
   const all = planSensors(hass);
@@ -13071,7 +11955,6 @@ function dfmCardShows(hass, x) {
   return ids.map((id) => (st(id) || { attributes: {} }).attributes.plan_name || id).join(" + ") || "Floorplan";
 }
 
-/** FEEDBACK-0.14.9.37 #4: the "Opens on" choices, with the main floor's real name when there is a property. */
 function dfmOpenOpts(hass) {
   const pr = (planSensors(hass).find((x) => x.attributes.property) || { attributes: {} }).attributes.property;
   const main = pr && (pr.plans || []).find((r) => r.main);
@@ -13082,22 +11965,16 @@ function dfmOpenOpts(hass) {
   ];
 }
 
-// #92-13: which room badges matter most (alarms / open, then problems, lights, comfort, energy, the rest).
 const DFM_BPRIO = { security: 0, network: 1, health: 1, lights: 2, comfort: 3, energy: 4 };
 const dfmGroupLabel = (g) => dfT(`mob.g_${g}`);
 
-// Device categories (Floorplan Editor) → the room page's groups; "sensors" go by what they measure.
 const DFM_CAT = { lights: "lights", climate: "comfort", contacts: "security", motion: "security", cameras: "security", appliances: "appl", media: "media", computers: "other", network: "other", plugs_switches: "other", buttons: "other", covers: "other", energy: "other", moving: "other", sensors: null };
-// Real alarms (red). Tamper / generic safety / problem sensors are warnings (amber), never "things going on".
 const DFM_ALARM_DC = new Set(["smoke", "gas", "moisture", "carbon_monoxide", "heat"]);
 const DFM_NOT_HOUSE = new Set(["appliances", "media", "moving", "computers"]);
 
-/** What a placed device is and does right now, from its entities and its category. */
 function dfmInfo(hass, item, opts = {}) {
   const S = hass.states;
-  // 0.13.9.17 #61: an entity hidden in HA says nothing about the device (unless it is the one chosen as main).
   const ents = [...new Set([item.main_entity, ...(item.allEntities || item.entities || [])])].filter((e) => e && S[e] && (e === item.main_entity || !dfcHidden(e)));
-  // 0.13.9.17 #70: the card's room-climate rule: no router / chip / diagnostic temperatures, no impossible readings.
   const roomOk = (e, k) => (k === "temperature" ? ambientTemp(e, S[e], item) || opts.comfort === true : k === "humidity" ? !impossibleReading(e, S[e]) && dfcCat(e) !== "diagnostic" : true);
   const kinds = ents.map((e) => [e, kindOf(e, S[e])]).filter(([e, k]) => roomOk(e, k));
   const find = (...ks) => kinds.find((x) => ks.includes(x[1]));
@@ -13128,7 +12005,6 @@ function dfmInfo(hass, item, opts = {}) {
     const sw = pick("switch");
     if (sw) [g, lead] = [item.group === "lights" ? "lights" : "other", sw[0]];
     else {
-      // #29: the most telling entity: one with a real state, never a time / setting / button entity.
       const rank = (e) => {
         const s = S[e];
         const d = domainOf(e);
@@ -13143,12 +12019,10 @@ function dfmInfo(hass, item, opts = {}) {
       lead = ents.length ? ents.slice().sort((x, y) => rank(y) - rank(x))[0] : null;
     }
   }
-  // The category the user set wins (sensors: by what they measure).
   const cat = item.category || item.group;
   if (cat && DFM_CAT[cat]) g = DFM_CAT[cat];
   if (!g) g = "other";
-  if (opts.appl) g = "appl"; // 0.13.9.18: an appliance type set in the Floorplan Editor
-  // #29: fans and air purifiers are about comfort, whatever their category.
+  if (opts.appl) g = "appl";
   if (g !== "lights" && !opts.appl && kinds.some(([e, k]) => k === "fan" || domainOf(e) === "humidifier")) g = "comfort";
   const st = lead ? S[lead] : null;
   const lk = st ? kindOf(lead, st) : null;
@@ -13163,13 +12037,11 @@ function dfmInfo(hass, item, opts = {}) {
   };
   const on = !!(lead && isOn(lead, lk));
   const dcOf = (e) => S[e].attributes.device_class;
-  // Doors and windows of the house only: an appliance's or a car's door is part of that thing.
-  // #40: by what the device is (an appliance, media, a car), not only by its category.
   const thing = kinds.some(([, k]) => k === "appliance" || k === "media") || APPL_TYPES.includes(item.as) || (item.light && ["drum", "line"].includes(item.light.type));
   const house = !DFM_NOT_HOUSE.has(cat) && g !== "media" && !thing;
   const opens = kinds.filter(([e, k]) => k === "opening" && S[e].state === "on").map(([e]) => e);
   const open = house ? opens : [];
-  const nOpen = house ? kinds.filter(([, k]) => k === "opening").length : 0; // #64: the house's doors / windows on this device
+  const nOpen = house ? kinds.filter(([, k]) => k === "opening").length : 0;
   const doorOpen = !house && opens.length > 0;
   const alarm = kinds.filter(([e, k]) => (k === "safety" && DFM_ALARM_DC.has(dcOf(e)) && S[e].state === "on") || (k === "alarm" && S[e].state === "triggered")).map(([e]) => e);
   const warn = kinds.filter(([e, k]) => S[e].state === "on" && ((k === "safety" && !DFM_ALARM_DC.has(dcOf(e))) || (k === "binary" && dcOf(e) === "problem"))).map(([e]) => e);
@@ -13187,15 +12059,13 @@ function dfmInfo(hass, item, opts = {}) {
       if (Number(s.attributes.current_humidity) > 0) hums.push(Number(s.attributes.current_humidity));
     }
   }
-  // #73: a camera with no sensor of its own lives in Cameras only, not in the Security lists.
   const camOnly = ents.some((e) => domainOf(e) === "camera") && !kinds.some(([, k]) => ["opening", "lock", "alarm", "safety", "motion"].includes(k));
   const air = ents.map((e) => dfmAir(e, S[e])).filter(Boolean);
   const bat = kinds.find(([e, k]) => k === "battery" && num(S[e].state));
   const sig = kinds.find(([, k]) => k === "signal");
   const pw = ents.map((e) => powerW(S[e])).filter((v) => v != null);
-  // 0.15 #19: which open ones are an alert now (the Security setting; shutters in daytime are not).
   const alertOpen = opts.openAlert ? open.filter((e) => opts.openAlert(e, item)) : open;
-  const attention = alertOpen.length + alarm.length; // #31: offline is a small amber badge, not red
+  const attention = alertOpen.length + alarm.length;
   return {
     item, g, cat, lead, st, lk, on, camOnly, nOpen, open, alertOpen, doorOpen, alarm, warn, presence, offline, temps, hums, ents, attention, air,
     airR: air.length ? Math.max(...air.map((x) => x.r)) : null,
@@ -13205,9 +12075,6 @@ function dfmInfo(hass, item, opts = {}) {
   };
 }
 
-/** #23: bring `to` in line with `from` in place: same nodes stay (and keep what is inside a plan slot), so nothing
- *  jumps, reloads or loses its scroll; only changed texts and attributes are touched. */
-/** A room's place on its plan (x / y in %), from the plan's sensor. */
 function f0(m, plan, roomId) {
   const f = m.floors.find((q) => q.id === plan);
   return (f && f.a && f.a.areas && f.a.areas[roomId]) || null;
@@ -13237,7 +12104,7 @@ function dfmMorph(to, from) {
     for (const at of [...o.attributes]) if (!n.hasAttribute(at.name) && !(slotO && at.name === "style")) o.removeAttribute(at.name);
     for (const at of [...n.attributes]) if (o.getAttribute(at.name) !== at.value && !(focused && at.name === "value")) o.setAttribute(at.name, at.value);
     if (o.localName === "input" && !focused && n.hasAttribute("value") && o.value !== n.getAttribute("value")) o.value = n.getAttribute("value");
-    if (slotO) continue; // the plan inside is kept as it is
+    if (slotO) continue;
     dfmMorph(o, n);
   }
   for (let i = a.length - 1; i >= b.length; i--) if (a[i].parentNode === to) to.removeChild(a[i]);
@@ -13250,18 +12117,14 @@ class DeviceFloorplanMobile extends HTMLElement {
     return {};
   }
 
-  /** #96: a basic editor: only what the mobile card itself needs (the rest is set in the Floorplan Editor and the
-   *  Floorplan card it takes its settings from). */
   static async getConfigForm() {
     const ha = document.querySelector("home-assistant");
     const cards = await dfmFloorplanCards(ha && ha.hass).catch(() => []);
     return {
       schema: [
         { name: "source", selector: { select: { mode: "dropdown", options: [{ value: "", label: dfT("mob.cfg_source_auto") }, ...cards.map((c) => ({ value: c.key, label: c.label }))] } } },
-        // #9: the whole property (it follows the property) or only the floorplans picked here.
         ...(planSensors(ha && ha.hass).some((x) => x.attributes.property) ? [{ name: "scope", selector: { select: { mode: "dropdown", options: [{ value: "property", label: dfT("mob.scope_property") }, { value: "selected", label: dfT("mob.scope_selected") }] } } }] : []),
         { name: "plans", selector: { select: { multiple: true, reorder: true, options: planSensors(ha && ha.hass).map((x) => ({ value: x.attributes.plan_id, label: x.attributes.plan_name || x.attributes.plan_id })) } } },
-        // FEEDBACK-0.14.9.37 #4: which floor the Home page starts on.
         { name: "open_floor", selector: { select: { mode: "dropdown", options: dfmOpenOpts(ha && ha.hass) } } },
         { name: "layout", selector: { select: { mode: "dropdown", options: ["auto", "portrait", "landscape"].map((v) => ({ value: v, label: dfT(`mob.layout_${v}`) })) } } },
         { name: "room_order", selector: { select: { mode: "dropdown", options: ["active", "alpha", "plan"].map((v) => ({ value: v, label: dfT(`mob.order_${v}`) })) } } },
@@ -13279,8 +12142,8 @@ class DeviceFloorplanMobile extends HTMLElement {
     const had = !!this._config;
     const prevSrc = (this._config && this._config.source) || "";
     this._config = { room_order: "active", default_overlay: "live", layout: "auto", copy_settings: true, hide_header: true, ...(config || {}) };
-    if (had && this._hass && prevSrc !== (this._config.source || "")) this._loadBase(); // #96: another source picked
-    this._s = this._s || { page: "house", floor: null, room: null, ov: null, back: [] }; // #89: the card opens on Home
+    if (had && this._hass && prevSrc !== (this._config.source || "")) this._loadBase();
+    this._s = this._s || { page: "house", floor: null, room: null, ov: null, back: [] };
     this._kick();
   }
 
@@ -13291,9 +12154,7 @@ class DeviceFloorplanMobile extends HTMLElement {
     const prev = this._hass;
     this._hass = hass;
     if (!prev) this._loadBase();
-    // #102: only the plans on screen follow Home Assistant (a cached one gets it again when it is shown).
     for (const el of (this._plans || new Map()).values()) if (el.isConnected) this._feed(el);
-    // #102: no redraw when nothing the card shows has changed (the minute tick still refreshes everything).
     if (prev && this._watch && prev.entities === hass.entities && prev.areas === hass.areas && prev.language === hass.language && prev.themes === hass.themes) {
       let same = true;
       for (const e of this._watch) {
@@ -13307,8 +12168,6 @@ class DeviceFloorplanMobile extends HTMLElement {
     this._kick();
   }
 
-  /** #103: Home Assistant's state for a plan. The Home page's small plan (only a way to pick a room) follows at
-   *  most every 5 s, always ending on the latest state; every other plan at once. force: now (a tap, a new page). */
   _feed(el, force = false) {
     const hass = this._hass;
     if (!hass || el.hass === hass) return;
@@ -13331,7 +12190,6 @@ class DeviceFloorplanMobile extends HTMLElement {
   }
 
   connectedCallback() {
-    // #67: "… minutes ago" stays true: one quiet pass a minute (the usual guards: never while touching / scrolling).
     if (!this._tick) this._tick = setInterval(() => this._kick(), 60000);
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
@@ -13343,24 +12201,21 @@ class DeviceFloorplanMobile extends HTMLElement {
     }
     this._onScroll = this._onScroll || (() => {
       this._scrollAt = Date.now();
-      // #92-2: the portrait page's place, kept for the way back (not the jumps a turn of the phone causes, #102).
       if (!this._wasLand && Date.now() - (this._rotAt || 0) > 1500 && this._land() === this._wasLand) this._pY = window.scrollY || 0;
     });
     window.addEventListener("scroll", this._onScroll, { passive: true, capture: true });
-    this._onUp = this._onUp || (() => (this._ptr = null)); // #104: the finger is up wherever the event ends
+    this._onUp = this._onUp || (() => (this._ptr = null));
     window.addEventListener("pointerup", this._onUp, true);
     window.addEventListener("pointercancel", this._onUp, true);
-    // #102: a turn of the phone is drawn at once (not held back by the scroll guard) and checked again once the
-    // viewport has settled: real phones often report the new size only after the first resize event.
     this._onRot = this._onRot || (() => {
       const land = this._land();
       if (land !== this._wasLand) {
         this._rotAt = Date.now();
-        this._tapAt = performance.now(); // #110
+        this._tapAt = performance.now();
         const host = this.shadowRoot && this.shadowRoot.querySelector("div.dfm");
         if (host) {
           host.classList.add("turning");
-          setTimeout(() => host.classList.remove("turning"), 1200); // never left hidden
+          setTimeout(() => host.classList.remove("turning"), 1200);
         }
       }
       this._kick(true);
@@ -13391,9 +12246,6 @@ class DeviceFloorplanMobile extends HTMLElement {
     clearTimeout(this._hdrT);
   }
 
-  // ------------------------------------------------------------- settings of the main Floorplan card
-  /** The first Floorplan card on the user's dashboards: its people, rooms, look and overlay settings (cached). */
-  /** #96: the settings of the Floorplan card picked in the editor ("Settings from"), else the first one found. */
   async _loadBase() {
     if (this._config.copy_settings === false) return;
     const want = this._config.source || "";
@@ -13415,33 +12267,22 @@ class DeviceFloorplanMobile extends HTMLElement {
       for (const el of (this._plans || new Map()).values()) el._dfmCfg = null;
       this._kick(true);
     } catch (_e) {
-      /* no other card: defaults */
     }
   }
 
-  // ------------------------------------------------------------- the model (floors, rooms, items)
   _model() {
     const hass = this._hass;
-    // #30: the plans that are floors (a level set in the Floorplan Editor), unless the card names its plans.
-    // #121: the card's own plans; else, when a Floorplan card was picked in "Settings from", the plans that card
-    // shows (any plan, a view too); else every plan with a level.
     const b0 = this._config.source ? this._base || {} : {};
     let want = Array.isArray(this._config.plans) && this._config.plans.length ? this._config.plans
       : Array.isArray(b0.plans) && b0.plans.length ? b0.plans : b0.plan ? [b0.plan] : null;
     const all = planSensors(hass);
-    // FEEDBACK-0.14.9.29 #7: a finished property gives the plans and their order (site plan first, the House by
-    // level, then each building), as on the Floorplan card; property: false (here or in the source card) keeps them.
-    // FEEDBACK-0.14.9.35 #9: "Only selected plans" in the editor (scope: selected) is the same as property: false.
     const pAny = (want ? all.filter((x) => want.includes(x.attributes.plan_id) || want.includes(x.attributes.plan_name)) : all).find((x) => x.attributes.property);
     const prAny = pAny ? pAny.attributes.property : null;
     const pr = (this._config.property === false || this._config.scope === "selected" || b0.property === false) ? null : prAny;
-    // FEEDBACK-0.14.9.37 #6: a plan's place in the property, also with Only selected plans (a plan outside it never
-    // joins a house level; it comes after the property's plans).
     const pgrp = (id) => {
       const r = prAny && prAny.plans.find((x) => x.id === id);
       return r ? (r.group === "building" ? `b:${r.building}` : r.group) : prAny ? "out" : "";
     };
-    // FEEDBACK-0.14.9.37 #6: the whole property = the property's plans only.
     if (pr) want = pr.plans.map((r) => r.id);
     const leveled = all.filter((x) => Number.isFinite(x.attributes.level));
     const sens = want ? all.filter((x) => want.includes(x.attributes.plan_id)) : leveled.length ? leveled : all;
@@ -13457,8 +12298,6 @@ class DeviceFloorplanMobile extends HTMLElement {
     const rooms = [];
     const items = [];
     const seen = new Set();
-    // #102: a device's info (overlays it is in, what it shows) is kept while its states and the settings are the
-    // same; at most 30 s, so anything else it reads is never stale for long.
     const ep = this._ep || {};
     if (ep.b !== this._base || ep.e !== hass.entities || ep.ar !== hass.areas || ep.c !== this._config || ep.l !== hass.language) {
       this._ep = { b: this._base, e: hass.entities, ar: hass.areas, c: this._config, l: hass.language };
@@ -13489,12 +12328,8 @@ class DeviceFloorplanMobile extends HTMLElement {
         const akind = h._applKind(item) || h._robotKind(item);
         const info = dfmInfo(hass, item, { comfort: h._dev(item.id).comfort === true, appl: !!akind, openAlert: (e, it) => h._openAlert(e, it) });
         info.floor = f.id;
-        // 0.13.9.18: an appliance (type set, category Appliances, or drawn with a drum / line): its model, for the
-        // Appliances section and its details (built by the Floorplan card, one code path).
         if (akind || (item.category || item.group) === "appliances" || (item.light && ["drum", "line"].includes(item.light.type))) info.ap = h._applModel(item);
         if (info.ap) info.h = h;
-        // The overlays this device belongs to, by the Floorplan card's own rules and the user's settings (#25),
-        // and the ones that show it right now.
         info.ovs = new Set();
         info.now = new Set();
         for (const o of this._overlayList(f)) {
@@ -13507,11 +12342,10 @@ class DeviceFloorplanMobile extends HTMLElement {
           } catch (_e) {
             q = false;
           }
-          if (!q && o === "live" && h._applOf(item)) [q, n] = [true, info.on]; // #40: running appliances count in Live only
+          if (!q && o === "live" && h._applOf(item)) [q, n] = [true, info.on];
           if (q) info.ovs.add(o);
           if (n) info.now.add(o);
         }
-        // #29: what the card shows in Lights is a light here too (a switch / plug used as a light).
         if (info.ovs.has("lights") && info.g !== "lights" && !h._applOf(item)) info.g = "lights";
         info.room = h._roomOf(item, f.a) || (item.area_id && byRoom.has(item.area_id) ? item.area_id : null);
         ic.set(ck, { a: f.a, at: now, refs, info });
@@ -13538,7 +12372,6 @@ class DeviceFloorplanMobile extends HTMLElement {
         rooms.push(r);
       });
     }
-    // People: the main card's list, else every person.
     const ppl = this._peopleList();
     const wx = Object.keys(hass.states).find((e) => e.startsWith("weather."));
     if (wx) watch.add(wx);
@@ -13546,7 +12379,7 @@ class DeviceFloorplanMobile extends HTMLElement {
     this._watch = watch;
     const people = ppl.map((p) => {
       watch.add(p.entity);
-      for (const v of Object.values(p)) if (typeof v === "string" && /^[a-z_]+\.[a-z0-9_]+$/.test(v)) watch.add(v); // its room sensors etc.
+      for (const v of Object.values(p)) if (typeof v === "string" && /^[a-z_]+\.[a-z0-9_]+$/.test(v)) watch.add(v);
       const st = hass.states[p.entity];
       let room = null;
       for (const f of floors) {
@@ -13563,7 +12396,6 @@ class DeviceFloorplanMobile extends HTMLElement {
       if (r.people.length) r.presence = true;
       r.score = r.attention * 100 + r.on * 10 + (r.presence ? 1 : 0);
     }
-    // The house: levels (plans with the same level side by side); plans without a level are views, not floors.
     const levels = [];
     for (const f of floors) {
       if (!Number.isFinite(f.level)) continue;
@@ -13572,12 +12404,10 @@ class DeviceFloorplanMobile extends HTMLElement {
       else levels.push({ level: f.level, group: pgrp(f.id), plans: [f] });
     }
     for (const f of floors) f.grp = pgrp(f.id);
-    // FEEDBACK-0.14.9.37 #8: with a property, the property view stacks the house on the site (rows: on_site).
     const prop = pr && floors.some((f) => f.grp === "site") ? { name: pr.name, rows: pr.plans, site: floors.find((f) => f.grp === "site") } : null;
     return { floors, rooms, items, people, levels, prop };
   }
 
-  /** #31: every person in Home Assistant (or the card's own list); where they are from the Floorplan card's people settings. */
   _peopleList() {
     const b = this._base || {};
     const conf = new Map((Array.isArray(b.people) ? b.people : []).filter((p) => p && p.entity).map((p) => [p.entity, p]));
@@ -13585,7 +12415,6 @@ class DeviceFloorplanMobile extends HTMLElement {
     return ids.map((entity) => conf.get(entity) || { entity });
   }
 
-  /** A card instance (never shown) for the shared helpers: items, rooms, overlays, people. */
   _helper(f) {
     if (!f) return null;
     this._hs = this._hs || {};
@@ -13632,7 +12461,6 @@ class DeviceFloorplanMobile extends HTMLElement {
     const a = list.slice();
     if (o === "alpha") return a.sort((x, y) => x.name.localeCompare(y.name));
     if (o === "plan") return a;
-    // Most active first; the order is taken once while the list is open, so rows do not jump.
     const key = a.map((r) => r.id).join(",");
     if (this._frozen && this._frozen.key === key) return this._frozen.ids.map((id) => a.find((r) => r.id === id)).filter(Boolean);
     a.sort((x, y) => y.score - x.score || x.name.localeCompare(y.name));
@@ -13640,7 +12468,6 @@ class DeviceFloorplanMobile extends HTMLElement {
     return a;
   }
 
-  // ------------------------------------------------------------- render
   _kick(now = false) {
     if (!this._hass || !this._config || !this.shadowRoot) return;
     if (this._busy && !now) return;
@@ -13653,8 +12480,6 @@ class DeviceFloorplanMobile extends HTMLElement {
     const l = this._config.layout;
     if (l === "landscape") return true;
     if (l === "portrait") return false;
-    // #102: the orientation from the media query (right at once on phones), a phone by its short side (true
-    // whichever way round the size is reported).
     const w = window.innerWidth;
     const h = window.innerHeight;
     const wide = this._mq ? this._mq.matches : w > h;
@@ -13663,11 +12488,8 @@ class DeviceFloorplanMobile extends HTMLElement {
 
   _render() {
     if (!this._hass || !this.shadowRoot || !this.isConnected) return;
-    this._psLoad(); // 0.14.9.41: this user's display settings (once)
-    // #23: never while a finger is on the screen or the page is scrolling; right after. #102: a turn of the
-    // phone is never held back (turning moves the page, which looks like scrolling).
+    this._psLoad();
     const turning = this._land() !== this._wasLand;
-    // A finger counts for at most 2 s: a lost pointerup (the plan's own drag code) never freezes the card (#104).
     const finger = this._ptr && Date.now() - (this._ptrAt || 0) < 2000;
     if (!turning && (finger || Date.now() - (this._scrollAt || 0) < 450)) {
       clearTimeout(this._t);
@@ -13675,7 +12497,6 @@ class DeviceFloorplanMobile extends HTMLElement {
       return;
     }
     this._last = Date.now();
-    // #102: timing, to measure on a real phone: the card option "debug: true" or "?dfm_debug=1" in the address.
     const dbg = this._config.debug === true || /[?&]dfm_debug=1/.test(location.search);
     const m = (this._m = this._model());
     const s = this._s;
@@ -13687,7 +12508,6 @@ class DeviceFloorplanMobile extends HTMLElement {
       host.innerHTML = `<div class="empty">${dfT("mob.no_plans")}</div>`;
       return;
     }
-    // #22: Home starts on the main floor: the floor (a plan with a level) with the most devices; ties: the ground floor.
     if (!s.floor || !m.floors.some((f) => f.id === s.floor)) s.floor = this._mainFloor(m);
     if (s.room && !m.rooms.some((r) => r.id === s.room && r.floor === s.floor)) s.room = null;
     if (s.page === "room" && !s.room) s.page = "home";
@@ -13709,7 +12529,6 @@ class DeviceFloorplanMobile extends HTMLElement {
       el.hass = this._hass;
       el.stateObj = this._hass.states[el.dataset.ent];
     }
-    // #110: the page first; a plan that is not there yet goes in right after the page is on the screen.
     const pend = [];
     for (const slot of root.querySelectorAll("[data-slot]")) {
       if (slot.firstElementChild) this._mount(slot);
@@ -13724,8 +12543,8 @@ class DeviceFloorplanMobile extends HTMLElement {
         this._scaleAll();
         this._toolsTop();
       };
-      requestAnimationFrame(() => setTimeout(go, 0)); // after the page is painted
-      setTimeout(go, 80); // never later than this (a hidden tab has no frames)
+      requestAnimationFrame(() => setTimeout(go, 0));
+      setTimeout(go, 80);
     }
     this._renderLayer(!land && this._useLayer() ? this._layerHtml : "");
     const top = this._hdrOn ? 0 : Math.max(0, Math.round(this.getBoundingClientRect().top + (window.scrollY || 0)));
@@ -13736,20 +12555,16 @@ class DeviceFloorplanMobile extends HTMLElement {
     if (land) this._hdrTimer();
     this._scaleAll();
     this._fitGreet();
-    // #92-2: back to portrait = the portrait page as it was (its scroll place), never a leftover landscape layout.
     if (turned && !land) requestAnimationFrame(() => window.scrollTo(0, this._pY || 0));
     requestAnimationFrame(() => {
       this._bleed();
       this._scaleAll();
       this._toolsTop();
-      if (host.classList.contains("turning")) requestAnimationFrame(() => host.classList.remove("turning")); // #102
+      if (host.classList.contains("turning")) requestAnimationFrame(() => host.classList.remove("turning"));
     });
     if (dbg && this._tapAt) this._timeTap(land ? `landscape ${s.page}` : `portrait ${s.page}`);
   }
 
-  /** #123: landscape end to end. Home Assistant keeps its page out of the phone's notch zones (plain strips at
-   *  both sides); the landscape page reaches back to the screen's edges, and only the controls keep clear: of the
-   *  notch on the side where it is, of the rounded corners (8 px) on the other. */
   _bleed() {
     const host = this.shadowRoot && this.shadowRoot.querySelector("div.dfm");
     if (!host) return;
@@ -13762,11 +12577,10 @@ class DeviceFloorplanMobile extends HTMLElement {
     const r = this.getBoundingClientRect();
     const gl = Math.round(r.left);
     const gr = Math.round(window.innerWidth - r.right);
-    if (gl < 0 || gr < 0 || gl > 80 || gr > 80) return; // a desktop beside a sidebar, or something else: as it is
+    if (gl < 0 || gr < 0 || gl > 80 || gr > 80) return;
     const ins = this._insets();
     const so = window.screen && window.screen.orientation;
     const ang = so && typeof so.angle === "number" ? so.angle : typeof window.orientation === "number" ? (window.orientation + 360) % 360 : null;
-    // The notch is on the left when the phone is turned to the left (90°), on the right at 270°; unknown: both.
     const il = ang === 90 || ang === null ? ins.l : Math.min(ins.l, 8);
     const ir = ang === 270 || ang === null ? ins.r : Math.min(ins.r, 8);
     host.style.setProperty("--dfm-bl", `${gl}px`);
@@ -13775,7 +12589,6 @@ class DeviceFloorplanMobile extends HTMLElement {
     host.style.setProperty("--dfm-ir", `${Math.max(0, ir)}px`);
   }
 
-  /** The phone's safe-area insets (notch / rounded corners), measured. */
   _insets() {
     const p = document.createElement("div");
     p.style.cssText = "position:fixed;visibility:hidden;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)";
@@ -13786,21 +12599,18 @@ class DeviceFloorplanMobile extends HTMLElement {
     return out;
   }
 
-  /** #122: is this plan clearly taller than the landscape space beside the navigation and the rail? */
   _tall(planId) {
     const f = this._m && this._m.floors.find((q) => q.id === planId);
     const a = f && f.a;
     if (!a || !a.image_width || !a.image_height) return false;
     const fr = a.frame && a.frame.x2 > a.frame.x1 && a.frame.y2 > a.frame.y1 ? a.frame : { x1: 0, y1: 0, x2: 100, y2: 100 };
-    const ratio = (a.image_width * (fr.x2 - fr.x1)) / (a.image_height * (fr.y2 - fr.y1)); // width / height as drawn
+    const ratio = (a.image_width * (fr.x2 - fr.x1)) / (a.image_height * (fr.y2 - fr.y1));
     const left = this.shadowRoot && this.shadowRoot.querySelector(".land .left");
     const W = left && left.clientWidth ? left.clientWidth - 6 : window.innerWidth - 48 - 92 - 12;
     const H = window.innerHeight - (this._top || 0) - 12;
     return W > 0 && H > 0 && W / ratio > H * 1.3;
   }
 
-  /** #110: timing as felt, from the finger (tap, swipe, turn): when the page is on the screen and when its plan is
-   *  ready (its picture loaded and drawn). */
   _timeTap(what) {
     const t0 = this._tapAt;
     this._tapAt = 0;
@@ -13820,7 +12630,6 @@ class DeviceFloorplanMobile extends HTMLElement {
     }));
   }
 
-  /** #111: the side tools of the landscape plan start under the floor capsule. */
   _toolsTop() {
     if (!this._wasLand || !this.shadowRoot) return;
     const nav = this.shadowRoot.querySelector(".lnav");
@@ -13830,14 +12639,13 @@ class DeviceFloorplanMobile extends HTMLElement {
       const n = nav.getBoundingClientRect();
       const r = card.getBoundingClientRect();
       const st = el.parentElement && el.parentElement.classList.contains("tall") ? el.parentElement.scrollTop : 0;
-      const top = Math.round(n.bottom - r.top + 10 - st); // #122: on a scrolled tall plan, from its top
+      const top = Math.round(n.bottom - r.top + 10 - st);
       const left = Math.round(n.left - r.left);
       if (el.style.getPropertyValue("--dfc-tools-top") !== `${top}px`) el.style.setProperty("--dfc-tools-top", `${top}px`);
-      if (el.style.getPropertyValue("--dfc-tools-left") !== `${left}px`) el.style.setProperty("--dfc-tools-left", `${left}px`); // under the floors, exactly
+      if (el.style.getPropertyValue("--dfc-tools-left") !== `${left}px`) el.style.setProperty("--dfc-tools-left", `${left}px`);
     }
   }
 
-  /** #102 / #106: timing on the screen itself (a phone has no console at hand) and in the console; last 4 lines. */
   _dbg(line) {
     if (!(this._config.debug === true || /[?&]dfm_debug=1/.test(location.search))) return;
     console.info(`[device-floorplan-mobile] ${line}`);
@@ -13853,8 +12661,6 @@ class DeviceFloorplanMobile extends HTMLElement {
     if (box) box.textContent = this._dbgL.join("\n");
   }
 
-  /** #20: Home Assistant's top bar hidden on this dashboard, on phones, while the card is open (option). Only a
-   *  style in this dashboard's own hui-root; removed when the card goes. If HA changes, the bar just shows again. */
   _huiRoot() {
     let n = this;
     for (let i = 0; i < 20 && n; i++) {
@@ -13885,10 +12691,6 @@ class DeviceFloorplanMobile extends HTMLElement {
     this._hdrOn = want;
   }
 
-  /** FEEDBACK-0.14.9.42-LAYER: what every root of the card listens to: its own shadow root and the page layer's
-   *  (where the bar and the sheets live on a dashboard). FEEDBACK-0.14.9.39 NAVSHEET: while a sheet is open the
-   *  page behind it never scrolls: a move outside the sheet, or on a sheet too short to scroll, is cancelled (the
-   *  sheet itself contains its own overscroll). */
   _bindRoot(sr) {
     sr.addEventListener("click", (e) => this._click(e));
     sr.addEventListener("change", (e) => this._change(e));
@@ -13902,18 +12704,15 @@ class DeviceFloorplanMobile extends HTMLElement {
     sr.addEventListener("wheel", hold, { passive: false });
   }
 
-  /** The plans of one root's slots (the page's, or the layer's: Activity → History). */
   _mountIn(root) {
     for (const slot of root.querySelectorAll("[data-slot]")) this._mount(slot);
   }
 
-  /** A slot of this card, on the page or in the layer. */
   _slotShown(key) {
     const q = `[data-slot="${CSS.escape(key)}"]`;
     return !!(this.shadowRoot.querySelector(q) || (this._lay && this._lay.isConnected && this._lay.shadowRoot.querySelector(q)));
   }
 
-  /** A plan (the normal card) for a slot: kept between redraws, so it never reloads or blinks. */
   _mount(slot) {
     const [plan, ov, mode] = slot.dataset.slot.split("|");
     const focus = slot.dataset.focus || "";
@@ -13933,20 +12732,12 @@ class DeviceFloorplanMobile extends HTMLElement {
     const full = mode === "full";
     const land = mode === "land";
     const cfg = {
-      // #79: its own storage key per kind of plan (layers, replay…): the mobile card never changes the dashboard
-      // card's settings, nor one of its plans another. #83: landscape = the card with its overlay rail and Replay.
-      // 0.14.9.39: exactly this one plan: the mobile card does its own floor navigation (no floor button, no
-      // property rail, no other "Floor when the card opens" inside the slot).
-      // 0.14.9.41: pinch-to-zoom in landscape (the mobile's own zoom: false turns it off), never in portrait.
       ...b, plans: undefined, property: false, default_floor: undefined, zoom: land && ![false, "off"].includes(this._config.zoom), look: { ...(b.look || {}), zoom: undefined }, card_id: `dfm-${mode}`, type: "custom:device-floorplan-card", plan,
       buttons: { position: "hidden" }, layers_button: full ? "top-right" : "hidden",
       replay: full || land ? undefined : false, replay_button: false, replay_now: false, replay_global: true, hide_admin_hint: true, embedded: true, remember_floor: false, default_overlay: ov,
       people_row: false, frame: { mode: "custom", t: 0, r: 0, b: 0, l: 0 },
       ...(focus ? { focus_area: focus, focus_aspect: this._bandAspect(), rooms: { ...(b.rooms || {}), show_in: [] } } : {}),
-      // #41: portrait plans are Live with one temperature · humidity chip per room.
       ...(["mini", "floor", "room"].includes(mode) ? { room_values: true } : {}),
-      // #111 / #113: landscape: the overlay's controls beside the plan (nothing under it); Network shows Zigbee
-      // until other connections are switched on (unless the Floorplan card chose its own).
       ...(land ? { tools: "side", network: { ...(b.network || {}), connections: Array.isArray((b.network || {}).connections) && b.network.connections.length ? b.network.connections : ["zigbee"] } } : {}),
     };
     const sig = JSON.stringify(cfg);
@@ -13956,15 +12747,12 @@ class DeviceFloorplanMobile extends HTMLElement {
     }
     el._dfmMode = mode;
     el._dfmFloor = plan;
-    // #122: a plan much taller than the landscape space is drawn at the full width and scrolls up / down.
     const tall = land && this._tall(plan);
     el._fitHost = land && !tall;
     el.style.height = tall ? "auto" : "";
     el.toggleAttribute("fw", tall);
     slot.classList.toggle("tall", tall);
     if (tall && !slot._dfmOnScroll) {
-      // #122: what sits on the plan's frame (Replay button, the side tools and their popover) stays in place while
-      // the tall plan scrolls under it.
       slot._dfmOnScroll = () => {
         el.style.setProperty("--dfc-scroll", `${slot.scrollTop}px`);
         this._toolsTop();
@@ -13974,15 +12762,13 @@ class DeviceFloorplanMobile extends HTMLElement {
     if (slot.parentElement) slot.parentElement.classList.toggle("tall", tall);
     const fresh = el.parentNode !== slot;
     if (fresh) slot.appendChild(el);
-    if (this._hass) this._feed(el, fresh); // #103: a plan just shown is up to date at once
-    // Landscape: the overlay picked on the mobile card's rail (#93).
+    if (this._hass) this._feed(el, fresh);
     const want = land ? this._lov || ov : ov;
     if (el.dfSetOverlay && el._dfmOv !== want) el.dfSetOverlay(want);
     el._dfmOv = want;
     if (land && el.dfOutlineRoom && this._m) {
-      const sel = this._landSel(this._m); // #107: the chosen room outlined
+      const sel = this._landSel(this._m);
       el.dfOutlineRoom(sel ? sel.id : null, sel ? this._vals(sel) : "");
-      // #122: on a tall plan, a room arrived at (a turned room page) is scrolled into view once.
       if (tall && sel && slot._dfmScrolled !== sel.id) {
         slot._dfmScrolled = sel.id;
         const ar = f0(this._m, plan, sel.id);
@@ -13991,7 +12777,6 @@ class DeviceFloorplanMobile extends HTMLElement {
     }
   }
 
-  /** #33: the room band's shape: the screen's width × a third of its height (portrait); the left area (landscape). */
   _bandAspect() {
     const w = window.innerWidth || 390;
     const h = window.innerHeight || 844;
@@ -13999,8 +12784,6 @@ class DeviceFloorplanMobile extends HTMLElement {
     return Math.round(a * 100) / 100;
   }
 
-  /** #32: icons, chips and names on a plan scaled by (plan width on the phone ÷ 900 px), 0.45–1; a room cut-out by the
-   *  width the whole plan would have at that zoom. */
   _scaleAll() {
     for (const el of (this._plans || new Map()).values()) {
       if (!el.isConnected || !el.shadowRoot) continue;
@@ -14010,33 +12793,27 @@ class DeviceFloorplanMobile extends HTMLElement {
       if (!w) continue;
       const ff = el._config && el._config.focus_area && el._a && el._focusFrame ? el._focusFrame(el._a) : null;
       if (ff) w /= Math.max(0.05, (100 + ff.l + ff.r) / 100);
-      const k = Math.max(el._dfmMode === "land" ? 0.85 : 0.45, Math.min(1, w / 900)).toFixed(2); // #114: finger-sized in landscape
+      const k = Math.max(el._dfmMode === "land" ? 0.85 : 0.45, Math.min(1, w / 900)).toFixed(2);
       if (el.style.getPropertyValue("--dfc-ui") !== k) el.style.setProperty("--dfc-ui", k);
-      const kr = Math.max(0.75, Number(k)).toFixed(2); // #95: room names keep at least 3/4 of their size
+      const kr = Math.max(0.75, Number(k)).toFixed(2);
       if (el.style.getPropertyValue("--dfc-ui-room") !== kr) el.style.setProperty("--dfc-ui-room", kr);
     }
   }
 
   _slot(plan, ov, focus = "", mode = "mini", cls = "") {
-    // #110: the room is not part of the slot's name: the next room reuses the same plan (only its focus moves).
     return `<div class="plan ${cls}" data-slot="${cesc([plan, ov, mode].join("|"))}" data-focus="${cesc(focus)}"></div>`;
   }
 }
-// Mobile card: navigation, gestures (swipe, plan taps) and the actions of its buttons (#86).
 Object.assign(DeviceFloorplanMobile.prototype, {
-  /** Taps on an embedded plan (#21): a whole floor is tapped only to open a room; devices only in a room. The
-   *  card's own buttons (Layers, Replay) keep working. */
   _planTap(e, el) {
     if (this._swAt && Date.now() - this._swAt < 500) return this._stop(e);
     const mode = el._dfmMode;
     const path = e.composedPath();
     const inBox = path.some((n) => n && n.classList && n.classList.contains("box"));
-    if (!inBox) return; // the card's own buttons and menus
-    if (path.some((n) => n && n.classList && n.classList.contains("pop"))) return; // #63: the card's own popup (Press? · Cancel)
-    // #83: landscape is the detailed view: a device acts by its own tap settings (the card does it); #107: an
-    // empty spot chooses its room (outlined, a chip), again or outside any room clears it.
+    if (!inBox) return;
+    if (path.some((n) => n && n.classList && n.classList.contains("pop"))) return;
     if (mode === "land") {
-      if (!lsGet("dfm_hint_l")) lsSet("dfm_hint_l", 1); // #92-6: the landscape hint has done its job
+      if (!lsGet("dfm_hint_l")) lsSet("dfm_hint_l", 1);
       if (path.find((n) => n && n.dataset && (n.dataset.k || n.dataset.touch))) return;
       this._stop(e);
     } else if (mode === "room") {
@@ -14044,7 +12821,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       this._stop(e);
       const sp = k && el._specs && el._specs.get(k.dataset.k);
       const eid = sp && (sp.eid || (sp.ents || [])[0] || (sp.item && sp.item.main_entity));
-      // #63: a marker set to "Press a button" presses it here too (asking first, in the card's own popup).
       if (sp && sp.item && el._tapAction(sp) === "press") return el._runAction(sp, "press");
       if (eid) this._more(eid);
       return;
@@ -14055,7 +12831,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const x = ((e.clientX - r.left) / r.width) * 100;
     const y = ((e.clientY - r.top) / r.height) * 100;
     const f = this._m.floors.find((q) => q.id === el._dfmFloor);
-    if (this._m.rooms.filter((q) => q.floor === (f && f.id)).length < 2) return; // #75: one room: no room level
+    if (this._m.rooms.filter((q) => q.floor === (f && f.id)).length < 2) return;
     const areas = (f && f.a.areas) || {};
     let hit = Object.keys(areas).find((id) => Array.isArray(areas[id].shape) && areas[id].shape.length >= 3 && inPoly(x, y, areas[id].shape));
     if (!hit) {
@@ -14077,17 +12853,13 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     e.preventDefault();
   },
 
-  /** One-finger swipe anywhere on a swipe area (#28): next / previous room or floor. */
   _pdown(e) {
     this._ptr = true;
     this._ptrAt = Date.now();
-    this._tapAt = performance.now(); // #110: timing from the finger
+    this._tapAt = performance.now();
     this._touched();
     const path = e.composedPath();
-    // #79 / #83: the card's overlay rail, Home Replay's bar and its popups never swipe floors or rooms.
-    // #112: nor any control: a slider, a legend, the side tools and their popover, the navigation.
     const ctl = path.some((n) => n && ((n.classList && ["dockrow", "dock", "rprail", "rpbar", "rptrack", "layers", "pop", "lmenu", "ovbar", "heatleg", "bar", "tside", "tinfo", "lnav", "lrail"].some((c) => n.classList.contains(c))) || ["INPUT", "SELECT", "TEXTAREA"].includes(n.tagName)));
-    // 0.14.9.41: a zoomed plan (or a pinch) moves the plan, it doesn't swipe floors.
     const zc = path.find((n) => n && n.localName === "device-floorplan-card");
     const z = ctl || (zc && zc._zoomBusy && zc._zoomBusy()) ? null : path.find((n) => n && n.dataset && n.dataset.swipe);
     this._sw = z ? { x: e.clientX, y: e.clientY, t: Date.now(), zone: z.dataset.swipe } : null;
@@ -14099,7 +12871,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     this._sw = null;
     if (!sw) return;
     const zc = e.composedPath().find((n) => n && n.localName === "device-floorplan-card");
-    if (zc && zc._zoomBusy && zc._zoomBusy()) return; // a pinch with two fingers
+    if (zc && zc._zoomBusy && zc._zoomBusy()) return;
     const dx = e.clientX - sw.x;
     const dy = e.clientY - sw.y;
     if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.7 || Date.now() - sw.t > 900) return;
@@ -14120,22 +12892,16 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       }
       return;
     }
-    // FEEDBACK-0.14.9.44-SWIPE-VIEWS #1: one order for the swipe, ‹ › and the Navigator: the building's
-    // (highest floor first, the site plan under the house, then the other plans).
     const fl = this._navGroups(m).flatMap((g) => g.levels.flat());
     const i = fl.findIndex((f) => f.id === s.floor);
     const n = fl[(i - dir + fl.length) % fl.length];
     if (n && n.id !== s.floor) {
       s.floor = n.id;
-      if (s.page === "house") s.page = "home"; // #89: a floor picked = that floor (landscape: its plan)
+      if (s.page === "house") s.page = "home";
       this._kick(true);
     }
   },
 
-  /** #22: the floor the Home page starts on. FEEDBACK-0.14.9.37 #4: "Opens on" (open_floor): main = the property's
-   *  main floor; card = the Floorplan card's "Floor when the card opens"; devices = the floor (a plan with a level)
-   *  with the most devices, ties: the ground floor. Unset: main with a property, else devices. A choice that
-   *  doesn't apply (no property, no fixed floor, a floor not shown here) falls to the next: main → card → devices. */
   _mainFloor(m) {
     const how = this._config.open_floor || (m.prop ? "main" : "devices");
     const main = m.prop ? (m.prop.rows.find((r) => r.main) || {}).id : null;
@@ -14145,9 +12911,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return (cand.length ? cand : m.floors).map((f) => [f, m.items.filter((x) => x.floor === f.id).length]).sort((p, q) => q[1] - p[1] || (q[0].level === 0) - (p[0].level === 0))[0][0].id;
   },
 
-  // ------------------------------------------------------------- navigation
   _go(next) {
-    if (next.page === "room" && !lsGet("dfm_hint_p")) lsSet("dfm_hint_p", 1); // #92-6: the portrait hint has done its job
+    if (next.page === "room" && !lsGet("dfm_hint_p")) lsSet("dfm_hint_p", 1);
     const s = this._s;
     s.back.push({ page: s.page, floor: s.floor, room: s.room, ov: s.ov });
     if (s.back.length > 30) s.back.shift();
@@ -14162,14 +12927,12 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   _back() {
     const s = this._s;
     if (this._sheet) {
-      // 0.15 #20: Back first closes an open panel (the rooms panel, a sheet).
       this._sheet = null;
       this._freeze = false;
       this._kick(true);
       return;
     }
     if (this._land()) {
-      // Landscape: the chosen room off, then the 3D Home (#107).
       if (s.page === "room") Object.assign(s, { page: "home", room: null });
       else if (this._m.levels.length > 1) Object.assign(s, { page: "house", room: null });
       this._kick(true);
@@ -14186,7 +12949,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   },
 
   _touched() {
-    for (const el of (this._plans || new Map()).values()) if (el.isConnected) this._feed(el, true); // #103: a tap: all up to date
+    for (const el of (this._plans || new Map()).values()) if (el.isConnected) this._feed(el, true);
     if (!this._land()) return;
     const was = this._hdrHidden;
     this._hdrShow = Date.now();
@@ -14226,9 +12989,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       return this._go({ page: v, room: null });
     }
     if (a === "house") return this._go({ page: "house", room: null });
-    // #85: the place pill and "See all" of Rooms open the Navigator (Home, floors, their rooms).
     if (a === "home" || a === "nav") {
-      // 0.15 #20: Home again closes the rooms panel.
       if (a === "home" && this._sheet && this._sheet.step === "nav") {
         this._sheet = null;
         this._freeze = false;
@@ -14237,7 +12998,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       return open({ step: "nav" });
     }
     if (a === "appl") return open({ step: "appl", key: v });
-    // 0.14.9.41: Activity and the personal settings (the two header buttons).
     if (a === "activity") {
       this._actLoad(this._m, true);
       return open({ step: "act", tab: "just", filter: "all", n: 30 });
@@ -14249,7 +13009,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (a === "notifs" || a === "actback") return open({ ...(this._sheet || {}), step: a === "notifs" ? "notifs" : "act" });
     if (a === "ndismiss") return this._hass.callService("persistent_notification", "dismiss", { notification_id: v });
     if (a === "ndismissall") return this._hass.callService("persistent_notification", "dismiss_all", {});
-    if (a === "actexp") { // FEEDBACK-0.14.9.42-ACTTAP: a group row opens in place
+    if (a === "actexp") {
       const ex = new Set((this._sheet && this._sheet.exp) || []);
       if (ex.has(v)) ex.delete(v);
       else ex.add(v);
@@ -14265,7 +13025,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       }
       return this._kick(true);
     }
-    // FEEDBACK-0.14.9.39 NAVSHEET: a floor whose rooms are hidden: shown in place, the list stays open.
     if (a === "sheet-expand" && this._sheet) {
       this._sheet = { ...this._sheet, open: v };
       this._frozen = null;
@@ -14276,7 +13035,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       }, 60);
       return;
     }
-    // #71: a floor picked in the Navigator: Home shows that floor (its plan, rooms and values).
     if (a === "sheet-floor") {
       this._sheet = null;
       this._freeze = false;
@@ -14294,14 +13052,13 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       this._freeze = false;
       return this._kick(true);
     }
-    if (a === "floor") return this._go({ page: "home", floor: v, room: null }); // #107: landscape: that floor's plan
+    if (a === "floor") return this._go({ page: "home", floor: v, room: null });
     if (a === "room") {
       const [f, r] = v.split("|");
       this._sheet = null;
       this._freeze = false;
       return this._go({ page: "room", floor: f, room: r });
     }
-    // #89: Home = the whole home: portrait shows the main floor's Home page, landscape the 3D home.
     if (a === "gohome") {
       this._sheet = null;
       this._freeze = false;
@@ -14337,8 +13094,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       return;
     }
     if (a === "lov") {
-      // #104: the tapped overlay is shown as chosen at once; the plan's own redraw (the heavy part) comes right
-      // after that is on the screen.
       this._lov = v;
       for (const b of this.shadowRoot.querySelectorAll(".lrail .lr")) b.classList.toggle("on", b.dataset.v === v);
       requestAnimationFrame(() => setTimeout(() => {
@@ -14376,7 +13131,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (a === "search") return;
   },
 
-  /** #49: the main card's light scenes (All on / All off for the lights shown here). */
   _scene(id) {
     const ents = this._members("lights", this._m.items).map((x) => x.lead).filter((e) => e && TOGGLE_DOMAINS.has(domainOf(e)) && domainOf(e) !== "cover");
     if (id === "all_off") return ents.length && this._hass.callService("homeassistant", "turn_off", { entity_id: ents });
@@ -14385,7 +13139,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (h) DeviceFloorplanCard.prototype._runScene.call(h, id);
   },
 
-  /** #41: a quick action shows on the plan above: the device's marker lights up for a few seconds. */
   _flash(eid) {
     const x = (this._m.items || []).find((i) => i.lead === eid || i.ents.includes(eid));
     if (!x) return;
@@ -14411,7 +13164,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
         }
       }, 250);
     }
-    if (t.dataset.a === "bri") this._busy = true; // no redraws while the slider moves
+    if (t.dataset.a === "bri") this._busy = true;
   },
 
   _change(e) {
@@ -14423,29 +13176,21 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     }
     if (t.dataset.a === "bri") {
       this._busy = false;
-      // Saved once, when the finger lets go (never per step).
       this._hass.callService("light", "turn_on", { entity_id: t.dataset.v, brightness_pct: Number(t.value) });
     }
   },
 });
-// Mobile card, portrait: the Home, room and Control pages, their rows, tiles and bars (split from 26-mobile, #86).
 Object.assign(DeviceFloorplanMobile.prototype, {
-  /** #96: the Home sections to show, in order (all four by default). */
   _secOrder() {
-    // 0.14.9.41: this user's own order and choice (the gear), else the dashboard's.
     const ps = this._psSections();
     if (ps) return ps.filter((x) => x.on).map((x) => x.k);
     return this._secOrderBase();
   },
 
-  /** #91: the greeting on one line, always whole: its font shrinks to the space (0.15 #18: 16 → 13 px).
-   *  Measured, so any name and language fits. */
   _fitGreet() {
     const hd = this.shadowRoot && this.shadowRoot.querySelector(".hd.top");
     const h1 = hd && hd.querySelector(".h1");
     if (!h1 || !h1.clientWidth) return;
-    // #102: measured only when the text or the space changed; otherwise the last result is put back (the redraw
-    // resets it) without measuring again.
     const key = `${h1.textContent}|${hd.clientWidth}`;
     const g = this._greetFit;
     if (g && g.key === key) {
@@ -14453,7 +13198,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       hd.classList.toggle("tight", g.tight);
       return;
     }
-    hd.classList.remove("tight"); // in the same frame: no flicker
+    hd.classList.remove("tight");
     let px = 16;
     hd.style.setProperty("--dfm-greet", `${px}px`);
     while (h1.scrollWidth > h1.clientWidth + 1 && px > 13) hd.style.setProperty("--dfm-greet", `${--px}px`);
@@ -14461,7 +13206,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     this._greetFit = { key, px, tight: hd.classList.contains("tight") };
   },
 
-  // ------------------------------------------------------------- shared pieces
   _stateTxt(x) {
     const st = x.st;
     if (!st) return "";
@@ -14477,12 +13221,10 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const tg = st.attributes.temperature;
       if (num(tg)) s = dfT("mob.climate_to", { s, t: tg });
     }
-    // #66: an AC that is off still says the room's temperature.
     if (x.lk === "climate" && st.state === "off" && num(st.attributes.current_temperature)) s += ` · ${Math.round(Number(st.attributes.current_temperature) * 10) / 10}°`;
     return s;
   },
 
-  /** #67: "13 minutes ago" in Home Assistant's language. */
   _ago(ts) {
     const t = Date.parse(ts);
     if (!Number.isFinite(t)) return "";
@@ -14501,13 +13243,9 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return this._rtf.format(-Math.floor(sec / d), u);
   },
 
-  /** 0.14.2: true when a time is just Home Assistant's last restart, not a real change: a restart stamps most
-   *  entities with the same moment. Found from the states themselves: the busiest minute, when it holds at
-   *  least a quarter of all entities. Worked out once a minute. */
   _atBoot(ts) {
     const t = Date.parse(ts);
     if (!Number.isFinite(t) || !this._hass) return false;
-    // 0.14.9.42: HA's own restarts when the integration has seen one; else the guess below.
     if (dfRestartWins(this._hass).length) return !!dfInRestart(this._hass, t);
     const now = Date.now();
     if (!this._boot || now - this._boot.at > 60000) {
@@ -14526,13 +13264,11 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return this._boot.from != null && t >= this._boot.from && t <= this._boot.from + 60000;
   },
 
-  /** 0.14.9.42: when it really changed (ms), 0 when unknown (no time, or a restart's time). */
   _chgAt(ts) {
     const t = Date.parse(ts || "");
     return Number.isFinite(t) && !this._atBoot(ts) ? t : 0;
   },
 
-  /** #67: the icon of a row: the device's own, the entity's own, else by what it is and its state (open / closed …). */
   _iconOf(x) {
     const own = ((this._base || {}).devices || {})[x.item.id];
     if (own && own.icon) return own.icon;
@@ -14544,7 +13280,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const nm = `${x.lead} ${x.name}`.toLowerCase();
     switch (x.lk) {
       case "opening": {
-        // 0.15 #19: door / window / shutter as chosen in the Floorplan Editor (else guessed), as on the plan.
         const as = guessOpenAs(x.lead, this._hass, x.name, x.item.as);
         if (as === "shutter") return on ? "mdi:window-shutter-open" : "mdi:window-shutter";
         if (dc === "garage_door" || /garage/.test(nm)) return on ? "mdi:garage-open-variant" : "mdi:garage-variant";
@@ -14568,11 +13303,10 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       case "safety":
         return on ? "mdi:alert-circle" : "mdi:shield-check-outline";
       default:
-        return x.air.length && !x.temps.length ? "mdi:air-filter" : null; // the rest: Home Assistant's own icon
+        return x.air.length && !x.temps.length ? "mdi:air-filter" : null;
     }
   },
 
-  /** #68: the colour of a row's icon says its state. */
   _stCls(x) {
     if (x.alarm.length) return "s-alarm";
     if (x.alertOpen.length) return "s-open";
@@ -14607,8 +13341,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     </div>`;
   },
 
-  /** #51: an air / climate sensor shows all its readings in one line ("20.6° · 63% · PM2.5 6 · VOC 178" + its air dot). */
-  // #66: a device that measures the room shows all its readings, temperature first; #67: on / off things say since when.
   _rowVals(x) {
     if (!x.offline && (x.air.length || ["temperature", "humidity"].includes(x.lk))) {
       const p = [x.temps.length ? `${Math.round(x.temps[0] * 10) / 10}°` : "", x.hums.length ? `${Math.round(x.hums[0])}%` : "", ...x.air.map((q) => `${q.label} ${q.v}`)].filter(Boolean).join(" · ");
@@ -14621,15 +13353,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
 
   _vals(r) {
     return [r.temp != null ? `${r.temp}°` : "", r.hum != null ? `${Math.round(r.hum)}%` : "", dfT("mob.n_devices", { n: r.items.length })].filter(Boolean).join(" · ");
-  },
-
-  _roomSub(r) {
-    const p = [];
-    if (r.attention) p.push(dfT("mob.n_attention", { n: r.attention }));
-    if (r.on) p.push(dfT("mob.n_on", { n: r.on }));
-    if (r.temp != null) p.push(`${r.temp}°`);
-    if (r.people.length) p.push(r.people.map((pp) => this._pname(pp)).join(", "));
-    return p.join(" · ") || dfT("mob.quiet");
   },
 
   _pname(p) {
@@ -14646,16 +13369,12 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return w ? `${Math.round(Number(w.attributes.temperature) * 10) / 10}${w.attributes.temperature_unit || "°"}` : null;
   },
 
-  /** 0.15 #23: the comfortable range (the Floorplan card's Comfort settings; defaults 19–25 °C, 30–60 %). */
   _comfortRange() {
     const c = (this._base && this._base.comfort) || {};
     const n = (v, d) => (num(v) ? Number(v) : d);
     return { t0: n(c.range_t_min, 19), t1: n(c.range_t_max, 25), h0: n(c.range_h_min, 30), h1: n(c.range_h_max, 60) };
   },
 
-  /** 0.15 #23: one full-width strip under the header: Air · Outside · Inside (Air only with air sensors). Adaptive:
-   *  poor air soft red naming the room, moderate amber; inside values outside the comfortable range amber;
-   *  outside never coloured. Each part opens its own view. */
   _climStrip(m, fid) {
     const multi = m.floors.length > 1;
     const climOf = (id) => {
@@ -14663,7 +13382,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const ar = rs.filter((r) => r.airR != null).sort((a, b) => b.airR - a.airR);
       return { t: dfmAvg(rs.filter((r) => r.temp != null).map((r) => r.temp)), h: dfmAvg(rs.filter((r) => r.hum != null).map((r) => r.hum)), air: ar.length ? ar[0].airR : null, worst: ar[0] || null };
     };
-    // #65: the shown floor's climate (its rooms); a floor without any: the main floor's, named.
     let cf = fid;
     let cl = climOf(fid);
     if (cl.t == null && cl.h == null && cl.air == null) {
@@ -14675,7 +13393,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const R = this._comfortRange();
     const tOff = cl.t != null && (cl.t < R.t0 || cl.t > R.t1);
     const hOff = cl.h != null && (cl.h < R.h0 || cl.h > R.h1);
-    // 0.15 (John): which way it is off, not only that it is: cold / hot, humid / dry.
     const way = (ic, tip) => `<ha-icon icon="${ic}" title="${cesc(tip)}"></ha-icon>`;
     const tWay = !tOff ? "" : cl.t < R.t0 ? way("mdi:snowflake", dfT("mob.too_cold")) : way("mdi:fire", dfT("mob.too_warm"));
     const hWay = !hOff ? "" : cl.h > R.h1 ? way("mdi:water", dfT("mob.too_humid")) : way("mdi:water-off-outline", dfT("mob.too_dry"));
@@ -14690,13 +13407,11 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return parts.length ? `<div class="cstrip" style="--n:${parts.length}">${parts.join("")}</div>` : "";
   },
 
-  /** The devices of an overlay: what the Floorplan card shows there, with the user's settings (#25). */
   _members(o, list) {
     if (o === "live") return list.filter((x) => x.now.has("live") || x.attention);
     return list.filter((x) => x.ovs.has(o) && !(o === "security" && x.camOnly));
   },
 
-  /** What an overlay has to say now for a set of devices (one line), or "" when there is nothing. */
   _sum(o, list, quiet = false) {
     const m = this._m;
     const mem = this._members(o, list);
@@ -14739,7 +13454,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return k ? dfT("mob.n_shown", { n: k }) : "";
   },
 
-  /** The devices an overlay lists in full, most important first. */
   _list(o, list) {
     const mem = this._members(o, list);
     const att = (a, b) => b.attention - a.attention || Number(b.now.has(o) || b.on) - Number(a.now.has(o) || a.on) || a.name.localeCompare(b.name);
@@ -14747,13 +13461,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (o === "health") return mem.sort((a, b) => b.warn.length - a.warn.length || (a.battery ?? 101) - (b.battery ?? 101) || a.name.localeCompare(b.name));
     if (o === "energy") return mem.sort((a, b) => (b.power || 0) - (a.power || 0));
     return mem.sort(att);
-  },
-
-  _listHtml(o, list, roomNames) {
-    const rows = this._list(o, list);
-    if (!rows.length) return `<div class="none">${dfT("mob.nothing")}</div>`;
-    const val = (x) => (o === "health" ? `${Math.round(x.battery)}%` : o === "network" && x.sigEnt ? this._fmtE(x.sigEnt) : "");
-    return rows.map((x) => this._row(x, { value: val(x), room: roomNames ? this._roomName(x) : "" })).join("");
   },
 
   _fmtE(eid) {
@@ -14790,7 +13497,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<span class="thumb" style="aspect-ratio:${ratio}" data-a="gohome" data-v="${cesc(f.id)}">${img ? `<img src="${cesc(img)}" alt="">` : ""}<svg viewBox="0 0 100 100" preserveAspectRatio="none">${shape ? `<polygon points="${shape.map((p) => p.join(",")).join(" ")}"/>` : ar ? `<ellipse cx="${ar.x}" cy="${ar.y}" rx="6" ry="6"/>` : ""}</svg></span>`;
   },
 
-  /** The plan picture (signed once a day). */
   _img(f) {
     const url = f.a.image_url;
     if (!url) return "";
@@ -14807,34 +13513,28 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return this._imgs[url];
   },
 
-  // ------------------------------------------------------------- portrait
   _portHtml(m) {
     const s = this._s;
     let body = "";
     if (s.page === "room") body = this._roomPage(m);
-    else if (s.page === "rooms") body = this._homePage(m); // #71: portrait has no separate floor page
+    else if (s.page === "rooms") body = this._homePage(m);
     else if (s.page === "devices") body = this._devPage(m);
     else if (s.page === "people") body = this._pplPage(m);
     else if (s.page === "control") body = this._ctlPage(m);
     else body = this._homePage(m);
     const ctlOn = ["control", "devices", "people"].includes(s.page);
-    // #85: ☰ · the place you are in (opens the Navigator) · Control: a tab bar, always there.
     const f = m.floors.find((q) => q.id === s.floor);
     const r = s.page === "room" ? m.rooms.find((q) => q.id === s.room && q.floor === s.floor) : null;
     const place = r ? r.name : m.floors.length > 1 && f && s.page !== "house" ? f.name : this._placeName(m);
-    // 0.15 #20 (PLAN-MOBILE-NAV): three rounded squares. Left: HA's ☰ on Home, Back everywhere else; middle: the
-    // place you are in (width follows its name), it opens the rooms panel above the bar; right: Control (icon only).
     const onHome = !["room", "devices", "people", "control"].includes(s.page);
     const navOpen = !!(this._sheet && this._sheet.step === "nav");
     const left = !onHome ? `<button class="tb sq back" data-a="back" aria-label="${dfT("mob.back")}"><ha-icon icon="mdi:arrow-left-bold"></ha-icon></button>` : this._hdrOn ? `<button class="tb sq" data-a="menu" aria-label="${dfT("mob.menu")}"><ha-icon icon="mdi:menu"></ha-icon></button>` : `<span class="tbgap"></span>`;
     const bar = `<div class="barwrap ${navOpen ? "navopen" : ""}"><nav class="bar">${left}<button class="pill3 ${navOpen ? "on" : ""}" data-a="home" aria-expanded="${navOpen}"><ha-icon icon="${cesc(r ? r.icon : "mdi:home-outline")}"></ha-icon><span class="p3t">${cesc(place)}</span><ha-icon class="up" icon="${navOpen ? "mdi:chevron-down" : "mdi:chevron-up"}"></ha-icon></button><button class="tb sq ${ctlOn ? "on" : ""}" data-a="${ctlOn ? "back" : "tab"}" data-v="control" aria-label="${dfT("mob.control")}" aria-pressed="${ctlOn}"><ha-icon icon="mdi:view-dashboard-outline"></ha-icon></button></nav></div>`;
-    // #54: the bar, the sheets and their backdrop live in a layer of their own on the page (fixed = the screen).
     this._layerHtml = `${bar}${this._sheet ? this._sheetHtml(m) : ""}`;
     const inline = !this._useLayer();
     return `<div class="port"><div class="bgfix"></div><div class="pg" data-scroll="pg">${body}<div class="pad"></div></div>${inline ? this._layerHtml : ""}</div>`;
   },
 
-  /** #58: a section's title with its grid / row switch. */
   _secHead(key, icon, title, extra = "") {
     const grid = !!(lsGet("dfm_grid") || {})[key];
     return `<h2><ha-icon icon="${icon}"></ha-icon>${title}${extra}<button class="gt" data-a="grid" data-v="${key}" aria-label="${dfT(grid ? "mob.as_row" : "mob.as_grid")}"><ha-icon icon="${grid ? "mdi:view-carousel-outline" : "mdi:view-grid-outline"}"></ha-icon></button></h2>`;
@@ -14845,7 +13545,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<div class="${grid ? "gridw" : "hs"}" data-scroll="h${key}">${html}</div>`;
   },
 
-  /** #51: "Air good / moderate / poor" with its dot. */
   _airTxt(r) {
     return r == null ? "" : dfT(["mob.air_good", "mob.air_mod", "mob.air_poor"][r]);
   },
@@ -14854,7 +13553,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return r == null ? "" : `<i class="adot a${r}"></i>`;
   },
 
-  /** The real issues (open doors / windows, alarms, poor air), one entry each. */
   _issues(m) {
     const out = [];
     for (const x of m.items) {
@@ -14865,28 +13563,23 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const worst = r.items.flatMap((x) => x.air).filter((q) => q.r === 2)[0];
       out.push({ room: r, e: null, txt: dfT("mob.air_poor"), st: worst ? `${worst.label} ${worst.v}` : "", p: 1 });
     }
-    // #92-3: the most important first (alarms, poor air, then open), the latest first inside each.
-    const t = (i) => this._chgAt(((i.e && this._hass.states[i.e]) || {}).last_changed); // 0.14.9.42: a restart's time sorts as unknown
+    const t = (i) => this._chgAt(((i.e && this._hass.states[i.e]) || {}).last_changed);
     return out.sort((a, b) => a.p - b.p || t(b) - t(a));
   },
 
-  /** #64: a floor's devices for the bar under the plan: "open" = doors / windows, "cover" = shutters, "alarm" = alarms. */
   _floorItems(m, floor, kind) {
     const fi = m.items.filter((x) => x.floor === floor);
-    // #87: the ones that are open first; inside each group the latest change first.
     const t = (x) => this._chgAt(x.st && x.st.last_changed);
     const by = (first) => (a, b) => Number(first(b)) - Number(first(a)) || t(b) - t(a);
     if (kind === "open") return fi.filter((x) => x.nOpen).sort(by((x) => x.open.length > 0));
     if (kind === "cover") return fi.filter((x) => x.ents.some((e) => domainOf(e) === "cover")).sort(by((x) => x.on));
     if (kind === "alarm") return fi.filter((x) => x.alarm.length).sort(by(() => true));
-    // #117: the top bar's lists, by the same rules as its numbers.
     if (kind === "offline") return fi.filter((x) => x.offline).sort(by(() => true));
     if (kind === "low") return fi.filter((x) => x.battery != null && x.battery <= 15).sort((a, b) => a.battery - b.battery);
     if (kind === "warn") return fi.filter((x) => x.warn.length).sort(by(() => true));
     return [];
   },
 
-  /** #64: one full-width bar of equal segments (icon + value); a segment opens its list. */
   _segBar(segs, cls = "") {
     const on = segs.filter(Boolean);
     return on.length ? `<div class="segs ${cls}">${on.map((g) => `<button class="seg ${g.tone || ""}" data-a="${g.a}" data-v="${cesc(g.v || "")}" aria-label="${cesc(g.label)}"><ha-icon icon="${g.icon}"></ha-icon>${g.txt != null ? `<span>${cesc(String(g.txt))}</span>` : ""}</button>`).join("")}</div>` : "";
@@ -14902,27 +13595,22 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const greet = dfT(hr < 12 ? "mob.morning" : hr < 18 ? "mob.afternoon" : "mob.evening") + (first ? `, ${first}` : "");
     const home = m.people.filter((p) => p.home).length;
     const iss = this._issues(m);
-    // 0.15 #21: "6/10 home · 3 need attention" (a tap opens the list); "· all good" when nothing; "Away · …" when
-    // this user's person is not home.
     const who = me && !me.home ? dfT("mob.away") : m.people.length ? dfT("mob.k_of_n_home", { k: home, n: m.people.length }) : "";
     const sumLine = cesc(who) + (who ? " · " : "")
       + (iss.length ? `<button class="isslink" data-a="issues">${cesc(dfT("mob.need_att", { n: iss.length }))}</button>` : cesc(who ? dfT("mob.all_good_s") : dfT("mob.all_good")));
     const clim = this._climStrip(m, f.id);
     const multi = m.floors.length > 1;
-    // #64 / #74: what is going on on the shown floor: icon + number, zero hidden.
     const fi = m.items.filter((x) => x.floor === f.id);
     const lightsAll = this._members("lights", fi);
     const lightsOn = lightsAll.filter((x) => x.on).length;
     const off = fi.filter((x) => x.offline).length;
     const low = fi.filter((x) => x.battery != null && x.battery <= 15).length;
     const wn = fi.filter((x) => x.warn.length).length;
-    // #116: the top bar is only what needs a look (gone when nothing does); #117: each opens exactly what it counts.
     const top = this._segBar([
       off && { a: "items", v: "offline", icon: "mdi:lan-disconnect", txt: off, label: dfT("mob.n_offline", { n: off }), tone: "warn" },
       low && { a: "items", v: "low", icon: "mdi:battery-alert-variant-outline", txt: low, label: dfT("mob.n_low", { n: low }), tone: "warn" },
       wn && { a: "items", v: "warn", icon: "mdi:alert-outline", txt: wn, label: dfT("mob.n_warn", { n: wn }), tone: "warn" },
     ]);
-    // #64: under the plan, like the Wallpanel's row: this floor's openings and shutters, the house's alarm.
     const nAl = fi.reduce((t, x) => t + x.alarm.length, 0);
     const opDev = fi.filter((x) => x.nOpen);
     const nOp = opDev.reduce((t, x) => t + x.open.length, 0);
@@ -14933,7 +13621,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const ast = acp.length ? this._hass.states[acp[0]] : null;
     const aTone = !ast ? "" : ast.state === "triggered" ? "att" : ["arming", "pending"].includes(ast.state) ? "warn" : ast.state.startsWith("armed") ? "act" : "";
     const bottom = this._segBar([
-      // #116: lights belong to the floor's state, under its plan (first: the one used most).
       lightsAll.length && { a: "ovs", v: "lights", icon: lightsOn ? "mdi:lightbulb-group" : "mdi:lightbulb-group-off-outline", txt: lightsOn || dfT("scene.all_off"), label: dfT("mob.lights_on", { n: lightsOn }), tone: lightsOn ? "lt" : "" },
       nAl && { a: "items", v: "alarm", icon: "mdi:alarm-light", txt: nAl, label: dfT("mob.alert"), tone: "att" },
       opDev.length && { a: "items", v: "open", icon: nOp ? "mdi:door-open" : "mdi:door-closed", txt: nOp ? dfT("mob.open_n", { n: nOp }) : dfT("mob.all_closed"), label: dfT("mob.openings"), tone: nOpA ? "att" : "" },
@@ -14943,11 +13630,9 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const rooms = this._sortRooms(m.rooms.filter((r) => r.floor === f.id));
     const cams = this._cams(m);
     const appls = m.items.filter((x) => x.ap);
-    // #75: a floor with one room shows that room's groups here (no room level).
     const one = rooms.length === 1 ? rooms[0] : null;
     const see = (a, v = "") => `<button class="seeall" data-a="${a}" data-v="${cesc(v)}">${dfT("mob.see_all")}<ha-icon icon="mdi:chevron-right"></ha-icon></button>`;
     const avatar = me && me.pic ? `<span class="me"><img src="${cesc(me.pic)}" alt=""></span>` : "";
-    // #96: the sections in the order (and only those) chosen in the editor.
     const sec = {
       rooms: one ? `<section class="oneroom"><h2 class="sh1"><span class="rtile"><ha-icon icon="${cesc(one.icon)}"></ha-icon></span>${cesc([one.name, this._vals(one)].filter(Boolean).join(" · "))}</h2>${this._roomGroups(one)}</section>`
         : `<section>${this._secHead("rooms", "mdi:floor-plan", multi ? `${dfT("mob.rooms")} · ${cesc(f.name)}` : dfT("mob.rooms"), see("nav"))}${this._secBody("rooms", rooms.map((r) => this._tile(m, r)).join(""))}</section>`,
@@ -14955,7 +13640,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       appliances: appls.length ? `<section>${this._secHead("appl", "mdi:washing-machine", dfT("mob.appliances"))}${this._secBody("appl", appls.map((x) => this._applTile(x)).join(""))}</section>` : "",
       cameras: cams.length ? `<section>${this._secHead("cams", "mdi:cctv", dfT("mob.cameras"))}${this._secBody("cams", cams.map((c) => this._camTile(m, c)).join(""))}</section>` : "",
     };
-    // 0.14.9.41 (IDEA-HOME-TOP): Activity left, the personal settings right; no count badge.
     const btns = `<div class="hdbtns"><button class="hbtn" data-a="activity" aria-label="${dfT("act.title")}" title="${dfT("act.title")}"><ha-icon icon="dfp:activity"></ha-icon></button><button class="hbtn" data-a="psettings" aria-label="${dfT("ps.title")}" title="${dfT("ps.title")}"><ha-icon icon="mdi:cog-outline"></ha-icon></button></div>`;
     return `<header class="hd top">${avatar}<div class="grow"><div class="h1">${cesc(greet)}</div><div class="sub">${sumLine}</div></div>${btns}</header>
       ${clim}${top}
@@ -14964,18 +13648,15 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       ${this._secOrder().map((k) => sec[k] || "").join("")}`;
   },
 
-  /** #48: the floor's name and ‹ › on the plan itself (no row); swipe does the same. */
   _planNav(m, f) {
     const multi = m.floors.length > 1;
     return `<span class="flabel">${cesc(f.name)}</span>${multi ? `<button class="nav l" data-a="fstep" data-v="1" aria-label="${dfT("mob.floor_up")}"><ha-icon icon="mdi:chevron-left"></ha-icon></button><button class="nav r" data-a="fstep" data-v="-1" aria-label="${dfT("mob.floor_down")}"><ha-icon icon="mdi:chevron-right"></ha-icon></button>` : ""}`;
   },
 
-  /** #50: every placed device with a camera (its camera entity), robots' maps excepted. */
   _cams(m) {
     const out = [];
     for (const x of m.items) {
       if (x.ents.some((e) => domainOf(e) === "vacuum" || domainOf(e) === "lawn_mower")) continue;
-      // #90 (as Dwains): hidden, unknown and unavailable cameras are left out.
       const cam = x.ents.find((e) => domainOf(e) === "camera" && live(this._hass.states[e]) && !dfcHidden(e));
       if (cam) out.push({ x, cam });
     }
@@ -14984,14 +13665,12 @@ Object.assign(DeviceFloorplanMobile.prototype, {
 
   _camTile(m, c) {
     const st = this._hass.states[c.cam];
-    // #90: the still picture, renewed whenever the camera updates; a tap opens HA's own camera window.
     const pic0 = st && st.state !== "unavailable" && st.attributes.entity_picture;
     const pic = pic0 ? `${pic0}${pic0.includes("?") ? "&" : "?"}dfm=${Date.parse(st.last_updated || st.last_changed) || 0}` : "";
     const nm = c.x.name || (st && st.attributes.friendly_name) || c.cam;
     return `<button class="cam" data-a="more" data-v="${cesc(c.cam)}">${pic ? `<img src="${cesc(pic)}" alt="">` : `<span class="noimg"><ha-icon icon="mdi:cctv-off"></ha-icon></span>`}<b>${cesc(nm)}</b><small>${cesc([this._roomName(c.x), this._fmtE(c.cam)].filter(Boolean).join(" · "))}</small></button>`;
   },
 
-  /** 0.13.9.18 Appliances: what it is doing, in one line (running: word · time left; idle: when it last ran). */
   _applLine(x, st) {
     this._lr = this._lr || {};
     const id = x.item.id;
@@ -15006,14 +13685,11 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return st.word;
   },
 
-  /** 0.14.2: when the appliance last finished, from Home Assistant's history (survives restarts; the entities'
-   *  last_changed is reset by every restart). Asked once per appliance, then kept; seen stopping → now.
-   *  Nothing found (not recorded, no run in 7 days, only a power reading) → null: the tile just says Idle. */
   _lastRun(x) {
     const ap = x.ap;
     const id = x.item.id;
     const c = this._lr[id];
-    if (c && c.run) return (this._lr[id] = { t: Date.now() }).t; // it was running while we watched
+    if (c && c.run) return (this._lr[id] = { t: Date.now() }).t;
     if (c) return c.t || null;
     const src = ap.running ? [ap.running, (v) => v === "on"]
       : ap.status ? [ap.status, (v) => ["water", "spin", "heat", "run", "attention"].includes(applPhase(v))]
@@ -15030,7 +13706,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
         for (const h of (r && r[eid]) || []) {
           const v = h.s ?? h.state;
           const at = h.lu != null ? h.lu * 1000 : Date.parse(h.last_updated || h.last_changed);
-          if (v === "unavailable" || v === "unknown" || dfInRestart(this._hass, at)) continue; // a restart in between is not a stop
+          if (v === "unavailable" || v === "unknown" || dfInRestart(this._hass, at)) continue;
           const now = isOn(v);
           if (on && !now && Number.isFinite(at)) t = at;
           on = now;
@@ -15050,17 +13726,13 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return st.active && pr && num(pr.state) ? Math.max(0, Math.min(100, Number(pr.state))) : null;
   },
 
-  /** 0.15 #13: the appliance's picture on the phone: its own photo, else its plan picture, else none (its icon).
-   *  No type gets a default picture (FEEDBACK 0.14.9.1 #1). */
   _applPic(x) {
-    // 0.15 #9: the Editor's "Picture on the Mobile card" choice wins (plan picture / icon / photo).
     const it = x.item;
     const plan = it.pic && it.pic.src;
     const src = it.mobile_pic === "icon" ? null : it.mobile_pic === "plan" ? plan || null : it.mobile_pic === "photo" ? it.photo || null : it.photo || plan;
     return src ? x.h._picUrl(src) : null;
   },
 
-  /** 0.14.9.16: the picture as the plan shows it: with the plan picture's tint (an own picture has none). */
   _applPicHtml(x) {
     const url = this._applPic(x);
     if (!url) return "";
@@ -15070,8 +13742,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return tint ? `<span class="mpic"><img src="${cesc(url)}" alt=""><i style="background:${cesc(tint)};-webkit-mask-image:url('${cesc(url)}');mask-image:url('${cesc(url)}')"></i></span>` : `<img src="${cesc(url)}" alt="">`;
   },
 
-  /** The appliance's icon: the icon of its type; an unknown ("other") appliance keeps the device's own HA icon,
-   *  never a borrowed one (no washing machine for something that isn't one). */
   _applIco(x) {
     const t = x.ap && x.ap.type;
     if (t && t !== "other" && APPL_ICON[t]) return `<ha-icon icon="${APPL_ICON[t]}"></ha-icon>`;
@@ -15088,19 +13758,15 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<button class="apt ${tone}" data-a="appl" data-v="${cesc(`${x.floor}|${x.item.id}`)}"${pct != null ? ` style="--p:${pct}"` : ""}><span class="api ${pct != null ? "ring" : ""}">${pic ? this._applPicHtml(x) : this._applIco(x)}</span><b>${cesc(x.name)}</b><small>${cesc(this._applLine(x, st))}</small></button>`;
   },
 
-  /** FEEDBACK-0.14.9.37 #8: the place's name: the property's, else the home's. */
   _placeName(m) {
     return (m && m.prop && m.prop.name) || this._homeName();
   },
 
-  /** FEEDBACK-0.14.9.37 #8: the floors as a building, for the navigation: the house's levels (top first; plans on
-   *  one level together), the site plan under them, then each other building and the plans outside the property
-   *  (each after a divider: sep). Without a property: one group, the card's floors in their order. */
   _navGroups(m) {
     if (!m.prop) return [{ key: "", sep: false, name: "", levels: m.floors.map((q) => [q]) }];
     const keys = ["house", "site"];
     for (const q of m.floors) if (!keys.includes(q.grp) && q.grp !== "view") keys.push(q.grp);
-    if (m.floors.some((q) => q.grp === "view")) keys.push("view"); // FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: views last
+    if (m.floors.some((q) => q.grp === "view")) keys.push("view");
     return keys.map((key) => {
       const levels = [];
       for (const q of m.floors.filter((x) => x.grp === key)) {
@@ -15112,13 +13778,11 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     }).filter((g) => g.levels.length);
   },
 
-  /** #77: the home's own name (HA → Settings → General), else "Home". */
   _homeName() {
     const n = String((this._hass.config && this._hass.config.location_name) || "").trim();
     return n && n.toLowerCase() !== "home" ? n : dfT("mob.home");
   },
 
-  /** #85: Control: every overlay as a rich tile (the same tiles as Home control), all devices, a 2-column grid. */
   _ctlPage(m) {
     const all = `<button class="ot" data-a="tab" data-v="devices" style="--c:#8a8f98"><span class="oti"><ha-icon icon="mdi:devices"></ha-icon></span><b>${dfT("mob.all_devices")}</b><small>${cesc(dfT("mob.n_devices", { n: m.items.length }))}</small></button>`;
     const appls = m.items.filter((x) => x.ap);
@@ -15126,13 +13790,11 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<header class="hd"><div class="grow"><div class="h1">${dfT("mob.control")}</div><div class="sub">${cesc(this._homeName())}</div></div></header><div class="ctlgrid">${this._ovTiles(m)}${ap}${all}</div>`;
   },
 
-  /** #56 / #57: a room tile: its icon, one badge per overlay with something to say (max 4 + "+n"), its name and values. */
   _tile(m, r) {
     const line = [r.temp != null ? `${r.temp}°` : "", r.hum != null ? `${Math.round(r.hum)}%` : "", r.airR != null ? this._airTxt(r.airR) : ""].filter(Boolean).join(" · ");
     return `<button class="rt" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}"><span class="rti"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span><span class="bds">${this._badges(m, r)}</span><b>${cesc(r.name)}</b><small>${r.airR != null ? this._airDot(r.airR) : ""}${cesc(line || dfT("mob.n_devices", { n: r.items.length }))}</small></button>`;
   },
 
-  /** #71: a room's overlay badges, built once for its tile and its row. */
   _badges(m, r) {
     const f = m.floors.find((q) => q.id === r.floor);
     const bd = [];
@@ -15151,11 +13813,9 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       if (v) bd.push([DFM_BPRIO[o] ?? 5, `<b class="tb2" style="--c:${DFM_OVC[o] || "#8a8f98"}"><ha-icon icon="${cesc(this._ovIcon(o, f))}"></ha-icon>${cesc(String(v))}</b>`]);
     }
     if (!bd.length && r.people.length) bd.push([6, `<b class="tb2" style="--c:${DFM_OVC.people}"><ha-icon icon="mdi:account"></ha-icon>${r.people.length}</b>`]);
-    // #92-13: no "+n": only the most important ones that fit (3), never over the room's name.
     return bd.sort((a, b) => a[0] - b[0]).slice(0, 3).map((x) => x[1]).join("");
   },
 
-  /** #60: "Home control": one big tile per overlay; a tap opens its sheet. */
   _ovTiles(m) {
     const f = m.floors.find((q) => q.id === this._s.floor);
     const ovs = this._overlayList(f).filter((o) => o !== "live" && o !== "plan");
@@ -15176,8 +13836,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return tiles.sort((a, b) => Number(a.includes(" quiet ")) - Number(b.includes(" quiet "))).join("");
   },
 
-  /** #41 / #76: a room's devices by kind: one card per group (header inside, flat rows), each folds; Lights has
-   *  the room's master switch like the Lights sheet. */
   _roomGroups(r) {
     const gfold = lsGet("dfm_gfold") || {};
     return DFM_GROUPS.map((g) => {
@@ -15198,7 +13856,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const r = m.rooms.find((q) => q.id === s.room && q.floor === f.id);
     const folded = !!lsGet("dfm_fold");
     const groups = this._roomGroups(r);
-    // #33 / #42: one plan band (a third of the screen), the room centred, controls floating on it.
     const foldBtn = `<button class="fold ${folded ? "off" : ""}" data-a="fold" aria-label="${folded ? dfT("mob.show_plan") : dfT("mob.hide")}"><ha-icon icon="mdi:chevron-${folded ? "down" : "up"}"></ha-icon></button>`;
     const band = folded ? "" : `<div class="cut" data-swipe="room">${this._slot(f.id, "live", r.id, "room")}
         <button class="nav l" data-a="step" data-z="room" data-v="-1" aria-label="${dfT("mob.prev_room")}"><ha-icon icon="mdi:chevron-left"></ha-icon></button>
@@ -15232,9 +13889,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<header class="hd"><div class="grow"><div class="h1">${dfT("mob.people")}</div><div class="sub">${dfT("mob.n_home", { n: m.people.filter((p) => p.home).length })}</div></div></header><div class="list">${this._peopleHtml(m.people)}</div>`;
   },
 });
-// Mobile card: the page layer and its sheets (Navigator, appliance, overlay, item and issue lists) (#86).
 Object.assign(DeviceFloorplanMobile.prototype, {
-  /** The page layer is used on a dashboard (not in the card editor's preview). */
   _useLayer() {
     return !!this._huiRoot() && !this._config.inline_bar;
   },
@@ -15245,7 +13900,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       el.setAttribute("data-dfm-layer", "");
       const sr = el.attachShadow({ mode: "open" });
       sr.innerHTML = `<style>${DFM_CSS}</style><div class="dfm lay"></div>`;
-      this._bindRoot(sr); // FEEDBACK-0.14.9.42-LAYER: the same listeners (and the page hold) as the card's own root
+      this._bindRoot(sr);
       this._lay = el;
     }
     if (!this._lay.isConnected) document.body.appendChild(this._lay);
@@ -15270,11 +13925,9 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       x.hass = this._hass;
       x.stateObj = this._hass.states[x.dataset.ent];
     }
-    // FEEDBACK-0.14.9.42-LAYER: plans in a sheet (Activity → History) are mounted like the page's.
     this._mountIn(el.shadowRoot);
   },
 
-  /** 0.13.9.18: an appliance's details: picture, status, program, progress, time, door, power, energy, last run. */
   _applSheet(m, key) {
     const x = m.items.find((q) => q.ap && `${q.floor}|${q.item.id}` === key);
     if (!x) return "";
@@ -15301,20 +13954,15 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       <button class="srow" data-a="more" data-v="${cesc(x.lead || x.item.main_entity || "")}"><span class="rtile"><ha-icon icon="mdi:information-outline"></ha-icon></span><span class="txt"><span class="nm">${dfT("mob.details")}</span></span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`;
   },
 
-  /** #85: the Navigator (the place pill): Home, then every floor with its rooms; where you are is marked. */
   _navSheet(m) {
     const s = this._s;
     const bell = this._issues(m).length;
     const many = m.rooms.length > 12;
     const homeRow = `<button class="srow nhome ${s.page === "house" || (s.page !== "room" && m.floors.length < 2) ? "cur" : ""}" data-a="gohome"><span class="rtile"><ha-icon icon="${m.prop ? "dfp:property" : "mdi:home"}"></ha-icon></span><span class="txt"><span class="nm">${cesc(this._placeName(m))}</span><span class="sub">${cesc(m.people.length ? dfT("mob.k_of_n_home", { k: m.people.filter((p) => p.home).length, n: m.people.length }) : "")}</span></span>${bell ? `<span class="bell"><ha-icon icon="mdi:bell-outline"></ha-icon><b>${bell}</b></span>` : ""}<ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`;
-    // FEEDBACK-0.14.9.37 #8: with a property the list reads like the building: the house top floor first, the site
-    // plan last; other buildings and outside plans after a divider, under their name.
     const seq = this._navGroups(m).flatMap((g) => g.levels.flat().map((f, i) => ({ f, cut: g.sep && i === 0 ? g.name || "—" : null })));
     const floors = seq.map(({ f, cut }) => {
       const rs = this._sortRooms(m.rooms.filter((r) => r.floor === f.id));
       const curF = f.id === s.floor;
-      // FEEDBACK-0.14.9.39 NAVSHEET: with many rooms one floor is open (the one opened here, else the current);
-      // a tap on a closed floor opens its rooms here, a tap on an open one goes to that floor.
       const open = !many || (this._sheet && this._sheet.open ? this._sheet.open === f.id : curF);
       const exp = !open && rs.length > 1;
       const head = m.floors.length > 1 || rs.length < 2 ? `<button class="nfloor ${curF && !["room", "house"].includes(s.page) ? "cur" : ""}" data-a="${exp ? "sheet-expand" : "sheet-floor"}" data-v="${cesc(f.id)}"><span>${cesc(f.name)}</span><small>${cesc(dfT("mob.n_rooms", { n: rs.length }))}</small><ha-icon icon="${exp ? "mdi:chevron-down" : "mdi:chevron-right"}"></ha-icon></button>` : "";
@@ -15340,17 +13988,14 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     } else if (sh.step === "ov") {
       body = this._ovSheet(m, sh.ov);
     } else if (sh.step === "items") {
-      // #64: the floor's openings / shutters / alarms, from the bar under the plan.
       const list = this._floorItems(m, sh.floor, sh.kind);
       body = `<h3>${cesc(sh.title || "")}</h3>${list.map((x) => this._row(x, { room: this._roomName(x) })).join("") || `<p class="empty">${dfT("mob.quiet")}</p>`}`;
     }
-    // 0.15 #20: the rooms panel opens above the bar (the bar stays); other sheets come up from the bottom.
     const nav = sh.step === "nav";
     const tall = ["act", "notifs", "ps"].includes(sh.step) ? "tall" : "";
     return `<div class="scrim" data-a="close"></div><div class="sheet ${nav ? "navp" : ""} ${tall}" data-scroll="sheet">${nav ? "" : '<i class="grab"></i>'}${body}</div>`;
   },
 
-  /** #49 / #60: an overlay as controls (no plan): its scenes and actions from the main card, then its devices by room. */
   _ovSheet(m, o) {
     const f = m.floors.find((q) => q.id === this._s.floor) || m.floors[0];
     const b = this._base || {};
@@ -15398,15 +14043,10 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<h3 class="sh"><span class="rtile" style="color:${DFM_OVC[o] || "inherit"}"><ha-icon icon="${cesc(icon)}"></ha-icon></span>${cesc(title)}<button class="x" data-a="close" aria-label="${dfT("close")}"><ha-icon icon="mdi:close"></ha-icon></button></h3>${top || acts ? `<div class="scenes">${top}${acts}</div>` : ""}${list}`;
   },
 });
-// Mobile card: Activity (IDEA-HOME-TOP, John 28 Nov / 1 Dec): Just Happened, Home Review, History; HA's
-// notifications as a row. One job per place: the Home screen says what is happening now (the warning system stays
-// the one source of active issues); Activity says what changed and what was significant today.
 const DFM_ACT_SAFE = { moisture: "leak", smoke: "smoke", gas: "gas", carbon_monoxide: "co", heat: "heat", safety: "safety" };
 const DFM_ACT_OPEN = new Set(["door", "window", "garage_door", "opening", "gate"]);
 
 Object.assign(DeviceFloorplanMobile.prototype, {
-  // ------------------------------------------------------------- data
-  /** The entities whose changes count: the placed devices' entities, people, the alarm panel. */
   _actEnts(m) {
     const S = this._hass.states;
     const ents = new Set();
@@ -15416,8 +14056,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return [...ents];
   },
 
-  /** FEEDBACK-0.14.9.42-ACTIVITY: one device per entity: an entity listed on two plans (the house floor and the
-   *  site plan, a bond) is taken once, on its own floor (a house floor before the site plan). */
   _actOwn(m) {
     const site = new Set(m.floors.filter((f) => f.grp === "site").map((f) => f.id));
     const own = new Map();
@@ -15430,7 +14068,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return own;
   },
 
-  /** Readings that can cross a band (room temperature / humidity, air). */
   _actReadings(m) {
     const S = this._hass.states;
     const out = [];
@@ -15447,7 +14084,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return out;
   },
 
-  /** Load the last 24 hours (logbook + readings' history), at most every 20 s while the sheet is open. */
   async _actLoad(m, force = false) {
     if (!force && this._act && Date.now() - this._act.at < 20000) return;
     const busy = (this._act && this._act.busy) || null;
@@ -15456,7 +14092,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const end = new Date();
     const start = new Date(end.getTime() - 24 * 3600 * 1000);
     const ents = this._actEnts(m);
-    dfRestartWins(this._hass); // 0.14.9.42: HA's restarts, loaded with the history
+    dfRestartWins(this._hass);
     const rd = this._actReadings(m);
     let log = [];
     let hist = {};
@@ -15474,7 +14110,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     this._kick(true);
   },
 
-  /** HA's notifications (persistent), kept live while the card is shown. */
   _notifSub() {
     if (this._notifUnsub || !this._hass || !this._hass.connection) return;
     this._notifs = this._notifs || {};
@@ -15487,8 +14122,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     }, { type: "persistent_notification/subscribe" }).then((u) => (this._notifUnsub = u)).catch(() => (this._notifUnsub = null));
   },
 
-  // ------------------------------------------------------------- events → rows
-  /** Raw events: {t, eid, x, fam, verb, att, val, room, floor, name, icon}. */
   _actEvents(m) {
     const A = this._act;
     if (!A) return [];
@@ -15500,8 +14133,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const add = (o) => ev.push({ room: room(o.x), floor: o.x ? o.x.floor : null, name: name(o.x, o.eid), ...o });
     const offAt = new Map();
     const log = [...A.log].sort((a, b) => a.when - b.when);
-    // 0.14.9.42 (FEEDBACK-0.14.9.41-RESTART): a restart is one row ("Home Assistant restarted", down for …); what
-    // it restores inside its window (stop → started + 2 min) is not a change.
     const wins = dfRestartWins(this._hass).filter((w) => Date.now() - w.b < 24 * 3600 * 1000);
     const inWin = (t) => wins.some((w) => t >= w.a && t <= w.b);
     for (const w of wins) ev.push({ t: w.start, eid: "", x: null, fam: "ha", verb: "restart", att: false, name: "Home Assistant", room: "", floor: null, val: w.stop && w.started ? dfT("act.down", { d: this._actDur(w.started - w.stop) }) : "" });
@@ -15517,7 +14148,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const x = byEnt.get(e) || null;
       const d = domainOf(e);
       const st = S[e];
-      // Offline: only the device's main entity, and only when it lasted (or lasts) more than 5 minutes.
       if (s === "unavailable" || s === "unknown") {
         if (x && x.lead === e) offAt.set(e, t);
         continue;
@@ -15547,8 +14177,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       else if (k === "opening" && (d === "binary_sensor" ? DFM_ACT_OPEN.has(dc) : true) && ["on", "off", "open", "closed"].includes(s)) add({ t, eid: e, x, fam: "opening", verb: ["on", "open"].includes(s) ? "opened" : "closed", att: false });
       else if (d === "lock" && ["locked", "unlocked", "jammed"].includes(s)) add({ t, eid: e, x, fam: "lock", verb: s, att: s === "jammed" });
       else if (d === "cover" && ["open", "closed"].includes(s)) add({ t, eid: e, x, fam: "cover", verb: s === "open" ? "opened" : "closed", att: false });
-      // 0.14.9.42: a device speaks through its main entity: a light on a non-light device (a purifier's indicator)
-      // is a setting, not activity.
       else if (((d === "light" && (x.g === "lights" || x.lead === e)) || ((d === "switch" || d === "fan") && x.lead === e)) && ["on", "off"].includes(s)) add({ t, eid: e, x, fam: d === "light" || x.g === "lights" ? "light" : "switch", verb: s, att: false });
       else if (d === "vacuum" || d === "lawn_mower") {
         if (["cleaning", "mowing"].includes(s)) add({ t, eid: e, x, fam: "robot", verb: "started", mow: d === "lawn_mower", att: false });
@@ -15557,18 +14185,13 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       } else if (d === "climate" && x.lead === e) add({ t, eid: e, x, fam: "climate", verb: "mode", mode: s, att: false });
     }
     for (const [e, t0] of offAt) if (Date.now() - t0 >= 5 * 60000) add({ t: t0, eid: e, x: byEnt.get(e), fam: "off", verb: "offline", att: false });
-    // Our own events: appliances finished (the card's appliance state).
     const seenAp = new Set();
     for (const x of m.items) {
-      if (byEnt.get(x.lead) !== x || seenAp.has(x.lead)) continue; // one device once
+      if (byEnt.get(x.lead) !== x || seenAp.has(x.lead)) continue;
       seenAp.add(x.lead);
       const done = x.ap && x.h && x.h._applDone ? x.h._applDone[x.item.id] : null;
       if (typeof done === "number" && Date.now() - done < 24 * 3600 * 1000) add({ t: done, eid: x.lead, x, fam: "appl", verb: "finished", att: false });
     }
-    // Readings crossing their band: air (good / moderate / poor), room temperature and humidity (comfort range).
-    // FEEDBACK-0.14.9.42-ACTIVITY: a band is crossed only when the reading goes clearly past the edge (1° / 5 %),
-    // and comes back only when it is clearly inside again (no rows from a sensor hovering at the edge). A sudden
-    // change (2° / 10 % within 30 min) is a row of its own, inside or outside the band.
     const R = this._comfortRange();
     for (const r of A.rd || []) {
       const h = (A.hist || {})[r.e] || [];
@@ -15579,7 +14202,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const fmt = (v) => `${Math.round(v * 10) / 10}${unit}`;
       let band = null;
       let pv = null;
-      let win = []; // the last 30 min of readings (t / h)
+      let win = [];
       for (const p of h) {
         const v = Number(p.s != null ? p.s : p.state);
         if (!Number.isFinite(v)) continue;
@@ -15616,12 +14239,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return ev.filter((e) => e.fam === "ha" || !inWin(e.t)).sort((a, b) => a.t - b.t);
   },
 
-  /** The grouping rules (agreed 1 Dec): one device back and forth within 1 min = one row; one room, same kind,
-   *  within 2 min = one row; start and end stay two rows (the end says how long); a reading at most once per room
-   *  and hour; attention is never merged into a normal row. Newest first. */
   _actRows(m) {
     const ev = this._actEvents(m);
-    // 1. one device, within 1 min
     const rows = [];
     const lastOf = new Map();
     for (const e of ev) {
@@ -15637,14 +14256,12 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       rows.push(row);
       lastOf.set(key, row);
     }
-    // safety / offline ends say how long
     for (const r of rows) {
       if (r.fam === "safe" && r.verb === "cleared") {
         const st = rows.filter((q) => q.fam === "safe" && q.eid === r.eid && q.verb === "detected" && q.t <= r.t).pop();
         if (st) r.val = this._actDur(r.t - st.t);
       }
     }
-    // 2. one room, same kind and verb, within 2 min (never attention)
     const out = [];
     for (const r of rows) {
       const g = !r.att && r.n === 1 && r.room && ["light", "cover", "opening"].includes(r.fam)
@@ -15656,7 +14273,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
         g.k = g.ids.length;
       } else out.push({ ...r });
     }
-    // 5. readings: at most one row per room, reading and hour (the latest)
     const seen = new Set();
     const res = [];
     for (const r of out.sort((a, b) => b.t1 - a.t1)) {
@@ -15677,7 +14293,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return min % 60 ? dfT("act.dur_hm", { h, m: min % 60 }) : dfT("act.dur_h", { h });
   },
 
-  /** A row's sentence. */
   _actText(r) {
     const n = r.k > 1 ? null : r.name;
     if (r.k > 1) return dfT(`act.g_${r.fam}_${r.verb}`, { k: r.k });
@@ -15707,16 +14322,14 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     }
   },
 
-  /** A state in the user's language (HA's own words when it has them). */
   _actState(eid, s) {
     const st = this._hass.states[eid];
     try {
       if (st && this._hass.formatEntityState) return this._hass.formatEntityState(st, s);
-    } catch (_e) { /* older HA */ }
+    } catch (_e) {  }
     return String(s).replace(/_/g, " ");
   },
 
-  /** The row's tile: the device's own icon (as its marker), else the kind's; a person's picture. */
   _actIcon(r, m) {
     if (r.fam === "person") {
       const p = m.people.find((q) => q.entity === r.eid);
@@ -15726,8 +14339,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (r.fam.startsWith("rd-")) return `<ha-icon icon="${{ "rd-air": "mdi:weather-windy", "rd-t": "mdi:thermometer", "rd-h": "mdi:water-percent" }[r.fam]}"></ha-icon>`;
     if (r.fam === "alarm") return `<ha-icon icon="mdi:shield-home-outline"></ha-icon>`;
     if (r.fam === "ha") return `<ha-icon icon="mdi:home-assistant"></ha-icon>`;
-    // 0.14.9.42: the device's icon (Edit markers → its main entity's → its kind), never the entity that changed
-    // FEEDBACK-0.14.9.42-ACTIVITY #6: when that ends at HA's generic default, the row's kind (never a bookmark).
     const ic = r.x ? this._iconOf(r.x) : null;
     if (ic) return `<ha-icon icon="${cesc(ic)}"></ha-icon>`;
     const lead = r.x ? r.x.lead : r.eid;
@@ -15749,9 +14360,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return new Date(t).toLocaleTimeString(this._hass.language || undefined, { hour: "2-digit", minute: "2-digit" });
   },
 
-  /** FEEDBACK-0.14.9.42-ACTTAP: a tap never leaves Activity: a device (person, alarm, reading) opens HA's more-info
-   *  of the entity the row is about, on top; a group row opens in place to list its devices; the restart row is
-   *  only information. */
   _actRow(r, m) {
     const sub = [r.room, this._actWhen(r.t1)].filter(Boolean).join(" · ");
     const key = `${r.fam}|${r.ids.join(",")}|${r.t}`;
@@ -15770,7 +14378,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return row + kids;
   },
 
-  // ------------------------------------------------------------- the sheet
   _actSheet(m) {
     const sh = this._sheet;
     this._actLoad(m);
@@ -15807,7 +14414,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `${live}${nrow}${rows || `<p class="empty">${dfT(att ? "act.empty_att" : "act.empty")}</p>`}${more}`;
   },
 
-  /** Home Review: today, only checkable facts; "Current issues" opens the existing attention list. */
   _actReview(m) {
     const t0 = new Date();
     t0.setHours(0, 0, 0, 0);
@@ -15815,7 +14421,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const iss = this._issues(m).length;
     const facts = [];
     const dur = (list, onV) => {
-      // total time "on" per device, from today's events (open now counts until now)
       const per = new Map();
       for (const e of list) {
         const p = per.get(e.eid) || { e, ms: 0, at: null };
@@ -15854,32 +14459,25 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const cur = `<button class="arow" data-a="issues"><span class="atile ${iss ? "amber" : ""}"><ha-icon icon="mdi:alert-outline"></ha-icon></span><span class="txt"><span class="nm">${dfT("act.r_issues")}</span><span class="sub">${iss ? dfT("act.r_issues_s") : dfT("mob.all_good")}</span></span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`;
     const fx = facts.map((f) => {
       const ic = f.icon ? `<ha-icon icon="${f.icon}"></ha-icon>` : f.x && this._iconOf(f.x) ? `<ha-icon icon="${cesc(this._iconOf(f.x))}"></ha-icon>` : `<ha-icon icon="mdi:information-outline"></ha-icon>`;
-      // FEEDBACK-0.14.9.42-ACTTAP: a fact about one device opens its more-info, on top of Activity
       const tag = f.eid ? "button" : "div";
       return `<${tag} class="arow rv" ${f.eid ? `data-a="more" data-v="${cesc(f.eid)}"` : ""}><span class="atile ${f.tone}">${ic}</span><span class="txt"><span class="nm">${cesc(f.t)}</span><span class="sub">${cesc(f.s)}</span></span></${tag}>`;
     }).join("");
     return `<div class="acth">${dfT("act.h_review")}</div>${cur}<div class="acth">${dfT("act.h_notable")}</div>${fx || `<p class="empty">${dfT("act.r_quiet")}</p>`}`;
   },
 
-  /** HA's notifications, newest first; dismiss one. */
   _notifSheet() {
     const list = Object.values(this._notifs || {}).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
     const rows = list.map((n) => `<div class="ncard"><div class="ntop"><b>${cesc(n.title || dfT("act.notif"))}</b><button class="x" data-a="ndismiss" data-v="${cesc(n.notification_id)}" aria-label="${dfT("act.dismiss")}"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="nmsg">${cesc(String(n.message || "").replace(/[*_`#>]/g, ""))}</div><small>${cesc(new Date(n.created_at).toLocaleString(this._hass.language || undefined))}</small></div>`).join("");
     return `<h3 class="sh"><button class="bk" data-a="actback" aria-label="${dfT("mob.back")}"><ha-icon icon="mdi:arrow-left"></ha-icon></button>${dfT("act.notifs", { n: list.length })}${list.length > 1 ? `<button class="x" data-a="ndismissall" title="${dfT("act.dismiss_all")}" aria-label="${dfT("act.dismiss_all")}"><ha-icon icon="mdi:notification-clear-all"></ha-icon></button>` : ""}</h3>${rows || `<p class="empty">${dfT("act.no_notifs")}</p>`}`;
   },
 });
-// Mobile card: personal display settings (the gear; IDEA-HOME-TOP, PLAN-0.15 item 25). Saved per Home Assistant
-// user with HA's own user data, never in the dashboard: no admin needed, each phone of the family can differ. The
-// dashboard's settings stay the default; "Reset to the dashboard's settings" removes the personal choice.
 const DFM_PS_KEY = "device_floorplan_mobile";
-// The theme colours a forced Light / Dark look sets on the card (HA's own variables, so the plans follow too).
 const DFM_LOOK = {
   light: { "primary-background-color": "#f3f5f9", "secondary-background-color": "#eceff4", "card-background-color": "#ffffff", "ha-card-background": "#ffffff", "primary-text-color": "#1f2329", "secondary-text-color": "#5f6670", "divider-color": "rgba(0,0,0,.1)" },
   dark: { "primary-background-color": "#111418", "secondary-background-color": "#1c1f24", "card-background-color": "#1c1f24", "ha-card-background": "#1c1f24", "primary-text-color": "#e8eaed", "secondary-text-color": "#9aa0a6", "divider-color": "rgba(255,255,255,.12)" },
 };
 
 Object.assign(DeviceFloorplanMobile.prototype, {
-  /** Read this user's choice once. */
   _psLoad() {
     if (this._psAsked || !this._hass) return;
     this._psAsked = true;
@@ -15899,7 +14497,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     this._kick(true);
   },
 
-  /** Density and look on the card itself (classes and theme variables). */
   _psApply() {
     const ps = this._ps || {};
     const host = this.shadowRoot && this.shadowRoot.querySelector("div.dfm");
@@ -15911,7 +14508,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (L) for (const [k, v] of Object.entries(L)) this.style.setProperty(`--${k}`, v);
   },
 
-  /** The Home sections: this user's order and choice, else the dashboard's. */
   _psSections() {
     const ps = (this._ps || {}).sections;
     if (!Array.isArray(ps)) return null;
@@ -15933,13 +14529,11 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       ${mine ? `<button class="actmore plain" data-a="psreset">${dfT("ps.reset")}</button>` : ""}`;
   },
 
-  /** The dashboard's own order (the card editor's `sections`). */
   _secOrderBase() {
     const v = this._config.sections;
     return Array.isArray(v) && v.length ? v.filter((x) => DFM_SECTIONS.includes(x)) : DFM_SECTIONS;
   },
 
-  /** Actions of the sheet; true when handled. */
   _psAct(a, v) {
     if (!["psset", "psmove", "pseye", "psreset"].includes(a)) return false;
     const ps = { ...(this._ps || {}) };
@@ -15967,14 +14561,10 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return true;
   },
 });
-// Mobile card, landscape: the 3D home, the floor / room plan and the overlay rail (#86).
 Object.assign(DeviceFloorplanMobile.prototype, {
-  // ------------------------------------------------------------- landscape: the house explorer
   _landHtml(m) {
     const s = this._s;
     const multi = m.levels.length > 1 || !!m.prop;
-    // #107: landscape shows floors (and the 3D Home), never one room: the portrait room page is the room view. A
-    // room can be chosen on the plan (outlined, a chip); turning the phone back opens its page.
     const scope = s.page === "house" && multi ? "house" : "floor";
     const f = m.floors.find((q) => q.id === s.floor);
     const sel = scope === "floor" ? this._landSel(m) : null;
@@ -15985,21 +14575,17 @@ Object.assign(DeviceFloorplanMobile.prototype, {
         <div class="float hdr chip ${gone}"><div><div class="h1">${cesc(this._placeName(m))}</div><div class="sub">${cesc([m.prop ? dfT("mob.site_floors", { n: m.levels.filter((l) => l.group === "house").length }) : dfT("mob.n_floors", { n: m.levels.length }), m.people.length ? dfT("mob.n_home", { n: m.people.filter((p) => p.home).length }) : "", this._outside() ? `${this._outside()} ${dfT("mob.outside")}` : ""].filter(Boolean).join(" · "))}</div></div></div>
         <div class="float hint ${gone}">${dfT("mob.house_hint")}</div>`;
     } else {
-      // #92-6: a one-time hint (gone after the first tap on the plan in landscape).
       const hint = !lsGet("dfm_hint_l") ? `<div class="float hint2">${dfT("mob.hint_land")}</div>` : "";
-      body = `${this._slot(f.id, "live", "", "land", "lplan")}${sel ? "" : hint}`; // #109: the mark is on the plan, at the room
+      body = `${this._slot(f.id, "live", "", "land", "lplan")}${sel ? "" : hint}`;
     }
     return `<div class="land ${scope === "house" ? "norail" : ""}">${this._navHtml(m, f, scope)}<div class="left full" ${scope === "floor" ? 'data-swipe="floor"' : ""}>${body}</div>${scope === "house" ? "" : this._railHtml(m, f)}</div>`;
   },
 
-  /** #107: the room chosen on the landscape plan (or the room page the phone was turned on). */
   _landSel(m) {
     const s = this._s;
     return s.page === "room" && s.room ? m.rooms.find((q) => q.id === s.room && q.floor === s.floor) || null : null;
   },
 
-  /** #108 / #109: landscape navigation beside the plan, top left, in the Floorplan card's own floor-rail look:
-   *  ☰ on a small tab, then one slim capsule with the floors (highest first) and ⌂ Home below a divider. */
   _navHtml(m, f, scope) {
     const menu = this._hdrOn ? `<button class="lnm" data-a="menu" aria-label="${dfT("mob.menu")}"><ha-icon icon="mdi:menu"></ha-icon></button>` : "";
     const short = (q) => (Number.isFinite(q.level) ? String(q.level) : (q.name || "?").trim().charAt(0).toUpperCase());
@@ -16009,9 +14595,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<nav class="lnav">${menu}${fl || home ? `<div class="lcap">${fl}${home}</div>` : ""}</nav>`;
   },
 
-  /** FEEDBACK-0.14.9.37 #5 / #8: with a property, from the top: the house's levels (one button per level; a level
-   *  with several plans steps through them), the site plan, the other buildings after a divider, outside plans after
-   *  a divider, and the property (its view) at the bottom. */
   _propRail(m, f, scope, short) {
     const out = [];
     let prev = null;
@@ -16031,8 +14614,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return out.join("");
   },
 
-  /** #93: the landscape overlay rail: the source card's overlays (its order), no background, labels whole (#101:
-   *  no Home Replay here, the plan's round Replay button is the one switch); the mobile card's own element, so a state change never rebuilds it (its scroll stays). */
   _railHtml(m, f) {
     const ovs = this._overlayList(f).filter((o) => o !== "plan");
     const cur = ovs.includes(this._lov) ? this._lov : ovs.includes("live") ? "live" : ovs[0];
@@ -16040,8 +14621,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<nav class="lrail" data-scroll="lrail">${ovs.map((o) => `<button class="lr ${o === cur ? "on" : ""}" data-a="lov" data-v="${cesc(o)}" style="--c:${DFM_OVC[o] || "var(--dfm-acc)"}"><ha-icon icon="${cesc(this._ovIcon(o, f))}"></ha-icon><span>${cesc(this._ovLabel(o, f))}</span></button>`).join("")}</nav>`;
   },
 
-  /** FEEDBACK-0.14.9.37 #8: the property: the site plan as the ground, the house's floors standing on it at their
-   *  real place (the house box on the site), the ground floor just above it, the upper floors above that. */
   _propStackHtml(m) {
     const site = m.prop.site;
     const box = new Map(m.prop.rows.filter((r) => r.on_site).map((r) => [r.id, r.on_site]));
@@ -16052,8 +14631,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const H = window.innerHeight - (this._top || 0) - 90;
     const th = (30 * Math.PI) / 180;
     const ph = (56 * Math.PI) / 180;
-    const k = 0.25; // gap between house floors, as a share of the site's depth
-    const lift = 0.06; // the ground floor stands just above the site
+    const k = 0.25;
+    const lift = 0.06;
     const zf = house.length ? lift + (house.length - 1) * k : 0;
     const w = Math.max(120, Math.min(W / (Math.cos(th) + Math.sin(th) / A), H / ((Math.sin(th) + Math.cos(th) / A) * Math.cos(ph) + (zf * Math.sin(ph)) / A)));
     const h = w / A;
@@ -16072,17 +14651,13 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       layers.push({ z: (lift + j * k) * h, html: spots, plans: l.plans });
     });
     const Z = zf * h;
-    // Labels on the right, top floor first, at least one label's height apart.
     const tops = this._labelTops(layers.map((x) => -(x.z - Z / 2) * Math.sin(ph)), H);
     const labels = layers.map((x, i) => `<button class="hl" data-a="floor" data-v="${cesc(x.plans[0].id)}" style="top:calc(50% + ${tops[i].toFixed(1)}px)"><b>${cesc(x.plans.map((q) => q.name).join(" · "))}</b><small>${cesc(lab(x.plans.map((q) => q.id)))}</small></button>`);
     return `<div class="house prop"><div class="stage" style="left:${col.cx.toFixed(0)}px;width:${w.toFixed(0)}px;height:${h.toFixed(0)}px;--th:${(th * 180) / Math.PI}deg;--ph:${(ph * 180) / Math.PI}deg">${layers.map((x, i) => `<div class="lvl${i ? "" : " ground"}" style="transform:translateZ(${x.z.toFixed(1)}px)">${x.html}</div>`).join("")}</div>${labels.join("")}</div>`;
   },
 
-  /** FEEDBACK-0.14.9.42-LABELGAP: the floor labels' centres (px from the middle): each at its floor's height where
-   *  there is room, else pushed apart: 12 px between labels, down to 4 px when many floors share the height; the
-   *  column stays inside the view. */
   _labelTops(ys, H) {
-    const LH = 46; // a label's height (.hl: name + one line)
+    const LH = 46;
     const n = ys.length;
     const out = [...ys];
     if (n < 2) return out;
@@ -16098,30 +14673,26 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return out;
   },
 
-  /** FEEDBACK-0.14.9.40 HOUSELABELS: the labels' own column on the right (as wide as the longest label, at most a
-   *  third of the screen); the stage fits and centres in what is left beside the navigation. */
   _labelCol(names) {
-    const full = window.innerWidth - 48; // the view beside the navigation (no overlay rail here)
+    const full = window.innerWidth - 48;
     const longest = Math.max(10, ...names.map((t) => String(t || "").length));
     const colW = Math.min(full * 0.34, Math.max(120, longest * 8.4 + 26));
     const W = full - colW - 24 - 16;
     return { W, cx: 8 + W / 2, colW };
   },
 
-  /** #26: the House: all levels stacked on one footprint, one tilt for the whole building, sized to fit. */
   _houseHtml(m) {
     if (m.prop) return this._propStackHtml(m);
     const lv = m.levels;
     const n = lv.length;
     const ratio = (f) => (f.a.image_width && f.a.image_height ? f.a.image_width / f.a.image_height : 1.6);
     const A = Math.max(...lv.map((l) => l.plans.reduce((t, f) => t + ratio(f), 0)));
-    // #83: the whole screen beside the navigation (#109). FEEDBACK-0.14.9.40 HOUSELABELS: minus the labels' column.
     const col = this._labelCol(lv.map((l) => l.plans.map((f) => f.name).join(" · ")));
     const W = col.W;
     const H = window.innerHeight - (this._top || 0) - 90;
     const th = (30 * Math.PI) / 180;
     const ph = (56 * Math.PI) / 180;
-    const k = 0.5; // gap between levels, as a share of the footprint's depth
+    const k = 0.5;
     const wW = W / (Math.cos(th) + Math.sin(th) / A);
     const wH = H / ((Math.sin(th) + Math.cos(th) / A) * Math.cos(ph) + ((n - 1) * k * Math.sin(ph)) / A);
     const w = Math.max(120, Math.min(wW, wH));
@@ -16129,7 +14700,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const g = k * h;
     const ys = this._labelTops(lv.map((l, i) => -((n - 1 - i) - (n - 1) / 2) * g * Math.sin(ph)), H);
     const levels = lv.map((l, i) => {
-      const z = (n - 1 - i) * g; // m.levels: highest first
+      const z = (n - 1 - i) * g;
       const plans = l.plans.map((f) => this._housePlan(m, f, (ratio(f) / A) * 100)).join("");
       const rs = m.rooms.filter((r) => l.plans.some((f) => f.id === r.floor));
       const att = rs.reduce((t, r) => t + r.attention, 0);
@@ -16154,7 +14725,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<button class="plane" data-a="floor" data-v="${cesc(f.id)}" style="width:${pct.toFixed(2)}%">${img ? `<img src="${cesc(img)}" alt="">` : ""}<svg viewBox="0 0 100 100" preserveAspectRatio="none">${polys}</svg>${avs}</button>`;
   },
 });
-// Mobile card: its styles, registration and dashboard strategy (#86).
 const DFM_CSS = `
 :host { display:block; /* 0.13.9.17 #69: the HA theme as it is: page, cards, sheets, lines and text from its own variables. */ --dfm-g1: var(--dfm-bg-top, var(--primary-background-color, #f3f5f9)); --dfm-g2: var(--dfm-bg-bottom, color-mix(in srgb, var(--primary-background-color, #f3f5f9) 94%, #000)); --dfm-bg: var(--dfm-g2); --dfm-card: var(--ha-card-background, var(--card-background-color, #fff)); --dfm-sheet: var(--secondary-background-color, var(--dfm-card)); --dfm-fg: var(--primary-text-color, #222); --dfm-sub: var(--secondary-text-color, #777); --dfm-acc: var(--primary-color, #03a9f4); --dfm-red: var(--error-color, #db4437); --dfm-amber: var(--warning-color, #f4b400); --dfm-div: var(--divider-color, rgba(0,0,0,.08)); color: var(--dfm-fg); font-family: var(--paper-font-body1_-_font-family, inherit); }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
@@ -16164,7 +14734,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .bgfix { position: fixed; inset: 0; z-index: 0; background: linear-gradient(180deg, var(--dfm-g1), var(--dfm-g2)); pointer-events: none; }
 .port { position: relative; min-height: calc(100dvh - var(--dfm-top, 56px)); }
 .pg { position: relative; z-index: 1; padding: 12px 14px 0; }
-.pg:has(> .hd.top) { padding-top: 2px; } /* 0.15 (John): Home starts closer to the top */
+.pg:has(> .hd.top) { padding-top: 2px; } /* 0.15: Home starts closer to the top */
 .pad { height: 110px; }
 .hd { display:flex; align-items:center; gap:12px; padding: 6px 2px 10px; }
 .hd .grow { flex:1; min-width:0; }
@@ -16187,7 +14757,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .cp .cpl ha-icon { --mdc-icon-size: 14px; flex: none; }
 .cp b { font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .cp b small { font-weight: 500; font-size: 11px; }
-/* 0.15 (John): no amber fill; only the value that is off, in a readable amber, with which way it is off */
+/* 0.15: no amber fill; only the value that is off, in a readable amber, with which way it is off */
 .cp.warn .cpl ha-icon, .cp b .off, .cp.warn:not(:has(.off)) b { color: color-mix(in srgb, var(--dfm-amber) 62%, var(--dfm-fg)); }
 .cp b .off ha-icon { --mdc-icon-size: 13px; margin-left: 1px; vertical-align: -1px; }
 .cp.bad { background: color-mix(in srgb, var(--dfm-red) 12%, var(--dfm-card)); }
@@ -16260,7 +14830,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .atile.ppl { color: #43a047; background: color-mix(in srgb, #43a047 14%, transparent); }
 .aval { flex: none; font-size: 13.5px; font-weight: 600; color: var(--dfm-sub); }
 .aval.amber, .aval.red { color: var(--dfm-amber); } .aval.cf { color: #3b9ad9; }
-/* FEEDBACK-0.14.9.42-ACTIVITY #5: the mobile card's own button look (a filled pill, like the header buttons) */
+/* The mobile card's own button look (a filled pill, like the header buttons) */
 .actmore { width: 100%; height: 44px; margin: 8px 0 2px; border-radius: 22px; border: 0; background: var(--dfm-card); color: var(--dfm-acc); box-shadow: 0 1px 4px rgba(0,0,0,.12); font: inherit; font-size: 14px; font-weight: 600; text-align: center; flex: none; }
 .actmore.plain { color: var(--dfm-fg); }
 .ncard { background: var(--dfm-card); border-radius: 14px; padding: 10px 12px; margin: 6px 0; }
@@ -16280,7 +14850,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .lcap .fl .more { position:absolute; right: 1px; bottom: 1px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; }
 .lvl .spot { position:absolute; display:flex; }
 .lvl .spot .plane { width: 100% !important; }
-/* FEEDBACK-0.14.9.39 STACK: in the property view each house floor has a thin outline and a soft glow; the site
+/* In the property view each house floor has a thin outline and a soft glow; the site
    (the ground) only a faint line. Dark lines on a light theme. */
 .house.prop .lvl .spot .plane { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--dfm-fg) 40%, transparent), 0 0 10px 1px color-mix(in srgb, var(--dfm-acc) 35%, transparent), 0 18px 30px -12px rgba(0,0,0,.35); }
 .house.prop .lvl.ground .plane { box-shadow: 0 0 0 1px color-mix(in srgb, var(--dfm-fg) 15%, transparent), 0 18px 30px -12px rgba(0,0,0,.35); }
@@ -16290,7 +14860,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .lr { width: 100%; display:flex; flex-direction:column; align-items:center; gap: 2px; padding: 7px 2px; border-radius: 16px; color: var(--dfm-sub); font-size: 11px; font-weight: 600; line-height: 1.15; text-align: center; flex: none; }
 .lr ha-icon { --mdc-icon-size: 22px; width: 40px; height: 32px; border-radius: 12px; display:flex; align-items:center; justify-content:center; }
 .lr span { max-width: 100%; overflow-wrap: anywhere; }
-/* FEEDBACK-0.14.9.39 LRAIL: the selected overlay is one pill (icon + label), as on the Floorplan card. */
+/* The selected overlay is one pill (icon + label), as on the Floorplan card. */
 .lr.on { color: var(--dfm-fg); background: color-mix(in srgb, var(--c) 18%, transparent); }
 .lr.on ha-icon { color: var(--c); }
 .lr:active { background: color-mix(in srgb, var(--dfm-fg) 10%, transparent); }
@@ -16324,8 +14894,8 @@ h2 .scope { font-size: 12px; font-weight: 500; color: var(--dfm-sub); margin-lef
 .full .plan { --dfc-fit-h: 52vh; }
 .full .plan { -webkit-mask-image:none; mask-image:none; }
 .mini, .full { position:relative; }
-.fsw, .sw { display:flex; align-items:center; gap:6px; justify-content:center; font-size: 13px; color: var(--dfm-sub); }
-.fsw button, .sw button { width:30px; height:30px; border-radius:50%; background: var(--dfm-card); box-shadow: 0 1px 3px rgba(0,0,0,.08); display:flex; align-items:center; justify-content:center; font-size:18px; }
+.sw { display:flex; align-items:center; gap:6px; justify-content:center; font-size: 13px; color: var(--dfm-sub); }
+.sw button { width:30px; height:30px; border-radius:50%; background: var(--dfm-card); box-shadow: 0 1px 3px rgba(0,0,0,.08); display:flex; align-items:center; justify-content:center; font-size:18px; }
 .chips { display:flex; gap:8px; overflow-x:auto; padding: 6px 0 10px; scrollbar-width:none; }
 .chips::-webkit-scrollbar, .hs::-webkit-scrollbar { display:none; }
 .chip { flex:none; display:inline-flex; align-items:center; gap:6px; padding: 7px 12px; border-radius: 999px; background: var(--dfm-card); box-shadow: 0 1px 3px rgba(0,0,0,.07); font-size: 13.5px; white-space:nowrap; }
@@ -16465,12 +15035,6 @@ button.sw.on i { left: 21px; }
 /* the rooms panel sits above the bar, which stays visible and tappable */
 .barwrap.navopen { z-index: 10; background: none; }
 .sheet.navp { left: 10px; right: 10px; bottom: calc(68px + max(12px, env(safe-area-inset-bottom))); border-radius: 22px; max-height: calc(100% - 150px - env(safe-area-inset-bottom)); padding-bottom: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
-.pill2 { height: 48px; display:flex; align-items:center; border-radius: 999px; background: color-mix(in srgb, var(--dfm-card) 92%, transparent); box-shadow: 0 4px 16px rgba(0,0,0,.16); }
-.pill2 .ph { height: 48px; padding: 0 14px 0 18px; display:flex; align-items:center; gap: 8px; font-weight: 650; font-size: 15px; }
-.pill2 .pl { height: 48px; padding: 0 16px 0 12px; display:flex; align-items:center; }
-.pill2 .on { color: var(--dfm-acc); }
-.pill2 .sep { width: 1px; height: 24px; background: var(--dfm-div); }
-.pill2 .up { --mdc-icon-size: 18px; }
 .tb { width:48px; height:48px; border-radius:50%; background: color-mix(in srgb, var(--dfm-card) 92%, transparent); box-shadow: 0 4px 16px rgba(0,0,0,.14); display:flex; align-items:center; justify-content:center; }
 .tb.on { color: var(--dfm-acc); }
 .scrim { position: fixed; inset: 0; z-index: 8; touch-action: none; background: rgba(0,0,0,.25); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
@@ -16478,8 +15042,6 @@ button.sw.on i { left: 21px; }
 .sheet .grab { width: 38px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--dfm-sub) 40%, transparent); margin: 2px auto 6px; }
 .sheet h3 { display:flex; align-items:center; gap: 10px; margin: 4px 2px; font-size: 17px; }
 .sheet h3 .bk { width:34px; height:34px; font-size: 19px; }
-.fthumb { width: 56px; height: 40px; flex:none; border-radius: 8px; overflow:hidden; background: color-mix(in srgb, var(--dfm-sub) 12%, transparent); display:flex; align-items:center; justify-content:center; }
-.fthumb img { width:100%; height:100%; object-fit: contain; }
 /* landscape: one surface, the plan on the left 2/3, the overlays on the right */
 .land { position: relative; display:flex; height: calc(100dvh - var(--dfm-top, 56px)); background: transparent; overflow: hidden; } /* #108: one colour with HA's page, edge to edge */
 .left { position: relative; flex: 0 0 66%; height: 100%; }
@@ -16557,7 +15119,6 @@ button.sw.on i { left: 21px; }
 .srow .bell { display:inline-flex; align-items:center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, var(--dfm-red) 14%, transparent); color: var(--dfm-red); --mdc-icon-size: 16px; font-size: 12px; }
 .ctlgrid { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ctlgrid .ot { width: auto; min-width: 0; }
-.pill2 .pt { max-width: 34vw; overflow:hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl .pt { margin-left: 6px; font-weight: 600; }
 .rcard.gcard { margin: 0 0 10px; }
 .rcard.gcard .rch { cursor: pointer; }
@@ -16575,7 +15136,7 @@ button.sw.on i { left: 21px; }
 .house ~ .float.hdr.chip { padding: 5px 12px 6px; border-radius: 12px; }
 .house ~ .float.hdr.chip .h1 { font-size: 17px; }
 .house ~ .float.hdr.chip .sub { font-size: 12px; }
-.land.norail { padding-right: var(--dfm-ir, 0px); } /* FEEDBACK-0.14.9.40 HOUSELABELS: no overlay rail in the house view */
+.land.norail { padding-right: var(--dfm-ir, 0px); } /* No overlay rail in the house view */
 .stage { position:absolute; left: 44%; top: 54%; transform-style: preserve-3d; transform: translate(-50%, -50%) rotateX(var(--ph)) rotateZ(calc(-1 * var(--th))); }
 .lvl { position:absolute; inset: 0; display:flex; justify-content:center; transform-style: preserve-3d; pointer-events: none; }
 .plane { position:relative; height: 100%; display:block; pointer-events: auto; border-radius: 4px; background: var(--dfm-card); box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 18px 30px -12px rgba(0,0,0,.35); overflow: visible; }
@@ -16596,16 +15157,12 @@ if (!window.customCards.some((c) => c.type === "device-floorplan-mobile")) {
   window.customCards.push({ type: "device-floorplan-mobile", name: dfT("mob.card_name"), description: dfT("mob.card_desc"), preview: false, documentationURL: "https://johnkotrolos.github.io/ha-device-floorplan/reference/mobile" });
 }
 
-/** Add dashboard → "Device Floorplan (mobile)": one panel view with the mobile card. */
 class DeviceFloorplanMobileStrategy extends HTMLElement {
   static async generate(config = {}) {
-    // #98 / #106: the dashboard's settings (Edit dashboard, or the Editor's "Create a new mobile dashboard") are
-    // the card's settings.
     const card = { ...(config || {}), type: "custom:device-floorplan-mobile" };
     return { views: [{ title: dfT("mob.home"), path: "home", icon: "dfp:mobile", type: "panel", cards: [card] }] };
   }
 }
-/** #106: Edit dashboard → the mobile card's settings (the same form as its card editor), as Dwains does. */
 class DeviceFloorplanMobileStrategyEditor extends HTMLElement {
   set hass(h) {
     this._hass = h;

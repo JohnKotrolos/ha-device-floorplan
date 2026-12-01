@@ -158,7 +158,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     hass.data[DOMAIN] = data
 
-    # 0.14.9.42 (FEEDBACK-0.14.9.41-RESTART): HA's lifecycle, so history (Activity, "x ago") can leave out what a
+    # 0.14.9.42: HA's lifecycle, so history (Activity, "x ago") can leave out what a
     # restart restores. Only while HA starts (a reload of the integration isn't a restart).
     def _ms() -> int:
         return int(time.time() * 1000)

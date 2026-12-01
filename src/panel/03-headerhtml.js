@@ -2,11 +2,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _headerHtml(bare) {
     const menu = this._narrow ? `<button class="menu-btn" data-act="menu" aria-label="Menu"><ha-icon icon="mdi:menu"></ha-icon></button>` : `<span style="width:8px"></span>`;
-    // 0.14.9.9 (John): app-wide settings & tools behind a gear (the floors keep their own ⋮).
+    // 0.14.9.9: app-wide settings & tools behind a gear (the floors keep their own ⋮).
     const more = `<button class="iconbtn ${this.s.menu && this.s.menu.type === "app" ? "on" : ""}" data-act="appmenu" aria-label="Settings & tools" title="Settings & tools">${SVG.gear}</button>`;
     const title = `<h1><img class="logo" src="${STATIC}/logo.png" alt="" onerror="this.remove()">Device Floorplan <small class="ver" title="Device Floorplan version">v${VERSION}</small></h1>`;
     if (bare) return `<header>${menu}${title}<div class="hdr-right">${more}</div></header>`;
-    // 0.15 (PLAN-EDITOR-TOP-ROW): with a property, one row: [Property (the site plan)] [House · <floor> ▾] | views.
+    // 0.15: with a property, one row: [Property (the site plan)] [House · <floor> ▾] | views.
     // The house's floors sit in the House menu, by level; without a property the tabs are as before.
     const house = this._houseFloors();
     const tabOf = (p, label) => {
@@ -21,7 +21,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const shown = cur || house.find((p) => p.id === this.property.main_plan) || house[0];
       const open = this.s.menu && this.s.menu.type === "house";
       const dot = house.some((p) => this._planHasNew(p)) ? `<span class="tabdot" title="New devices to place"></span>` : "";
-      // FEEDBACK-0.14.9.28 #1/#2: the property is one group: Home, House, then the other buildings.
+      // The property is one group: Home, House, then the other buildings.
       const bchip = (g) => {
         const bcur = g.plans.find((p) => p.id === this.s.planId);
         const bshown = bcur || g.plans[g.plans.length - 1];
@@ -45,7 +45,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const placed = this.work ? Object.keys(this.work.positions).length : 0;
     const firstReady = placed && !this._readySeen;
     if (placed) this._readySeen = true;
-    // FEEDBACK-0.14.9.29 #5: "I'm ready" until the plan (or its property) is on a dashboard, then "Dashboards".
+    // "I'm ready" until the plan (or its property) is on a dashboard, then "Dashboards".
     const onDash = this._dashHas();
     const ready = onDash ? `<button class="btn ok ready" data-act="ready" title="Your dashboards with this ${this._dashScope().prop ? "property" : "plan"}"><ha-icon icon="mdi:view-dashboard-outline"></ha-icon>Dashboards</button>`
       : placed ? `<button class="btn ok ready ${firstReady ? "anim" : ""}" data-act="ready" title="See what you get and add it to a dashboard">${SVG.check}I'm ready</button>` : "";
@@ -75,12 +75,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<div class="menu appset plansmenu" style="${style}" role="menu" aria-label="${esc(title)}"><div class="assec"><div class="ash">${esc(title)} · ${fl.length} floor${fl.length === 1 ? "" : "s"}</div>${rows}</div></div>`;
   },
 
-  /** 0.14.9.9 (John's visual): Settings & tools. Editor settings, the two dashboards as cards, help, version. */
+  /** 0.14.9.9: Settings & tools. Editor settings, the two dashboards as cards, help, version. */
   _appMenuHtml(style) {
     const has = this.plans.length > 0;
     const chev = '<ha-icon icon="mdi:chevron-right"></ha-icon>';
     const item = (act, icon, title, sub, end = chev) => `<button class="asrow" data-act="${act}" role="menuitem"><span class="asi"><ha-icon icon="${icon}"></ha-icon></span><span class="ast"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="ase">${end}</span></button>`;
-    // FEEDBACK-0.14.9.29 #4: a status at the end of a row is plain coloured text (green on, grey off), no pill.
+    // A status at the end of a row is plain coloured text (green on, grey off), no pill.
     const chip = (on, a, b) => `<span class="asst ${on ? "ok" : ""}">${on ? a : b}</span>`;
     const card = (act, icon, title, sub) => `<button class="ascard" data-act="${act}" role="menuitem"><span class="asi big"><ha-icon icon="${icon}"></ha-icon></span><span class="ast"><b>${title}</b><small>${sub}</small></span><span class="ase plus">+</span></button>`;
     const sec = (name, body) => (body ? `<div class="assec"><div class="ash">${name}</div>${body}</div>` : "");
@@ -126,13 +126,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const p = this.plans.find((x) => x.id === m.id);
     if (!p) return "";
     const pr = this.property && this.property.done ? this.property : null;
-    if (pr && p.id === pr.site_plan) return this._propMenuHtml(p, style); // FEEDBACK-0.14.9.28 #3
+    if (pr && p.id === pr.site_plan) return this._propMenuHtml(p, style); 
     const inProp = !!(pr && (this._inHouse(p) || this._linkedOf(p)));
     const isView = p.kind !== "floor";
     const idx = this.plans.indexOf(p);
     const canL = isView && idx > 0 && this.plans[idx - 1].kind !== "floor";
     const canR = isView && idx < this.plans.length - 1;
-    // 0.14.9.10 (John's visual): grouped General / Floorplan image / Floor tools / Floor management, the same panel
+    // 0.14.9.10: grouped General / Floorplan image / Floor tools / Floor management, the same panel
     // style as Settings & tools. Rename lives in Floor settings (name field); floors are ordered by level (no moving).
     const fl = p.floor_id && this.floors.find((x) => x.floor_id === p.floor_id);
     const lvl = fl && fl.level != null ? ` · Level ${fl.level}` : "";
@@ -148,7 +148,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       : "";
     const tools = this._planToolsHtml(p, what);
     const mgmt = isView && !inProp ? `<div class="asbtns"><button class="btn" data-act="moveplan" data-dir="-1" ${canL ? "" : "disabled"}>← Move left</button><button class="btn" data-act="moveplan" data-dir="1" ${canR ? "" : "disabled"}>Move right →</button></div>` : "";
-    // FEEDBACK-0.14.9.28 #4: a floor of the property gets a Property section; #5: another plan can join it.
+    // A floor of the property gets a Property section; #5: another plan can join it.
     let propSec = "";
     let crumb = `${isView ? "Plan" : "Floor"} settings & tools${lvl}`;
     if (inProp) {
@@ -158,12 +158,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const aligned = isMain ? !!(p.on_site_eff || p.on_site) : null;
       const follows = !isMain && !bname && p.frame_eff && p.frame_eff.ref;
       crumb = `${esc(pr.name || "Property")} / ${esc(bname || this._houseName())}${p.level != null ? ` · Level ${p.level}` : ""}`;
-      // FEEDBACK-0.14.9.32 #2: shortcuts into Buildings & floors (the same draft and Save), not a second editor.
+      // Shortcuts into Buildings & floors (the same draft and Save), not a second editor.
       propSec = (bname ? "" : isMain
         ? `<div class="asrow asinfo" role="menuitem" aria-disabled="true"><span class="asi"><ha-icon icon="mdi:star"></ha-icon></span><span class="ast"><b>Main floor</b><small>Spatial reference for ${esc(this._houseName())}</small></span><span class="ase"><ha-icon icon="mdi:check-circle-outline"></ha-icon></span></div>`
         : item("stmainfloor", "mdi:star-outline", "Set as main floor", `Use as ${esc(this._houseName())}'s alignment reference`, `data-id="${esc(p.id)}"`))
         + (bname ? "" : isMain
-          ? p.cut_from && p.cut_from === pr.site_plan // FEEDBACK-0.14.9.36 #1: cut out of the site plan: nothing to align
+          ? p.cut_from && p.cut_from === pr.site_plan // Cut out of the site plan: nothing to align
             ? `<div class="asrow asinfo" role="menuitem" aria-disabled="true"><span class="asi"><ha-icon icon="mdi:crop-free"></ha-icon></span><span class="ast"><b>Spatial alignment</b><small>Cut from ${esc(this._siteName())} · lined up automatically</small></span><span class="ase"><ha-icon icon="mdi:check-circle-outline"></ha-icon></span></div>`
             : item("propstep", "mdi:crop-free", "Spatial alignment", aligned ? `<span class="okt">Aligned to ${esc(this._siteName())}</span>` : "Not aligned yet · line it up on the site plan", 'data-k="align"')
           : item("alignplan", "mdi:link-variant", "Spatial alignment", p.align_check ? "Check alignment · the main floor changed" : follows ? `<span class="okt">Follows ${esc(main.name || "the main floor")}</span>` : `Not aligned yet · line it up with ${esc(main.name || "the main floor")}`))
@@ -185,7 +185,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <div class="assec"><button class="asrow danger" data-act="askdelete" role="menuitem"><span class="asi"><ha-icon icon="mdi:trash-can-outline"></ha-icon></span><span class="ast"><b>Delete ${what}…</b><small>The ${what}, its image and device positions</small></span><span class="ase">${chev}</span></button></div></div>`;
   },
 
-  /** Robots, Duplicate and Export: the same rows and words in every plan menu (FEEDBACK-0.14.9.28 #3). */
+  /** Robots, Duplicate and Export: the same rows and words in every plan menu. */
   _planToolsHtml(p, what) {
     const chev = '<ha-icon icon="mdi:chevron-right"></ha-icon>';
     const item = (act, icon, title, sub) => `<button class="asrow" data-act="${act}" role="menuitem"><span class="asi"><ha-icon icon="${icon}"></ha-icon></span><span class="ast"><b>${title}</b><small>${sub}</small></span><span class="ase">${chev}</span></button>`;
@@ -194,7 +194,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       + item("export", "mdi:download-outline", `Export ${what}`, p.site ? "Site plan or the complete property · image, JSON, CSV or AI description" : "Image, JSON, CSV or AI description");
   },
 
-  /** FEEDBACK-0.14.9.29 #4: buildings (House + linked buildings) and floors (house floors + buildings' plans). */
+  /** Buildings (House + linked buildings) And floors (house floors + buildings' plans). */
   _propCounts() {
     const nb = 1 + this._buildings().length;
     const nf = (this._houseFloors() || []).length + this._buildings().reduce((t, g) => t + g.plans.length, 0);
@@ -206,19 +206,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return ((this.property && this.plans.find((x) => x.id === this.property.site_plan)) || {}).name || "the site plan";
   },
 
-  /** FEEDBACK-0.14.9.30 #3: the property's four screens, one component for the Home ⋮ and the Properties window. */
+  /** The property's four screens, one component for the Home ⋮ and the Properties window. */
   _propRowsHtml() {
     const chev = '<ha-icon icon="mdi:chevron-right"></ha-icon>';
     const item = (act, icon, title, sub, extra = "") => `<button class="asrow" data-act="${act}" ${extra} role="menuitem"><span class="asi"><ha-icon icon="${icon}"></ha-icon></span><span class="ast"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="ase">${chev}</span></button>`;
     return item("propstep", "mdi:cog-outline", "Property settings", "Name and location", 'data-k="name"')
       + item("propstep", "mdi:office-building-outline", "Buildings &amp; floors", "Manage buildings and their floorplans", 'data-k="floors"')
       + item("propstep", "mdi:crop-free", "Building alignment", (() => { const m = this.plans.find((x) => x.id === (this.property || {}).main_plan); return m && m.cut_from && m.cut_from === (this.property || {}).site_plan ? `<span class="okt">Cut from ${esc(this._siteName())} · lined up automatically</span>` : "Position and align the house on the site plan"; })(), 'data-k="align"')
-      // FEEDBACK-0.14.9.38 SITEDISP: an Option 1 house (cut from the site picture) has no picture to lay over;
+      // An Option 1 house (cut from the site picture) Has no picture to lay over;
       // managed on the site plan there is nothing to set at all.
       + (this._propCut() ? (this.property.manage === "move" ? item("sitedisp", "mdi:layers-outline", "Site plan display", "The house devices on the site plan") : "") : item("sitedisp", "mdi:layers-outline", "Site plan display", "House overlay and the house devices on the site plan"));
   },
 
-  /** FEEDBACK-0.14.9.28 #3: the property's menu (⋮ next to Home): the property first, then the site plan's tools. */
+  /** The property's menu (⋮ next to Home): the property first, then the site plan's tools. */
   _propMenuHtml(p, style) {
     const pr = this.property;
     const chev = '<ha-icon icon="mdi:chevron-right"></ha-icon>';
@@ -246,8 +246,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<span class="save" id="save" role="status" title="All changes saved"><span>${SVG.okring}Saved</span>${keep}</span>`;
   },
 
-  /** FEEDBACK-0.14.9.38 ALIGN #A: without a property, the house's reference floor is chosen here (as the property's
-   *  main floor): the reference says so, the other floors of the house offer Set as main floor. */
+  /** Without a property, the house's reference floor is chosen here (as the property's
+   * main floor): the reference says so, the other floors of the house offer Set as main floor. */
   _mainRefRow(p) {
     if (this.property || !p || p.kind !== "floor" || !p.frame_eff || !p.frame_eff.ref) return "";
     if (p.frame_eff.ref === p.id) return `<div class="asrow asinfo" role="menuitem" aria-disabled="true"><span class="asi"><ha-icon icon="mdi:star"></ha-icon></span><span class="ast"><b>Main floor</b><small>Spatial reference for the house</small></span><span class="ase"><ha-icon icon="mdi:check-circle-outline"></ha-icon></span></div>`;
@@ -348,7 +348,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   _guideBox(step, done, title, text, tip, acts) {
-    // 0.14.9.13 (John): blue, compact by default (title + the first sentence); ⌄ shows the whole text.
+    // 0.14.9.13: blue, compact by default (title + the first sentence); ⌄ shows the whole text.
     const open = this.s.guideOpen;
     const first = String(text).split(/(?<=[.!?])\s/)[0];
     return `<div class="guide ${open ? "open" : ""}"><span class="badge ${done ? "done" : ""}">${step}</span>
@@ -395,7 +395,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const m = this.plans.find((o) => o.id === pr.main_plan);
     const b = m && m.on_site_eff;
     const src = m && this._imgSrc(m);
-    // FEEDBACK-0.14.9.32 #4: a picture drawn on this plan is fetched when needed (it redraws when it arrives).
+    // A picture drawn on this plan is fetched when needed (it redraws when it arrives).
     if (m && !src) this._signImage(m);
     if (!b || !src) return "";
     // Every floor of the house: its points through its place on the main floor (ref_box, % of the main floor).
@@ -404,7 +404,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       return Object.values(o.positions || {}).filter((q) => q && q.x != null).map((q) => `<i class="${o === m ? "" : "up"}" style="left:${r.x + (q.x * r.w) / 100}%;top:${r.y + (q.y * r.h) / 100}%"></i>`).join("");
     }).join("");
     if (pr.manage === "site") return ""; // Option 1 container: the house is the site plan itself here
-    return `<div class="houseov" style="left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%;transform:translate(-50%,-50%) rotate(${b.a}deg)"><img src="${esc(src)}" alt="" draggable="false">${dots}</div>`; // FEEDBACK-0.14.9.32 #3: no button (House ▾ goes there)
+    return `<div class="houseov" style="left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%;transform:translate(-50%,-50%) rotate(${b.a}deg)"><img src="${esc(src)}" alt="" draggable="false">${dots}</div>`; // No button (House ▾ goes there)
   },
 
   /** "full" | "faded" | "off" for a layer in the current step. */
@@ -412,7 +412,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const own = { measure: "refs", rooms: "rooms", place: "devices" }[this.s.tool] || "devices";
     if (name === own) return "full";
     if (name === "refs" && this._imageType() === "angled") return "off";
-    // FEEDBACK-0.14.9.31 #1: in Mark rooms the Devices layer is its own setting ("Show devices"), off by default.
+    // In Mark rooms the Devices layer is its own setting ("Show devices"), off by default.
     if (name === "devices" && this.s.tool === "rooms") return this.s.layers.roomdev === true ? "faded" : "off";
     return this.s.layers[name] === false ? "off" : "faded";
   },
@@ -431,7 +431,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     const own = { measure: "refs", rooms: "rooms", place: "devices" }[s.tool] || "devices";
     // 0.14.9.6: each step shows only the layers that change something in it; sub-layers sit under their parent.
-    // 0.14.9.10 (John's visual): layer icon left, eye right, children with ↳, a count and Reset view; View settings.
+    // 0.14.9.10: layer icon left, eye right, children with ↳, a count and Reset view; View settings.
     const ICON = { devices: "mdi:map-marker-outline", roomdev: "mdi:map-marker-outline", bonds: "mdi:link-variant", phantoms: "dfp:phantom", lightshapes: "mdi:lightbulb-outline", others: "mdi:filter-outline", rooms: "mdi:view-grid-outline", roomshapes: "mdi:pentagon-outline", refs: "mdi:ruler", legend: "mdi:map-legend" };
     const OPT_IN = ["lightshapes", "roomdev"]; // off unless switched on
     const isOn = (key) => key === own || (OPT_IN.includes(key) ? s.layers[key] === true : s.layers[key] !== false);

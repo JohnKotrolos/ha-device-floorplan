@@ -18,11 +18,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return this._allowed(item).find(ok) || null;
   },
 
-  /** Kept for the editor (#90): the device-wide or per-overlay choice. */
-  _shownEntity(item, ov) {
-    const e = this._per(item, ov).lead || (this._dev(item.id).show_in || {})[ov] || this._dev(item.id).show;
-    return e && this._hass.states[e] ? e : null;
-  },
 
   /** Value text of an extra line (#101). */
   _extraText(e) {

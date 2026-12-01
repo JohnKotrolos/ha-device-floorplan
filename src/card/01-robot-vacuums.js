@@ -1,6 +1,6 @@
 // ---- 0.10: robot vacuums. A map integration (Xiaomi Cloud Map Extractor, Dreame, Roborock Custom Map, AnyVac…)
 // gives the robot, dock, path and rooms in its own units; m turns them into % of the plan image.
-// FEEDBACK-0.14.9.31 #3: a lawn mower at work reports "mowing".
+// A lawn mower at work reports "mowing".
 const RB_ACTIVE = ["cleaning", "mowing", "returning", "paused", "error"];
 /** 0.10: two or more robots on a floor: each its own colour (marker and path), in the order they were added. */
 const RB_OWN = ["33,150,243", "142,36,170", "0,150,136", "255,112,67", "121,85,72", "233,30,99"];

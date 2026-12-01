@@ -163,8 +163,6 @@ const ED_CSS = `
 .dfe details.csec[open] { border-color: var(--primary-color, #03a9f4); }
 .dfe p { margin: 0 0 8px; font-size: 12px; color: var(--secondary-text-color); }
 .dfe input.flt, .dfe select.flt { box-sizing: border-box; font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--primary-text-color); }
-.dfe .flts { display:flex; gap:8px; margin-bottom: 6px; }
-.dfe .flts input { flex:1; min-width:0; }
 .dfe .dev { border-bottom: 1px solid var(--divider-color); }
 /* 0.11: the line under a list row starts where its fields start. */
 .dfe .row { border-bottom: 0; }
@@ -286,11 +284,9 @@ dialog.dfe-big::backdrop { background: rgba(0,0,0,.4); }
 .dfe-big .bg-zoom button { border:1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff); color: inherit; border-radius:14px; padding:2px 8px; font: inherit; cursor:pointer; --mdc-icon-size:18px; display:inline-flex; align-items:center; }
 .dfe-big .bg-zv { min-width:44px; text-align:center; }
 .dfe-big .bg-set { flex:0 0 360px; overflow:auto; background: var(--card-background-color, #fff); border-radius:12px; border:1px solid var(--divider-color, #ddd); padding:4px 12px 12px; }
-.dfe-big .bg-set .mksec { display:none; }
 .dfe-big .bg-side { flex:0 0 280px; overflow:auto; background: var(--card-background-color, #fff); border-radius:12px; border:1px solid var(--divider-color, #ddd); padding:12px 14px; }
 .dfe-big .bg-t { margin:0 0 8px; font-size:16px; font-weight:500; }
 .dfe-big .bg-hint { color: var(--secondary-text-color); font-size:13px; }
-.dfe-big .bg-err { color: var(--error-color, #b3261e); font-size:13px; margin:0 0 8px; }
 .dfe-big .qbtn, .dfe .qbtn { border:1px solid var(--primary-color, #03a9f4); color: var(--primary-color, #03a9f4); background:transparent; border-radius:16px; padding:6px 14px; font: inherit; font-weight:500; cursor:pointer; margin-bottom:8px; }
 .dfe-big .shows h5 { margin:12px 0 6px; font-size:14px; font-weight:500; }
 .dfe-big .shows .sw { display:flex; align-items:center; justify-content:space-between; padding:4px 0; }
@@ -304,7 +300,7 @@ dialog.dfe-big::backdrop { background: rgba(0,0,0,.4); }
 .dfe-big .bg-sel { border-bottom:1px solid var(--divider-color, #ddd); padding-bottom:10px; margin-bottom:10px; }
 .dfe-big .bg-sel.inl { margin:2px 0 10px 8px; padding:8px 10px 10px; border:1px solid color-mix(in srgb, var(--primary-color, #03a9f4) 40%, transparent); border-left:3px solid var(--primary-color, #03a9f4); border-radius:8px; }
 .dfe-big .bg-sel.inl { padding:6px 10px 10px; }
-.dfe-big .bg-sel.inl .bg-t, .dfe-big .bg-sel.inl .qhide { display:none; }
+.dfe-big .bg-sel.inl .bg-t { display:none; }
 .dfe-big .lr.sel .lb { white-space:nowrap; }
 .dfe-big .bg-c2 { border:0; background:transparent; color: var(--secondary-text-color); font-size:15px; cursor:pointer; padding:2px 6px; }
 .dfe-big .bg-lh { display:flex; align-items:center; gap:6px; font-size:13px; margin-bottom:6px; }
@@ -330,26 +326,10 @@ dialog.dfe-big::backdrop { background: rgba(0,0,0,.4); }
 .dfe-big .mkn { font-size:13px; font-weight:500; color: var(--secondary-text-color); }
 .dfe-big .lb { border:1px solid var(--primary-color, #03a9f4); color: var(--primary-color, #03a9f4); background:transparent; border-radius:12px; padding:2px 9px; font: inherit; font-size:12px; cursor:pointer; }
 .dfe-big .na { color: var(--secondary-text-color); font-size:11px; }
-.dfe-big .ovsec h5 { margin:12px 0 6px; font-size:14px; font-weight:500; }
-.dfe-big .ovsec .pr { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; padding:4px 0; }
 .picbox .pics { flex-direction:column; align-items:stretch; gap:4px; }
-.picbox .pics select, .picbox .pics .pfind { width:100%; box-sizing:border-box; font:inherit; font-size:13px; padding:6px 8px; border-radius:6px; border:1px solid var(--divider-color, rgba(0,0,0,.2)); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
+.picbox .pics select { width:100%; box-sizing:border-box; font:inherit; font-size:13px; padding:6px 8px; border-radius:6px; border:1px solid var(--divider-color, rgba(0,0,0,.2)); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
 .picbox .pics .pis { font-size:12px; color: var(--secondary-text-color); }
 .picbox .pics .pv input { font:inherit; padding:4px 6px; }
-.dfe-big .ovsec .pr.rad { justify-content:flex-start; cursor:pointer; padding-left:4px; }
-.dfe-big .ovsec .pr.rad span { flex:1; text-align:left; }
-.dfe-big .ovsec select { max-width:60%; font: inherit; padding:4px; border-radius:6px; border:1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff); color: inherit; }
-.dfe-big .ovsec .xs { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; margin:6px 0; }
-.dfe-big .ovsec .xh { width:100%; color: var(--secondary-text-color); font-size:12px; }
-.dfe-big .ovsec .xchip { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:12px; background: color-mix(in srgb, var(--primary-color, #03a9f4) 10%, transparent); font-size:12px; }
-.dfe-big .ovsec .xchip button, .dfe-big .ovsec .lnk { border:0; background:transparent; color: var(--primary-color, #03a9f4); cursor:pointer; font: inherit; font-size:12px; padding:0 2px; }
-.dfe-big .ovsec .none { color: var(--secondary-text-color); }
-.dfe-big .ovsec .lbsw { display:inline-flex; border:1px solid color-mix(in srgb, var(--primary-color, #03a9f4) 45%, transparent); border-radius:10px; overflow:hidden; margin-left:2px; }
-.dfe-big .ovsec .xchip .lbsw button { padding:0 7px; font-size:11px; color: var(--secondary-text-color); border-radius:0; }
-.dfe-big .ovsec .xchip .lbsw button.on { background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
-.dfe-big .ovsec .xchip.isb { outline:1.5px solid var(--primary-color, #03a9f4); }
-.dfe-big .ovsec .xic { border:0; background:transparent; padding:0 2px 0 0; cursor:pointer; color: inherit; --mdc-icon-size:16px; display:inline-flex; }
-.dfe-big .ovsec .pr input[type=checkbox] { width:18px; height:18px; }
 /* 0.11.1: the plan comes first. Medium: one side panel with Settings | Markers tabs. Narrow: the plan on top, kept in view. */
 @media (max-width: 1400px) {
   .dfe-big .bg-pan { display:flex; flex-direction:column; flex: 0 0 380px; min-height:0; order:2; background: var(--card-background-color, #fff); border-radius:12px; border:1px solid var(--divider-color, #ddd); overflow:hidden; }

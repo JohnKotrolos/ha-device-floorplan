@@ -30,7 +30,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return null;
   },
 
-  /** FEEDBACK-0.14.9.37 #1: the room of a person on another plan this card shows: {room, plan, name}, else null. */
+  /** The room of a person on another plan this card shows: {room, plan, name}, else null. */
   _personElsewhere(p, a) {
     const all = planSensors(this._hass);
     for (const id of this._planIds()) {
@@ -75,7 +75,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         home.push({ ...who, far: { room: (ar2 && ar2.name) || sx.room || "", plan: sx.plan, name: (s2 && s2.attributes.plan_name) || sx.plan } });
       }
       else if (st.state === "home") {
-        // FEEDBACK-0.14.9.37 #1: a room on another plan of this card: named, and a tap goes there.
+        // A room on another plan of this card: named, and a tap goes there.
         const far = this._personElsewhere(p, a);
         home.push(far ? { ...who, far } : who);
       }

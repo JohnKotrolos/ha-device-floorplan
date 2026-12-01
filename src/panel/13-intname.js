@@ -35,13 +35,6 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return b[1].find((m) => this.work.positions[m]) || id;
   },
 
-  /** Lights with lights, switches with switches, covers with covers. */
-  _bondKind(d) {
-    if (!d) return null;
-    const ent = this.mainEntity[d.id] || d.main_entity;
-    const dom = ent ? ent.split(".")[0] : null;
-    return ["light", "switch", "cover"].includes(dom) ? dom : null;
-  },
 
   _canBond(a, b) {
     if (!a || !b || a === b) return false;
@@ -119,8 +112,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     this._render();
   },
 
-  /** FEEDBACK-0.14.9.34 #3: a dialog with a draft (the property wizard and its single steps, Site plan display)
-   *  remembers how it opened; leaving it changed asks first. Its fields (text, choices) and its draft count. */
+  /** A dialog with a draft (the property wizard and its single steps, Site plan display)
+   * remembers how it opened; leaving it changed asks first. Its fields (text, choices) And its draft count. */
   _dlgSig(d) {
     const skip = new Set(["step", "max", "stMenu", "stForm", "scaleOpen", "scaleSnap", "chk", "chkFor", "err", "ret", "back", "_snap", "_leave", "saved", "moved", "busy", "w0", "measured", "hl", "hsel"]);
     return JSON.stringify(Object.keys(d).filter((k) => !skip.has(k) && typeof d[k] !== "function").sort().map((k) => [k, d[k]]));
@@ -146,7 +139,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       return this._render();
     }
     // 0.14.9.12: back to the menu the dialog came from (Save and done close everything: they set dialog = null).
-    // FEEDBACK-0.14.9.32 #2: New plan opened from Buildings & floors: Cancel goes back there.
+    // New plan opened from Buildings & floors: Cancel goes back there.
     if (this.s.dialog && this.s.dialog.type === "create" && this._structRet) {
       this.s.dialog = this._structRet.d;
       this._structRet = null;

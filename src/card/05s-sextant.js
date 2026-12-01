@@ -1,4 +1,4 @@
-// 0.14.9.43 (IDEA-BERMUDA-POSITIONS, John 1 Dec 23:59): a person's position from Sextant, chosen per person in
+// 0.14.9.43: a person's position from Sextant, chosen per person in
 // People ("Position from Sextant") as their first source. The integration asks Sextant and maps its metres onto
 // our plans (device_floorplan/sextant); one fetch for every card on the page, every few seconds while needed.
 const DF_SX_EVERY = 5000;

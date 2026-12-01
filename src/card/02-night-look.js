@@ -776,7 +776,7 @@ ha-card.tsd .tside button.on { background: var(--dfc-accent, var(--primary-color
 .tside button.ok { color:#43a047; cursor:default; }
 .tside .obadge, .tside .odot { position:absolute; top:-3px; right:-3px; font-size:10px; }
 .tinfo { position:absolute; left: 2px; top: var(--dfc-tools-top, 120px); z-index:7; max-width: min(80%, 620px); max-height: calc(100% - var(--dfc-tools-top, 120px) - 6px); overflow:auto; box-sizing:border-box; padding:10px 12px; border-radius:14px; background: var(--card-background-color, #fff); box-shadow: 0 6px 24px rgba(0,0,0,.22); }
-.tinfo .heatleg, .tinfo .netleg, .tinfo .leg { margin:0; flex-wrap:wrap; }
+.tinfo .heatleg, .tinfo .leg { margin:0; flex-wrap:wrap; }
 ha-card.dock-top { flex-direction: column-reverse; }
 ha-card.dock-left { flex-direction: row-reverse; }
 ha-card.dock-right { flex-direction: row; }
@@ -1413,7 +1413,7 @@ canvas.heat { position:absolute; inset:0; width:100%; height:100%; pointer-event
 .rail .pill { position:absolute; right: calc(100% + 8px); top:50%; transform: translateY(-50%); white-space:nowrap; font-size:12px; font-weight:500; padding: 4px 10px; border-radius: 12px; background: rgba(28,28,28,.88); color:#fff; pointer-events:none; opacity:0; transition: opacity .2s; }
 .lcorner.top-left .rail .pill, .lcorner.bottom-left .rail .pill { right:auto; left: calc(100% + 8px); }
 .rail button.fl:hover .pill { opacity:1; }
-/* FEEDBACK-0.14.9.30 #4: a building's part of the floor rail starts after a divider, with its own button. */
+/* A building's part of the floor rail starts after a divider, with its own button. */
 .rail .rsep { width:20px; height:1px; background: var(--divider-color); flex:none; }
 .rail button.fl.bhead { border-style:dashed; }
 /* climate chip v2 */

@@ -60,7 +60,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     // 0.10: robot panel buttons, "Clean this room", tap on a room in Cleaning.
     const rc = t.closest("[data-rbcmd]");
     if (rc) {
-      // FEEDBACK-0.14.9.31 #3: a lawn mower has its own services for the same buttons.
+      // A lawn mower has its own services for the same buttons.
       const mower = rc.dataset.rb.startsWith("lawn_mower.");
       const svc = mower ? { start: "start_mowing", pause: "pause", return_to_base: "dock" }[rc.dataset.rbcmd] : rc.dataset.rbcmd;
       this._hass.callService(mower ? "lawn_mower" : "vacuum", svc, { entity_id: rc.dataset.rb });
@@ -335,7 +335,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       return;
     }
     const gp = t.closest("[data-goplan]");
-    if (gp) return this._setFloor(gp.dataset.goplan); // FEEDBACK-0.14.9.37 #1: the person's room is on that plan
+    if (gp) return this._setFloor(gp.dataset.goplan); // The person's room is on that plan
     const pe = t.closest("[data-person]");
     if (pe) return this._moreInfo(pe.dataset.person);
     const wk = t.closest("[data-wk]");

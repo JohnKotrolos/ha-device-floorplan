@@ -1,4 +1,4 @@
-// Mobile card: personal display settings (the gear; IDEA-HOME-TOP, PLAN-0.15 item 25). Saved per Home Assistant
+// Mobile card: personal display settings. Saved per Home Assistant
 // user with HA's own user data, never in the dashboard: no admin needed, each phone of the family can differ. The
 // dashboard's settings stay the default; "Reset to the dashboard's settings" removes the personal choice.
 const DFM_PS_KEY = "device_floorplan_mobile";

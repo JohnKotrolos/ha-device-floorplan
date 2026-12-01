@@ -303,7 +303,7 @@ class RobotWatcher:
     def _stamp(self, plan_id: str, plan: dict[str, Any], vac: str, r: dict[str, Any]) -> None:
         vs = self.hass.states.get(vac)
         state = vs.state if vs else "unavailable"
-        if state not in WORKING:  # FEEDBACK-0.14.9.31 #3: a vacuum cleans, a lawn mower mows
+        if state not in WORKING:  # A vacuum cleans, a lawn mower mows
             self._close(plan_id, plan, vac)
             if state in END_STATES:
                 self._end_run(plan_id, plan, vac)

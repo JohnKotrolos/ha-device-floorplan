@@ -1,4 +1,4 @@
-// 0.14.9.42 (FEEDBACK-0.14.9.41-RESTART): Home Assistant's restarts, from the integration (it records stop / start /
+// 0.14.9.42: Home Assistant's restarts, from the integration (it records stop / start /
 // started). A restart restores every entity, so what changed inside a restart window isn't a real change: history
 // (Activity, Home Review, "x ago", appliance times) leaves it out. One copy per page (window), fetched at most once a minute.
 const DF_RESTART_PAD = 120000; // after HA has started, entities still settle for a while

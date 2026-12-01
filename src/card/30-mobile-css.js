@@ -8,7 +8,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .bgfix { position: fixed; inset: 0; z-index: 0; background: linear-gradient(180deg, var(--dfm-g1), var(--dfm-g2)); pointer-events: none; }
 .port { position: relative; min-height: calc(100dvh - var(--dfm-top, 56px)); }
 .pg { position: relative; z-index: 1; padding: 12px 14px 0; }
-.pg:has(> .hd.top) { padding-top: 2px; } /* 0.15 (John): Home starts closer to the top */
+.pg:has(> .hd.top) { padding-top: 2px; } /* 0.15: Home starts closer to the top */
 .pad { height: 110px; }
 .hd { display:flex; align-items:center; gap:12px; padding: 6px 2px 10px; }
 .hd .grow { flex:1; min-width:0; }
@@ -31,7 +31,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .cp .cpl ha-icon { --mdc-icon-size: 14px; flex: none; }
 .cp b { font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .cp b small { font-weight: 500; font-size: 11px; }
-/* 0.15 (John): no amber fill; only the value that is off, in a readable amber, with which way it is off */
+/* 0.15: no amber fill; only the value that is off, in a readable amber, with which way it is off */
 .cp.warn .cpl ha-icon, .cp b .off, .cp.warn:not(:has(.off)) b { color: color-mix(in srgb, var(--dfm-amber) 62%, var(--dfm-fg)); }
 .cp b .off ha-icon { --mdc-icon-size: 13px; margin-left: 1px; vertical-align: -1px; }
 .cp.bad { background: color-mix(in srgb, var(--dfm-red) 12%, var(--dfm-card)); }
@@ -104,7 +104,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .atile.ppl { color: #43a047; background: color-mix(in srgb, #43a047 14%, transparent); }
 .aval { flex: none; font-size: 13.5px; font-weight: 600; color: var(--dfm-sub); }
 .aval.amber, .aval.red { color: var(--dfm-amber); } .aval.cf { color: #3b9ad9; }
-/* FEEDBACK-0.14.9.42-ACTIVITY #5: the mobile card's own button look (a filled pill, like the header buttons) */
+/* The mobile card's own button look (a filled pill, like the header buttons) */
 .actmore { width: 100%; height: 44px; margin: 8px 0 2px; border-radius: 22px; border: 0; background: var(--dfm-card); color: var(--dfm-acc); box-shadow: 0 1px 4px rgba(0,0,0,.12); font: inherit; font-size: 14px; font-weight: 600; text-align: center; flex: none; }
 .actmore.plain { color: var(--dfm-fg); }
 .ncard { background: var(--dfm-card); border-radius: 14px; padding: 10px 12px; margin: 6px 0; }
@@ -124,7 +124,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .lcap .fl .more { position:absolute; right: 1px; bottom: 1px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; }
 .lvl .spot { position:absolute; display:flex; }
 .lvl .spot .plane { width: 100% !important; }
-/* FEEDBACK-0.14.9.39 STACK: in the property view each house floor has a thin outline and a soft glow; the site
+/* In the property view each house floor has a thin outline and a soft glow; the site
    (the ground) only a faint line. Dark lines on a light theme. */
 .house.prop .lvl .spot .plane { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--dfm-fg) 40%, transparent), 0 0 10px 1px color-mix(in srgb, var(--dfm-acc) 35%, transparent), 0 18px 30px -12px rgba(0,0,0,.35); }
 .house.prop .lvl.ground .plane { box-shadow: 0 0 0 1px color-mix(in srgb, var(--dfm-fg) 15%, transparent), 0 18px 30px -12px rgba(0,0,0,.35); }
@@ -134,7 +134,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .lr { width: 100%; display:flex; flex-direction:column; align-items:center; gap: 2px; padding: 7px 2px; border-radius: 16px; color: var(--dfm-sub); font-size: 11px; font-weight: 600; line-height: 1.15; text-align: center; flex: none; }
 .lr ha-icon { --mdc-icon-size: 22px; width: 40px; height: 32px; border-radius: 12px; display:flex; align-items:center; justify-content:center; }
 .lr span { max-width: 100%; overflow-wrap: anywhere; }
-/* FEEDBACK-0.14.9.39 LRAIL: the selected overlay is one pill (icon + label), as on the Floorplan card. */
+/* The selected overlay is one pill (icon + label), as on the Floorplan card. */
 .lr.on { color: var(--dfm-fg); background: color-mix(in srgb, var(--c) 18%, transparent); }
 .lr.on ha-icon { color: var(--c); }
 .lr:active { background: color-mix(in srgb, var(--dfm-fg) 10%, transparent); }
@@ -168,8 +168,8 @@ h2 .scope { font-size: 12px; font-weight: 500; color: var(--dfm-sub); margin-lef
 .full .plan { --dfc-fit-h: 52vh; }
 .full .plan { -webkit-mask-image:none; mask-image:none; }
 .mini, .full { position:relative; }
-.fsw, .sw { display:flex; align-items:center; gap:6px; justify-content:center; font-size: 13px; color: var(--dfm-sub); }
-.fsw button, .sw button { width:30px; height:30px; border-radius:50%; background: var(--dfm-card); box-shadow: 0 1px 3px rgba(0,0,0,.08); display:flex; align-items:center; justify-content:center; font-size:18px; }
+.sw { display:flex; align-items:center; gap:6px; justify-content:center; font-size: 13px; color: var(--dfm-sub); }
+.sw button { width:30px; height:30px; border-radius:50%; background: var(--dfm-card); box-shadow: 0 1px 3px rgba(0,0,0,.08); display:flex; align-items:center; justify-content:center; font-size:18px; }
 .chips { display:flex; gap:8px; overflow-x:auto; padding: 6px 0 10px; scrollbar-width:none; }
 .chips::-webkit-scrollbar, .hs::-webkit-scrollbar { display:none; }
 .chip { flex:none; display:inline-flex; align-items:center; gap:6px; padding: 7px 12px; border-radius: 999px; background: var(--dfm-card); box-shadow: 0 1px 3px rgba(0,0,0,.07); font-size: 13.5px; white-space:nowrap; }
@@ -309,12 +309,6 @@ button.sw.on i { left: 21px; }
 /* the rooms panel sits above the bar, which stays visible and tappable */
 .barwrap.navopen { z-index: 10; background: none; }
 .sheet.navp { left: 10px; right: 10px; bottom: calc(68px + max(12px, env(safe-area-inset-bottom))); border-radius: 22px; max-height: calc(100% - 150px - env(safe-area-inset-bottom)); padding-bottom: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
-.pill2 { height: 48px; display:flex; align-items:center; border-radius: 999px; background: color-mix(in srgb, var(--dfm-card) 92%, transparent); box-shadow: 0 4px 16px rgba(0,0,0,.16); }
-.pill2 .ph { height: 48px; padding: 0 14px 0 18px; display:flex; align-items:center; gap: 8px; font-weight: 650; font-size: 15px; }
-.pill2 .pl { height: 48px; padding: 0 16px 0 12px; display:flex; align-items:center; }
-.pill2 .on { color: var(--dfm-acc); }
-.pill2 .sep { width: 1px; height: 24px; background: var(--dfm-div); }
-.pill2 .up { --mdc-icon-size: 18px; }
 .tb { width:48px; height:48px; border-radius:50%; background: color-mix(in srgb, var(--dfm-card) 92%, transparent); box-shadow: 0 4px 16px rgba(0,0,0,.14); display:flex; align-items:center; justify-content:center; }
 .tb.on { color: var(--dfm-acc); }
 .scrim { position: fixed; inset: 0; z-index: 8; touch-action: none; background: rgba(0,0,0,.25); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
@@ -322,8 +316,6 @@ button.sw.on i { left: 21px; }
 .sheet .grab { width: 38px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--dfm-sub) 40%, transparent); margin: 2px auto 6px; }
 .sheet h3 { display:flex; align-items:center; gap: 10px; margin: 4px 2px; font-size: 17px; }
 .sheet h3 .bk { width:34px; height:34px; font-size: 19px; }
-.fthumb { width: 56px; height: 40px; flex:none; border-radius: 8px; overflow:hidden; background: color-mix(in srgb, var(--dfm-sub) 12%, transparent); display:flex; align-items:center; justify-content:center; }
-.fthumb img { width:100%; height:100%; object-fit: contain; }
 /* landscape: one surface, the plan on the left 2/3, the overlays on the right */
 .land { position: relative; display:flex; height: calc(100dvh - var(--dfm-top, 56px)); background: transparent; overflow: hidden; } /* #108: one colour with HA's page, edge to edge */
 .left { position: relative; flex: 0 0 66%; height: 100%; }
@@ -401,7 +393,6 @@ button.sw.on i { left: 21px; }
 .srow .bell { display:inline-flex; align-items:center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, var(--dfm-red) 14%, transparent); color: var(--dfm-red); --mdc-icon-size: 16px; font-size: 12px; }
 .ctlgrid { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ctlgrid .ot { width: auto; min-width: 0; }
-.pill2 .pt { max-width: 34vw; overflow:hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl .pt { margin-left: 6px; font-weight: 600; }
 .rcard.gcard { margin: 0 0 10px; }
 .rcard.gcard .rch { cursor: pointer; }
@@ -419,7 +410,7 @@ button.sw.on i { left: 21px; }
 .house ~ .float.hdr.chip { padding: 5px 12px 6px; border-radius: 12px; }
 .house ~ .float.hdr.chip .h1 { font-size: 17px; }
 .house ~ .float.hdr.chip .sub { font-size: 12px; }
-.land.norail { padding-right: var(--dfm-ir, 0px); } /* FEEDBACK-0.14.9.40 HOUSELABELS: no overlay rail in the house view */
+.land.norail { padding-right: var(--dfm-ir, 0px); } /* No overlay rail in the house view */
 .stage { position:absolute; left: 44%; top: 54%; transform-style: preserve-3d; transform: translate(-50%, -50%) rotateX(var(--ph)) rotateZ(calc(-1 * var(--th))); }
 .lvl { position:absolute; inset: 0; display:flex; justify-content:center; transform-style: preserve-3d; pointer-events: none; }
 .plane { position:relative; height: 100%; display:block; pointer-events: auto; border-radius: 4px; background: var(--dfm-card); box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 18px 30px -12px rgba(0,0,0,.35); overflow: visible; }

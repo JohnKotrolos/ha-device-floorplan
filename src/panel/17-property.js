@@ -1,10 +1,10 @@
-/** FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: the Views card's key in the structure editor (never a building name). */
+/** The Views card's key in the structure editor (never a building name). */
 const DF_VIEWS_KEY = "__views";
 
 Object.assign(DeviceFloorplanPanel.prototype, {
 
-  // -------------------------------------------------------------- 0.15 Property wizard (SPEC-PROPERTY-WIZARD,
-  // FEEDBACK-SPEC-PROPERTY-1..4). Option 1: a detailed plan of the whole property; the house is cut out of it as its
+  // -------------------------------------------------------------- 0.15 Property wizard (,
+  // ). Option 1: a detailed plan of the whole property; the house is cut out of it as its
   // own floorplan. Option 2: an existing site plan + the main house floorplan, lined up; every HA area on one plan
   // of the property. Option 3: house floorplans only; a site plan is made first. The other floors follow the main.
   _propFlows: {
@@ -37,11 +37,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       hname: "House",
       name: pr ? pr.name : cfg.location_name || "Home",
       location: pr ? pr.location : cfg.latitude != null ? { lat: cfg.latitude, lon: cfg.longitude } : null,
-      site: pr ? pr.site_plan : null, // the user picks (no guess: FEEDBACK-0.14.9.22 #4)
+      site: pr ? pr.site_plan : null, // The user picks
       main: pr ? pr.main_plan : null,
       areas: {},
       linked: pr && pr.linked ? pr.linked.map((b) => ({ ...b })) : [],
-      views: pr && Array.isArray(pr.views) ? [...pr.views] : [], // FEEDBACK-0.14.9.44-SWIPE-VIEWS #2
+      views: pr && Array.isArray(pr.views) ? [...pr.views] : [], 
       chk: null,
       saved: !!pr,
       err: null,
@@ -53,7 +53,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const st = this.plans.find((p) => p.id === pr.site_plan);
       if (pr.option === 1 && m && st && d.w) Object.assign(d, { hx: d.x, hy: d.y, hw: d.w, ha: d.a, hh: d.w * (m.height / m.width) * (st.width / st.height), hname: m.name });
       this._propCheck(d);
-      // FEEDBACK-0.14.9.30 #3: an unfinished property continues at the first step that isn't complete.
+      // An unfinished property continues at the first step that isn't complete.
       if (!pr.done) {
         let i = 0;
         for (; i < last; i++) if (!this._propCanNext({ ...d, step: i })) break;
@@ -74,12 +74,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     d.measured = !!(ms && mr);
     d.x = on ? on.x : 50;
     d.y = on ? on.y : 50;
-    // FEEDBACK-0.14.9.30 #1: the size from the metres (w0); Adjust scale multiplies it by k. "house": the house's
+    // The size from the metres (w0); Adjust scale multiplies it by k. "house": the house's
     // measurements are right (the site plan's are corrected), "site": the other way round, "eye": lined up by eye,
     // each keeps its own (stored as on_site.fit = "visual").
     d.w0 = d.measured ? ((main.width * ms) / (site.width * mr)) * 100 : null;
     const eye = d.measured && on && on.fit === "visual" && on.w;
-    // FEEDBACK-0.14.9.31 #4: nothing pre-chosen; once the size differs from 100 % the user must answer.
+    // Nothing pre-chosen; once the size differs from 100 % the user must answer.
     Object.assign(d, { k: eye ? on.w / d.w0 : 1, fit: eye ? "eye" : null, scaleOpen: !!eye, floorsFix: null, measureOther: false });
     d.scaleSnap = { k: d.k, fit: d.fit, floorsFix: null }; // what ✕ / Esc on the panel goes back to (#5)
     d.w = d.measured ? d.w0 * d.k : on ? on.w : 30;
@@ -87,9 +87,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     d.alignFor = `${d.site}|${d.main}`;
   },
 
-  /** FEEDBACK-0.14.9.41-ALIGNSCALE: Adjust scale is one panel for two dialogs: the property's Align step (the main
-   *  floor on the site plan) and a floor's Align (the floor on its reference floor). T = the plan being sized, B = the
-   *  plan under it. The answers keep T's measurements ("house"), B's ("site") or both ("eye", a size by eye). */
+  /** Adjust scale is one panel for two dialogs: the property's Align step (the main
+   * floor on the site plan) And a floor's Align (the floor on its reference floor). T = the plan being sized, B = the
+   * plan under it. The answers keep T's measurements ("house"), B's ("site") or both ("eye", a size by eye). */
   _scaleCtx(d) {
     const al = d.type === "align";
     return { T: this.plans.find((p) => p.id === (al ? d.plan : d.main)), B: this.plans.find((p) => p.id === (al ? d.ref : d.site)) };
@@ -108,8 +108,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     Object.assign(d, { x: cx - d.w / 2, y: cy - d.h / 2 });
   },
 
-  /** FEEDBACK-0.14.9.30 #1: a new size (slider or corner handle): moves the picture and the numbers at once;
-   *  render = redraw the panel (the answers that depend on it). */
+  /** A new size (slider or corner handle): moves the picture and the numbers at once;
+   * render = redraw the panel (the answers that depend on it). */
   _propScaleLive(k, render) {
     const d = this.s.dialog;
     if (!d || !["prop", "align"].includes(d.type) || !d.measured) return;
@@ -140,8 +140,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return !!(main && main.on_site && main.on_site.fit === "visual");
   },
 
-  /** FEEDBACK-0.14.9.30 #1: the house floors lined up to the main floor in metres (they follow a house correction
-   *  only with the user's approval), and the ones that can't (not measured or not aligned). */
+  /** The house floors lined up to the main floor in metres (they follow a house correction
+   * only with the user's approval), and the ones that can't (not measured or not aligned). */
   _propScaleFloors(d) {
     const { T, B } = this._scaleCtx(d);
     const tid = T && T.id;
@@ -150,8 +150,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return { ok, other: fl.filter((p) => !ok.includes(p)) };
   },
 
-  /** FEEDBACK-0.14.9.30 #1: what Finish (or Save) changes in the plans' measurements: [{plan, f}] (reference
-   *  lengths × f) or [{plan, refs}] (a new measurement, C). Nothing for a fit by eye. */
+  /** What Finish (or Save) Changes in the plans' measurements: [{plan, f}] (reference
+   * lengths × f) or [{plan, refs}] (a new measurement, C). Nothing for a fit by eye. */
   _propScaleChanges(d) {
     const { T: main, B: site } = this._scaleCtx(d);
     if (!main || !site) return [];
@@ -186,7 +186,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return { house: ms ? main.width * ms : null, site: mr ? site.width * mr : null };
   },
 
-  /** The Adjust scale panel / the one-measured offer (FEEDBACK-0.14.9.30 #1 A–C). */
+  /** The Adjust scale panel / the one-measured offer. */
   _propScaleHtml(d, name) {
     const W = this._propWidths(d);
     const { T, B } = this._scaleCtx(d);
@@ -203,11 +203,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       return `<label class="pachoice"><input type="checkbox" data-act="scalemeasure" ${d.measureOther ? "checked" : ""}><span><b>Measure ${esc(name(other))} from ${esc(name(known))}</b><small>With the size you set here, ${esc(name(other))} is ${m(wide)} wide. Its measurement is saved when you finish.</small></span></label>`;
     }
     if (!d.scaleOpen) return "";
-    // FEEDBACK-0.14.9.32 #6 (John's wording): the question only once the size differs from 100 %; each answer says
+    // The question only once the size differs from 100 %; each answer says
     // what it does, with the real widths. Both measurements can be right (a garage needn't fill the roof's outline).
     const k = d.k || 1;
     const changed = Math.abs(k - 1) >= 0.0005;
-    // FEEDBACK-0.14.9.42-ALIGNSCALE: a floor adapts to its reference, never the other way round (the reference's
+    // A floor adapts to its reference, never the other way round (the reference's
     // size also places the house on the site and the other floors): two answers in a floor's Align.
     const fl0 = d.type === "align";
     const opt = (v, title, sub) => `<label class="pachoice ${d.fit === v ? "on" : ""}"><input type="radio" name="scalefit" data-act="scalefit" data-v="${v}" ${d.fit === v ? "checked" : ""}><span><b>${title}</b><small>${sub}</small></span></label>`;
@@ -293,7 +293,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return true;
   },
 
-  /** FEEDBACK-0.14.9.30 #1 / 0.14.9.31 #4: what the scale still needs from the user ("" = nothing). */
+  /**.14.9.31 #4: what the scale still needs from the user ("" = nothing). */
   _propScaleWhy(d) {
     if (!d.measured || Math.abs((d.k || 1) - 1) < 0.0005) return "";
     if (!d.fit) return "Choose which measurements to keep";
@@ -431,7 +431,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const png = /\.png(\?|$)/i.test(site.image_url || "");
       const type = png ? "image/png" : "image/jpeg";
       const blob = await new Promise((res) => c.toBlob(res, type, 0.92));
-      // FEEDBACK-0.14.9.35 #4: no choice here; the site plan's HA floor (if any) moves to the house on save.
+      // No choice here; the site plan's HA floor (if any) Moves to the house on save.
       const body = { name: (d.hname || "House").slice(0, 60), kind: "floor" };
       if (!site.floor_id) Object.assign(body, { floor_id: null, level: 0 });
       const plan = await this._ws("plan/create", body);
@@ -443,7 +443,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const res = await this._ws("plan/update", { plan_id: plan.id, refs: [{ ax: 0, ay: 50, bx: 100, by: 50, length: +(w * m).toFixed(3), dir: "h" }, { ax: 50, ay: 0, bx: 50, by: 100, length: +(h * m).toFixed(3), dir: "v" }] });
         Object.assign(plan, res);
       }
-      // FEEDBACK-0.14.9.36 #1: remembered as cut out of the site plan: its line-up is exact, nothing to align.
+      // Remembered as cut out of the site plan: its line-up is exact, nothing to align.
       Object.assign(plan, await this._ws("plan/update", { plan_id: plan.id, cut_from: site.id }));
       this._signImage(plan);
       Object.assign(d, { main: plan.id, x: d.hx, y: d.hy, w: d.hw, a: d.ha, alignFor: `${d.site}|${plan.id}`, cut: true });
@@ -471,9 +471,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return { rooms, devices };
   },
 
-  /** FEEDBACK-0.14.9.34 #4: the site plan's rooms against the house box: "in" (goes with the house), "x" (across
-   *  the edge: you choose) or "out". An outline decides; without one, its pin. Overlaps under 0.5 m (measured)
-   *  or 2 % of the box (wall thickness) don't count as across. */
+  /** The site plan's rooms against the house box: "in" (goes with the house), "x" (across
+   * the edge: you choose) or "out". An outline decides; without one, its pin. Overlaps under 0.5 m (measured)
+   * or 2 % of the box (wall thickness) don't count as across. */
   _propHouseRooms(d) {
     const site = this.plans.find((p) => p.id === d.site);
     if (!site || !(d.hw > 0) || !(d.hh > 0)) return [];
@@ -511,8 +511,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return res;
   },
 
-  /** FEEDBACK-0.14.9.35 #3: a room put on the house: the box grows along its own sides (keeping its turn) just
-   *  enough to take in the room's whole outline, so nothing of it is cut away. Never shrinks. */
+  /** A room put on the house: the box grows along its own sides (keeping its turn) just
+   * enough to take in the room's whole outline, so nothing of it is cut away. Never shrinks. */
   _propHouseGrow(d, aid) {
     const site = this.plans.find((p) => p.id === d.site);
     const shape = site && (site.shapes || {})[aid];
@@ -579,7 +579,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         location: d.location || null,
         site_plan: d.site,
         main_plan: done ? this._stState(d).main : d.main,
-        // FEEDBACK-0.14.9.30 #1: a fit by eye is kept as such (only on Finish / Save, like the measurements).
+        // A fit by eye is kept as such (only on Finish / Save, like the measurements).
         // A new main floor (Buildings & floors) takes over the house's place: the backend carries it (no on_site).
         ...(done && this._stState(d).main !== d.main ? {} : { on_site: d.x != null ? { x: +d.x.toFixed(3), y: +d.y.toFixed(3), w: +d.w.toFixed(3), a: +(d.a || 0).toFixed(2), ...(done && d.measured && d.fit === "eye" && Math.abs((d.k || 1) - 1) >= 0.0005 ? { fit: "visual" } : !done && this._mainOnSiteFit(d) ? { fit: "visual" } : {}) } : {} }),
         option: d.opt || 2,
@@ -588,9 +588,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         ...(d.opt === 1 && (done || !was ? d.manage : was.manage) ? { manage: done || !was ? d.manage : was.manage } : {}),
         linked: (d.linked || []).map((b) => { const r = done && (d.stRep || []).find((x) => x.old === b.plan_id); return r ? { ...b, plan_id: r.nw } : b; }).filter((b) => b.plan_id !== d.site && b.plan_id !== d.main && !(done && (d.stOut || []).includes(b.plan_id))),
         ...(d.houseName ? { house_name: d.houseName } : {}),
-        // FEEDBACK-0.14.9.37 #7: the house's floors are exactly the ones Buildings & floors / Review show.
+        // The house's floors are exactly the ones Buildings & floors / Review show.
         ...(done ? { house: this._stState(d).house.map((p) => p.id) } : {}),
-        views: done ? this._stState(d).views.map((p) => p.id) : d.views || [], // FEEDBACK-0.14.9.44-SWIPE-VIEWS #2
+        views: done ? this._stState(d).views.map((p) => p.id) : d.views || [], 
         // Display choices of the site plan (Site plan display) are kept as they are.
         ...(was ? { site_devices: was.site_devices !== false, house_overlay: was.house_overlay !== false, house_opacity: was.house_opacity ?? 70 } : {}),
         done: done || !!was,
@@ -606,7 +606,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const st = await this._ws("state");
         this._applyState(st);
       }
-      if (done) await this._propScaleApply(d); // FEEDBACK-0.14.9.30 #1: measurements only on Finish / Save
+      if (done) await this._propScaleApply(d); // Measurements only on Finish / Save
       d.saved = true;
       d.moved = res.moved || [];
       return true;
@@ -616,7 +616,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
   },
 
-  /** FEEDBACK-0.14.9.28 #3: one wizard step opened alone from the property menu (Save returns to the menu). */
+  /** One wizard step opened alone from the property menu (Save returns to the menu). */
   _propOpenStep(k) {
     this._propOpen();
     const d = this.s.dialog;
@@ -627,8 +627,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (k === "align") this._propAlignInit(d);
   },
 
-  /** FEEDBACK-0.14.9.30 #3: Settings & tools → Property for a finished property: the property (picture, counts, tree)
-   *  and its four screens; each returns here. The Property Builder only for a complete restructure. */
+  /** Settings & tools → Property for a finished property: the property (picture, counts, tree)
+   * and its four screens; each returns here. The Property Builder only for a complete restructure. */
   _propsHtml(wrap) {
     const pr = this.property;
     const site = this.plans.find((x) => x.id === pr.site_plan);
@@ -680,8 +680,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return wrap(`${head}${bar}<div class="propbody">${body}</div><div class="acts">${left}<span style="flex:1"></span>${why}${d.step === -1 ? "" : `<button class="btn" data-act="closedlg">Cancel</button>`}${next}</div>`, 900, true);
   },
 
-  /** FEEDBACK-0.14.9.34 #2 (John's mock-up): each option with a small drawing, the situation in your words and
-   *  what we'll do; a benefits row under it. Drawings are plain shapes in theme colours (light and dark). */
+  /** Each option with a small drawing, the situation in your words and
+   * what we'll do; a benefits row under it. Drawings are plain shapes in theme colours (light and dark). */
   _propStart(d) {
     const P = "var(--df-primary)";
     const plot = (x, w) => `<rect x="${x}" y="6" width="${w}" height="60" rx="6" fill="color-mix(in srgb, var(--df-ok) 14%, var(--df-card))" stroke="color-mix(in srgb, var(--df-ok) 35%, transparent)"/>`;
@@ -714,12 +714,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   _propStepName(d) {
-    // FEEDBACK-0.14.9.35 #2: always Home Assistant's current home location (it can change in the other tab).
+    // Always Home Assistant's current home location (it can change in the other tab).
     const cfg = (this._hass && this._hass.config) || {};
     if (cfg.latitude != null) d.location = { lat: cfg.latitude, lon: cfg.longitude };
     const loc = d.location;
     const where = loc ? `${Number(loc.lat).toFixed(5)}, ${Number(loc.lon).toFixed(5)}` : null;
-    const link = `<a class="link" href="/config/general" target="_blank" rel="noopener">Change in Home Assistant</a>`; // FEEDBACK-0.14.9.35 #2
+    const link = `<a class="link" href="/config/general" target="_blank" rel="noopener">Change in Home Assistant</a>`; 
     const map = loc && !this._propMapFail ? `<div class="propmap" id="propmap"></div>` : "";
     return `<label class="f">Name of your property<input type="text" id="propname" maxlength="40" value="${esc(d.name || "")}"></label>
       ${map}<div class="proprow fhelp">${loc ? `Your home location in Home Assistant · ${where}` : "No home location set in Home Assistant"}<span style="flex:1"></span>${link}</div>`;
@@ -794,7 +794,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const cnt = (k, label) => `<button class="fbtn hcnt ${k} ${sel === k ? "act" : ""}" data-act="hsel" data-v="${k}" ${k === "x" && !n.x ? "hidden" : ""}><i class="hdot"></i>${label}<span class="cnt" data-hcnt="${k}">${n[k]}</span></button>`;
     const counts = d.hw > 0 && rooms.length ? `<div class="hcnts">${cnt("in", "Inside")}${cnt("x", "Across the edge")}${cnt("out", "Outside")}</div>` : "";
     const hn = esc(d.hname || "House");
-    // FEEDBACK-0.14.9.35 #3 (John's mock-up): one compact panel beside the picture: a House | site switch per room.
+    // One compact panel beside the picture: a House | site switch per room.
     const xs = rooms.filter((r) => r.cls === "x" || (d.hcross || {})[r.aid]);
     const done = (r) => { const v = (d.hcross || {})[r.aid]; return v === "site" || (v === "house" && r.cls === "in"); };
     const nDone = xs.filter(done).length;
@@ -820,7 +820,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <p class="fhelp">${floorLine}</p></div>${xpanel}</div>`;
   },
 
-  /** Option 1: where the house's rooms and devices are managed from now on (no default: John 19:06). */
+  /** Option 1: where the house's rooms and devices are managed from now on (no default: 19:06). */
   /** Option 1: rooms and devices now on the house floorplan (after "move"). */
   _propOnHouse(d) {
     const m = this.plans.find((p) => p.id === d.main);
@@ -837,7 +837,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const intro = now === "move" ? `On ${house} now: ${what}` : `Inside the house you marked: ${what}`;
     const back = now === "move"; // switching back from "move"
     const stay = now === "site";
-    // FEEDBACK-0.14.9.35 #6: the house floorplan as it will be cut (the box's centre, size and turn), before it's made.
+    // The house floorplan as it will be cut (the box's centre, size and turn), before it's made.
     let prev = "";
     const sp = this.plans.find((p) => p.id === d.site);
     if (d.opt === 1 && !d.main && d.hw > 0 && d.hh > 0 && sp && sp.width) {
@@ -865,12 +865,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const h = d.w * (main.height / main.width) * ar;
     const pos = `left:${d.x}%;top:${d.y}%;width:${d.w}%;height:${h}%;transform:translate(-50%,-50%) rotate(${d.a}deg)`;
     const turn = (v, label) => `<button class="btn" data-act="sitenudge" data-k="a" data-v="${v}" title="Turn ${Math.abs(v)}° ${v < 0 ? "left" : "right"}">${label}</button>`;
-    // FEEDBACK-0.14.9.33 #5: two labelled rows (Rotation, Size) in one card; John's wording for the size line.
+    // Two labelled rows (Rotation, Size) in one card; the user's wording for the size line.
     const handles = d.measured && d.scaleOpen ? ["tl", "tr", "bl", "br"].map((c) => `<i class="sch ${c}" data-sch="1"></i>`).join("") : "";
-    // FEEDBACK-0.14.9.31 #4: with Adjust scale open, the panel sits beside the stage (under it on a narrow window).
+    // With Adjust scale open, the panel sits beside the stage (under it on a narrow window).
     const split = d.measured && d.scaleOpen;
     const hn = esc(d.houseName || this._houseName());
-    // FEEDBACK-0.14.9.33 #4 B: what the step is.
+    // B: what the step is.
     const lead = `<p class="fhelp allead">Building alignment places <b>${hn}</b> on <b>${esc(name(d.site))}</b>: where it stands and which way it faces. <b>${esc(name(d.main))}</b>, the main floor, is the reference. Floors lined up to ${esc(name(d.main))} follow it.</p>`;
     return `${lead}<div class="proprow"><span>Drag <b>${esc(name(d.main))}</b> onto the house on <b>${esc(name(d.site))}</b>, then turn it until the outer walls match.</span></div>
       <div class="${split ? "alsplit" : ""}"><div class="alleft">
@@ -886,8 +886,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       ${this._propScaleHtml(d, name)}</div>`;
   },
 
-  /** Areas (John's mock-up, 30 Nov 21:50): a card per floorplan with its rooms (✓ only there, ⚠ on two),
-   *  then one card per room on two floorplans to choose where it belongs. */
+  /** Areas: a card per floorplan with its rooms (✓ only there, ⚠ on two),
+   * then one card per room on two floorplans to choose where it belongs. */
   _propStepAreas(d, name) {
     if (d.err) return `<p class="err">${esc(d.err)}</p>`;
     if (!d.chk) return `<p class="fhelp">Reading the rooms…</p>`;
@@ -918,7 +918,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       ${dup.length ? `<h3 class="proph">${WARN}Rooms on two floorplans</h3><div class="paconf">${conflicts}</div>` : `<div class="propinfo">${this._stat("ok", "Every room has one floorplan")}</div>`}`;
   },
 
-  // -------------------------------------------------------------- FEEDBACK-0.14.9.32 #2: the structure editor
+  // -------------------------------------------------------------- the structure editor
   // Buildings & floors: the house and the other buildings, their floors, the main floor, levels, replace, remove,
   // assign / create, rename. Everything is a draft on the dialog (st*) and is applied on Save / Finish only.
 
@@ -946,12 +946,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     house.sort(by);
     for (const g of blds) g.plans.sort(by);
     const main = (rep.get(d.stMain || d.main) || {}).nw || d.stMain || d.main;
-    // FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: the property's side views (plans without a level).
+    // The property's side views (plans without a level).
     const views = (d.views || []).filter((id) => !out.has(id)).map((id) => this.plans.find((p) => p.id === id)).filter(Boolean).map(swap);
     return { house, buildings: blds, main, views };
   },
 
-  /** A floor's level: from its Home Assistant floor, else its own (FEEDBACK-0.14.9.33 #2: read-only here). */
+  /** A floor's level: from its Home Assistant floor, else its own. */
   _stLevel(d, p) {
     return p.level;
   },
@@ -963,7 +963,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return this.plans.filter((p) => !used.has(p.id));
   },
 
-  /** Buildings & floors; ro (FEEDBACK-0.14.9.35 #8): the same cards read-only, for the Review step. */
+  /** Buildings & floors; ro: the same cards read-only, for the Review step. */
   _propStepFloors(d, name, ro = false) {
     const st = this._stState(d);
     const main = this.plans.find((p) => p.id === st.main) || {};
@@ -997,7 +997,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const site = this.plans.find((p) => p.id === d.site);
     const siteRooms = ro && site ? Object.keys(site.anchors || {}).filter((k) => !k.startsWith("__")).map((k) => (this.areaById.get(k) || {}).name || k) : [];
     const siteRow = site ? `<div class="strow site"><span class="rdlv ic"><ha-icon icon="mdi:map-outline"></ha-icon></span><span class="stn"><b>${esc(site.name)}</b><small>Site plan${siteRooms.length ? ` · ${siteRooms.length} room${siteRooms.length === 1 ? "" : "s"}: ${siteRooms.map(esc).join(", ")}` : ""}</small></span></div>` : "";
-    // FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: the side views, a card of their own (no level, no alignment, no main floor).
+    // The side views, a card of their own (no level, no alignment, no main floor).
     const VK = DF_VIEWS_KEY;
     const vfree = free.filter((p) => !Number.isFinite(p.level));
     const vrow = (p) => {
@@ -1057,7 +1057,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return out;
   },
 
-  /** FEEDBACK-0.14.9.32 #2: what Save / Finish changes, in words (the toast). */
+  /** What Save / Finish changes, in words (the toast). */
   _stSummary(d) {
     const nm = (id) => (this.plans.find((p) => p.id === id) || {}).name || id;
     const out = [];
@@ -1086,7 +1086,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     for (const r of d.stRep || []) await up(r.old, { own: true });
   },
 
-  /** FEEDBACK-0.14.9.38 SITEDISP: the house is cut out of the site picture (Option 1). */
+  /** The house is cut out of the site picture (Option 1). */
   _propCut() {
     const pr = this.property || {};
     const m = this.plans.find((x) => x.id === pr.main_plan);
@@ -1253,7 +1253,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
   },
 
-  /** FEEDBACK-0.14.9.30 #1: the measurement lines of Review (what Finish changes, or the fit by eye). */
+  /** The measurement lines of Review (what Finish changes, or the fit by eye). */
   _propScaleReview(d, name) {
     const W = this._propWidths(d);
     const m = (v) => `${v.toFixed(1)} m`;

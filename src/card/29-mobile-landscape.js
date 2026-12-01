@@ -40,9 +40,9 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<nav class="lnav">${menu}${fl || home ? `<div class="lcap">${fl}${home}</div>` : ""}</nav>`;
   },
 
-  /** FEEDBACK-0.14.9.37 #5 / #8: with a property, from the top: the house's levels (one button per level; a level
-   *  with several plans steps through them), the site plan, the other buildings after a divider, outside plans after
-   *  a divider, and the property (its view) at the bottom. */
+  /** With a property, from the top: the house's levels (one button per level; a level
+   * with several plans steps through them), the site plan, the other buildings after a divider, outside plans after
+   * a divider, and the property (its view) at the bottom. */
   _propRail(m, f, scope, short) {
     const out = [];
     let prev = null;
@@ -71,8 +71,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<nav class="lrail" data-scroll="lrail">${ovs.map((o) => `<button class="lr ${o === cur ? "on" : ""}" data-a="lov" data-v="${cesc(o)}" style="--c:${DFM_OVC[o] || "var(--dfm-acc)"}"><ha-icon icon="${cesc(this._ovIcon(o, f))}"></ha-icon><span>${cesc(this._ovLabel(o, f))}</span></button>`).join("")}</nav>`;
   },
 
-  /** FEEDBACK-0.14.9.37 #8: the property: the site plan as the ground, the house's floors standing on it at their
-   *  real place (the house box on the site), the ground floor just above it, the upper floors above that. */
+  /** The property: the site plan as the ground, the house's floors standing on it at their
+   * real place (the house box on the site), the ground floor just above it, the upper floors above that. */
   _propStackHtml(m) {
     const site = m.prop.site;
     const box = new Map(m.prop.rows.filter((r) => r.on_site).map((r) => [r.id, r.on_site]));
@@ -109,9 +109,9 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<div class="house prop"><div class="stage" style="left:${col.cx.toFixed(0)}px;width:${w.toFixed(0)}px;height:${h.toFixed(0)}px;--th:${(th * 180) / Math.PI}deg;--ph:${(ph * 180) / Math.PI}deg">${layers.map((x, i) => `<div class="lvl${i ? "" : " ground"}" style="transform:translateZ(${x.z.toFixed(1)}px)">${x.html}</div>`).join("")}</div>${labels.join("")}</div>`;
   },
 
-  /** FEEDBACK-0.14.9.42-LABELGAP: the floor labels' centres (px from the middle): each at its floor's height where
-   *  there is room, else pushed apart: 12 px between labels, down to 4 px when many floors share the height; the
-   *  column stays inside the view. */
+  /** The floor labels' centres (px from the middle): each at its floor's height where
+   * there is room, else pushed apart: 12 px between labels, down to 4 px when many floors share the height; the
+   * column stays inside the view. */
   _labelTops(ys, H) {
     const LH = 46; // a label's height (.hl: name + one line)
     const n = ys.length;
@@ -129,8 +129,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return out;
   },
 
-  /** FEEDBACK-0.14.9.40 HOUSELABELS: the labels' own column on the right (as wide as the longest label, at most a
-   *  third of the screen); the stage fits and centres in what is left beside the navigation. */
+  /** The labels' own column on the right (as wide as the longest label, at most a
+   * third of the screen); the stage fits and centres in what is left beside the navigation. */
   _labelCol(names) {
     const full = window.innerWidth - 48; // the view beside the navigation (no overlay rail here)
     const longest = Math.max(10, ...names.map((t) => String(t || "").length));
@@ -146,7 +146,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const n = lv.length;
     const ratio = (f) => (f.a.image_width && f.a.image_height ? f.a.image_width / f.a.image_height : 1.6);
     const A = Math.max(...lv.map((l) => l.plans.reduce((t, f) => t + ratio(f), 0)));
-    // #83: the whole screen beside the navigation (#109). FEEDBACK-0.14.9.40 HOUSELABELS: minus the labels' column.
+    // #83: the whole screen beside the navigation (#109). Minus the labels' column.
     const col = this._labelCol(lv.map((l) => l.plans.map((f) => f.name).join(" · ")));
     const W = col.W;
     const H = window.innerHeight - (this._top || 0) - 90;

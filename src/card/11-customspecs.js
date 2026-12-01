@@ -661,7 +661,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const sides = here.length > 1;
     const hf = ((this._hass && this._hass.floors) || {})[cur.floor_id];
     const full = sides && hf && hf.name && hf.name.toLowerCase() !== cur.name.toLowerCase() ? `${hf.name} · ${cur.name}` : cur.name;
-    // FEEDBACK-0.14.9.30 #4: with a property the rail stays as it is, with the property on top (the site plan), the
+    // With a property the rail stays as it is, with the property on top (the site plan), the
     // House's levels, then each building after a divider; the icons are the Floorplan Editor's.
     const pr = this._propInfo();
     const ICO = { site: "dfp:property", house: "mdi:home-outline" };
@@ -677,11 +677,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const face = g.group === "site" && pr ? `<ha-icon icon="dfp:property"></ha-icon>` : cesc(f.label);
       // A building's levels start with a divider and the building's own button (it opens its top floor).
       const prev = lv[i - 1];
-      // FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: the property's side views after a divider too, under "Views".
+      // The property's side views after a divider too, under "Views".
       const gname = g.group === "view" ? dfT("floor.views") : g.group.slice(2);
       const head = pr && (g.group.startsWith("b:") || g.group === "view") && (!prev || prev.group !== g.group)
         ? `<span class="rsep" aria-hidden="true"></span><button class="fl bhead" data-floor="${cesc(g.plans[0].id)}" aria-label="${cesc(gname)}" title="${cesc(gname)}"><ha-icon icon="${g.group === "view" ? "mdi:eye-outline" : "mdi:office-building-outline"}"></ha-icon><span class="pill">${cesc(gname)}</span></button>`
-        // FEEDBACK-0.14.9.37 #6: Only selected plans: plans outside the property come after a divider.
+        // Only selected plans: plans outside the property come after a divider.
         : prev && !g.group && prev.group && this._propInfo(true) ? `<span class="rsep" aria-hidden="true"></span>` : "";
       return `${head}<button class="fl ${i === li ? "on" : ""}" data-floor="${cesc(f.id)}" aria-pressed="${i === li}" aria-label="${cesc(nm)}" title="${cesc(nm)}">${face}<span class="pill">${cesc(nm)}</span></button>`;
     };
@@ -715,7 +715,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       st = { x: e.clientX, y: e.clientY, t: Date.now() };
     });
     box.addEventListener("pointerup", (e) => {
-      // FEEDBACK-0.14.9.42-ZOOMPLACE: zoomed in (or just pinched), a drag moves the plan, never the floor.
+      // Zoomed in (or just pinched), a drag moves the plan, never the floor.
       if (!st || this._floorStack().length < 2 || this._config.floor_swipe === false || (this._zoomBusy && this._zoomBusy())) return (st = null);
       const dx = e.clientX - st.x;
       const dy = e.clientY - st.y;
@@ -759,7 +759,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     if (!this._hImg) return "";
     const op = Math.min(100, Math.max(10, Number(look.house_opacity) || Number(h.opacity) || 70)) / 100;
-    // FEEDBACK-0.14.9.29 #6: the turned picture is clipped to the plan (markers near the edge are not).
-    return `<div class="hclip"><img class="hplan" src="${cesc(this._hImg)}" alt="" draggable="false" style="left:${h.x}%;top:${h.y}%;width:${h.w}%;height:${h.h}%;transform:translate(-50%,-50%) rotate(${h.a}deg);opacity:${op}"></div>`; // FEEDBACK-0.14.9.32 #3: no button on the house (the floor rail goes there)
+    // The turned picture is clipped to the plan (markers near the edge are not).
+    return `<div class="hclip"><img class="hplan" src="${cesc(this._hImg)}" alt="" draggable="false" style="left:${h.x}%;top:${h.y}%;width:${h.w}%;height:${h.h}%;transform:translate(-50%,-50%) rotate(${h.a}deg);opacity:${op}"></div>`; // No button on the house (the floor rail goes there)
   },
 });

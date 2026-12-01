@@ -323,15 +323,15 @@ class DeviceFloorplanPanel extends HTMLElement {
     return this.plans.find((o) => o.id !== p.id && o.kind === "floor" && o.positions && o.positions[d.id]) || null;
   }
 
-  /** 0.15: a floor of the property's house. FEEDBACK-0.14.9.37 #7: the property's own list (in_house), the same
-   *  one the cards use; nothing joins by itself. */
+  /** 0.15: a floor of the property's house. The property's own list (in_house), the same
+   * one the cards use; nothing joins by itself. */
   _inHouse(o) {
     const pr = this.property;
     if (!pr || !o || o.site || this._linkedOf(o)) return false;
     return o.id === pr.main_plan || !!o.in_house;
   }
 
-  /** FEEDBACK-0.14.9.32 #2: the house's name (a building of the property, renameable); "House" by default. */
+  /** The house's name (a building of the property, renameable); "House" by default. */
   _houseName() {
     return (this.property && this.property.house_name) || "House";
   }
@@ -449,7 +449,7 @@ class DeviceFloorplanPanel extends HTMLElement {
   /** Resolve the plan image to a signed URL (images need a login). */
   _signImage(plan) {
     if (!plan || !this._hass) return;
-    // FEEDBACK-0.14.9.32 #4: one fetch per picture, however often it is asked for while it loads.
+    // One fetch per picture, however often it is asked for while it loads.
     this._signing = this._signing || new Set();
     for (const key of ["image_url", "image_fallback_url"]) {
       const url = plan[key];

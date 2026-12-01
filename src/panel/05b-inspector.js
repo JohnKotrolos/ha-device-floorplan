@@ -1,4 +1,4 @@
-/* 0.15 step 1: the Device Inspector shell (SPEC-EDITOR-V4). One layout for every kind of item: a header (name, chips,
+/* 0.15 step 1: the Device Inspector shell. One layout for every kind of item: a header (name, chips,
  * "What is it?", quick actions), collapsible sections with a live summary, and a footer for destructive actions.
  * The sections hold today's controls (moved 1:1); open / closed is UI state of this session only (never saved). */
 Object.assign(DeviceFloorplanPanel.prototype, {
@@ -202,7 +202,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       title: "On the plan it shows", sum: this._sumShow(rec), icon: "mdi:image-outline",
       body: () => this._showHtml(d, rec, bond),
     }));
-    // 0.14.9.6 (John): State & visibility belongs to the picture, so it sits right under it; effects follow.
+    // 0.14.9.6: State & visibility belongs to the picture, so it sits right under it; effects follow.
     if (rec.pic) out.push(this._isec("looks", { title: "State & visibility", sum: this._sumLooks(rec), icon: "mdi:eye-outline", body: () => this._picMainHtml(d, rec, bond, "looks") }));
     if (effects) out.push(effects);
     out.push(this._isec("mobile", { title: "Picture on the Mobile card", sum: this._sumMobile(rec), icon: "dfp:mobile", body: () => this._photoHtml(rec, d, bond) }));
@@ -254,7 +254,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (d.merged && d.merged.length) chips += `<span class="ichip" title="${esc(d.merged.join(", "))}">Includes its twin device${d.merged.length > 1 ? "s" : ""}</span>`;
     const primary = [];
     if (st === "approx") primary.push(`<button class="btn primary" data-act="confirm">Confirm position</button>`);
-    // 0.15 #1 (John): grabbed = already being placed: say so (no button that does nothing); else the button grabs it.
+    // 0.15 #1: grabbed = already being placed: say so (no button that does nothing); else the button grabs it.
     const grabbed = this.s.placing === d.id && (st === "unplaced" || st === "hiddenroom");
     if (grabbed) primary.push(`<span class="grabbed">${this._stat("tp", "Ready to place · click on the plan to place it")}<button class="link" data-act="stopplace">Stop</button></span>`);
     else if (st === "unplaced" || st === "hiddenroom") primary.push(`<button class="btn primary" data-act="placeit">${d.loose ? "Add to plan" : "Place on plan"}</button>`);

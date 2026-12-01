@@ -98,8 +98,8 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     return [...new Set(list.filter(Boolean))];
   }
 
-  /** FEEDBACK-0.14.9.33 #7B: the property's plans when one of the card's own plans is part of it (as the card
-   *  shows them), else []. Opt out: property: false. */
+  /** B: the property's plans when one of the card's own plans is part of it (as the card
+   * shows them), else []. Opt out: property: false. */
   _propIds(any = false) {
     const c = this._config || {};
     if ((c.property === false && !any) || !this._hass) return [];
@@ -112,9 +112,9 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     return [];
   }
 
-  /** The card's floors as the card shows them. FEEDBACK-0.14.9.37 #6: Whole property = the property's plans
-   *  only; Only selected plans = the card's own plans. */
-  /** FEEDBACK-0.14.9.42-CARDHOUSE: the house picture of the card's site plan (none for a house cut out of it). */
+  /** The card's floors as the card shows them. Whole property = the property's plans
+   * only; Only selected plans = the card's own plans. */
+  /** The house picture of the card's site plan (none for a house cut out of it). */
   _housePic() {
     const all = planSensors(this._hass);
     for (const id of this._floorIds()) {
@@ -153,7 +153,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       c.plan = ids[0] || "";
       delete c.plans;
     }
-    // FEEDBACK-0.14.9.37 #3: the floor the card opens on stays while the card shows it (a property floor too).
+    // The floor the card opens on stays while the card shows it (a property floor too).
     this._config = c;
     const shown = this._floorIds();
     if (c.default_floor && (shown.length < 2 || !shown.includes(c.default_floor))) delete c.default_floor;
@@ -177,7 +177,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     const free = all.filter((s) => !ids.includes(s.attributes.plan_id));
     const cur = ids[this._ftab];
     const inPr = pr.includes(cur); // #7B: a property floor: set by the property, not picked here
-    // FEEDBACK-0.14.9.35 #9: the scope, as when creating a dashboard: the whole property (it follows the property)
+    // The scope, as when creating a dashboard: the whole property (it follows the property)
     // or only the plans picked here (property: false).
     const anyPr = this._propIds(true);
     const whole = !!pr.length;
@@ -259,7 +259,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     });
     const o = this.querySelector("#fopts");
     if (o) o.innerHTML = "";
-    // FEEDBACK-0.14.9.29 #7: on a plan of a property, the card shows the whole property unless turned off.
+    // On a plan of a property, the card shows the whole property unless turned off.
     const prSt = this.hass && ids.map((id) => planSensors(this.hass).find((x) => x.attributes.plan_id === id || x.attributes.plan_name === id)).find((x) => x && x.attributes.property);
     if (prSt && o) {
       o.appendChild(this._form(
@@ -418,7 +418,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
             { name: "size", selector: { number: { min: 24, max: 56, step: 2, mode: "slider", unit_of_measurement: "px" } } },
             { name: "markers", selector: { select: { options: [{ value: "icon_text", label: "Icon and value (e.g. 45 % next to a shutter)" }, { value: "icon", label: "Icon only" }], mode: "dropdown" } } },
             { name: "names", selector: { select: { options: [{ value: "hover", label: "On hover" }, { value: "always", label: "Always" }, { value: "off", label: "Off" }], mode: "dropdown" } } },
-            // FEEDBACK-0.14.9.42-CARDHOUSE: only when a site plan has a house picture to lay over it (Option 2 / 3;
+            // Only when a site plan has a house picture to lay over it (Option 2 / 3;
             // a house cut out of the site plan has none); its strength only while it shows.
             ...(this._housePic() ? [{ name: "house_plan", selector: { boolean: {} } }] : []),
             ...(this._housePic() && ((this._config.look || {}).house_plan ?? !!this._housePic().on) ? [{ name: "house_opacity", selector: { number: { min: 10, max: 100, step: 5, mode: "slider", unit_of_measurement: "%" } } }] : []),
@@ -437,7 +437,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       tap: [
         { type: "expandable", name: "tap", title: "Tap", icon: "mdi:gesture-tap", schema: Object.keys(TAP_KINDS).map((name) => ({ name, selector: { select: { options: TAP_OPTIONS, mode: "dropdown" } } })) },
         { type: "expandable", name: "hold", title: "Long press", icon: "mdi:gesture-tap-hold", schema: Object.keys(TAP_KINDS).map((name) => ({ name, selector: { select: { options: HOLD_OPTIONS, mode: "dropdown" } } })) },
-        // FEEDBACK-0.14.9.42-ZOOMPLACE: the other gestures next to Tap and Long press.
+        // The other gestures next to Tap and Long press.
         { type: "expandable", flatten: true, name: "gestures", title: "Pinch to zoom & swipe", icon: "mdi:gesture-pinch", schema: [{ name: "zoom", selector: { boolean: {} } }, { name: "floor_swipe", selector: { boolean: {} } }] },
       ],
     };
@@ -509,7 +509,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       cleaning: { opacity: 60, ...(c.cleaning || {}) },
       tap: { ...TAP_DEFAULT, ...(c.tap || {}) },
       hold: { ...HOLD_DEFAULT, ...(c.hold || {}) },
-      zoom: c.zoom === true || (c.look || {}).zoom === true, // FEEDBACK-0.14.9.42-ZOOMPLACE (older cards: look.zoom)
+      zoom: c.zoom === true || (c.look || {}).zoom === true, // (older cards: look.zoom)
       floor_swipe: c.floor_swipe !== false,
       look: { size: 34, chips: "dark", chip_bg: "normal", chip_size: "m", names: c.names || "hover", markers: look.markers || (look.values === false || c.show_states === false ? "icon" : "icon_text"), ...look },
       overlay_names: { ...(c.overlay_names || {}) },
@@ -530,7 +530,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     if (out.replay_button) delete out.replay;
     if (out.replay_button === "layers") delete out.replay_button;
     if (out.release_tips !== false) delete out.release_tips; // shown by default: only "off" is written
-    // FEEDBACK-0.14.9.42-ZOOMPLACE: zoom is a gesture (top level); swipe is on unless turned off.
+    // Zoom is a gesture (top level); swipe is on unless turned off.
     if (out.look && out.look.zoom === true && out.zoom === undefined) out.zoom = true;
     if (out.zoom !== true) delete out.zoom;
     if (out.floor_swipe !== false) delete out.floor_swipe;

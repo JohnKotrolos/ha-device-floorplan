@@ -188,12 +188,12 @@ def ws_plan_create(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
         vol.Optional("shapes"): {cv.string: [[vol.Coerce(float)]]},
         # 0.8.2: the plan's default frame, % of the image per side (+ space around, - trim).
         vol.Optional("frame"): {vol.Optional(k): vol.Coerce(float) for k in ("t", "r", "b", "l")},
-        # FEEDBACK-0.14.9.38 ALIGN: w = the width set by eye (% of the reference), with fit "visual".
+        # W = the width set by eye (% of the reference), with fit "visual".
         vol.Optional("align"): {**{vol.Optional(k): vol.Coerce(float) for k in ("x", "y", "w")}, vol.Optional("fit"): vol.In(("visual",))},
         vol.Optional("frame_ref"): cv.boolean,
-        vol.Optional("main_ref"): cv.boolean,  # FEEDBACK-0.14.9.38 ALIGN: the house's reference floor, floors kept in place
+        vol.Optional("main_ref"): cv.boolean,  # The house's reference floor, floors kept in place
         vol.Optional("own"): cv.boolean,  # 0.14.9.29: a floor outside the house (Remove from property)
-        vol.Optional("cut_from"): vol.Any(None, str),  # FEEDBACK-0.14.9.36 #1: Option 1, cut out of the site plan
+        vol.Optional("cut_from"): vol.Any(None, str),  # Option 1, cut out of the site plan
         # 0.15 Property: where the main floor sits on the site plan ({} = not on it). The site plan itself is
         # chosen in the Property wizard only (device_floorplan/property/save).
         vol.Optional("on_site"): vol.Any(
@@ -568,7 +568,7 @@ _ON_SITE = vol.Any(
         vol.Required("y"): vol.Coerce(float),
         vol.Optional("w"): vol.Coerce(float),
         vol.Optional("a"): vol.Coerce(float),
-        vol.Optional("fit"): vol.In(("visual",)),  # FEEDBACK-0.14.9.30 #1: lined up by eye
+        vol.Optional("fit"): vol.In(("visual",)),  # Lined up by eye
     },
 )
 
@@ -600,14 +600,14 @@ def ws_property_check(hass: HomeAssistant, connection, msg: dict[str, Any]) -> N
             vol.Optional("option"): vol.In((1, 2, 3)),
             vol.Optional("manage"): vol.In(("site", "move")),
             vol.Optional("linked"): [{vol.Required("plan_id"): cv.string, vol.Optional("building"): vol.All(str, vol.Length(max=40))}],
-            vol.Optional("house"): [cv.string],  # FEEDBACK-0.14.9.37 #7: the house's floors (explicit)
-            vol.Optional("views"): [cv.string],  # FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: the property's side views
+            vol.Optional("house"): [cv.string],  # The house's floors (explicit)
+            vol.Optional("views"): [cv.string],  # The property's side views
             # Site plan display (0.14.9.29): the house devices and the house picture on the site plan's cards.
             vol.Optional("site_devices"): cv.boolean,
             vol.Optional("house_overlay"): cv.boolean,
             vol.Optional("house_opacity"): vol.All(vol.Coerce(int), vol.Range(min=10, max=100)),
             vol.Optional("done"): cv.boolean,
-            vol.Optional("house_name"): vol.All(str, vol.Length(max=40)),  # FEEDBACK-0.14.9.32 #2: rename the House
+            vol.Optional("house_name"): vol.All(str, vol.Length(max=40)),  # Rename the House
         },
         vol.Optional("areas"): {cv.string: cv.string},
     }

@@ -1,8 +1,8 @@
 Object.assign(DeviceFloorplanPanel.prototype, {
 
-  /** 0.14.9.13 (John's mockups, FEEDBACK-0.14.9.12 #2–3): AI assistants as a feature to explore. A picture of what it
-   *  does, the share switch, what the AI understands, example questions, privacy, a live readiness check of this floor
-   *  (by the same rules the AI uses: plan/readiness) and the technical details. */
+  /** 0.14.9.13: AI assistants as a feature to explore. A picture of what it
+   * does, the share switch, what the AI understands, example questions, privacy, a live readiness check of this floor
+   * (by the same rules the AI uses: plan/readiness) And the technical details. */
   _aiHtml(d) {
     const on = d.on ?? this.aiShare;
     const p = this._plan();
@@ -48,8 +48,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <div class="acts"><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="aisave">Save</button></div></div></div>`;
   },
 
-  /** 0.14.9.15 (John, FEEDBACK-0.14.9.12 #16): one "Room connections" guide, used by the shape panel, the Mark rooms ⓘ
-   *  and the AI readiness check. stacked = the narrow version (ⓘ box). */
+  /** 0.14.9.15: one "Room connections" guide, used by the shape panel, the Mark rooms ⓘ
+   * and the AI readiness check. Stacked = the narrow version (ⓘ box). */
   _connGuideHtml(stacked = false) {
     const A = (x, w) => `<rect x="${x}" y="4" width="${w}" height="32" class="cga"/>`;
     const B = (x, w) => `<rect x="${x}" y="4" width="${w}" height="32" class="cgb"/>`;
@@ -68,8 +68,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <div class="cgnote"><ha-icon icon="mdi:information-outline"></ha-icon>Correct connections make light stop at walls and give AI assistants the right rooms and routes.</div></div>`;
   },
 
-  /** The picture (John's mockup, FEEDBACK-0.14.9.12 #8): a small plan with a Zigbee coordinator and the distances to
-   *  the nearest Zigbee devices, and the assistant answering that question. Lines drawn to scale (1.8 : 2.4). */
+  /** The picture: a small plan with a Zigbee coordinator and the distances to
+   * the nearest Zigbee devices, and the assistant answering that question. Lines drawn to scale (1.8 : 2.4). */
   _aiPicture() {
     const zc = (CONN.zigbee || {}).color || "#e07a1f";
     const P = (x, y) => `left:${(x / 200) * 100}%;top:${(y / 130) * 100}%`;

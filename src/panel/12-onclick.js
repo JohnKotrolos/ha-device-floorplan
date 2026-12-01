@@ -19,7 +19,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   async _onClickAct(e) {
     const el = e.target.closest("[data-act]");
-    // FEEDBACK-0.14.9.35 #5: a click inside a dialog finds its backdrop (modalbg) first: that is a click on nothing.
+    // A click inside a dialog finds its backdrop (modalbg) first: that is a click on nothing.
     const inert = !el || el.dataset.act === "modalbg";
     // Any click outside an open menu / layer list closes it.
     if (this.s.menu && !e.target.closest(".menu") && !(el && ["appmenu", "tabmenu"].includes(el.dataset.act))) {
@@ -27,7 +27,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (inert) return this._render();
     }
     // 0.14.9.6: the list's ⋯ menus close on any click outside them.
-    // FEEDBACK-0.14.9.33 #1: the Buildings & floors row menu (held on the dialog) closes the same way.
+    // The Buildings & floors row menu (held on the dialog) Closes the same way.
     const dm = this.s.dialog && this.s.dialog.stMenu;
     if ((this.s.listMenu || this.s.gmenu || this.s.rmenu || this.s.vmore || dm) && !e.target.closest(".lmwrap")) {
       if (dm) this.s.dialog.stMenu = null;
@@ -46,7 +46,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (this.s.menu && e.target.closest(".menu")) this.s.menu = null;
     if (["colorby", "names", "groupby", "allfloors", "queue", "guidebox", "setupchk", "setupauto", "formimg", "dashkey", "dashwhere", "dashview", "dashplan", "dashscope", "dashside", "replacedev", "bondtap", "bondshow", "phvalue", "phone", "what", "lighttypes", "dashsrc", "aishare", "roomdev"].includes(act)) return;
     if (act === "modalbg") {
-      // FEEDBACK-0.14.9.38 DIALOG: only a press that also started on the backdrop closes it (a drag from inside
+      // Only a press that also started on the backdrop closes it (a drag from inside
       // the dialog, selecting text or moving a line, ends here too).
       if (e.target === el && this._downBg && !(this.s.dialog && this.s.dialog.type === "bondask")) this._closeDialog();
       return;
@@ -112,7 +112,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       }
-      case "propstep": { // FEEDBACK-0.14.9.28 #3: one wizard step from the property menu (or the Properties window)
+      case "propstep": { // One wizard step from the property menu (or the Properties window)
         const from = s.dialog && s.dialog.type === "props" ? { type: "props" } : null;
         this._propOpenStep(el.dataset.k);
         if (from && s.dialog) s.dialog.ret = from;
@@ -158,7 +158,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       }
-      case "setmainref": { // FEEDBACK-0.14.9.38 ALIGN #A: the house's reference floor; every floor keeps its place
+      case "setmainref": { // The house's reference floor; every floor keeps its place
         const p = this.plans.find((x) => x.id === el.dataset.id);
         if (!p) break;
         s.menu = null;
@@ -184,7 +184,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       }
-      // ---- FEEDBACK-0.14.9.32 #2: the structure editor (Buildings & floors); a draft until Save / Finish.
+      // ---- the structure editor (Buildings & floors); a draft until Save / Finish.
       case "stmainfloor": { // floor ⋮ → Set as main floor: the editor, with that change in its draft
         const id = el.dataset.id;
         this._propOpenStep("floors");
@@ -216,7 +216,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         if (act === "stformx") d.stForm = null;
         if (act === "strepmove" && d.stForm) d.stForm.move = el.dataset.v;
         if (act === "stcreate") {
-          // Create new plan: the New plan dialog, then back here with it assigned (FEEDBACK-0.14.9.32 #2).
+          // Create new plan: the New plan dialog, then back here with it assigned.
           this._structRet = { d, b: el.dataset.b || "" };
           s.dialog = { type: "create" };
           s.form = null;
@@ -369,7 +369,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         break;
       }
       case "dupplan": {
-        // 0.14.9.10 (John): a copy of this plan as a new plan that is not a floor (to turn it, another card…).
+        // 0.14.9.10: a copy of this plan as a new plan that is not a floor (to turn it, another card…).
         const p = this._plan();
         if (!p) break;
         if (!el.dataset.ok) {
@@ -473,7 +473,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._dzTo(st, el.dataset.v === "in" ? v.z * 1.4 : el.dataset.v === "out" ? v.z / 1.4 : 1);
         break;
       }
-      // FEEDBACK-0.14.9.30 #3: a finished property is managed in the Properties window; the Property Builder only
+      // A finished property is managed in the Properties window; the Property Builder only
       // creates one (or continues where it stopped).
       case "property":
         if (this.property && this.property.done) {
@@ -504,7 +504,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         if (s.dialog && s.dialog.type === "prop") s.dialog.manage = el.dataset.v;
         this._render();
         break;
-      case "hpad": { // FEEDBACK-0.14.9.36 #1: space around the house (before the cut): the box grows evenly on every side
+      case "hpad": { // Space around the house (before the cut): the box grows evenly on every side
         const d = s.dialog;
         const sp = d && this.plans.find((p) => p.id === d.site);
         if (!sp || !(d.hw > 0)) break;
@@ -526,7 +526,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       }
-      case "hsel": // FEEDBACK-0.14.9.34 #4: highlight the rooms of one count
+      case "hsel": // Highlight the rooms of one count
       case "hcross": {
         const d = s.dialog;
         if (!d || d.type !== "prop") break;
@@ -578,7 +578,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         break;
       case "propalignfloor": {
         const d = s.dialog;
-        if (d) d.stMenu = null; // FEEDBACK-0.14.9.33 #1: every item closes the row menu
+        if (d) d.stMenu = null; // Every item closes the row menu
         const p = d && this.plans.find((x) => x.id === el.dataset.id);
         if (!p) break;
         this._signImage(p);
@@ -596,7 +596,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           if (n) this._toast(`${n} device${n === 1 ? "" : "s"} moved with their rooms`, false);
           s.dialog = null;
           await this._load();
-          // FEEDBACK-0.14.9.29 #5: Finish opens the Dashboards dialog on the property ("Your property is ready").
+          // Finish opens the Dashboards dialog on the property ("Your property is ready").
           if (this.property && this.property.site_plan && this.plans.some((x) => x.id === this.property.site_plan)) {
             await this._openPlan(this.property.site_plan);
             await this._openReady(true);
@@ -607,10 +607,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         break;
       }
       case "propstartover":
-        { // FEEDBACK-0.14.9.34 #1: what will happen, before it happens; red (it can't be undone)
+        { // What will happen, before it happens; red (it can't be undone)
           const pr = this.property || {};
           const site = (this.plans.find((x) => x.id === pr.site_plan) || {}).name;
-          // FEEDBACK-0.14.9.37 #6: a house cut out of the site plan with nothing on it yet can go too (a tidy-up).
+          // A house cut out of the site plan with nothing on it yet can go too (a tidy-up).
           const cut = this.plans.find((x) => x.cut_from && x.cut_from === pr.site_plan && !Object.keys(x.positions || {}).length && !Object.keys(x.anchors || {}).some((k) => !k.startsWith("__")));
           s.dialog = { type: "confirm", act: "propdelete", ok: "Remove property", title: "Remove the property?", text: `The property ${pr.name || ""} will be removed${site ? `, including where the house sits on ${site}` : ""}. Your plans, rooms and device positions stay as they are.`.replace("property  will", "property will"), ret: s.dialog, ...(cut ? { check: { id: cut.id, label: `Also delete ${cut.name}, the floorplan cut out of ${site || "the site plan"} (nothing is placed on it)` } } : {}) };
         }
@@ -634,7 +634,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.dialog = null;
         this._render();
         break;
-      // FEEDBACK-0.14.9.30 #1: Adjust scale in the Align step.
+      // Adjust scale in the Align step.
       case "scaleopen":
       case "scaleclose":
       case "scalereset":
@@ -643,7 +643,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       case "scalemeasure": {
         const d = s.dialog;
         if (!d || !["prop", "align"].includes(d.type)) break;
-        // FEEDBACK-0.14.9.32 #5: the panel's ✕ (and Esc) goes back to the size and answers it opened with.
+        // The panel's ✕ (and Esc) Goes back to the size and answers it opened with.
         if (act === "scaleopen") Object.assign(d, { scaleOpen: true, scaleSnap: { k: d.k, fit: d.fit, floorsFix: d.floorsFix } });
         if (act === "scaleclose") Object.assign(d, { scaleOpen: false }, d.scaleSnap || { k: 1, fit: null, floorsFix: null });
         if (act === "scalereset") d.k = 1;
@@ -679,7 +679,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const d = s.dialog;
         const p = d && this.plans.find((x) => x.id === d.plan);
         if (!p) break;
-        // FEEDBACK-0.14.9.41-ALIGNSCALE: measured: the Adjust scale answer decides (measurements changed on Save, or a
+        // measured: the Adjust scale answer decides (measurements changed on Save, or a
         // size by eye); unmeasured: a size set with − / + goes with the position (Reset to centre keeps it).
         if (act === "alsave" && d.measured && this._propScaleWhy(d)) break;
         const eye = d.measured ? d.fit === "eye" && Math.abs((d.k || 1) - 1) >= 0.0005 : d.vis || d.sized;
@@ -827,7 +827,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         await this._openAddDash(from, false, from ? this._dashScope().plans.map((x) => x.id) : null);
         break;
       }
-      // FEEDBACK-0.14.9.29 #5: Create in the Dashboards dialog: a new dashboard with the scope (a property: all its plans).
+      // Create in the Dashboards dialog: a new dashboard with the scope (a property: all its plans).
       case "dbcreate": {
         const from = s.dialog;
         if (el.dataset.m === "1") await this._openNewDash(true);
@@ -1484,7 +1484,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.newOnly = false;
         this._render();
         break;
-      // FEEDBACK-0.14.9.29 #1: the hidden-filters chips.
+      // The hidden-filters chips.
       case "qx":
         s.q = "";
         this._render();
@@ -1772,7 +1772,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       case "dlgx":
         this._closeDialog();
         break;
-      case "dlgleave": { // FEEDBACK-0.14.9.34 #3: leave the dialog behind the question, changes and all
+      case "dlgleave": { // Leave the dialog behind the question, changes and all
         const back = s.dialog && s.dialog.ret;
         if (back) {
           back._leave = true;

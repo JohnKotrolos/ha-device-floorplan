@@ -918,7 +918,7 @@ def _house_plan(data: FloorplanData, plan: dict[str, Any]) -> dict[str, Any] | N
         return None
     for other in data.site_links(plan.get("id", "")):
         if other.get("cut_from") == plan.get("id"):
-            continue  # FEEDBACK-0.14.9.38 SITEDISP: cut out of this picture: the same pixels, nothing to lay over
+            continue  # Cut out of this picture: the same pixels, nothing to lay over
         box = data.site_box(other, plan)
         if box and data.image_url(other):
             pr = data.property or {}
@@ -960,7 +960,7 @@ def build_plan_payload(
         for key, opos in (other.get("positions") or {}).items():
             if key in positions:
                 continue
-            # FEEDBACK-0.14.9.33 #6: drawn as on its floor (shapes, picture, touch area), shrunk and turned with it.
+            # Drawn as on its floor (shapes, picture, touch area), shrunk and turned with it.
             moved = data.map_pos(opos, lambda x, y, b=box, o=other: data.to_site(b, o, plan, x, y), plan.get("width") or 0, plan.get("height") or 0)
             if moved is None or not (0 <= moved["x"] <= 100 and 0 <= moved["y"] <= 100):
                 continue
@@ -1257,7 +1257,7 @@ def build_plan_payload(
         "image_url": data.image_url(plan),
         "image_fallback_url": data.fallback_url(plan),
         "house_plan": _house_plan(data, plan),  # 0.15: the main floor's picture on the site plan
-        "property": data.property_card(plan),  # FEEDBACK-0.14.9.29 #7: the whole property, for the cards
+        "property": data.property_card(plan),  # The whole property, for the cards
         "image_width": width,
         "image_height": height,
         "frame": data.effective_frame(plan),

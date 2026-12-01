@@ -5,7 +5,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const path = e.composedPath ? e.composedPath() : [];
     const t = path[0] || e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) {
-      // FEEDBACK-0.14.9.33 #1: Esc in a field leaves the field (typed text kept); the next Esc goes on as below.
+      // Esc in a field leaves the field (typed text kept); the next Esc goes on as below.
       if (e.key === "Escape" && t.blur) t.blur();
       return;
     }
@@ -29,9 +29,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       } else if (s.menu) s.menu = null;
       else if (s.layersOpen) s.layersOpen = false;
       else if (s.refSel !== null && s.refSel !== undefined) s.refSel = null;
-      else if (s.dialog && s.dialog.stMenu) s.dialog.stMenu = null; // FEEDBACK-0.14.9.33 #1: the row menu first
+      else if (s.dialog && s.dialog.stMenu) s.dialog.stMenu = null; // The row menu first
       else if (s.dialog && ["prop", "align"].includes(s.dialog.type) && s.dialog.scaleOpen && s.dialog.measured) {
-        // FEEDBACK-0.14.9.32 #5: the first Esc closes the Adjust scale panel, the next one the dialog.
+        // The first Esc closes the Adjust scale panel, the next one the dialog.
         Object.assign(s.dialog, { scaleOpen: false }, s.dialog.scaleSnap || { k: 1, fit: null, floorsFix: null });
         this._scaleSet(s.dialog);
       } else if (s.dialog) return this._closeDialog();
@@ -172,7 +172,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       // 0.8.2: a new image: frame it right away (space around the plan, or trim its margin).
       // Later floors follow the house frame: no frame dialog (measure them, then align).
       this.s.dialog = f.image && !this._laterFloor(plan) ? this._frameDialog(plan) : null;
-      // FEEDBACK-0.14.9.32 #2: made from Buildings & floors: back there, the new plan assigned in its draft.
+      // Made from Buildings & floors: back there, the new plan assigned in its draft.
       if (this._structRet && mode !== "settings") {
         const { d, b } = this._structRet;
         this._structRet = null;
@@ -417,7 +417,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
   },
 
-  /** FEEDBACK-0.14.9.29 #5: a plan's placed devices (the open plan from the Editor's working copy). */
+  /** A plan's placed devices (the open plan from the Editor's working copy). */
   _planPos(p) {
     return (p.id === this.s.planId ? this.work && this.work.positions : p.positions) || {};
   },

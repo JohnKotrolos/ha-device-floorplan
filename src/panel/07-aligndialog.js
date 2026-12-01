@@ -13,7 +13,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const padX = (x2 - x1) * 0.15;
     const padY = (y2 - y1) * 0.15;
     const d = { type: "align", plan: plan.id, ref: fe.ref, x: b.x, y: b.y, w: b.w, h: b.h, vis: !!(plan.align && plan.align.fit === "visual"), o: { x1: x1 - padX, x2: x2 + padX, y1: y1 - padY, y2: y2 + padY }, aspect: fe.aspect * ((x2 - x1 + 2 * padX) / (x2 - x1)) / ((y2 - y1 + 2 * padY) / (y2 - y1)) };
-    // FEEDBACK-0.14.9.41-ALIGNSCALE: measured floors get the property's Adjust scale (same panel, same answers).
+    // Measured floors get the property's Adjust scale (same panel, same answers).
     const ref = this.plans.find((x) => x.id === fe.ref);
     if (ref && plan.width && ref.width && this._mpp(plan) && this._mpp(ref)) {
       const nat = this._alNat(plan, ref);
@@ -31,7 +31,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const W = d.o.x2 - d.o.x1;
     const H = d.o.y2 - d.o.y1;
     const rect = (x, y, w, h) => `left:${((x - d.o.x1) / W) * 100}%;top:${((y - d.o.y1) / H) * 100}%;width:${(w / W) * 100}%;height:${(h / H) * 100}%`;
-    // 0.14.9.15 (John, #17): the one dialog shell: header, status, limited preview, real buttons, Cancel / Save.
+    // 0.14.9.15: the one dialog shell: header, status, limited preview, real buttons, Cancel / Save.
     const tipTxt = `${ref.name} is shown faintly underneath. Drag ${p.name} until the stairs or the outer walls sit on top of each other. ${this._measuredPlan(p) && this._measuredPlan(ref) ? "Both floors are measured, so one metre is equally long on both." : "Measure both floors to match their scale exactly."}`;
     const aligned = !!(p.align && "x" in p.align);
     const split = d.measured && d.scaleOpen;
@@ -52,8 +52,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <div class="acts">${why ? `<span class="alhint">${esc(why)}</span>` : ""}<button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="alsave" ${why ? `disabled title="${esc(why)}"` : ""}>Save</button></div>`, split ? 1040 : 820);
   },
 
-  /** FEEDBACK-0.14.9.38 ALIGN #B: a floor's natural size on the reference (% of it), as the backend's floor_box
-   *  without a size set by eye: from the metres when both are measured, else fitted, keeping the picture's shape. */
+  /** A floor's natural size on the reference (% of it), as the backend's floor_box
+   * without a size set by eye: from the metres when both are measured, else fitted, keeping the picture's shape. */
   _alNat(p, ref) {
     const mp = this._mpp(p);
     const mr = this._mpp(ref);
@@ -80,11 +80,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   // -------------------------------------------------------------- 0.10: robot vacuums
   _rbVacuums() {
-    // FEEDBACK-0.14.9.31 #3: a robot is a vacuum or a lawn mower.
+    // A robot is a vacuum or a lawn mower.
     return Object.keys((this._hass && this._hass.states) || {}).filter((e) => e.startsWith("vacuum.") || e.startsWith("lawn_mower.")).sort();
   },
 
-  /** FEEDBACK-0.14.9.32 #1: the frequency tab's name follows the plan's robots. */
+  /** The frequency tab's name follows the plan's robots. */
   _rbPaceName(p) {
     const rb = Object.keys((p && p.robots) || {});
     const m = rb.filter((e) => e.startsWith("lawn_mower.")).length;
@@ -115,7 +115,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** How often rooms should be cleaned (plan-wide, per room): rooms turn amber in Cleaning when due, and the plan sensor lists them. */
   _rbPaceHtml(d) {
-    // 0.14.9.10 (John's visual): its own tab; plan-wide (all robots); rooms with their icon; "Use floor default (…)".
+    // 0.14.9.10: its own tab; plan-wide (all robots); rooms with their icon; "Use floor default (…)".
     const w = this.work || {};
     const hidden = new Set(w.hidden_rooms || []);
     const rooms = Object.keys(w.shapes || {}).filter((a) => !hidden.has(a) && (w.shapes[a] || []).length >= 3);
@@ -390,7 +390,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const onPlan = Object.keys(robots);
     if (d.eid && !onPlan.includes(d.eid)) onPlan.push(d.eid);
     const others = this._rbVacuums().filter((e) => !onPlan.includes(e));
-    // 0.14.9.14 (FEEDBACK-0.14.9.12 #12): the editor's one look: robot chips with the status style, Add as a button.
+    // 0.14.9.14: the editor's one look: robot chips with the status style, Add as a button.
     const chips = onPlan.map((e) => `<button class="rbchip ${e === d.eid ? "on" : ""}" data-act="rbpick" data-eid="${esc(e)}"><ha-icon icon="${this._rbIcon(e)}"></ha-icon><span>${esc(this._rbName(e))}${robots[e] && robots[e].m ? this._stat("ok", "Aligned") : this._stat("warn", "Not aligned")}</span></button>`).join("");
     const add = others.length ? `<span class="rbaddw"><button class="btn" data-act="rbaddtog" aria-expanded="${!!d.addOpen}"><ha-icon icon="mdi:plus"></ha-icon>Add robot</button>${d.addOpen ? `<span class="rbaddl" role="menu">${others.map((e) => `<button class="asrow" role="menuitem" data-act="rbaddpick" data-eid="${esc(e)}"><span class="asi"><ha-icon icon="${this._rbIcon(e)}"></ha-icon></span><span class="ast"><b>${esc(this._rbName(e))}</b></span></button>`).join("")}</span>` : ""}</span>` : "";
     const tipTxt = "Robot vacuums and robot lawn mowers. The card shows each robot where it really is while it cleans or mows, with its path. This needs an integration that reports the robot's position on its own map: for vacuums Xiaomi Cloud Map Extractor, Dreame Vacuum, Roborock Custom Map, Valetudo (MQTT), AnyVac…; for a mower, any integration that does the same. A mower that only reports GPS (latitude and longitude) can't be lined up here yet: that comes with a map as the site plan's background. Auto-align lines the robot's map up when its rooms or areas match yours. By hand: drag the map into place, drag the sides of its frame to stretch or squeeze it, drag a corner to resize it, and use the buttons to turn or mirror it.";
@@ -437,7 +437,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   _frameHtml(d, wrap) {
-    // 0.14.9.10 (John's visual): values on the frame, number fields + a small diagram, the reassurance visible.
+    // 0.14.9.10: values on the frame, number fields + a small diagram, the reassurance visible.
     const p = this._plan();
     const ratio = p && p.width && p.height ? p.width / p.height : 1.6;
     const g = this._frameGeom(d);
@@ -538,7 +538,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const px = (ev) => [((ev.clientX - r.left) / r.width) * 100, ((ev.clientY - r.top) / r.height) * 100];
       const [x0, y0] = px(e);
       const onBox = e.target.closest("[data-houserect]");
-      const hhd = e.target.closest("[data-hhd]"); // FEEDBACK-0.14.9.34 #4: a side or corner handle
+      const hhd = e.target.closest("[data-hhd]"); // A side or corner handle
       if (d.type === "prop") Object.assign(d, { hpad: 0, hw0: null, hh0: null }); // the box drawn is the new base
       const hx0 = d.hx;
       const hy0 = d.hy;
@@ -604,7 +604,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     const sch = e.target.closest && e.target.closest("[data-sch]");
     if (sch && this.s.dialog && ["prop", "align"].includes(this.s.dialog.type)) {
-      // FEEDBACK-0.14.9.30 #1: a corner handle resizes in proportion (distance from the centre), never stretches.
+      // A corner handle resizes in proportion (distance from the centre), never stretches.
       // 0.14.9.42: the centre of the picture itself (both Align dialogs).
       e.preventDefault();
       e.stopImmediatePropagation();

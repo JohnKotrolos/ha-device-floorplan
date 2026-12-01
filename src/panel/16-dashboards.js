@@ -16,9 +16,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `/${dash.url_path || "lovelace"}/${view && view.path ? view.path : index}`;
   },
 
-  /** FEEDBACK-0.14.9.29 #5: what the Dashboards dialog is about. A plan of a finished property: the property
-   *  (named after the property on the site plan, after the floor elsewhere); any other plan: that plan alone.
-   *  groups: [{label, plans}] (the site plan, the House, each building), plans: all of them in that order. */
+  /** What the Dashboards dialog is about. A plan of a finished property: the property
+   * (named after the property on the site plan, after the floor elsewhere); any other plan: that plan alone.
+   * groups: [{label, plans}] (the site plan, the House, each building), plans: all of them in that order. */
   _dashScope(p = this._plan()) {
     const pr = this.property;
     if (!p) return { key: "none", name: "", icon: "mdi:floor-plan", prop: false, plans: [], groups: [], focus: null };
@@ -34,9 +34,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return { key: `prop_${site.id}`, name: onSite ? pr.name || site.name : p.name, sub: onSite ? "" : `In ${pr.name || site.name}`, icon: onSite ? "dfp:property" : this._linkedOf(p) ? "mdi:office-building-outline" : "mdi:home-outline", prop: true, plans, groups, focus: p.id };
   },
 
-  /** FEEDBACK-0.14.9.29 #5: every Floorplan card and mobile dashboard on the user's dashboards (cached a minute):
-   *  {mobile, title, path, plans (ids or names; null = the mobile dashboard's own choice), whole (the card shows
-   *  the whole property)}. */
+  /** Every Floorplan card and mobile dashboard on the user's dashboards (cached a minute):
+   * {mobile, title, path, plans (ids or names; null = the mobile dashboard's own choice), whole (the card shows
+   * the whole property)}. */
   async _dashIndex(force = false) {
     if (!force && this._dIdx && Date.now() - this._dIdx.t < 60000) return this._dIdx.v;
     const out = [];
@@ -75,8 +75,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return sc.plans.some((p) => p.id === sc.focus && has(p));
   },
 
-  /** FEEDBACK-0.14.9.29 #5: is the scope on a dashboard yet? (the button: I'm ready / Dashboards). Loads the index
-   *  in the background the first time. */
+  /** Is the scope on a dashboard yet? (the button: I'm ready / Dashboards). Loads the index
+   * in the background the first time. */
   _dashHas() {
     if (!this._dIdx && !this._dIdxBusy && this._hass) {
       this._dIdxBusy = true;
@@ -90,26 +90,6 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return this._dIdx.v.some((e) => this._dashCovers(e, sc));
   },
 
-  /** Is there already a Device Floorplan card for this plan on a dashboard? */
-  async _findDash(planId) {
-    for (const dash of await this._dashboards()) {
-      if (dash.mode === "yaml") continue;
-      let cfg;
-      try {
-        cfg = await this._hass.callWS({ type: "lovelace/config", url_path: dash.url_path });
-      } catch (_e) {
-        continue;
-      }
-      const views = (cfg && cfg.views) || [];
-      for (let i = 0; i < views.length; i++) {
-        const txt = JSON.stringify(views[i]);
-        if (txt.includes("custom:device-floorplan-card") && txt.includes(`"plan":"${planId}"`)) {
-          return { title: dash.title, path: this._dashPath(dash, views[i], i) };
-        }
-      }
-    }
-    return null;
-  },
 
   /** 0.15 #8: one dialog for both ways in (I'm ready → Add to dashboard, ⋮ → Create a new dashboard): which plans
    *  the card shows, and for a new dashboard its name, icon and sidebar. */
@@ -118,7 +98,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     this.s.menu = null;
     const p = this._plan();
     // The plan open in the Editor; a floor brings all floors along (a separate view stays on its own).
-    // FEEDBACK-0.14.9.29 #5: from the Dashboards dialog, its scope (a property: all its plans, site plan first).
+    // From the Dashboards dialog, its scope (a property: all its plans, site plan first).
     const plans = scoped || (p && p.kind !== "view" ? this.plans.filter((x) => x.kind !== "view").map((x) => x.id) : p ? [p.id] : this.plans.map((x) => x.id));
     const P = this._dashProp(); // #9: with a property the whole property is the default
     this.s.dialog = { type: "adddash", where: "new", key: "", from, plans, ordered: !!scoped, scope: P ? "prop" : "sel", icon: P || (scoped && this._dashScope().prop) ? "dfp:property" : "mdi:floor-plan", sidebar: true };
@@ -171,7 +151,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   /** A new dashboard's name: the plan's when the card shows one plan, else "Floorplan"; never one already used. */
-  /** FEEDBACK-0.14.9.35 #9: the property a dashboard can show whole (its site plan and groups), else null. */
+  /** The property a dashboard can show whole (its site plan and groups), else null. */
   _dashProp() {
     const pr = this.property;
     const site = pr && pr.done ? this.plans.find((x) => x.id === pr.site_plan) : null;
@@ -344,7 +324,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return out;
   },
 
-  /** FEEDBACK-0.14.9.37 #2: what a Floorplan card shows, in words: "{property} (whole property)" or its plans' names. */
+  /** What a Floorplan card shows, in words: "{property} (whole property)" or its plans' names. */
   _cardShows(x) {
     const ids = (Array.isArray(x.plans) && x.plans.length ? x.plans : [x.plan]).filter(Boolean);
     const pr = this.property;
@@ -587,7 +567,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
   },
 
-  /** 0.14.9.10: Duplicate: the plan's own file data, as a new plan that is not a floor (John 19:43). */
+  /** 0.14.9.10: Duplicate: the plan's own file data, as a new plan that is not a floor. */
   async _duplicatePlan() {
     const src = this._plan();
     if (!src) return;

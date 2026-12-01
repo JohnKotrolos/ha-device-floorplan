@@ -784,7 +784,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
           const room = r ? (e2._rooms().names || {})[r] || ((a.areas || {})[r] || {}).name || "" : "";
           return `${name(it)} ${it.id} ${(it.entities || []).join(" ")} ${it.main_entity || ""} ${it.group || ""} ${LIVE_KINDS[it.group] || ""} ${room}`.toLowerCase();
         };
-        // FEEDBACK-0.14.9.33 #7A: only this plan's own markers; those shown here from another plan of the property
+        // A: only this plan's own markers; those shown here from another plan of the property
         // (the house on the site plan, the site inside the house) are changed on their own plan.
         const from = new Map();
         for (const it of items) {

@@ -64,8 +64,8 @@ class DeviceFloorplanCard extends HTMLElement {
     this._update();
   }
 
-  /** The floor the card opens on. FEEDBACK-0.14.9.37 #3: the chosen "Floor when the card opens" (one of the
-   *  card's floors) wins; else the last one shown on this screen (remember); else the first. */
+  /** The floor the card opens on. The chosen "Floor when the card opens" (one of the
+   * card's floors) wins; else the last one shown on this screen (remember); else the first. */
   _pickFloor() {
     const c = this._config || {};
     const ids = this._planIds();
@@ -85,15 +85,6 @@ class DeviceFloorplanCard extends HTMLElement {
     return !!this._editMode;
   }
 
-  /** Walk up through slots and shadow roots. */
-  _up(test) {
-    let el = this;
-    while (el) {
-      if (test(el)) return el;
-      el = el.assignedSlot || el.parentElement || (el.getRootNode && el.getRootNode().host) || null;
-    }
-    return null;
-  }
 
   getCardSize() {
     return 8;
@@ -275,7 +266,7 @@ class DeviceFloorplanCard extends HTMLElement {
     document.addEventListener("visibilitychange", this._onVisible);
     if (!this._ro && typeof ResizeObserver !== "undefined") this._ro = new ResizeObserver(() => this._layoutSoon());
     // 0.13.2 (#22): the screen's free height changes on resize / turning the phone.
-    // FEEDBACK-0.14.9.29 #6: a new screen size may give the card a height of its own again.
+    // A new screen size may give the card a height of its own again.
     this._onWinResize = this._onWinResize || (() => {
       this._fitFollows = false;
       this._layoutSoon();
@@ -368,15 +359,15 @@ class DeviceFloorplanCard extends HTMLElement {
   _planIds() {
     const c = this._config || {};
     const list = [...new Set((Array.isArray(c.plans) && c.plans.length ? c.plans : [c.plan]).filter(Boolean))];
-    // FEEDBACK-0.14.9.29 #7: a card on a plan of a finished property shows the whole property (site plan, House
-    // floors, buildings). FEEDBACK-0.14.9.37 #6: only the property; mixing in other plans is what property: false
+    // A card on a plan of a finished property shows the whole property (site plan, House
+    // floors, buildings). Only the property; mixing in other plans is what property: false
     // (Only selected plans) is for.
     const pr = this._propInfo();
     return pr ? pr.plans.map((r) => r.id) : list;
   }
 
-  /** FEEDBACK-0.14.9.29 #7: the property (from the sensor attribute of any of the card's own plans), else null.
-   *  Cached per hass object. */
+  /** The property (from the sensor attribute of any of the card's own plans), else null.
+   * Cached per hass object. */
   _propInfo(any = false) {
     const c = this._config || {};
     if ((c.property === false && !any) || !this._hass) return null;
@@ -396,8 +387,8 @@ class DeviceFloorplanCard extends HTMLElement {
     return v;
   }
 
-  /** FEEDBACK-0.14.9.29 #7: a plan's place in the property ("site", "house", "b:<building>"); "" without one.
-   *  FEEDBACK-0.14.9.37 #6: also with Only selected plans, so a plan outside the property never joins a house level. */
+  /** A plan's place in the property ("site", "house", "b:<building>"); "" without one.
+   * also with Only selected plans, so a plan outside the property never joins a house level. */
   _fgroup(id) {
     const pr = this._propInfo(true);
     const r = pr && pr.plans.find((x) => x.id === id);
@@ -467,7 +458,7 @@ class DeviceFloorplanCard extends HTMLElement {
   _levels() {
     const out = [];
     for (const f of this._floorStack()) {
-      // FEEDBACK-0.14.9.29 #7: in a property, only plans of the same building share a level.
+      // In a property, only plans of the same building share a level.
       const fg = this._fgroup(f.id);
       const g = Number.isFinite(f.level) ? out.find((x) => x.level === f.level && x.group === fg) : null;
       if (g) g.plans.push(f);

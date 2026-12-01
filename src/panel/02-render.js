@@ -21,7 +21,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         st.appendChild(dz);
         const ctl = document.createElement("div");
         ctl.className = "dzctl";
-        // FEEDBACK-0.14.9.31 #4: it zooms the view only; the titles say so.
+        // It zooms the view only; the titles say so.
         ctl.innerHTML = `<button data-act="dzz" data-v="out" aria-label="Zoom the view out" title="Zoom the view out (nothing changes size)">−</button><span></span><button data-act="dzz" data-v="in" aria-label="Zoom the view in" title="Zoom the view in (nothing changes size)">+</button><button data-act="dzz" data-v="fit" aria-label="Fit the view" title="Fit the view">Fit</button>`;
         st.appendChild(ctl);
       }
@@ -317,8 +317,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   /** Fit the plan into the space left in the canvas (the legend below always stays visible). */
-  /** 0.14.9.13 (John): one header row while the tabs fit; two rows (tabs below) as soon as they'd be cut; the ⌄ list of
-   *  all plans when even the full-width row is too short. Measured, so it works for any number of floors. */
+  /** 0.14.9.13: one header row while the tabs fit; two rows (tabs below) as soon as they'd be cut; the ⌄ list of
+   * all plans when even the full-width row is too short. Measured, so it works for any number of floors. */
   _fitHeader() {
     const h = this.shadowRoot && this.shadowRoot.querySelector("header");
     const t = h && h.querySelector(".tabs");

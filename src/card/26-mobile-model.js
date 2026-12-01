@@ -1,6 +1,6 @@
 
 // ---------------------------------------------------------------------------------------------------------------
-// 0.13.9.13 Mobile card (PLAN-MOBILE.md): `custom:device-floorplan-mobile`, a phone shell around the Floorplan.
+// 0.13.9.13 Mobile card: `custom:device-floorplan-mobile`, a phone shell around the Floorplan.
 // Only Floorplan data: plans = floors, plan rooms = rooms, placed devices / bonds / entities. The plan itself is the
 // normal card (one code path), embedded without its card look; the shell adds pages, lists and the landscape explorer.
 // ---------------------------------------------------------------------------------------------------------------
@@ -70,7 +70,7 @@ async function dfmFloorplanCards(hass, firstOnly = false) {
   return out;
 }
 
-/** FEEDBACK-0.14.9.37 #2: what a Floorplan card shows, in words: "{property} (whole property)" or its plans' names. */
+/** What a Floorplan card shows, in words: "{property} (whole property)" or its plans' names. */
 function dfmCardShows(hass, x) {
   const ids = (Array.isArray(x.plans) && x.plans.length ? x.plans : [x.plan]).filter(Boolean);
   const all = planSensors(hass);
@@ -80,7 +80,7 @@ function dfmCardShows(hass, x) {
   return ids.map((id) => (st(id) || { attributes: {} }).attributes.plan_name || id).join(" + ") || "Floorplan";
 }
 
-/** FEEDBACK-0.14.9.37 #4: the "Opens on" choices, with the main floor's real name when there is a property. */
+/** The "Opens on" choices, with the main floor's real name when there is a property. */
 function dfmOpenOpts(hass) {
   const pr = (planSensors(hass).find((x) => x.attributes.property) || { attributes: {} }).attributes.property;
   const main = pr && (pr.plans || []).find((r) => r.main);
@@ -270,7 +270,7 @@ class DeviceFloorplanMobile extends HTMLElement {
         // #9: the whole property (it follows the property) or only the floorplans picked here.
         ...(planSensors(ha && ha.hass).some((x) => x.attributes.property) ? [{ name: "scope", selector: { select: { mode: "dropdown", options: [{ value: "property", label: dfT("mob.scope_property") }, { value: "selected", label: dfT("mob.scope_selected") }] } } }] : []),
         { name: "plans", selector: { select: { multiple: true, reorder: true, options: planSensors(ha && ha.hass).map((x) => ({ value: x.attributes.plan_id, label: x.attributes.plan_name || x.attributes.plan_id })) } } },
-        // FEEDBACK-0.14.9.37 #4: which floor the Home page starts on.
+        // Which floor the Home page starts on.
         { name: "open_floor", selector: { select: { mode: "dropdown", options: dfmOpenOpts(ha && ha.hass) } } },
         { name: "layout", selector: { select: { mode: "dropdown", options: ["auto", "portrait", "landscape"].map((v) => ({ value: v, label: dfT(`mob.layout_${v}`) })) } } },
         { name: "room_order", selector: { select: { mode: "dropdown", options: ["active", "alpha", "plan"].map((v) => ({ value: v, label: dfT(`mob.order_${v}`) })) } } },
@@ -438,19 +438,19 @@ class DeviceFloorplanMobile extends HTMLElement {
     let want = Array.isArray(this._config.plans) && this._config.plans.length ? this._config.plans
       : Array.isArray(b0.plans) && b0.plans.length ? b0.plans : b0.plan ? [b0.plan] : null;
     const all = planSensors(hass);
-    // FEEDBACK-0.14.9.29 #7: a finished property gives the plans and their order (site plan first, the House by
+    // A finished property gives the plans and their order (site plan first, the House by
     // level, then each building), as on the Floorplan card; property: false (here or in the source card) keeps them.
-    // FEEDBACK-0.14.9.35 #9: "Only selected plans" in the editor (scope: selected) is the same as property: false.
+    // "Only selected plans" in the editor (scope: selected) is the same as property: false.
     const pAny = (want ? all.filter((x) => want.includes(x.attributes.plan_id) || want.includes(x.attributes.plan_name)) : all).find((x) => x.attributes.property);
     const prAny = pAny ? pAny.attributes.property : null;
     const pr = (this._config.property === false || this._config.scope === "selected" || b0.property === false) ? null : prAny;
-    // FEEDBACK-0.14.9.37 #6: a plan's place in the property, also with Only selected plans (a plan outside it never
+    // A plan's place in the property, also with Only selected plans (a plan outside it never
     // joins a house level; it comes after the property's plans).
     const pgrp = (id) => {
       const r = prAny && prAny.plans.find((x) => x.id === id);
       return r ? (r.group === "building" ? `b:${r.building}` : r.group) : prAny ? "out" : "";
     };
-    // FEEDBACK-0.14.9.37 #6: the whole property = the property's plans only.
+    // The whole property = the property's plans only.
     if (pr) want = pr.plans.map((r) => r.id);
     const leveled = all.filter((x) => Number.isFinite(x.attributes.level));
     const sens = want ? all.filter((x) => want.includes(x.attributes.plan_id)) : leveled.length ? leveled : all;
@@ -581,7 +581,7 @@ class DeviceFloorplanMobile extends HTMLElement {
       else levels.push({ level: f.level, group: pgrp(f.id), plans: [f] });
     }
     for (const f of floors) f.grp = pgrp(f.id);
-    // FEEDBACK-0.14.9.37 #8: with a property, the property view stacks the house on the site (rows: on_site).
+    // With a property, the property view stacks the house on the site (rows: on_site).
     const prop = pr && floors.some((f) => f.grp === "site") ? { name: pr.name, rows: pr.plans, site: floors.find((f) => f.grp === "site") } : null;
     return { floors, rooms, items, people, levels, prop };
   }
@@ -894,10 +894,10 @@ class DeviceFloorplanMobile extends HTMLElement {
     this._hdrOn = want;
   }
 
-  /** FEEDBACK-0.14.9.42-LAYER: what every root of the card listens to: its own shadow root and the page layer's
-   *  (where the bar and the sheets live on a dashboard). FEEDBACK-0.14.9.39 NAVSHEET: while a sheet is open the
-   *  page behind it never scrolls: a move outside the sheet, or on a sheet too short to scroll, is cancelled (the
-   *  sheet itself contains its own overscroll). */
+  /** What every root of the card listens to: its own shadow root and the page layer's
+   * (where the bar and the sheets live on a dashboard). While a sheet is open the
+   * page behind it never scrolls: a move outside the sheet, or on a sheet too short to scroll, is cancelled (the
+   * sheet itself contains its own overscroll). */
   _bindRoot(sr) {
     sr.addEventListener("click", (e) => this._click(e));
     sr.addEventListener("change", (e) => this._change(e));

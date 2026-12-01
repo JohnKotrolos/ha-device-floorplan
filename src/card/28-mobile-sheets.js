@@ -11,7 +11,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       el.setAttribute("data-dfm-layer", "");
       const sr = el.attachShadow({ mode: "open" });
       sr.innerHTML = `<style>${DFM_CSS}</style><div class="dfm lay"></div>`;
-      this._bindRoot(sr); // FEEDBACK-0.14.9.42-LAYER: the same listeners (and the page hold) as the card's own root
+      this._bindRoot(sr); // The same listeners (and the page hold) as the card's own root
       this._lay = el;
     }
     if (!this._lay.isConnected) document.body.appendChild(this._lay);
@@ -36,7 +36,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       x.hass = this._hass;
       x.stateObj = this._hass.states[x.dataset.ent];
     }
-    // FEEDBACK-0.14.9.42-LAYER: plans in a sheet (Activity → History) are mounted like the page's.
+    // Plans in a sheet (Activity → History) Are mounted like the page's.
     this._mountIn(el.shadowRoot);
   },
 
@@ -73,13 +73,13 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const bell = this._issues(m).length;
     const many = m.rooms.length > 12;
     const homeRow = `<button class="srow nhome ${s.page === "house" || (s.page !== "room" && m.floors.length < 2) ? "cur" : ""}" data-a="gohome"><span class="rtile"><ha-icon icon="${m.prop ? "dfp:property" : "mdi:home"}"></ha-icon></span><span class="txt"><span class="nm">${cesc(this._placeName(m))}</span><span class="sub">${cesc(m.people.length ? dfT("mob.k_of_n_home", { k: m.people.filter((p) => p.home).length, n: m.people.length }) : "")}</span></span>${bell ? `<span class="bell"><ha-icon icon="mdi:bell-outline"></ha-icon><b>${bell}</b></span>` : ""}<ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`;
-    // FEEDBACK-0.14.9.37 #8: with a property the list reads like the building: the house top floor first, the site
+    // With a property the list reads like the building: the house top floor first, the site
     // plan last; other buildings and outside plans after a divider, under their name.
     const seq = this._navGroups(m).flatMap((g) => g.levels.flat().map((f, i) => ({ f, cut: g.sep && i === 0 ? g.name || "—" : null })));
     const floors = seq.map(({ f, cut }) => {
       const rs = this._sortRooms(m.rooms.filter((r) => r.floor === f.id));
       const curF = f.id === s.floor;
-      // FEEDBACK-0.14.9.39 NAVSHEET: with many rooms one floor is open (the one opened here, else the current);
+      // With many rooms one floor is open (the one opened here, else the current);
       // a tap on a closed floor opens its rooms here, a tap on an open one goes to that floor.
       const open = !many || (this._sheet && this._sheet.open ? this._sheet.open === f.id : curF);
       const exp = !open && rs.length > 1;

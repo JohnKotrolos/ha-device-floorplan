@@ -193,14 +193,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return [r.temp != null ? `${r.temp}°` : "", r.hum != null ? `${Math.round(r.hum)}%` : "", dfT("mob.n_devices", { n: r.items.length })].filter(Boolean).join(" · ");
   },
 
-  _roomSub(r) {
-    const p = [];
-    if (r.attention) p.push(dfT("mob.n_attention", { n: r.attention }));
-    if (r.on) p.push(dfT("mob.n_on", { n: r.on }));
-    if (r.temp != null) p.push(`${r.temp}°`);
-    if (r.people.length) p.push(r.people.map((pp) => this._pname(pp)).join(", "));
-    return p.join(" · ") || dfT("mob.quiet");
-  },
 
   _pname(p) {
     const st = this._hass.states[p.entity];
@@ -245,7 +237,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const R = this._comfortRange();
     const tOff = cl.t != null && (cl.t < R.t0 || cl.t > R.t1);
     const hOff = cl.h != null && (cl.h < R.h0 || cl.h > R.h1);
-    // 0.15 (John): which way it is off, not only that it is: cold / hot, humid / dry.
+    // 0.15: which way it is off, not only that it is: cold / hot, humid / dry.
     const way = (ic, tip) => `<ha-icon icon="${ic}" title="${cesc(tip)}"></ha-icon>`;
     const tWay = !tOff ? "" : cl.t < R.t0 ? way("mdi:snowflake", dfT("mob.too_cold")) : way("mdi:fire", dfT("mob.too_warm"));
     const hWay = !hOff ? "" : cl.h > R.h1 ? way("mdi:water", dfT("mob.too_humid")) : way("mdi:water-off-outline", dfT("mob.too_dry"));
@@ -319,12 +311,6 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return mem.sort(att);
   },
 
-  _listHtml(o, list, roomNames) {
-    const rows = this._list(o, list);
-    if (!rows.length) return `<div class="none">${dfT("mob.nothing")}</div>`;
-    const val = (x) => (o === "health" ? `${Math.round(x.battery)}%` : o === "network" && x.sigEnt ? this._fmtE(x.sigEnt) : "");
-    return rows.map((x) => this._row(x, { value: val(x), room: roomNames ? this._roomName(x) : "" })).join("");
-  },
 
   _fmtE(eid) {
     const st = this._hass.states[eid];
@@ -392,7 +378,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const f = m.floors.find((q) => q.id === s.floor);
     const r = s.page === "room" ? m.rooms.find((q) => q.id === s.room && q.floor === s.floor) : null;
     const place = r ? r.name : m.floors.length > 1 && f && s.page !== "house" ? f.name : this._placeName(m);
-    // 0.15 #20 (PLAN-MOBILE-NAV): three rounded squares. Left: HA's ☰ on Home, Back everywhere else; middle: the
+    // 0.15 #20: three rounded squares. Left: HA's ☰ on Home, Back everywhere else; middle: the
     // place you are in (width follows its name), it opens the rooms panel above the bar; right: Control (icon only).
     const onHome = !["room", "devices", "people", "control"].includes(s.page);
     const navOpen = !!(this._sheet && this._sheet.step === "nav");
@@ -525,7 +511,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       appliances: appls.length ? `<section>${this._secHead("appl", "mdi:washing-machine", dfT("mob.appliances"))}${this._secBody("appl", appls.map((x) => this._applTile(x)).join(""))}</section>` : "",
       cameras: cams.length ? `<section>${this._secHead("cams", "mdi:cctv", dfT("mob.cameras"))}${this._secBody("cams", cams.map((c) => this._camTile(m, c)).join(""))}</section>` : "",
     };
-    // 0.14.9.41 (IDEA-HOME-TOP): Activity left, the personal settings right; no count badge.
+    // 0.14.9.41: Activity left, the personal settings right; no count badge.
     const btns = `<div class="hdbtns"><button class="hbtn" data-a="activity" aria-label="${dfT("act.title")}" title="${dfT("act.title")}"><ha-icon icon="dfp:activity"></ha-icon></button><button class="hbtn" data-a="psettings" aria-label="${dfT("ps.title")}" title="${dfT("ps.title")}"><ha-icon icon="mdi:cog-outline"></ha-icon></button></div>`;
     return `<header class="hd top">${avatar}<div class="grow"><div class="h1">${cesc(greet)}</div><div class="sub">${sumLine}</div></div>${btns}</header>
       ${clim}${top}
@@ -658,19 +644,19 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<button class="apt ${tone}" data-a="appl" data-v="${cesc(`${x.floor}|${x.item.id}`)}"${pct != null ? ` style="--p:${pct}"` : ""}><span class="api ${pct != null ? "ring" : ""}">${pic ? this._applPicHtml(x) : this._applIco(x)}</span><b>${cesc(x.name)}</b><small>${cesc(this._applLine(x, st))}</small></button>`;
   },
 
-  /** FEEDBACK-0.14.9.37 #8: the place's name: the property's, else the home's. */
+  /** The place's name: the property's, else the home's. */
   _placeName(m) {
     return (m && m.prop && m.prop.name) || this._homeName();
   },
 
-  /** FEEDBACK-0.14.9.37 #8: the floors as a building, for the navigation: the house's levels (top first; plans on
-   *  one level together), the site plan under them, then each other building and the plans outside the property
-   *  (each after a divider: sep). Without a property: one group, the card's floors in their order. */
+  /** The floors as a building, for the navigation: the house's levels (top first; plans on
+   * one level together), the site plan under them, then each other building and the plans outside the property
+   * (each after a divider: sep). Without a property: one group, the card's floors in their order. */
   _navGroups(m) {
     if (!m.prop) return [{ key: "", sep: false, name: "", levels: m.floors.map((q) => [q]) }];
     const keys = ["house", "site"];
     for (const q of m.floors) if (!keys.includes(q.grp) && q.grp !== "view") keys.push(q.grp);
-    if (m.floors.some((q) => q.grp === "view")) keys.push("view"); // FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: views last
+    if (m.floors.some((q) => q.grp === "view")) keys.push("view"); // Views last
     return keys.map((key) => {
       const levels = [];
       for (const q of m.floors.filter((x) => x.grp === key)) {

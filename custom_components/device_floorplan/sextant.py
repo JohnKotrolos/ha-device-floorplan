@@ -1,4 +1,4 @@
-"""0.14.9.43 (IDEA-BERMUDA-POSITIONS): people's positions from Sextant (davidcoulson/sextant), on our plans.
+"""0.14.9.43: people's positions from Sextant (davidcoulson/sextant), on our plans.
 
 Sextant places people and their things in metres on its own floor plans. We ask it with its own service
 ``sextant.get_map`` (called by the integration itself, so every Home Assistant user can see the positions),

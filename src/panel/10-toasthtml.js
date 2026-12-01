@@ -27,7 +27,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (dlg.type === "delete") {
       const n = p ? Object.keys(p.positions || {}).length : 0;
       const what = p && p.kind === "floor" ? "floor" : "plan";
-      return wrap(`<h2>Delete “${esc(p.name)}”?</h2><p>The ${what}, its image${n ? ` and the positions of <b>${n} placed device${n > 1 ? "s" : ""}</b>` : ""} are removed, together with its device and entities in Home Assistant. Your devices themselves are not touched.</p>
+      // What goes: the plan, its picture and the sensor Device Floorplan made for it; never a device of the user's.
+      const sen = Object.values((this._hass && this._hass.states) || {}).find((x) => x.entity_id.startsWith("sensor.") && (x.attributes || {}).plan_id === p.id);
+      return wrap(`<h2>Delete “${esc(p.name)}”?</h2><p><b>${esc(p.name)}</b> and its picture are removed from Device Floorplan, with the sensor it made for this ${what}${sen ? ` (<code>${esc(sen.entity_id)}</code>)` : ""}.</p>
+        ${n ? `<p>The positions of <b>${n} placed device${n > 1 ? "s" : ""}</b> on this ${what} are lost; the devices stay in Home Assistant and can be placed again.</p>` : ""}<p>Your Home Assistant devices and entities are not touched.</p>
         <div class="acts"><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" style="background:var(--error-color,#b3261e)" data-act="dodelete">Delete ${what}</button></div>`);
     }
     if (dlg.type === "frame") return this._frameHtml(dlg, wrap);
@@ -89,9 +92,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return "";
   },
 
-  /** FEEDBACK-0.14.9.30 #2/#3: the property as a tree (site plan, House by level, buildings), one function for the
-   *  Dashboards dialog and the Properties window. per: plan id → a count shown at the right (optional);
-   *  mains: name the main floor. */
+  /** The property as a tree (site plan, House by level, buildings), one function for the
+   * dashboards dialog and the Properties window. per: plan id → a count shown at the right (optional);
+   * mains: name the main floor. */
   _propTreeHtml(sc, per = null, mains = false) {
     const pr = this.property || {};
     const row = (x, ico, sub) => `<div class="rdrow ${x.id === sc.focus ? "on" : ""}">${ico}<span class="rdn">${esc(x.name)}${sub ? `<small>${sub}</small>` : ""}</span>${per ? `<span class="rdc">${per.get(x.id) || 0} placed</span>` : ""}</div>`;
@@ -102,8 +105,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }).join("")}</div>`;
   },
 
-  /** FEEDBACK-0.14.9.29 #5 / 0.14.9.30 #2: "I'm ready" / "Dashboards": the scope (a plan, or the property with its
-   *  plans), its devices (unique), the Floorplan Dashboard and the Mobile dashboard (Open / Create), facts only. */
+  /**.14.9.30 #2: "I'm ready" / "Dashboards": the scope (a plan, or the property with its
+   * plans), its devices (unique), the Floorplan Dashboard and the Mobile dashboard (Open / Create), facts only. */
   _readyHtml() {
     const p = this._plan();
     const dlg = this.s.dialog;
@@ -215,7 +218,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         ${d.where === "view" ? `<label class="f">View<select id="dview" data-act="dashview">${vopts}</select></label>` : ""}`;
     }
     // 0.15 #8: the plans on the card, and a new dashboard's name / icon / sidebar.
-    const plansBox = this._dashScopeHtml(d); // FEEDBACK-0.14.9.35 #9
+    const plansBox = this._dashScopeHtml(d); 
     const isNewDash = (d.dashboards.find((x) => x.key === d.key) || {}).mode === "new";
     const newBox = isNewDash ? `<label class="f">Name<input data-act="dashname" value="${esc(d.name || "")}"></label>
       <div class="f"><span>Icon</span>${customElements.get("ha-icon-picker") ? `<ha-icon-picker data-dlgicon="1" style="display:block;margin-top:4px"></ha-icon-picker>` : `<input data-act="dashicon" value="${esc(d.icon)}">`}</div>
@@ -236,7 +239,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const img = f.img ?? (p ? p.image_type || "top" : "top");
     const used = (fid) => this.plans.some((pl) => pl.floor_id === fid && (!p || pl.id !== p.id));
     const floorOpts = this.floors.slice().sort((x, y) => (y.level ?? 0) - (x.level ?? 0)).map((fl) => `<option value="floor:${esc(fl.floor_id)}" ${where === `floor:${fl.floor_id}` ? "selected" : ""} >${esc(fl.name)}${fl.level != null ? ` · Level ${fl.level}` : ""}${used(fl.floor_id) ? " · has a plan" : ""}</option>`).join("");
-    // 0.14.9.10 (John's visuals): picture cards for the perspective, a compass for north, the image advice in an ⓘ.
+    // 0.14.9.10: picture cards for the perspective, a compass for north, the image advice in an ⓘ.
     const TOPSVG = '<svg viewBox="0 0 120 80" aria-hidden="true"><rect x="22" y="8" width="76" height="56" rx="3" class="pw"/><line x1="60" y1="8" x2="60" y2="36" class="pl"/><line x1="22" y1="36" x2="98" y2="36" class="pl"/><rect x="28" y="13" width="12" height="16" rx="2" class="pa"/><rect x="66" y="14" width="24" height="16" rx="2" class="pb"/><circle cx="46" cy="50" r="8" class="pc"/><path d="M22 72h76M22 69v6M98 69v6" class="pm"/></svg>';
     const ANGSVG = '<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M14 46 L60 24 L106 46 L60 70 Z" class="pf"/><path d="M14 46 L14 30 L60 8 L60 24 Z" class="pw2"/><path d="M60 8 L60 24 L106 46 L106 30 Z" class="pw3"/><path d="M42 38 L60 30 L74 38 L56 46 Z" class="pa"/><ellipse cx="78" cy="52" rx="10" ry="5" class="pc"/></svg>';
     const opt = (val, title, desc, pic) => `<label class="pcard ${img === val ? "on" : ""}"><input type="radio" name="img" value="${val}" data-act="formimg" ${img === val ? "checked" : ""}><span class="pradio" aria-hidden="true">${img === val ? SVG.check : ""}</span>${pic}<span class="pct"><b>${title}</b><small>${desc}</small></span></label>`;
@@ -260,7 +263,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const dirs = [["0", "↑ Up"], ["45", "↗ Up right"], ["90", "→ Right"], ["135", "↘ Down right"], ["180", "↓ Down"], ["225", "↙ Down left"], ["270", "← Left"], ["315", "↖ Up left"]];
     const nset = nv != null && nv !== "";
     const ang = nset ? Math.round(Number(nv)) % 360 : 0;
-    // 0.14.9.11 (John's visual): a light dial with ticks, 8 clickable arrows outside it (the chosen one a blue badge),
+    // 0.14.9.11: a light dial with ticks, 8 clickable arrows outside it (the chosen one a blue badge),
     // a simple two-colour needle, and an upright "N" at the needle's tip.
     const pt = (deg, r) => { const a = (deg * Math.PI) / 180; return [(Math.sin(a) * r).toFixed(1), (-Math.cos(a) * r).toFixed(1)]; };
     const ticks = dirs.map(([v]) => { const [x1, y1] = pt(Number(v), Number(v) % 90 ? 36 : 34); const [x2, y2] = pt(Number(v), 39); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="ctk"/>`; }).join("");
@@ -338,10 +341,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   /** First run (and 0.14.9.6: again later from the list's ⋯ menu): what goes on the plan. */
-  /** 0.14.9.9 (John's visual, FEEDBACK-0.14.9.8 #9): Device inclusion. One screen for the first run (Continue) and
-   *  later (Settings → Device inclusion: Apply selection). Categories are the "What is it?" headings with live
-   *  counts; connections; automatic exclusions; integrations (collapsed); a live summary. Later, devices on a plan are
-   *  never skipped, and skipped devices that match again come back only when asked ("restore"). */
+  /** 0.14.9.9: Device inclusion. One screen for the first run (Continue) and
+   * later (Settings → Device inclusion: Apply selection). Categories are the "What is it?" headings with live
+   * counts; connections; automatic exclusions; integrations (collapsed); a live summary. Later, devices on a plan are
+   * never skipped, and skipped devices that match again come back only when asked ("restore"). */
   _setupHtml(again = false) {
     const s = this.s;
     const f = s.setup || (s.setup = this._setupDefaults());

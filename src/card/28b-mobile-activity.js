@@ -1,4 +1,4 @@
-// Mobile card: Activity (IDEA-HOME-TOP, John 28 Nov / 1 Dec): Just Happened, Home Review, History; HA's
+// Mobile card: Activity: Just Happened, Home Review, History; HA's
 // notifications as a row. One job per place: the Home screen says what is happening now (the warning system stays
 // the one source of active issues); Activity says what changed and what was significant today.
 const DFM_ACT_SAFE = { moisture: "leak", smoke: "smoke", gas: "gas", carbon_monoxide: "co", heat: "heat", safety: "safety" };
@@ -16,8 +16,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return [...ents];
   },
 
-  /** FEEDBACK-0.14.9.42-ACTIVITY: one device per entity: an entity listed on two plans (the house floor and the
-   *  site plan, a bond) is taken once, on its own floor (a house floor before the site plan). */
+  /** One device per entity: an entity listed on two plans (the house floor and the
+   * site plan, a bond) is taken once, on its own floor (a house floor before the site plan). */
   _actOwn(m) {
     const site = new Set(m.floors.filter((f) => f.grp === "site").map((f) => f.id));
     const own = new Map();
@@ -100,7 +100,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const add = (o) => ev.push({ room: room(o.x), floor: o.x ? o.x.floor : null, name: name(o.x, o.eid), ...o });
     const offAt = new Map();
     const log = [...A.log].sort((a, b) => a.when - b.when);
-    // 0.14.9.42 (FEEDBACK-0.14.9.41-RESTART): a restart is one row ("Home Assistant restarted", down for …); what
+    // 0.14.9.42: a restart is one row ("Home Assistant restarted", down for …); what
     // it restores inside its window (stop → started + 2 min) is not a change.
     const wins = dfRestartWins(this._hass).filter((w) => Date.now() - w.b < 24 * 3600 * 1000);
     const inWin = (t) => wins.some((w) => t >= w.a && t <= w.b);
@@ -166,7 +166,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       if (typeof done === "number" && Date.now() - done < 24 * 3600 * 1000) add({ t: done, eid: x.lead, x, fam: "appl", verb: "finished", att: false });
     }
     // Readings crossing their band: air (good / moderate / poor), room temperature and humidity (comfort range).
-    // FEEDBACK-0.14.9.42-ACTIVITY: a band is crossed only when the reading goes clearly past the edge (1° / 5 %),
+    // A band is crossed only when the reading goes clearly past the edge (1° / 5 %),
     // and comes back only when it is clearly inside again (no rows from a sensor hovering at the edge). A sudden
     // change (2° / 10 % within 30 min) is a row of its own, inside or outside the band.
     const R = this._comfortRange();
@@ -327,7 +327,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (r.fam === "alarm") return `<ha-icon icon="mdi:shield-home-outline"></ha-icon>`;
     if (r.fam === "ha") return `<ha-icon icon="mdi:home-assistant"></ha-icon>`;
     // 0.14.9.42: the device's icon (Edit markers → its main entity's → its kind), never the entity that changed
-    // FEEDBACK-0.14.9.42-ACTIVITY #6: when that ends at HA's generic default, the row's kind (never a bookmark).
+    // When that ends at HA's generic default, the row's kind (never a bookmark).
     const ic = r.x ? this._iconOf(r.x) : null;
     if (ic) return `<ha-icon icon="${cesc(ic)}"></ha-icon>`;
     const lead = r.x ? r.x.lead : r.eid;
@@ -349,9 +349,9 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return new Date(t).toLocaleTimeString(this._hass.language || undefined, { hour: "2-digit", minute: "2-digit" });
   },
 
-  /** FEEDBACK-0.14.9.42-ACTTAP: a tap never leaves Activity: a device (person, alarm, reading) opens HA's more-info
-   *  of the entity the row is about, on top; a group row opens in place to list its devices; the restart row is
-   *  only information. */
+  /** A tap never leaves Activity: a device (person, alarm, reading) Opens HA's more-info
+   * of the entity the row is about, on top; a group row opens in place to list its devices; the restart row is
+   * only information. */
   _actRow(r, m) {
     const sub = [r.room, this._actWhen(r.t1)].filter(Boolean).join(" · ");
     const key = `${r.fam}|${r.ids.join(",")}|${r.t}`;
@@ -454,7 +454,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const cur = `<button class="arow" data-a="issues"><span class="atile ${iss ? "amber" : ""}"><ha-icon icon="mdi:alert-outline"></ha-icon></span><span class="txt"><span class="nm">${dfT("act.r_issues")}</span><span class="sub">${iss ? dfT("act.r_issues_s") : dfT("mob.all_good")}</span></span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`;
     const fx = facts.map((f) => {
       const ic = f.icon ? `<ha-icon icon="${f.icon}"></ha-icon>` : f.x && this._iconOf(f.x) ? `<ha-icon icon="${cesc(this._iconOf(f.x))}"></ha-icon>` : `<ha-icon icon="mdi:information-outline"></ha-icon>`;
-      // FEEDBACK-0.14.9.42-ACTTAP: a fact about one device opens its more-info, on top of Activity
+      // A fact about one device opens its more-info, on top of Activity
       const tag = f.eid ? "button" : "div";
       return `<${tag} class="arow rv" ${f.eid ? `data-a="more" data-v="${cesc(f.eid)}"` : ""}><span class="atile ${f.tone}">${ic}</span><span class="txt"><span class="nm">${cesc(f.t)}</span><span class="sub">${cesc(f.s)}</span></span></${tag}>`;
     }).join("");

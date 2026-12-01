@@ -1,4 +1,4 @@
-// 0.14.9.41 (FEEDBACK-0.14.9.38-ZOOM, Discussion #25): pinch-to-zoom and pan on the plan.
+// 0.14.9.41: pinch-to-zoom and pan on the plan.
 // Two fingers zoom around the point between them (1× – 4×); while zoomed one finger moves the plan; Ctrl + wheel
 // (or a trackpad pinch) zooms towards the mouse; a quick tap still opens a marker. Markers, people and labels keep
 // their size on screen (their scale is divided by --dfz). A Fit button shows while zoomed. The card: `zoom: true`

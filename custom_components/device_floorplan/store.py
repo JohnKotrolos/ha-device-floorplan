@@ -110,15 +110,15 @@ class FloorplanData:
         self.card_state = data.get("card_state", {})
         self.ai_share = bool(data.get("ai_share", False))
         self.property = data.get("property") or None
-        # 0.14.9.42 (FEEDBACK-0.14.9.41-RESTART): HA's restarts {stop, start, started} (ms), the last 20; last_stop
+        # 0.14.9.42: HA's restarts {stop, start, started} (ms), the last 20; last_stop
         # is the end of the run that is going on now (written at stop, used by the next start).
         self.restarts = [r for r in data.get("restarts", []) if isinstance(r, dict)][-20:]
         self.last_stop = data.get("last_stop")
         if self.property and not self.property.get("id"):
-            self.property["id"] = uuid.uuid4().hex[:12]  # FEEDBACK-0.14.9.32 #7: an older property gets its id once
+            self.property["id"] = uuid.uuid4().hex[:12]  # An older property gets its id once
             self._save()
         if self.property and not isinstance(self.property.get("house"), list):
-            # FEEDBACK-0.14.9.37 #7: the house's floors become an explicit list, taken from what the Editor showed.
+            # The house's floors become an explicit list, taken from what the Editor showed.
             self.property["house"] = self._seed_house(self.property.get("main_plan"))
             self._save()
         await self.hass.async_add_executor_job(self.move_pics)
@@ -289,14 +289,14 @@ class FloorplanData:
         if not on or not site or site is plan or not (site.get("width") and site.get("height") and plan.get("width") and plan.get("height")):
             return None
         s, r = self.scale(plan), self.scale(site)
-        # Lined up by eye (FEEDBACK-0.14.9.30 #1): the stored width, even when both are measured.
+        # Lined up by eye: the stored width, even when both are measured.
         measured = bool(s["x"] and r["x"]) and on.get("fit") != "visual"
         w = plan["width"] * s["x"] / (site["width"] * r["x"]) * 100 if measured else float(on.get("w") or 30)
         h = w * (plan["height"] / plan["width"]) * (site["width"] / site["height"])
         return {"x": float(on["x"]), "y": float(on["y"]), "w": round(w, 4), "h": round(h, 4), "a": float(on.get("a") or 0), "measured": measured}
 
     def floor_on_site(self, plan: dict[str, Any]) -> dict[str, Any] | None:
-        """FEEDBACK-0.14.9.37 #8: where a house floor's picture sits on the site plan (as site_box): the main
+        """Where a house floor's picture sits on the site plan (as site_box): the main
         floor's own box; another floor through its place in the house frame (floor_box on the reference)."""
         main = self.plans.get((self.property or {}).get("main_plan", ""))
         mb = self.site_box(main) if main else None
@@ -331,7 +331,7 @@ class FloorplanData:
 
     @staticmethod
     def map_pos(opos: dict[str, Any], pt: Any, dst_w: float, dst_h: float) -> dict[str, Any] | None:
-        """FEEDBACK-0.14.9.33 #6: a whole device spot of one plan drawn on another, through one point mapping
+        """A whole device spot of one plan drawn on another, through one point mapping
         pt(x, y) -> (x, y) | None (plan → site or back): its point, the points and sizes of its picture, light
         shape, air, opening, touch area and box, and the turn. Everything else is copied as it is."""
         p0 = pt(opos["x"], opos["y"])
@@ -396,7 +396,7 @@ class FloorplanData:
         return [site, *[p for p in self.house_floors() if p is not site], *[p for p in linked if p is not site], *[p for p in views if p is not site and p not in linked]]
 
     def property_card(self, plan: dict[str, Any]) -> dict[str, Any] | None:
-        """FEEDBACK-0.14.9.29 #7: what a card needs to show the whole property from any of its plans: the site
+        """What a card needs to show the whole property from any of its plans: the site
         plan, the house's floors (top level first; several plans on one level stay together) and the other
         buildings' floorplans. None when the property isn't finished or the plan isn't part of it."""
         pr = self.property or {}
@@ -412,7 +412,7 @@ class FloorplanData:
         house = self.house_plans()
         house.sort(key=lambda p: (lv(p), p["id"] != pr.get("main_plan")))
         rows = [{"id": site["id"], "name": site.get("name"), "group": "site", "w": site.get("width") or 0, "h": site.get("height") or 0}]
-        # FEEDBACK-0.14.9.37 #8: each house floor's place on the site plan (the mobile's property view stacks them there).
+        # Each house floor's place on the site plan (the mobile's property view stacks them there).
         rows += [{"id": p["id"], "name": p.get("name"), "level": self.plan_level(p), "group": "house", "main": p["id"] == pr.get("main_plan"), "on_site": self.floor_on_site(p)} for p in house]
         order: list[str] = []
         for b in linked:
@@ -422,7 +422,7 @@ class FloorplanData:
             bl = [self.plans[str(b.get("plan_id"))] for b in linked if b.get("building") == name and str(b.get("plan_id")) in self.plans]
             bl.sort(key=lv)
             rows += [{"id": p["id"], "name": p.get("name"), "level": self.plan_level(p), "group": "building", "building": name} for p in bl]
-        # FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: the property's side views, after the buildings.
+        # The property's side views, after the buildings.
         seen = {r["id"] for r in rows}
         rows += [{"id": v, "name": self.plans[v].get("name"), "group": "view"} for v in (pr.get("views") or []) if v in self.plans and v not in seen]
         if plan.get("id") not in {r["id"] for r in rows}:
@@ -536,7 +536,7 @@ class FloorplanData:
         return {"areas": sorted(areas.values(), key=lambda a: a["name"].lower()), "floors": floors}
 
     def _carry_site(self, old: dict[str, Any], new: dict[str, Any], site: dict[str, Any]) -> dict[str, Any] | None:
-        """FEEDBACK-0.14.9.32 #2: where the house sits on the site plan, expressed for another floor of the house:
+        """Where the house sits on the site plan, expressed for another floor of the house:
         the new floor's centre and width through the old main floor's line-up; the same turn (floors share it)."""
         if not old or not old.get("on_site") or not site:
             return None
@@ -573,9 +573,9 @@ class FloorplanData:
             b = boxes[p["id"]]
             vis = (p.get("align") or {}).get("fit") == "visual" or (main.get("align") or {}).get("fit") == "visual"
             p["align"] = {"x": round((b["x"] - bm["x"]) * 100 / bm["w"], 3), "y": round((b["y"] - bm["y"]) * 100 / bm["h"], 3)}
-            if vis:  # FEEDBACK-0.14.9.38 ALIGN: a size set by eye stays the same size against the new reference
+            if vis:  # A size set by eye stays the same size against the new reference
                 p["align"].update({"w": round(b["w"] * 100 / bm["w"], 3), "fit": "visual"})
-            # FEEDBACK-0.14.9.32 #2: sizes between floors come from the metres; without them a floor is fitted to the
+            # Sizes between floors come from the metres; without them a floor is fitted to the
             # new reference, so its size may change: it asks to be checked (cleared when it is aligned again).
             sp = self.scale(p)
             if not (sp["x"] and sm["x"]):
@@ -685,7 +685,7 @@ class FloorplanData:
 
     def _take_over(self, site: dict[str, Any], main: dict[str, Any], chosen: dict[str, str] | None = None) -> list[dict[str, Any]]:
         """0.15 Option 1, "move them to the house floorplan": the rooms whose pin lies inside the house go to it
-        with what is in them; then the devices left inside the house's outline. FEEDBACK-0.14.9.34 #4: a room the
+        with what is in them; then the devices left inside the house's outline. a room the
         user placed (across the edge) follows that choice, and the devices in a room kept outside stay with it."""
         def inside(x: float, y: float) -> tuple[float, float] | None:
             pt = self.site_to_plan(main, x, y)
@@ -715,7 +715,7 @@ class FloorplanData:
         site, main = self.plans.get(prop["site_plan"]), self.plans.get(prop["main_plan"])
         if not site or not main or site is main:
             raise ValueError("choose two different plans")
-        # FEEDBACK-0.14.9.32 #2: a new main floor takes over the house's place on the site plan (only the reference
+        # A new main floor takes over the house's place on the site plan (only the reference
         # changes; nothing moves), unless the save brings its own line-up.
         old_main = self.plans.get((self.property or {}).get("main_plan", ""))
         carried = self._carry_site(old_main, main, site) if "on_site" not in prop and old_main is not None and old_main is not main else None
@@ -725,6 +725,8 @@ class FloorplanData:
                 p.pop("on_site", None)
         option = int(prop.get("option") or 2)
         was = (self.property or {}).get("manage") if (self.property or {}).get("done") else None
+        # The main floor before there was a property: Remove property gives it back.
+        pre_ref = (self.property or {}).get("pre_ref") if self.property else next((p["id"] for p in self.plans.values() if p.get("frame_ref")), None)
         if main.get("kind") != "floor":
             main["kind"] = "floor"
         main.pop("own", None)  # the main floor is always in the house
@@ -740,22 +742,23 @@ class FloorplanData:
             self.update_plan(main["id"], {"on_site": on})
         old_id = (self.property or {}).get("id")
         self.property = {
-            # FEEDBACK-0.14.9.32 #7: the property's own id, made once and kept (one property now; room for more later).
+            # The property's own id, made once and kept (one property now; room for more later).
             "id": old_id or uuid.uuid4().hex[:12],
             "name": (prop.get("name") or "Home").strip()[:40],
             "location": prop.get("location") or None,
             "site_plan": site["id"],
             "main_plan": main["id"],
             "option": option,
+            **({"pre_ref": pre_ref} if pre_ref else {}),
             **({"manage": prop["manage"]} if option == 1 and prop.get("manage") in ("site", "move") else {}),
             "linked": [
                 {"plan_id": b["plan_id"], "building": (str(b.get("building") or self.plans[b["plan_id"]].get("name") or "Building").strip()[:40])}
                 for b in (prop.get("linked") or [])
                 if b.get("plan_id") in self.plans and b["plan_id"] not in (site["id"], main["id"])
             ],
-            # FEEDBACK-0.14.9.37 #7: the house's floors (explicit; the wizard sends them on Finish / Save).
+            # The house's floors (explicit; the wizard sends them on Finish / Save).
             "house": self._house_list(prop, site, main),
-            # FEEDBACK-0.14.9.44-SWIPE-VIEWS #2: side views of the property (plans without a level); kept when a
+            # Side views of the property (plans without a level); kept when a
             # save doesn't send them.
             "views": [
                 str(v) for v in (prop["views"] if isinstance(prop.get("views"), list) else (self.property or {}).get("views") or [])
@@ -765,7 +768,7 @@ class FloorplanData:
             "house_overlay": prop.get("house_overlay") is not False,
             "house_opacity": int(prop.get("house_opacity") or 70),
             "done": bool(prop.get("done")),
-            # FEEDBACK-0.14.9.32 #2: the house's own name (a building of the property); "House" by default.
+            # The house's own name (a building of the property); "House" by default.
             "house_name": (str(prop.get("house_name") or (self.property or {}).get("house_name") or "House").strip()[:40]) or "House",
         }
         report = self._resolve_areas(areas or {})
@@ -779,7 +782,7 @@ class FloorplanData:
         return {"property": self.property, "moved": report}
 
     def _house_list(self, prop: dict[str, Any], site: dict[str, Any], main: dict[str, Any]) -> list[str]:
-        """FEEDBACK-0.14.9.37 #7: the list sent, else the property's own, else the Editor's implicit house."""
+        """The list sent, else the property's own, else the Editor's implicit house."""
         cur = (self.property or {}).get("house")
         ids = prop["house"] if isinstance(prop.get("house"), list) else cur if isinstance(cur, list) else self._seed_house(main["id"])
         linked = {str(b.get("plan_id")) for b in (prop.get("linked") or [])}
@@ -791,18 +794,28 @@ class FloorplanData:
 
     @callback
     def delete_property(self) -> None:
-        """0.15 "Start over": the property goes; plans, rooms and positions stay."""
+        """Remove property: the property goes, and with it what it made: a plan cut out of the site plan leaves
+        the house (it stays a plan, with what is on it) and the main floor from before the property comes back.
+        Plans, rooms and positions stay."""
+        pre_ref = (self.property or {}).get("pre_ref")
         self.property = None
         for p in self.plans.values():
+            if p.get("cut_from"):
+                p["own"] = True
+                p.pop("frame_ref", None)
             p.pop("site", None)
             p.pop("on_site", None)
             p.pop("cut_from", None)
+        if pre_ref in self.plans:
+            for p in self.plans.values():
+                p.pop("frame_ref", None)
+            self.plans[pre_ref]["frame_ref"] = True
         self._save()
         for pid in self.plans:
             async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, pid)
 
     def house_plans(self) -> list[dict[str, Any]]:
-        """FEEDBACK-0.14.9.37 #7: the house's floors with a property: the main floor and the plans in its list,
+        """The house's floors with a property: the main floor and the plans in its list,
         nothing else (a new floor plan never joins by itself). Without a property: every floor plan."""
         pr = self.property
         if not pr or not isinstance(pr.get("house"), list):
@@ -813,7 +826,7 @@ class FloorplanData:
         return [q for q in found if q and q.get("kind") == "floor" and not q.get("site") and q["id"] not in lids]
 
     def _seed_house(self, main_id: str | None) -> list[str]:
-        """FEEDBACK-0.14.9.37 #7: a property without its own list starts from the floors the Editor showed in the
+        """A property without its own list starts from the floors the Editor showed in the
         house: the main floor and the house frame's floors (one per level). Never the site plan."""
         prop, self.property = self.property, None  # the implicit rule, without a list
         try:
@@ -828,10 +841,10 @@ class FloorplanData:
         """0.12.1: the floors that make up the house frame: one plan per level, the first of that level.
         A second plan on the same level (a garden, the other half of a big floor) sits beside it and keeps
         its own frame, so it doesn't change the size of the house on the other floors.
-        FEEDBACK-0.14.9.37 #7: with a property, only its house floors (house_plans) count."""
+        with a property, only its house floors (house_plans) count."""
         out: list[dict[str, Any]] = []
         seen: set[Any] = set()
-        # FEEDBACK-0.14.9.35 #7: the main floor (else the framed reference) leads its level: another plan on the
+        # The main floor (else the framed reference) leads its level: another plan on the
         # same level sits beside it instead of pushing it out of the house.
         lead = self.plans.get(lead_id or (self.property or {}).get("main_plan", "")) or next((p for p in self.plans.values() if p.get("frame_ref")), None)
         members = self.house_plans()
@@ -863,7 +876,7 @@ class FloorplanData:
         s, r = self.scale(plan), self.scale(ref)
         al = plan.get("align") or {}
         if al.get("fit") == "visual" and al.get("w"):
-            # FEEDBACK-0.14.9.38 ALIGN: the size set by eye; the picture keeps its own shape.
+            # The size set by eye; the picture keeps its own shape.
             w = float(al["w"])
             h = w * (plan["height"] / plan["width"]) * (ref["width"] / ref["height"])
         elif s["x"] and s["y"] and r["x"] and r["y"]:
@@ -930,11 +943,11 @@ class FloorplanData:
             "frame_eff": self.effective_frame(plan),
             "frame_ref": bool(plan.get("frame_ref")),
             "own": bool(plan.get("own")),  # 0.14.9.29: a floor outside the house
-            # FEEDBACK-0.14.9.37 #7: one of the property's house floors (the explicit list)
+            # One of the property's house floors (the explicit list)
             "in_house": bool(self.property) and any(p is plan for p in self.house_plans()),
-            "cut_from": plan.get("cut_from"),  # FEEDBACK-0.14.9.36 #1: cut out of this site plan (Option 1)
+            "cut_from": plan.get("cut_from"),  # Cut out of this site plan (Option 1)
             "align": plan.get("align") or {},
-            "align_check": bool(plan.get("align_check")),  # FEEDBACK-0.14.9.32 #2: re-check after a new main floor
+            "align_check": bool(plan.get("align_check")),  # re-check after a new main floor
             "site": bool(plan.get("site")),  # 0.15: the site plan
             "on_site": plan.get("on_site") or {},
             "on_site_eff": self.site_box(plan),
@@ -1162,7 +1175,7 @@ class FloorplanData:
                     "y": round(float(v["y"]), 3),
                     "w": round(min(400.0, max(1.0, float(v.get("w") or 30))), 3),
                     "a": round(float(v.get("a") or 0) % 360.0, 2),
-                    # FEEDBACK-0.14.9.30 #1: lined up by eye: the width set by hand counts, each plan keeps its metres.
+                    # Lined up by eye: the width set by hand counts, each plan keeps its metres.
                     **({"fit": "visual"} if v.get("fit") == "visual" else {}),
                 }
             else:
@@ -1172,7 +1185,7 @@ class FloorplanData:
             al = changes["align"] or {}
             plan["align"] = {k: round(float(v), 3) for k, v in al.items() if k in ("x", "y")}
             if al.get("fit") == "visual" and float(al.get("w") or 0) > 0:
-                plan["align"].update({"w": round(min(1000.0, float(al["w"])), 3), "fit": "visual"})  # FEEDBACK-0.14.9.38 ALIGN
+                plan["align"].update({"w": round(min(1000.0, float(al["w"])), 3), "fit": "visual"})
             plan.pop("align_check", None)  # aligned again
         if "cut_from" in changes:
             plan["cut_from"] = changes["cut_from"] or None
@@ -1183,17 +1196,17 @@ class FloorplanData:
                 plan["own"] = True
                 plan.pop("align", None)
                 if isinstance(house, list) and plan_id in house and plan_id != self.property.get("main_plan"):
-                    house.remove(plan_id)  # FEEDBACK-0.14.9.37 #7: out of the house's list
+                    house.remove(plan_id)  # Out of the house's list
             else:
                 plan.pop("own", None)
                 if isinstance(house, list) and plan_id not in house and not plan.get("site"):
-                    house.append(plan_id)  # FEEDBACK-0.14.9.37 #7: added to the house (Add to property, Assign)
+                    house.append(plan_id)  # Added to the house (Add to property, Assign)
         if changes.get("frame_ref"):
             for other in self.plans.values():
                 other.pop("frame_ref", None)
             plan["frame_ref"] = True
         if changes.get("main_ref"):
-            self._rebase_house(plan)  # FEEDBACK-0.14.9.38 ALIGN: Set as main floor, without a property
+            self._rebase_house(plan)  # Set as main floor, without a property
         if "frame" in changes:
             # 0.8.2: space around the plan (+) or trimmed margin (-), % of the image, per side.
             plan["frame"] = {k: round(min(60.0, max(-45.0, float(v))), 2) for k, v in (changes["frame"] or {}).items() if k in ("t", "r", "b", "l")}

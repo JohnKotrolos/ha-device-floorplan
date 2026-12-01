@@ -19,8 +19,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<div class="sidecol" style="flex-basis:${w}px;width:${w}px"><div class="sgrip" data-grip="1" title="Drag to make the side panel wider or narrower" aria-hidden="true"></div>${det ? `<section class="selcard" aria-label="Selected device">${det}</section>` : inner}</div>`;
   },
 
-  /** 0.14.9.8 (sidebar handover p. 11, John's image 5): Measurements with small drawings, and the image's
-   *  calculated size drawn on the real plan picture. Calibration itself is unchanged. */
+  /** 0.14.9.8 (sidebar handover p. 11, the user's image 5): Measurements with small drawings, and the image's
+   * calculated size drawn on the real plan picture. Calibration itself is unchanged. */
   _measureSideHtml() {
     const sc = this._scale();
     const refs = this.work ? this.work.refs : [];
@@ -51,10 +51,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <div class="mlist">${row("h", "Horizontal")}${row("v", "Vertical")}${warn}${dims}</div></aside>`;
   },
 
-  /** 0.14.9.8 (sidebar handover p. 10, John's image 4): rooms on this floor as two-line rows in the room's own
-   *  colour; shape, eye and ⋮ on each row; hidden and empty rooms collapsed at the end. 0.14.9.9: no room inspector; a
-   *  pinned room's row highlights its shape on the plan (click again / Esc to clear); an unpinned one is placed by
-   *  clicking it, then the plan. */
+  /** 0.14.9.8 (sidebar handover p. 10, the user's image 4): rooms on this floor as two-line rows in the room's own
+   * colour; shape, eye and ⋮ on each row; hidden and empty rooms collapsed at the end. 0.14.9.9: no room inspector; a
+   * pinned room's row highlights its shape on the plan (click again / Esc to clear); an unpinned one is placed by
+   * clicking it, then the plan. */
   _roomsSideHtml() {
     const s = this.s;
     const allRooms = this._roomsForPlan(true);
@@ -86,7 +86,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const shp = !!shapes[r.area_id];
       const state = on ? "On plan" : active ? "Click on the plan" : r.mate ? `On ${esc(r.mate)}` : "Drag to the plan";
       const c = rc.get(r.area_id);
-      // FEEDBACK-0.14.9.31 #1: the device counts only with "Show devices" on.
+      // The device counts only with "Show devices" on.
       const cnt = !devOn ? "" : c && (c.left || c.placed || c.skipped) ? ` · ${this._cntHtml(c.left, c.placed, c.skipped, true)}` : r.count ? "" : " · no devices yet";
       const hl = s.roomHl === r.area_id;
       const menu = s.rmenu === r.area_id ? `<div class="lmenu" role="menu">
@@ -130,9 +130,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <div class="list">${list || `<p style="padding:14px;margin:0;font-size:13px;color:var(--df-sec)">No rooms yet${this._scopeFloor() ? " on this floor" : ""}. Rooms come from HA areas. <a href="/config/areas/dashboard" target="_self">Create areas</a> · <a href="https://www.home-assistant.io/docs/organizing/areas/" target="_blank" rel="noopener">How areas work ↗</a></p>`}</div></aside>`;
   },
 
-  /** 0.14.9.6 (sidebar handover, John's images): Devices to place. A sticky top (title, progress, new devices,
-   *  search, Type / Connection / Status menus, active filters, grouping), then the groups with work to do first and
-   *  the finished / hidden / skipped / no-area / entity groups collapsed at the end. */
+  /** 0.14.9.6 (sidebar handover, the user's images): Devices to place. A sticky top (title, progress, new devices,
+   * search, Type / Connection / Status menus, active filters, grouping), then the groups with work to do first and
+   * the finished / hidden / skipped / no-area / entity groups collapsed at the end. */
   _devicesSideHtml() {
     const s = this.s;
     this._headCache = null;
@@ -167,7 +167,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const pop = s.pop ? this._fmenuHtml(s.pop, scoped, statuses) : "";
     // Active filters as removable chips (more than three of one kind: one chip for the kind).
     const chips = [];
-    // 0.15 #11 (John): a chip only for a filter no button shows (Type / Connection have their badge).
+    // 0.15 #11: a chip only for a filter no button shows (Type / Connection have their badge).
     if (s.newOnly) chips.push(`<button class="achip" data-act="newx">New only ×</button>`);
     if (s.roomOnly) chips.push(`<button class="achip" data-act="gonlyx">Only ${esc((this.areaById.get(s.roomOnly) || {}).name || "this room")} ×</button>`);
     const filtering = chips.length > 0 || s.type.length > 0 || s.conn.length > 0;
@@ -180,7 +180,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         ${s.optsHidden ? `<button role="menuitem" data-act="optsshow"><ha-icon icon="mdi:flash"></ha-icon>Show overlay points</button>` : ""}</div>` : "";
     const newBar = newCount && !s.newOnly ? `<button class="newbar" data-act="shownew"><span class="newdot" aria-hidden="true"></span><span class="nb"><b>${newCount} new device${newCount > 1 ? "s" : ""}</b><small>Since your last visit</small></span><span class="nbgo">Review ›</span></button>` : "";
     const grp = `<label class="gby">Group by <select data-act="groupby"><option value="room" ${s.groupBy === "room" ? "selected" : ""}>Room</option><option value="type" ${s.groupBy === "type" ? "selected" : ""}>Type</option><option value="conn" ${s.groupBy === "conn" ? "selected" : ""}>Connection</option></select></label>${plan.kind === "floor" && plan.floor_id ? `<label class="afl"><input type="checkbox" data-act="allfloors" ${s.allFloors ? "checked" : ""}> All floors</label>` : ""}`;
-    // FEEDBACK-0.14.9.29 #1: with search & filters hidden, what is still active shows as removable chips.
+    // With search & filters hidden, what is still active shows as removable chips.
     const hidChips = s.toolsOpen ? "" : this._hiddenChipsHtml(plan);
     const controls = s.toolsOpen ? `<div class="controls">
         <label class="sbox"><ha-icon icon="mdi:magnify"></ha-icon><input class="search" id="q" type="search" placeholder="Name, room, model or entity…" value="${esc(s.q)}" aria-label="Search devices and entities"></label>
@@ -207,9 +207,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <div class="list">${this._listHtml(shown, statuses)}${this._doneCard || skippedDevs.length || ov.group ? `<div class="scuts">${this._doneCard || ""}${this._skippedGroupHtml(skippedDevs)}${ov.group}</div>` : ""}</div></aside>`;
   },
 
-  /** 0.15 #3 (John): the Explorer's views — All · To place · Placed · More (On another floor, Skipped) — one at a
-   *  time; Type and Connection filter inside the chosen view. Children: Approximate inside Placed, devices of hidden
-   *  rooms inside Skipped. */
+  /** 0.15 #3: the Explorer's views — All · To place · Placed · More (On another floor, Skipped) — one at a
+   * time; Type and Connection filter inside the chosen view. Children: Approximate inside Placed, devices of hidden
+   * rooms inside Skipped. */
   /** 0.15 #5: a room's icon: Home Assistant's, else one from its name (the rule the cards use), else the generic. */
   _roomIco(areaId, name) {
     const a = this._hass && this._hass.areas && this._hass.areas[areaId];
@@ -251,10 +251,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return h[0];
   },
 
-  /** A filter menu (handover p. 8, John's image 1): a checkbox per option, its icon or colour, what's left to place
-   *  (a green ✓ when all are placed, never a checkbox), Select all / Clear, Done. Empty list = everything. */
-  /** FEEDBACK-0.14.9.29 #1: one chip per active condition while search & filters are hidden (Group by is not a
-   *  filter). × clears that condition; "Clear all" from two. */
+  /** A filter menu (handover p. 8, the user's image 1): a checkbox per option, its icon or colour, what's left to place
+   * (a green ✓ when all are placed, never a checkbox), Select all / Clear, Done. Empty list = everything. */
+  /** One chip per active condition while search & filters are hidden (Group by is not a
+   * filter). × clears that condition; "Clear all" from two. */
   _hiddenChipsHtml(plan) {
     const s = this.s;
     const few = (arr, lab) => {
@@ -405,8 +405,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return d.loose && !d.physical ? "__loose" : g === "conn" ? d.conns[0] || "other" : g === "type" ? this._whatHead(d) : d.area_id || "__none";
   },
 
-  /** 0.14.9.9 (John): one way to show counts everywhere: "10 left · ✓ 20 · ⊘ 3", only the parts above 0, the
-   *  words in the tooltip. `inline` for row meta lines (no pill). */
+  /** 0.14.9.9: one way to show counts everywhere: "10 left · ✓ 20 · ⊘ 3", only the parts above 0, the
+   * words in the tooltip. `inline` for row meta lines (no pill). */
   _cntHtml(left, placed, skipped, inline = false) {
     const parts = [];
     const tip = [];
@@ -469,9 +469,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const open = searching || one ? true : s.collapsed[key] === false;
       const room = s.groupBy === "room" && !g.k.startsWith("__");
       const stOf = (d) => statuses.get(d.id);
-      // 0.15 #5 (John): line 2 = ✓ placed (green) · ◌ approximate (amber) · N new (blue) · skipped (grey, opens the
+      // 0.15 #5: line 2 = ✓ placed (green) · ◌ approximate (amber) · N new (blue) · skipped (grey, opens the
       // Skipped view for this group); right: "N left" (blue pill) or "All placed" (green).
-      // FEEDBACK-0.14.9.17 #18: a group row counts every status it holds, in every view (Skipped view too).
+      // A group row counts every status it holds, in every view (Skipped view too).
       const cnt = (st) => g.items.filter((d) => stOf(d) === st).length;
       const nOk = cnt("placed");
       const nAp = cnt("approx");
@@ -501,7 +501,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const m = s.gmenu === g.k ? `<div class="lmenu" role="menu">
             <button role="menuitem" data-act="gonly" data-id="${esc(g.k)}"><ha-icon icon="mdi:filter-outline"></ha-icon>Show only this room</button>
             <button role="menuitem" data-act="gshape" data-id="${esc(g.k)}"><ha-icon icon="mdi:vector-polygon"></ha-icon>${(this.work && (this.work.shapes || {})[g.k]) ? "Edit the room shape" : "Draw the room shape"}</button></div>` : "";
-        // 0.15 #10 (John): the room's Auto-place and skip-the-rest on its header, in every view.
+        // 0.15 #10: the room's Auto-place and skip-the-rest on its header, in every view.
         const pinned = this.work && this.work.anchors[g.k];
         const tools = g.todo ? `${pinned ? `<button class="small gauto" data-act="gauto" data-id="${esc(g.k)}" title="Auto-place the ${g.todo} not on the plan inside ${esc(g.name)}" aria-label="Auto-place in ${esc(g.name)}"><ha-icon icon="mdi:auto-fix"></ha-icon></button>` : ""}<button class="small" data-act="gskip" data-id="${esc(g.k)}" title="Skip the ${g.todo} not on the plan in ${esc(g.name)} (nothing changes in Home Assistant)" aria-label="Skip the ${g.todo} not on the plan in ${esc(g.name)}">${SVG.skip}</button>` : "";
         extra = `<span class="gacts">${tools}<span class="lmwrap"><button class="small" data-act="gmenu" data-id="${esc(g.k)}" aria-label="More for ${esc(g.name)}" aria-expanded="${s.gmenu === g.k}">⋯</button>${m}</span></span>`;
@@ -513,7 +513,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           return list.map((d) => this._rowHtml(d, stOf(d))).join("");
         };
         if (sections) {
-          // 0.15 #6 (John): To place, then Placed; skipped devices are not here (the Skipped view has them).
+          // 0.15 #6: To place, then Placed; skipped devices are not here (the Skipped view has them).
           const todoL = g.items.filter((d) => stOf(d) === "unplaced");
           const doneL = g.items.filter((d) => stOf(d) !== "unplaced");
           const sec = (k, ic, label, list) => {
@@ -542,7 +542,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return out;
   },
 
-  /** A device row (John's image 2): drag handle, icon tile, name over "connection · type", one action, and ›. */
+  /** A device row: drag handle, icon tile, name over "connection · type", one action, and ›. */
   _rowHtml(d, st, ep) {
     const s = this.s;
     let bat = "";

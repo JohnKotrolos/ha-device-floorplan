@@ -3,6 +3,7 @@
 // 0.14 (L1): a bundle that uses dfT() also gets the translations (src/i18n: i18n.js and <lang>.json), after its first part.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import * as espree from "espree";
 
 const root = new URL("..", import.meta.url).pathname;
 const out = join(root, "custom_components/device_floorplan/frontend");
@@ -18,13 +19,39 @@ const i18n = `\n// ---- translations (joined from src/i18n by tools/build.mjs: e
 const sharedDir = join(root, "src", "shared");
 const shared = readdirSync(sharedDir).filter((f) => f.endsWith(".js")).sort().map((f) => readFileSync(join(sharedDir, f), "utf8")).join("");
 
+// The shipped files carry no comments: the sources keep every note for development; what users download is
+// only code (smaller, nothing internal). Strings (CSS and HTML in templates) are left exactly as they are.
+function stripComments(code) {
+  const { comments } = espree.tokenize(code, { comment: true, range: true, ecmaVersion: "latest", sourceType: "script" });
+  let out = "";
+  let at = 0;
+  for (const c of comments) {
+    let [a, b] = c.range;
+    // A comment alone on its line takes the whole line with it.
+    const ls = code.lastIndexOf("\n", a - 1) + 1;
+    const le = code.indexOf("\n", b);
+    if (/^[ \t]*$/.test(code.slice(ls, a)) && /^[ \t]*$/.test(code.slice(b, le < 0 ? code.length : le))) {
+      a = ls;
+      b = le < 0 ? code.length : le + 1;
+    } else if (/^[ \t]*$/.test(code.slice(b, le < 0 ? code.length : le))) {
+      while (a > at && /[ \t]/.test(code[a - 1])) a--; // a comment at the end of a line: drop it and its spaces
+    }
+    out += code.slice(at, a);
+    at = Math.max(at, b);
+  }
+  return (out + code.slice(at)).replace(/\n{3,}/g, "\n\n");
+}
+
+const version = (readFileSync(join(root, "custom_components/device_floorplan/manifest.json"), "utf8").match(/"version":\s*"([^"]+)"/) || [])[1];
+const header = (name) => `// Device Floorplan ${version}: ${name}. Built from src/ by tools/build.mjs (comments are in the sources).\n`;
+
 let stale = 0;
 for (const [dir, file] of Object.entries(targets)) {
   const parts = readdirSync(join(root, "src", dir)).filter((f) => f.endsWith(".js")).sort();
   const texts = parts.map((f) => readFileSync(join(root, "src", dir, f), "utf8"));
   if (texts.some((t) => t.includes("dfT("))) texts.splice(1, 0, i18n);
   texts.splice(1, 0, `\n// ---- shared (joined from src/shared by tools/build.mjs) ----\n${shared}// ---- end of shared ----\n`);
-  const joined = texts.join("");
+  const joined = header(dir === "card" ? "the Floorplan card and the Mobile card" : "the Floorplan Editor") + stripComments(texts.join(""));
   const dest = join(out, file);
   if (check) {
     if (readFileSync(dest, "utf8") !== joined) {
