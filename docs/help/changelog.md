@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.15.0 · Welcome to the Whole Property
+## 0.15.0 · 🎉 Welcome to the Marketplace (HACS), and to the Whole Property
+
+**Device Floorplan is now in the Marketplace (HACS) default store**, and celebrates with its biggest release yet: search "Device Floorplan" in HACS and install it, no custom repository needed. A warm welcome to everyone joining with this release, and thank you to everyone who tested the early versions.
 
 The biggest update since the start: your floorplans become **one property**, the site plan with the house and its floors on it, and every card and the phone show it the same way. The mobile card gets **Activity** and **settings of your own**, and the plan finally zooms.
 
