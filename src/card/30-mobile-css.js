@@ -116,9 +116,20 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .psrow .nm { flex: 1; font-size: 14px; }
 .psrow .ib { width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; color: var(--dfm-sub); }
 .psrow .ib.on { color: var(--dfm-acc); } .psrow .ib:disabled { opacity: .3; }
-/* Personal density: Compact = smaller, fewer lines ("x ago" hidden); Detailed = a little larger, every value. */
-.dfm.d-compact { font-size: 13px; } .dfm.d-compact .ago { display: none; } .dfm.d-compact section { margin-top: 10px; } .dfm.d-compact .rtile { transform: scale(.9); }
-.dfm.d-detailed { font-size: 15px; } .dfm.d-detailed .sub { white-space: normal; }
+/* Personal density.
+   Compact: more on one screen: smaller room tiles with the name and two badges, device rows on one line.
+   Detailed: larger room tiles with every reading, device rows with their full status and since when. */
+.dfm.d-compact { font-size: 13px; } .dfm.d-compact section { margin-top: 10px; }
+.dfm.d-compact .rt { width: 116px; min-height: 104px; padding: 10px; }
+.dfm.d-compact .rt small { display: none; }
+.dfm.d-compact .rt .rti { left: 10px; top: 10px; --mdc-icon-size: 18px; }
+.dfm.d-compact .row { min-height: 34px; padding: 4px 6px; }
+.dfm.d-compact .row .txt .sub, .dfm.d-compact .row .bri { display: none; }
+.dfm.d-compact .rtile { transform: scale(.9); }
+.dfm.d-detailed { font-size: 15px; }
+.dfm.d-detailed .rt { width: 176px; min-height: 176px; }
+.dfm.d-detailed .rt small { white-space: normal; font-size: 12px; }
+.dfm.d-detailed .txt .sub { white-space: normal; }
 .ncut { margin: 10px 4px 2px; padding-top: 8px; border-top: 1px solid var(--divider-color, rgba(0,0,0,.12)); font-size: 12px; color: var(--dfm-sub); }
 .lcap .fl { position: relative; }
 .lcap .fl .more { position:absolute; right: 1px; bottom: 1px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; }

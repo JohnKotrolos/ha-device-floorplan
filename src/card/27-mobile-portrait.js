@@ -185,7 +185,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       if (p) return `${x.air.length ? this._airDot(x.airR) : ""}${cesc(p)}`;
     }
     const t = cesc(this._stateTxt(x));
-    const ago = x.st && !x.offline && DFM_AGO.has(x.lk) && !this._atBoot(x.st.last_changed) ? this._ago(x.st.last_changed) : "";
+    // Detailed density: every device says since when (Balanced: the things that open or switch).
+    const ago = x.st && !x.offline && (DFM_AGO.has(x.lk) || (this._ps || {}).density === "detailed") && !this._atBoot(x.st.last_changed) ? this._ago(x.st.last_changed) : "";
     return ago ? `${t} · <span class="ago">${cesc(ago)}</span>` : t;
   },
 
@@ -684,12 +685,17 @@ Object.assign(DeviceFloorplanMobile.prototype, {
 
   /** #56 / #57: a room tile: its icon, one badge per overlay with something to say (max 4 + "+n"), its name and values. */
   _tile(m, r) {
-    const line = [r.temp != null ? `${r.temp}°` : "", r.hum != null ? `${Math.round(r.hum)}%` : "", r.airR != null ? this._airTxt(r.airR) : ""].filter(Boolean).join(" · ");
-    return `<button class="rt" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}"><span class="rti"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span><span class="bds">${this._badges(m, r)}</span><b>${cesc(r.name)}</b><small>${r.airR != null ? this._airDot(r.airR) : ""}${cesc(line || dfT("mob.n_devices", { n: r.items.length }))}</small></button>`;
+    // Personal density: Compact = name and the most important badges only; Balanced = the room's readings;
+    // Detailed = everything the room has to say (readings, lights on, power, who is there, its devices).
+    const dn = (this._ps || {}).density;
+    const vals = [r.temp != null ? `${r.temp}°` : "", r.hum != null ? `${Math.round(r.hum)}%` : "", r.airR != null ? this._airTxt(r.airR) : ""];
+    if (dn === "detailed") vals.push(r.lightsOn ? dfT("mob.lights_on", { n: r.lightsOn }) : "", r.power >= 1 ? fmtW(r.power) : "", r.people.map((p) => p.name).join(", "), dfT("mob.n_devices", { n: r.items.length }));
+    const line = vals.filter(Boolean).join(" · ");
+    return `<button class="rt" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}"><span class="rti"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span><span class="bds">${this._badges(m, r, dn === "compact" ? 2 : dn === "detailed" ? 4 : 3)}</span><b>${cesc(r.name)}</b><small>${r.airR != null ? this._airDot(r.airR) : ""}${cesc(line || dfT("mob.n_devices", { n: r.items.length }))}</small></button>`;
   },
 
   /** #71: a room's overlay badges, built once for its tile and its row. */
-  _badges(m, r) {
+  _badges(m, r, max = 3) {
     const f = m.floors.find((q) => q.id === r.floor);
     const bd = [];
     for (const o of this._overlayList(f)) {
@@ -708,7 +714,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     }
     if (!bd.length && r.people.length) bd.push([6, `<b class="tb2" style="--c:${DFM_OVC.people}"><ha-icon icon="mdi:account"></ha-icon>${r.people.length}</b>`]);
     // #92-13: no "+n": only the most important ones that fit (3), never over the room's name.
-    return bd.sort((a, b) => a[0] - b[0]).slice(0, 3).map((x) => x[1]).join("");
+    return bd.sort((a, b) => a[0] - b[0]).slice(0, max).map((x) => x[1]).join("");
   },
 
   /** #60: "Home control": one big tile per overlay; a tap opens its sheet. */
