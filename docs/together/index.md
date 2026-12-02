@@ -18,7 +18,7 @@ All three live in the **Floorplan Editor** and exist only in Device Floorplan: n
 |---|---|
 | Where devices are, which belong together, phantoms, split spots, light shapes, room pins, names of bonds and phantoms | Overlays, buttons, icons, what each marker shows, taps, how combined values are shown, people |
 
-So icons are never set in the Editor: change them on the card, where the wallpanel and the phone can even differ. See [Edit markers on the plan](/reference/card#edit-markers-on-the-plan).
+So icons are never set in the Editor: change them on the card, where the wallpanel and the phone can even differ. See [Edit markers on the plan](/reference/card#edit-markers).
 
 ## Finding them in the Editor
 

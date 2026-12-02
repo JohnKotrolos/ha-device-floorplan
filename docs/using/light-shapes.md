@@ -1,6 +1,6 @@
 # Light shapes
 
-Every light on the plan has a **shape**: where its light falls. The card uses it for the soft light pools in the Lights overlay and for the [night look](/reference/card#day-night). It works without any setup: each placed **lamp** starts as a **bulb** of about 1.5 m (6 % of the plan's width when the plan isn't measured).
+Every light on the plan has a **shape**: where its light falls. The card uses it for the soft light pools in the Lights overlay and for the [night look](/card/night). It works without any setup: each placed **lamp** starts as a **bulb** of about 1.5 m (6 % of the plan's width when the plan isn't measured).
 
 Anything else with a light (a printer's chamber light, a TV backlight, an aquarium) starts with **None**: pick a shape if you want its light on the plan, e.g. a small *Spot* (≈ 0.5 m).
 

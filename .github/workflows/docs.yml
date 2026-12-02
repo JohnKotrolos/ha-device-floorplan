@@ -32,6 +32,15 @@ jobs:
       - run: npm run build
         working-directory: docs
       - run: cp -R demo docs/.vitepress/dist/demo
+      # The hidden review copy of the guide, from the docs-draft branch (when it exists).
+      - name: Draft guide
+        run: |
+          if git rev-parse --verify -q origin/docs-draft >/dev/null; then
+            git worktree add /tmp/draft origin/docs-draft
+            cd /tmp/draft/docs && npm ci && DOCS_BASE=/ha-device-floorplan/draft/ npm run build
+            cp -R .vitepress/dist "$GITHUB_WORKSPACE/docs/.vitepress/dist/draft"
+            cp -R /tmp/draft/demo "$GITHUB_WORKSPACE/docs/.vitepress/dist/draft/demo"
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs/.vitepress/dist

@@ -1,5 +1,7 @@
 # 3 · Place devices
 
+**At the end of this step** your devices sit where they really are on the plan.
+
 Pick a device, put it where it really is. The **Device Explorer** on the right is your to-do list; the plan fills up as you go.
 
 ## The Device Explorer
@@ -78,7 +80,7 @@ Click a marker (or a device in the list) and the **Device Inspector** opens over
 
 Opening, closing and looking through the sections never changes anything; your settings only change when you change them.
 
-What a marker shows on the card, its name and its tap are set on the dashboard card: see [Edit markers on the plan](/reference/card#edit-markers-on-the-plan). A **bond** shows its members on top, a **phantom** its sources: see [Bonds, phantoms & split devices](/together/).
+What a marker shows on the card, its name and its tap are set on the dashboard card: see [Edit markers on the plan](/reference/card#edit-markers). A **bond** shows its members on top, a **phantom** its sources: see [Bonds, phantoms & split devices](/together/).
 
 ## Changed your mind? Get skipped devices back
 

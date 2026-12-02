@@ -1,5 +1,7 @@
 # 2 · Mark rooms
 
+**At the end of this step** every room has its pin (and, if you like, its shape), so Auto-place puts each device in the right room.
+
 Room pins tell Device Floorplan where each Home Assistant area is on the plan. Auto-place uses them to put every device in the right room.
 
 ## Place the rooms

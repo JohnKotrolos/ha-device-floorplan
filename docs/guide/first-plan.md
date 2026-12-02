@@ -1,5 +1,7 @@
 # Your first plan
 
+**At the end of this page** you'll have a plan with your devices on it, ready for a dashboard. About fifteen minutes.
+
 Everything is saved automatically, so you can leave at any point and pick up where you left off.
 
 ::: tip Before you start

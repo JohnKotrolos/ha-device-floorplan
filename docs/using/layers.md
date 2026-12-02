@@ -3,7 +3,7 @@
 The plan in the Floorplan Editor has layers: **measurements**, **rooms**, **devices**, plus **bonds**, **phantoms** and **light shapes**. Each step shows its own layer in full and the others faded, so your earlier work is always visible but never in the way.
 
 ::: info Not the same as overlays
-These are the Editor's layers. On the dashboard, the card's **overlays** (Live, Lights, Comfort…) and the **Layers** button of its Network overlay are something else: see [Dashboard card](/reference/card).
+These are the Editor's layers. On the dashboard, the card's **overlays** (Live, Lights, Comfort…) and the **Layers** button of its Network overlay are something else: see [Dashboard card](/card/).
 :::
 
 | Step | Measurements | Rooms | Devices |

@@ -1,5 +1,7 @@
 # I'm ready: put it on a dashboard
 
+**At the end of this page** your plan is live on a dashboard.
+
 You don't have to place every device first. As soon as one device is on the plan, **✓ I'm ready** appears at the top of the editor.
 
 ![I'm ready](/screens/ready.webp){.shot}

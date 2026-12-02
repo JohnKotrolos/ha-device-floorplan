@@ -1,5 +1,7 @@
 # 1 · Measure
 
+**At the end of this step** the plan has a real scale: a scale bar, distances in metres and positions the AI and exports can use.
+
 Measuring is optional. It gives the plan a real scale, so the scale bar, distances and the exported positions in metres are correct. Placing devices works without it.
 
 ## Draw a measurement

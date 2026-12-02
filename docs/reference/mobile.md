@@ -1,5 +1,7 @@
 # Mobile card
 
+**At the end of this page** you'll have a phone dashboard made from your plan.
+
 **Device Floorplan (mobile)** is a whole dashboard for your phone, made only from what you placed in the Floorplan: plans are floors, plan rooms are rooms, and your placed devices, bonds and entities are the devices. Nothing to set up.
 
 ## Add it
@@ -20,6 +22,8 @@ It takes its people settings, room names, look and **overlay settings** from the
 
 ## Portrait
 
+<div class="shot-needed"><b>📷 Screenshot needed</b>The mobile card in portrait: Home with the room tiles and the bottom bar.</div>
+
 | Where | What |
 |---|---|
 | **Home** | What is happening now (Home is never a plan; the plan on it shows its floor's name): a small live plan, one chip per overlay with something to say (lights on, open doors, low batteries…) and the outside temperature, your rooms (most active first), cameras and people. |
@@ -38,6 +42,8 @@ On a whole floor (Home, a floor's rooms, an overlay's plan) a tap opens the room
 
 ## Activity and your own settings
 
+<div class="shot-needed"><b>📷 Screenshot needed</b>Home activity open on Just happened (and, if you can, one of Home review).</div>
+
 Two round buttons sit next to the greeting at the top of Home:
 
 **Activity** (the pulse) opens **Home activity**:
@@ -53,6 +59,8 @@ Two round buttons sit next to the greeting at the top of Home:
 - **Home sections**: their order, and which ones show. **Reset** goes back to the dashboard's settings.
 
 ## Landscape: the house explorer
+
+<div class="shot-needed"><b>📷 Screenshot needed</b>Landscape with the property view: the house stacked on its site plan in 3D.</div>
 
 Turn the phone sideways. The plan fills the screen; the overlays are on the right, the navigation in a slim strip on the left, beside the plan (never over it).
 
