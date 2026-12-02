@@ -1161,7 +1161,7 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .stadd { display:flex; gap:8px; flex-wrap:wrap; padding-top:8px; }
 .stadd .btn, .stnewb { display:inline-flex; align-items:center; gap:6px; --mdc-icon-size:16px; }
 .stnewb { width:100%; justify-content:center; margin-top:12px; }
-.stform { display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:12px; background: var(--primary-background-color); margin-top:4px; }
+.stform { display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:12px; background: var(--df-hover); border:1px solid var(--df-div); margin-top:4px; }
 .stfacts { display:flex; justify-content:flex-end; gap:8px; }
 .asrow.asinfo { cursor:default; }
 .asrow.asinfo .asi, .asrow.asinfo b { color: var(--df-primary); }
