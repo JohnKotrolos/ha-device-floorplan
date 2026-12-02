@@ -1,7 +1,7 @@
-// Device Floorplan 0.15.0: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.0.1: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
 
 const WS = "device_floorplan";
-const VERSION = "0.15.0";
+const VERSION = "0.15.0.1";
 
 function kelvinRgb(k) {
   const t = Math.max(1000, Math.min(12000, k)) / 100;
@@ -3154,6 +3154,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const chev = '<ha-icon icon="mdi:chevron-right"></ha-icon>';
     const item = (act, icon, title, sub) => `<button class="asrow" data-act="${act}" role="menuitem"><span class="asi"><ha-icon icon="${icon}"></ha-icon></span><span class="ast"><b>${title}</b><small>${sub}</small></span><span class="ase">${chev}</span></button>`;
     return (p.image_url && this._rbVacuums().length ? `<button class="ascard" data-act="robotdlg" role="menuitem"><span class="asi"><ha-icon icon="mdi:robot-outline"></ha-icon></span><span class="ast"><b>Robots</b><small>Map alignment, operating areas &amp; activity</small></span><span class="ase">${chev}</span></button>` : "")
+      + (p.image_url && !p.site && this._sxAvailable() ? item("sextantdlg", "mdi:map-marker-radius-outline", "Send to Sextant", "Rooms and Bluetooth proxies of this floor") : "")
       + (p.image_url ? item("dupchoice", "mdi:content-copy", `Duplicate ${what}`, `Copy the entire ${what} or a selected region`) : "")
       + item("export", "mdi:download-outline", `Export ${what}`, p.site ? "Site plan or the complete property · image, JSON, CSV or AI description" : "Image, JSON, CSV or AI description");
   },
@@ -4927,7 +4928,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!s) return "";
     const L = { bulb: "Bulb", spot: "Spot", strip: "Strip", panel: "Panel", wall: "Wall lamp", xmas: "Christmas lights", screen: "Screen glow", drum: "Drum", line: "Line", none: "None" };
     const xm = s.type === "xmas" ? [{ line: "Line", scatter: "Scattered", spiral: "Spiral", rings: "Rings" }[s.lay || "line"], { steady: "Steady", twinkle: "Twinkle", chase: "Chase", flash: "Flash" }[s.fx || "steady"]].filter(Boolean) : [];
-    return [L[s.type] || s.type, ...xm].join(" · ") + (s.auto ? " · automatic" : "");
+    const g = !this._isTv(id) && this._glowKind(id);
+    if (g === "none_appl") return "Off";
+    const kind = g ? [{ washer: "Washer", dryer: "Dryer", dishwasher: "Dishwasher" }[g]] : [];
+    return [...kind, L[s.type] || s.type, ...xm].join(" · ") + (s.auto ? " · automatic" : "");
   },
 
   _sumAir(id) {
@@ -4993,8 +4997,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const L = this._lightSectionHtml(d);
     if (L) {
       const tv = this._isTv(d.id);
-      const appl = !tv && this._applType(d.id);
-      out.push(this._isec("light", { title: tv ? "TV glow on the plan" : appl ? "Appliance on the plan" : "Light on the plan", sum: this._sumLight(d.id), icon: tv ? "mdi:television" : appl ? "mdi:shape-outline" : "mdi:lightbulb-on-outline", cls: "amber", body: L }));
+      const appl = !tv && this._glowKind(d.id);
+      out.push(this._isec("light", { title: tv ? "TV glow on the plan" : appl ? "Machine glow on the plan" : "Light on the plan", sum: this._sumLight(d.id), icon: tv ? "mdi:television" : appl ? "mdi:washing-machine" : "mdi:lightbulb-on-outline", cls: "amber", body: L }));
     }
     const A = this._airSectionHtml(d);
     if (A) out.push(this._isec("air", { title: "Air flow on the plan", sum: this._sumAir(d.id), icon: "mdi:air-conditioner", body: A }));
@@ -5468,9 +5472,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return null;
   },
 
+  _glowKind(id) {
+    const pos = this.work && this.work.positions[this._bondLeader(id)];
+    if (pos && pos.as === "none_appl") return "none_appl";
+    const a = this._applType(id);
+    if (["washer", "dryer", "dishwasher"].includes(a)) return a;
+    return pos && pos.light && ["drum", "line"].includes(pos.light.type) ? "washer" : null;
+  },
+
   _isLight(id) {
     if (this._isTv(id)) return true;
-    if (this._applType(id) || ((this.work.positions[this._bondLeader(id)] || {}).as === "none_appl")) return true;
+    if (this._glowKind(id)) return true;
     const b = this._bondOf(id);
     const ids = b ? b[1] : [id];
     return ids.some((m) => {
@@ -5503,8 +5515,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!pos) return null;
     const lamp = this._isLamp(id);
     const tv = this._isTv(id);
-    const appl = !tv && this._applType(id);
-    const s = pos.light && pos.light.type ? { ...this._defaultShape(pos.light.type, lamp), ...pos.light } : this._defaultShape(tv ? "screen" : appl ? (appl === "dishwasher" ? "line" : "drum") : lamp ? "bulb" : "none");
+    const appl = !tv && this._glowKind(id);
+    const s = pos.light && pos.light.type ? { ...this._defaultShape(pos.light.type, lamp), ...pos.light } : this._defaultShape(tv ? "screen" : appl && appl !== "none_appl" ? (appl === "dishwasher" ? "line" : "drum") : lamp ? "bulb" : "none");
     if (s.type === "strip" && (s.x2 == null || s.y2 == null)) Object.assign(s, { x2: clamp(pos.x + 8, 0, 100), y2: pos.y });
     if (s.type === "line") {
       if (s.x1 == null) Object.assign(s, { x1: clamp(pos.x - 3, 0, 100), y1: pos.y });
@@ -6269,6 +6281,166 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 });
 Object.assign(DeviceFloorplanPanel.prototype, {
 
+  _sxAvailable() {
+    return !!(this._hass && this._hass.services && this._hass.services.sextant);
+  },
+
+  _sxCentroid(pts) {
+    if (!pts || pts.length < 3) return null;
+    let a = 0, cx = 0, cy = 0;
+    pts.forEach(([x0, y0], i) => {
+      const [x1, y1] = pts[(i + 1) % pts.length];
+      const c = x0 * y1 - x1 * y0;
+      a += c; cx += (x0 + x1) * c; cy += (y0 + y1) * c;
+    });
+    if (Math.abs(a) < 1e-9) return [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length];
+    return [cx / (3 * a), cy / (3 * a)];
+  },
+
+  _sxFit(pairs) {
+    if (pairs.length < 2) return null;
+    const n = pairs.length;
+    const m = (i, j) => pairs.reduce((t, p) => t + p[i][j], 0) / n;
+    const [mx, my, nx, ny] = [m(0, 0), m(0, 1), m(1, 0), m(1, 1)];
+    let sxx = 0, sxy = 0, ss = 0;
+    for (const [[x, y], [u, v]] of pairs) {
+      const [a, b, c, d] = [x - mx, y - my, u - nx, v - ny];
+      sxx += a * c + b * d; sxy += a * d - b * c; ss += a * a + b * b;
+    }
+    if (ss < 1e-12) return null;
+    const k = Math.hypot(sxx, sxy) / ss, th = Math.atan2(sxy, sxx);
+    const cs = k * Math.cos(th), sn = k * Math.sin(th);
+    const tx = nx - (cs * mx - sn * my), ty = ny - (sn * mx + cs * my);
+    return (x, y) => [cs * x - sn * y + tx, sn * x + cs * y + ty];
+  },
+
+  _sxPlan(res) {
+    const p = this._plan();
+    const layout = res && res.layout && Array.isArray(res.layout.floor) ? res.layout : null;
+    if (!p || !this.work) return { problem: "No floor open." };
+    if (!layout) return { problem: "Sextant has no layout yet. Create a floor in Sextant first (its Edit page), then send." };
+    const haFloor = p.floor_id && (this._hass.floors || {})[p.floor_id];
+    let fi = layout.floor.findIndex((f) => f && p.floor_id && f.floor_id === p.floor_id);
+    if (fi < 0) fi = layout.floor.findIndex((f) => f && [p.name, haFloor && haFloor.name].filter(Boolean).map((x) => String(x).toLowerCase()).includes(String(f.name || "").toLowerCase()));
+    if (fi < 0) return { problem: `Sextant has no floor for “${p.name}”. Create it in Sextant first (with its picture), link it to the same Home Assistant floor, then send.` };
+    const floor = JSON.parse(JSON.stringify(layout.floor[fi]));
+    const W = p.width || 0, H = p.height || 0;
+    const shapes = Object.entries(this.work.shapes || {}).filter(([, sp]) => Array.isArray(sp) && sp.length >= 3);
+    const toPx = (pt) => [(pt[0] * W) / 100, (pt[1] * H) / 100];
+    const zc = (z) => this._sxCentroid((z.cords || []).filter((c) => c && Number.isFinite(c.x) && Number.isFinite(c.y)).map((c) => [c.x, c.y]));
+    const pairs = [];
+    for (const [aid, sp] of shapes) {
+      const z = (floor.zones || []).find((zz) => zz && zz.area_id === aid);
+      const a = this._sxCentroid(sp.map(toPx)), b = z && zc(z);
+      if (a && b) pairs.push([a, b]);
+    }
+    let T = this._sxFit(pairs), how = T ? `Lined up from ${pairs.length} rooms both have.` : "";
+    if (!T) {
+      const sc = this._scale();
+      if (!sc.x || !sc.y || !floor.scale) return { problem: "Can't line this floor up with Sextant's: draw at least two of the same rooms in both (same Home Assistant areas), or measure this floor and set a scale in Sextant." };
+      T = (x, y) => [x * sc.x * floor.scale, y * sc.y * floor.scale];
+      how = "Placed from the top-left corner at both floors' scales (fewer than two rooms in common): check it in Sextant.";
+    }
+    const pt = (x, y) => { const [u, v] = T(x, y); return { x: Math.round(u * 10) / 10, y: Math.round(v * 10) / 10 }; };
+    const rooms = { added: [], updated: [] };
+    floor.zones = Array.isArray(floor.zones) ? floor.zones : [];
+    for (const [aid, sp] of shapes) {
+      const name = (this.areaById.get(aid) || {}).name || aid;
+      const cords = sp.map((q) => pt(...toPx(q)));
+      let z = floor.zones.find((zz) => zz && zz.area_id === aid);
+      if (!z) z = floor.zones.find((zz) => zz && !zz.area_id && String(zz.name || "").toLowerCase() === name.toLowerCase());
+      if (z) { z.cords = cords; z.area_id = aid; rooms.updated.push(name); }
+      else { floor.zones.push({ name, area_id: aid, cords }); rooms.added.push(name); }
+    }
+    const proxies = { added: [], updated: [], elsewhere: [] };
+    floor.receivers = Array.isArray(floor.receivers) ? floor.receivers : [];
+    for (const [addr, sc] of Object.entries(res.scanners || {})) {
+      const a = String(addr).toLowerCase();
+      const d = this.devices.find((x) => (x.macs || [x.mac]).filter(Boolean).includes(a)) || this.devices.find((x) => sc.name && x.name === sc.name);
+      const pos = d && this.work.positions[d.id];
+      if (!pos || pos.approx) continue;
+      const name = (d && d.name) || sc.name || sc.slug;
+      const match = (r) => r && ((r.address && String(r.address).toLowerCase() === a) || (sc.slug && r.entity_id === sc.slug));
+      if (layout.floor.some((f, i) => i !== fi && (f.receivers || []).some(match))) { proxies.elsewhere.push(name); continue; }
+      const cords = pt(...toPx([pos.x, pos.y]));
+      const r = floor.receivers.find(match);
+      if (r) { r.cords = cords; if (Number.isFinite(pos.h)) r.height = pos.h; proxies.updated.push(name); }
+      else { floor.receivers.push({ entity_id: sc.slug || a, address: a, cords, ...(Number.isFinite(pos.h) ? { height: pos.h } : {}) }); proxies.added.push(name); }
+    }
+    const out = { ...layout, floor: layout.floor.map((f, i) => (i === fi ? floor : f)) };
+    return { layout: out, before: layout, floorName: floor.name, rooms, proxies, how };
+  },
+
+  async _sxOpen() {
+    const p = this._plan();
+    this.s.menu = null;
+    this.s.dialog = { type: "sextant", busy: true };
+    this._render();
+    const d = this.s.dialog;
+    try {
+      await this._flushSave();
+      const [res, bk] = await Promise.all([this._hass.callWS({ type: "sextant/layout/get" }), this._ws("sextant_backup").catch(() => ({}))]);
+      d.plan = this._sxPlan(res);
+      d.backup = bk && bk.backup && bk.backup.plan === p.id ? bk.backup : null;
+    } catch (e) {
+      d.plan = { problem: `Sextant didn't answer: ${(e && e.message) || e}` };
+    }
+    d.busy = false;
+    if (this.s.dialog === d) this._render();
+  },
+
+  async _sxSend() {
+    const d = this.s.dialog;
+    if (!d || !d.plan || !d.plan.layout || d.busy) return;
+    d.busy = true; this._render();
+    try {
+      await this._ws("sextant_backup", { set: true, backup: { plan: this._plan().id, floor: d.plan.floorName, at: Date.now(), layout: d.plan.before } });
+      await this._hass.callWS({ type: "sextant/layout/save", layout: d.plan.layout });
+      this.s.dialog = null;
+      this._toast(`Sent to Sextant: ${d.plan.floorName}`, false);
+    } catch (e) {
+      d.err = `Sextant refused: ${(e && e.message) || e}. Nothing was changed.`;
+      d.busy = false;
+    }
+    this._render();
+  },
+
+  async _sxUndo() {
+    const d = this.s.dialog;
+    if (!d || !d.backup || d.busy) return;
+    d.busy = true; this._render();
+    try {
+      await this._hass.callWS({ type: "sextant/layout/save", layout: d.backup.layout });
+      await this._ws("sextant_backup", { set: true, backup: null });
+      this.s.dialog = null;
+      this._toast("Sextant's layout is back as it was before the last send", false);
+    } catch (e) {
+      d.err = `Sextant refused the undo: ${(e && e.message) || e}`;
+      d.busy = false;
+    }
+    this._render();
+  },
+
+  _sextantHtml(dlg, wrap) {
+    const p = this._plan();
+    const head = `<h2>Send to Sextant</h2><p>Rooms and Bluetooth proxies of <b>${esc(p ? p.name : "")}</b> go into Sextant's layout. Nothing in Sextant is removed, and its layout is kept before every send.</p>`;
+    if (dlg.busy && !dlg.plan) return wrap(`${head}<p>Asking Sextant…</p>`, 520);
+    const P = dlg.plan || {};
+    const list = (t, xs) => (xs.length ? `<li><b>${xs.length}</b> ${t}<small> · ${xs.map(esc).join(", ")}</small></li>` : "");
+    const body = P.problem ? `<div class="box">${esc(P.problem)}</div>`
+      : `<p>Into Sextant's floor <b>${esc(P.floorName)}</b>:</p><ul style="margin:4px 0 8px;padding-left:20px;line-height:1.5">
+        ${list("rooms new", P.rooms.added)}${list("rooms updated", P.rooms.updated)}${list("proxies new", P.proxies.added)}${list("proxies updated", P.proxies.updated)}
+        ${list("proxies left alone (on another Sextant floor)", P.proxies.elsewhere)}
+        ${P.rooms.added.length + P.rooms.updated.length + P.proxies.added.length + P.proxies.updated.length ? "" : "<li>Nothing to send: draw room shapes or place Bluetooth proxies first.</li>"}</ul>
+        <p style="opacity:.75;font-size:13px;margin:0">${esc(P.how)}</p>`;
+    const bk = dlg.backup ? `<p style="font-size:13px;margin:10px 0 0">Last send: ${esc(new Date(dlg.backup.at).toLocaleString())}. <b>Undo last send</b> puts Sextant's layout back as it was before it.</p>` : "";
+    const canSend = P.layout && (P.rooms.added.length + P.rooms.updated.length + P.proxies.added.length + P.proxies.updated.length) > 0;
+    return wrap(`${head}${body}${bk}<div class="err" id="formerr">${esc(dlg.err || "")}</div>
+      <div class="acts">${dlg.backup ? `<button class="btn" data-act="sxundo" ${dlg.busy ? "disabled" : ""}>Undo last send</button>` : ""}<button class="btn" data-act="closedlg">Close</button>${canSend ? `<button class="btn primary" data-act="sxsend" ${dlg.busy ? "disabled" : ""}>Send</button>` : ""}</div>`, 560);
+  },
+});
+Object.assign(DeviceFloorplanPanel.prototype, {
+
   _roomCol(aid) {
     const cols = ["#4f9de0", "#7cc04b", "#f0a030", "#e57399", "#e8d24a", "#9b7be0", "#4fc1b5", "#e0784f"];
     return cols[[...String(aid || "")].reduce((t, ch) => t + ch.charCodeAt(0), 0) % cols.length];
@@ -6439,16 +6611,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const W = this._realW();
     const v = (pct) => (W ? ((pct * W) / 100).toFixed(1) : pct.toFixed(1));
     const u = W ? "m" : "% of the plan";
-    const appl = !this._isTv(d.id) && (this._applType(d.id) || ((this.work.positions[this._bondLeader(d.id)] || {}).as === "none_appl" ? "none_appl" : null));
+    const appl = !this._isTv(d.id) && this._glowKind(d.id);
     if (appl) {
-      const kinds = [["washer", "Washer"], ["dryer", "Dryer"], ["dishwasher", "Dishwasher"], ["none_appl", "Not an appliance"]];
+      const kinds = [["washer", "Washer"], ["dryer", "Dryer"], ["dishwasher", "Dishwasher"], ["none_appl", "Something else"]];
       const shapes = [["drum", "Drum"], ["line", "Line"], ["none", "None"]];
       const lead = this._bondLeader(d.id);
       const setBy = (this.work.positions[lead] || {}).as;
-      return `<div class="lsec"><div class="lh">🫧 Appliance on the plan<small>${setBy ? "set by you" : "recognised"}</small></div>
+      const glow = s.type === "drum" || s.type === "line";
+      const help = appl === "none_appl" ? "No machine glow. It shows like any other device." : `${s.type === "drum" ? "Put the marker on the machine's drum in your plan and drag the handle to its size. " : s.type === "line" ? "Drag the two handles to the ends of the machine (e.g. under the kitchen counter). " : "No glow; it still shows its status on tap. "}${glow ? "On the card (Live), it glows while it works: aqua for water, warm for drying, green when finished. Tap shows its status, never the plug." : ""}${this._bondOf(d.id) ? " Readings come from the whole bond (plug power, door, status)." : " Tip: bond its plug and door sensor with it."}`;
+      return `<div class="lsec"><div class="lh">🫧 Machine glow on the plan<small>${setBy ? "set by you" : "recognised"}</small></div>
         <div class="lchips">${kinds.map(([k, l]) => `<button class="${appl === k ? "on" : ""}" data-act="applas" data-as="${k}">${l}</button>`).join("")}</div>
         ${appl === "none_appl" ? "" : `<div class="lchips">${shapes.map(([k, l]) => `<button class="${s.type === k ? "on" : ""}" data-act="lighttype" data-type="${k}">${l}</button>`).join("")}</div>`}
-        <div style="font-size:12px;color:var(--df-sec)">${appl === "none_appl" ? "Treated as a normal device." : s.type === "drum" ? "Put the marker on the machine's drum in your plan and drag the handle to its size." : s.type === "line" ? "Drag the two handles to the ends of the machine (e.g. under the kitchen counter)." : "No effect on the card."} On the card (Live), it glows while it works: aqua for water, warm for drying, green when finished. Tap shows its status, never the plug.${this._bondOf(d.id) ? " Readings come from the whole bond (plug power, door, status)." : " Tip: bond its plug and door sensor with it."}</div></div>`;
+        <div style="font-size:12px;color:var(--df-sec)">${help.trim()}</div></div>`;
     }
     if (this._isTv(d.id)) {
       const on = s.type === "screen";
@@ -6721,6 +6895,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (dlg.type === "dupchoice") return this._dupChoiceHtml(dlg, wrap);
     if (dlg.type === "dupreg") return this._dupRegHtml(dlg, wrap);
     if (dlg.type === "robot") return this._robotHtml(dlg, wrap);
+    if (dlg.type === "sextant") return this._sextantHtml(dlg, wrap);
     if (dlg.type === "rename") {
       return wrap(`<h2>Rename</h2><label class="f">Name<input type="text" id="rname" value="${esc(dlg.name ?? p.name)}" maxlength="60"></label><div class="err" id="formerr"></div>
         <div class="acts"><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="dorename">Save</button></div>`, 420);
@@ -8405,6 +8580,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       }
+      case "sextantdlg":
+        await this._sxOpen();
+        break;
+      case "sxsend":
+        await this._sxSend();
+        break;
+      case "sxundo":
+        await this._sxUndo();
+        break;
       case "robotdlg":
         s.menu = null;
         if (this._plan()) {

@@ -765,6 +765,8 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             "category_auto": category,
             "ieee": device_ieee(device),
             "mac": device_mac(device),
+            # 0.15.0.1: every MAC (network and Bluetooth), so Send to Sextant finds a Bluetooth proxy by its address.
+            "macs": sorted({str(v).lower() for t, v in _pairs(device.connections) if t in (dr.CONNECTION_NETWORK_MAC, dr.CONNECTION_BLUETOOTH)}),
             "zha_group": is_zha_group(device, integrations),
             "main_entity": main,
             "entities": candidates,

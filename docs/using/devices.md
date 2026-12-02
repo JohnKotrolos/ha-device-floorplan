@@ -69,7 +69,7 @@ Click a marker (or a device in the list) and the **Device Inspector** opens over
   - **Position & placement:** mounting height (Floor, Desk, Wall, High, Ceiling or metres), Bring to front / Send to back on a shared spot, Bond with a device on the same spot, Move to this floor.
   - **On the plan it shows:** an **icon**, a **picture** from the library or your own (size, turn, colour, tint), or a **touch area** for something already drawn in your plan (a TV, an AC).
   - **Light on the plan:** see [Light shapes](/using/light-shapes).
-  - **The device's effect**, when it has one: TV glow, air flow for an AC, an appliance's drum, a door or window opening.
+  - **The device's effect**, when it has one: TV glow, air flow for an AC, a washer's, dryer's or dishwasher's machine glow (**Machine glow on the plan**: Drum, Line or None; **Something else** turns it off), a door or window opening.
   - **State & visibility:** how it looks when on, off or unavailable.
   - **Picture on the Mobile card:** the plan picture, an icon or a photo of the real device.
   - **Advanced:** split it (*it controls something elsewhere*, see [Split devices](/together/split)), skip it, and more options.

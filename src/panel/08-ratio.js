@@ -186,17 +186,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const W = this._realW();
     const v = (pct) => (W ? ((pct * W) / 100).toFixed(1) : pct.toFixed(1));
     const u = W ? "m" : "% of the plan";
-    const appl = !this._isTv(d.id) && (this._applType(d.id) || ((this.work.positions[this._bondLeader(d.id)] || {}).as === "none_appl" ? "none_appl" : null));
+    const appl = !this._isTv(d.id) && this._glowKind(d.id);
     if (appl) {
       // 0.7.4: appliances: a drum (machine seen from the front) or a line (seen from above / built in).
-      const kinds = [["washer", "Washer"], ["dryer", "Dryer"], ["dishwasher", "Dishwasher"], ["none_appl", "Not an appliance"]];
+      const kinds = [["washer", "Washer"], ["dryer", "Dryer"], ["dishwasher", "Dishwasher"], ["none_appl", "Something else"]];
       const shapes = [["drum", "Drum"], ["line", "Line"], ["none", "None"]];
       const lead = this._bondLeader(d.id);
       const setBy = (this.work.positions[lead] || {}).as;
-      return `<div class="lsec"><div class="lh">🫧 Appliance on the plan<small>${setBy ? "set by you" : "recognised"}</small></div>
+      // 0.15.0.1: the help text follows the choice; the glow sentence only where there is a glow.
+      const glow = s.type === "drum" || s.type === "line";
+      const help = appl === "none_appl" ? "No machine glow. It shows like any other device." : `${s.type === "drum" ? "Put the marker on the machine's drum in your plan and drag the handle to its size. " : s.type === "line" ? "Drag the two handles to the ends of the machine (e.g. under the kitchen counter). " : "No glow; it still shows its status on tap. "}${glow ? "On the card (Live), it glows while it works: aqua for water, warm for drying, green when finished. Tap shows its status, never the plug." : ""}${this._bondOf(d.id) ? " Readings come from the whole bond (plug power, door, status)." : " Tip: bond its plug and door sensor with it."}`;
+      return `<div class="lsec"><div class="lh">🫧 Machine glow on the plan<small>${setBy ? "set by you" : "recognised"}</small></div>
         <div class="lchips">${kinds.map(([k, l]) => `<button class="${appl === k ? "on" : ""}" data-act="applas" data-as="${k}">${l}</button>`).join("")}</div>
         ${appl === "none_appl" ? "" : `<div class="lchips">${shapes.map(([k, l]) => `<button class="${s.type === k ? "on" : ""}" data-act="lighttype" data-type="${k}">${l}</button>`).join("")}</div>`}
-        <div style="font-size:12px;color:var(--df-sec)">${appl === "none_appl" ? "Treated as a normal device." : s.type === "drum" ? "Put the marker on the machine's drum in your plan and drag the handle to its size." : s.type === "line" ? "Drag the two handles to the ends of the machine (e.g. under the kitchen counter)." : "No effect on the card."} On the card (Live), it glows while it works: aqua for water, warm for drying, green when finished. Tap shows its status, never the plug.${this._bondOf(d.id) ? " Readings come from the whole bond (plug power, door, status)." : " Tip: bond its plug and door sensor with it."}</div></div>`;
+        <div style="font-size:12px;color:var(--df-sec)">${help.trim()}</div></div>`;
     }
     if (this._isTv(d.id)) {
       // 0.7.4: TV glow: the screen is a line (drag its other end), the glow reaches into the room and widens.

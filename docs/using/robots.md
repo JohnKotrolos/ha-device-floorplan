@@ -12,7 +12,7 @@ A robot without a map works too: place it on the plan like any device. The card 
 
 ## Line the robot's map up with your plan
 
-In the Floorplan Editor, open the plan's ⋮ menu → **Robot vacuum…**, then **+ Add a robot…**.
+Placing the robot on the plan is not enough for the Cleaning overlay: add it under **Robots**. In the Floorplan Editor, open the plan's ⋮ menu → **Robots**, then **Add robot**.
 
 1. **Map of …**: the map entity of the robot. The one on the robot's own device is suggested first.
 2. **Auto-align from rooms**: matches the robot's rooms with your Rooms by name, or by Home Assistant's room mapping (**Map vacuum segments to areas** in the robot's settings, Home Assistant 2026.3+). The robot's room numbers are shown next to their names.

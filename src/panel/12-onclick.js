@@ -707,6 +707,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       }
+      case "sextantdlg":
+        await this._sxOpen();
+        break;
+      case "sxsend":
+        await this._sxSend();
+        break;
+      case "sxundo":
+        await this._sxUndo();
+        break;
       case "robotdlg":
         s.menu = null;
         if (this._plan()) {

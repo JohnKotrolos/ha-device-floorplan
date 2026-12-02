@@ -13,6 +13,7 @@ import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 
 from .store import FloorplanData
 
@@ -148,3 +149,24 @@ async def sextant_positions(hass: HomeAssistant, data: FloorplanData) -> dict[st
     out = {"available": True, "things": things, "people": people, "fits": {p["id"]: {"rooms": f["n"], "err_px": round(f["err"], 1)} for lst in fits.values() for p, f in lst}}
     _cache.update(at=now, out=out)
     return out
+
+
+# 0.15.0.1 Send to Sextant: Sextant's whole layout as it was before our last send, so "Undo last send" can put it
+# back. Kept in Home Assistant (its own small store, not the browser), one backup: the one before the last send.
+_BACKUP_KEY = "device_floorplan.sextant_backup"
+
+
+def _backup_store(hass: HomeAssistant) -> Store:
+    return Store(hass, 1, _BACKUP_KEY)
+
+
+async def backup_get(hass: HomeAssistant) -> dict[str, Any] | None:
+    return await _backup_store(hass).async_load()
+
+
+async def backup_set(hass: HomeAssistant, backup: dict[str, Any] | None) -> None:
+    store = _backup_store(hass)
+    if backup is None:
+        await store.async_remove()
+    else:
+        await store.async_save(backup)

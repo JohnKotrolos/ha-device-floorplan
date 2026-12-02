@@ -42,6 +42,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (dlg.type === "dupchoice") return this._dupChoiceHtml(dlg, wrap);
     if (dlg.type === "dupreg") return this._dupRegHtml(dlg, wrap);
     if (dlg.type === "robot") return this._robotHtml(dlg, wrap);
+    if (dlg.type === "sextant") return this._sextantHtml(dlg, wrap);
     if (dlg.type === "rename") {
       return wrap(`<h2>Rename</h2><label class="f">Name<input type="text" id="rname" value="${esc(dlg.name ?? p.name)}" maxlength="60"></label><div class="err" id="formerr"></div>
         <div class="acts"><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="dorename">Save</button></div>`, 420);

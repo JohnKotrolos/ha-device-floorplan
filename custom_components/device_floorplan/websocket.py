@@ -13,7 +13,7 @@ from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN, TEMPLATES_DIR, VERSION
 from .devices import build_plan_payload, list_devices
-from .sextant import sextant_positions
+from .sextant import backup_get, backup_set, sextant_positions
 from .spatial import WALKABLE, Home
 from .store import IMAGE_KINDS, PLAN_KINDS, FloorplanData
 
@@ -80,6 +80,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_property_delete,
         ws_restarts,
         ws_sextant,
+        ws_sextant_backup,
     ):
         websocket_api.async_register_command(hass, handler)
 
@@ -121,6 +122,24 @@ async def ws_sextant(hass: HomeAssistant, connection, msg: dict[str, Any]) -> No
     if (data := _data(hass, connection, msg)) is None:
         return
     connection.send_result(msg["id"], await sextant_positions(hass, data))
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "device_floorplan/sextant_backup",
+        vol.Optional("set"): bool,
+        vol.Optional("backup"): vol.Any(None, dict),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_sextant_backup(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """0.15.0.1 Send to Sextant: read, keep or clear the backup of Sextant's layout taken before the last send."""
+    if msg.get("set"):
+        await backup_set(hass, msg.get("backup"))
+        connection.send_result(msg["id"], {"ok": True})
+        return
+    connection.send_result(msg["id"], {"backup": await backup_get(hass)})
+
 
 @websocket_api.websocket_command({vol.Required("type"): "device_floorplan/devices"})
 @callback
