@@ -6,7 +6,7 @@ You don't need a property for a flat or a house without a site plan. Your floors
 
 ## Build it
 
-In the Floorplan Editor: **Settings & tools → Property** opens the **Property Builder**. It asks which plans you have and takes you through the steps:
+In the Floorplan Editor, press **⚙** (top right) → **Build your property** to open the **Property Builder**. It asks which plans you have and takes you through the steps:
 
 | You have | What happens |
 |---|---|
@@ -14,7 +14,7 @@ In the Floorplan Editor: **Settings & tools → Property** opens the **Property 
 | **2 · A site plan and separate house floorplans** | You pick the site plan, pick the house's **main floor** (usually the ground floor) and line the house up on the site plan. |
 | **3 · House floorplans only** | The builder makes a site plan for you, from a picture (an aerial photo, a map screenshot, a drawing of the plot) or a plain background with a 5 m grid. Then you place the house on it. |
 
-Every step can be changed later in **Settings & tools → Property**. Your room shapes and device positions stay exactly where they are on their own floorplans.
+Every step can be changed later under **⚙ → Manage property**. Your room shapes and device positions stay exactly where they are on their own floorplans.
 
 ## Line it up once
 
@@ -35,7 +35,7 @@ The Property page lists your house's floors, other buildings and **Views** (side
 
 ## Remove property
 
-**Settings & tools → Property → Remove property…** takes the property away and undoes what it made: a house cut out with Option 1 stays as its own floorplan, and the floor that was your main floor before goes back to being the reference. Your plans, rooms and devices stay. Home Assistant is never changed.
+**⚙ → Manage property → Remove property…** takes the property away and undoes what it made: a house cut out with Option 1 stays as its own floorplan, and the floor that was your main floor before goes back to being the reference. Your plans, rooms and devices stay. Home Assistant is never changed.
 
 ## Floors line up without a property
 
