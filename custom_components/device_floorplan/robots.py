@@ -119,6 +119,46 @@ def _lines(v: Any, out: list | None = None, d: int = 0) -> list[list[tuple[float
     return out
 
 
+def _px_to_robot(attrs: dict[str, Any]) -> Any:
+    """0.15.0.1 (#3): image pixels → robot units from the map's three calibration points (affine), or None."""
+    pts = []
+    for c in attrs.get("calibration_points") or []:
+        r, p = _pt((c or {}).get("vacuum")), _pt((c or {}).get("map"))
+        if r and p:
+            pts.append((r, p))
+    if len(pts) < 3:
+        return None
+    (ra, pa), (rb, pb), (rc, pc) = pts[:3]
+    det = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pc[0] - pa[0]) * (pb[1] - pa[1])
+    if not det:
+        return None
+
+    def conv(q: tuple[float, float]) -> tuple[float, float]:
+        u = ((q[0] - pa[0]) * (pc[1] - pa[1]) - (pc[0] - pa[0]) * (q[1] - pa[1])) / det
+        v = ((pb[0] - pa[0]) * (q[1] - pa[1]) - (q[0] - pa[0]) * (pb[1] - pa[1])) / det
+        return ra[0] + u * (rb[0] - ra[0]) + v * (rc[0] - ra[0]), ra[1] + u * (rb[1] - ra[1]) + v * (rc[1] - ra[1])
+
+    return conv
+
+
+def path_in_robot_units(attrs: dict[str, Any]) -> list[list[tuple[float, float]]]:
+    """The run's path in robot units. 0.15.0.1 (#3): a path may come in image pixels (TapoVac); the trail ends
+    where the robot is, so the last point is read both ways and the closer reading wins (same rule as the card)."""
+    path = next((attrs[k] for k in PATH_KEYS if attrs.get(k)), None)
+    lines = _lines(path) if path else []
+    if not lines or attrs.get("path_mm"):
+        return lines
+    pos = next((p for p in (_pt(attrs.get(k)) for k in POS_KEYS) if p), None)
+    conv = _px_to_robot(attrs) if pos else None
+    end = lines[-1][-1] if lines[-1] else None
+    if not conv or not end:
+        return lines
+    px = conv(end)
+    if hypot(px[0] - pos[0], px[1] - pos[1]) >= hypot(end[0] - pos[0], end[1] - pos[1]):
+        return lines
+    return [[conv(q) for q in line] for line in lines]
+
+
 def _rooms(attrs: dict[str, Any]) -> list[dict[str, Any]]:
     """Rooms of a map attribute as boxes {x0, y0, x1, y1, area?} (robot units; area in m²)."""
     rooms = attrs.get("rooms") or attrs.get("segments")
@@ -275,7 +315,7 @@ class RobotWatcher:
 
     def _path_area(self, plan: dict[str, Any], m: list, attrs: dict[str, Any], area: str) -> float | None:
         """m² the robot covered in a room this run, from its path: length inside the room × SWATH."""
-        path = next((attrs[k] for k in PATH_KEYS if attrs.get(k)), None)
+        path = path_in_robot_units(attrs)
         poly = (plan.get("shapes") or {}).get(area)
         if not path or not poly or len(poly) < 3:
             return None
@@ -288,7 +328,7 @@ class RobotWatcher:
         ys = [p[1] for p in poly]
         box = (min(xs), min(ys), max(xs), max(ys))
         length = 0.0
-        for line in _lines(path):
+        for line in path:
             prev = None
             for rx, ry in line:
                 x = m[0] * rx + m[1] * ry + m[2]

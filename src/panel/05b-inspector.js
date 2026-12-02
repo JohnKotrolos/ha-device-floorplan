@@ -144,7 +144,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!s) return "";
     const L = { bulb: "Bulb", spot: "Spot", strip: "Strip", panel: "Panel", wall: "Wall lamp", xmas: "Christmas lights", screen: "Screen glow", drum: "Drum", line: "Line", none: "None" };
     const xm = s.type === "xmas" ? [{ line: "Line", scatter: "Scattered", spiral: "Spiral", rings: "Rings" }[s.lay || "line"], { steady: "Steady", twinkle: "Twinkle", chase: "Chase", flash: "Flash" }[s.fx || "steady"]].filter(Boolean) : [];
-    return [L[s.type] || s.type, ...xm].join(" · ") + (s.auto ? " · automatic" : "");
+    // 0.15.0.1: a machine says its kind too ("Washer · Drum"); Something else = Off.
+    const g = !this._isTv(id) && this._glowKind(id);
+    if (g === "none_appl") return "Off";
+    const kind = g ? [{ washer: "Washer", dryer: "Dryer", dishwasher: "Dishwasher" }[g]] : [];
+    return [...kind, L[s.type] || s.type, ...xm].join(" · ") + (s.auto ? " · automatic" : "");
   },
 
   _sumAir(id) {
@@ -215,8 +219,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const L = this._lightSectionHtml(d);
     if (L) {
       const tv = this._isTv(d.id);
-      const appl = !tv && this._applType(d.id);
-      out.push(this._isec("light", { title: tv ? "TV glow on the plan" : appl ? "Appliance on the plan" : "Light on the plan", sum: this._sumLight(d.id), icon: tv ? "mdi:television" : appl ? "mdi:shape-outline" : "mdi:lightbulb-on-outline", cls: "amber", body: L }));
+      const appl = !tv && this._glowKind(d.id);
+      out.push(this._isec("light", { title: tv ? "TV glow on the plan" : appl ? "Machine glow on the plan" : "Light on the plan", sum: this._sumLight(d.id), icon: tv ? "mdi:television" : appl ? "mdi:washing-machine" : "mdi:lightbulb-on-outline", cls: "amber", body: L }));
     }
     const A = this._airSectionHtml(d);
     if (A) out.push(this._isec("air", { title: "Air flow on the plan", sum: this._sumAir(d.id), icon: "mdi:air-conditioner", body: A }));

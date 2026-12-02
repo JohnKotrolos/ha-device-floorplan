@@ -1,6 +1,6 @@
-// Device Floorplan 0.15.1: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.1.1: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
 
-const CARD_VERSION = "0.15.1";
+const CARD_VERSION = "0.15.1.1";
 const RELEASE_TIP = { v: "0.15", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
 const TIP_KEY = "device_floorplan_release_tip";
 const PANEL_PATH = "/device-floorplan";
@@ -434,18 +434,41 @@ function rbRooms(v) {
     return { id, name: String(r.name || r.room_name || ""), x0: Math.min(b[0], b[2]), y0: Math.min(b[1], b[3]), x1: Math.max(b[0], b[2]), y1: Math.max(b[1], b[3]) };
   }).filter(Boolean);
 }
+function rbPxToRobot(calib) {
+  if (!calib || calib.length < 3) return null;
+  const [a, b, c] = calib;
+  const det = (b.p.x - a.p.x) * (c.p.y - a.p.y) - (c.p.x - a.p.x) * (b.p.y - a.p.y);
+  if (!det) return null;
+  return (q) => {
+    const u = ((q.x - a.p.x) * (c.p.y - a.p.y) - (c.p.x - a.p.x) * (q.y - a.p.y)) / det;
+    const v = ((b.p.x - a.p.x) * (q.y - a.p.y) - (q.x - a.p.x) * (b.p.y - a.p.y)) / det;
+    return { x: a.r.x + u * (b.r.x - a.r.x) + v * (c.r.x - a.r.x), y: a.r.y + u * (b.r.y - a.r.y) + v * (c.r.y - a.r.y), a: null };
+  };
+}
+function rbPathUnits(lines, calib, pos) {
+  const conv = pos && lines.length ? rbPxToRobot(calib) : null;
+  if (!conv) return lines;
+  const last = lines[lines.length - 1];
+  const end = last && last[last.length - 1];
+  if (!end) return lines;
+  const asPx = conv(end);
+  if (Math.hypot(asPx.x - pos.x, asPx.y - pos.y) >= Math.hypot(end.x - pos.x, end.y - pos.y)) return lines;
+  return lines.map((l) => l.map(conv));
+}
 function rbRead(hass, eid, cfg) {
   const vs = hass.states[eid];
   const ms = cfg && cfg.source ? hass.states[cfg.source] : null;
   const A = { ...((vs && vs.attributes) || {}), ...((ms && ms.attributes) || {}) };
-  const lines = rbLines(A.path_mm || A.path || A.vacuum_path || A.cleaned_path);
+  let lines = rbLines(A.path_mm || A.path || A.vacuum_path || A.cleaned_path);
   const calib = Array.isArray(A.calibration_points) ? A.calibration_points.map((c) => ({ r: rbPt(c && c.vacuum), p: rbPt(c && c.map) })).filter((c) => c.r && c.p) : [];
+  const pos = rbPt(A.vacuum_position || A.robot_position || A.position_mm || A.position);
+  if (!A.path_mm) lines = rbPathUnits(lines, calib, pos);
   const room = A.vacuum_room ?? A.current_segment ?? A.current_room ?? null;
   const rooms = rbRooms(A.rooms || A.segments);
   const mapName = ["map_name", "selected_map", "current_map", "active_map", "map_id"].map((k) => A[k]).find((v) => v != null && v !== "" && typeof v !== "object");
   return {
     state: vs ? vs.state : "unavailable",
-    pos: rbPt(A.vacuum_position || A.robot_position || A.position_mm || A.position),
+    pos,
     dock: rbPt(A.charger || A.charger_position || A.dock_position),
     lines,
     rooms,

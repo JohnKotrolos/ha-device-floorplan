@@ -366,9 +366,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return null;
   },
 
+  /** 0.15.0.1: the machine glow (drum / line) is for washers, dryers and dishwashers only; "none_appl" = Something else.
+   *  Robots and other appliances get none, unless a drum or line was already set on them (so it can be removed). */
+  _glowKind(id) {
+    const pos = this.work && this.work.positions[this._bondLeader(id)];
+    if (pos && pos.as === "none_appl") return "none_appl";
+    const a = this._applType(id);
+    if (["washer", "dryer", "dishwasher"].includes(a)) return a;
+    return pos && pos.light && ["drum", "line"].includes(pos.light.type) ? "washer" : null;
+  },
+
   _isLight(id) {
     if (this._isTv(id)) return true;
-    if (this._applType(id) || ((this.work.positions[this._bondLeader(id)] || {}).as === "none_appl")) return true;
+    if (this._glowKind(id)) return true;
     const b = this._bondOf(id);
     const ids = b ? b[1] : [id];
     return ids.some((m) => {
@@ -402,8 +412,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!pos) return null;
     const lamp = this._isLamp(id);
     const tv = this._isTv(id);
-    const appl = !tv && this._applType(id);
-    const s = pos.light && pos.light.type ? { ...this._defaultShape(pos.light.type, lamp), ...pos.light } : this._defaultShape(tv ? "screen" : appl ? (appl === "dishwasher" ? "line" : "drum") : lamp ? "bulb" : "none");
+    const appl = !tv && this._glowKind(id);
+    const s = pos.light && pos.light.type ? { ...this._defaultShape(pos.light.type, lamp), ...pos.light } : this._defaultShape(tv ? "screen" : appl && appl !== "none_appl" ? (appl === "dishwasher" ? "line" : "drum") : lamp ? "bulb" : "none");
     if (s.type === "strip" && (s.x2 == null || s.y2 == null)) Object.assign(s, { x2: clamp(pos.x + 8, 0, 100), y2: pos.y });
     if (s.type === "line") {
       if (s.x1 == null) Object.assign(s, { x1: clamp(pos.x - 3, 0, 100), y1: pos.y });

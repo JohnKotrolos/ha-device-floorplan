@@ -1,7 +1,7 @@
-// Device Floorplan 0.15.1: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.1.1: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
 
 const WS = "device_floorplan";
-const VERSION = "0.15.1";
+const VERSION = "0.15.1.1";
 
 function kelvinRgb(k) {
   const t = Math.max(1000, Math.min(12000, k)) / 100;
@@ -4927,7 +4927,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!s) return "";
     const L = { bulb: "Bulb", spot: "Spot", strip: "Strip", panel: "Panel", wall: "Wall lamp", xmas: "Christmas lights", screen: "Screen glow", drum: "Drum", line: "Line", none: "None" };
     const xm = s.type === "xmas" ? [{ line: "Line", scatter: "Scattered", spiral: "Spiral", rings: "Rings" }[s.lay || "line"], { steady: "Steady", twinkle: "Twinkle", chase: "Chase", flash: "Flash" }[s.fx || "steady"]].filter(Boolean) : [];
-    return [L[s.type] || s.type, ...xm].join(" · ") + (s.auto ? " · automatic" : "");
+    const g = !this._isTv(id) && this._glowKind(id);
+    if (g === "none_appl") return "Off";
+    const kind = g ? [{ washer: "Washer", dryer: "Dryer", dishwasher: "Dishwasher" }[g]] : [];
+    return [...kind, L[s.type] || s.type, ...xm].join(" · ") + (s.auto ? " · automatic" : "");
   },
 
   _sumAir(id) {
@@ -4993,8 +4996,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const L = this._lightSectionHtml(d);
     if (L) {
       const tv = this._isTv(d.id);
-      const appl = !tv && this._applType(d.id);
-      out.push(this._isec("light", { title: tv ? "TV glow on the plan" : appl ? "Appliance on the plan" : "Light on the plan", sum: this._sumLight(d.id), icon: tv ? "mdi:television" : appl ? "mdi:shape-outline" : "mdi:lightbulb-on-outline", cls: "amber", body: L }));
+      const appl = !tv && this._glowKind(d.id);
+      out.push(this._isec("light", { title: tv ? "TV glow on the plan" : appl ? "Machine glow on the plan" : "Light on the plan", sum: this._sumLight(d.id), icon: tv ? "mdi:television" : appl ? "mdi:washing-machine" : "mdi:lightbulb-on-outline", cls: "amber", body: L }));
     }
     const A = this._airSectionHtml(d);
     if (A) out.push(this._isec("air", { title: "Air flow on the plan", sum: this._sumAir(d.id), icon: "mdi:air-conditioner", body: A }));
@@ -5468,9 +5471,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return null;
   },
 
+  _glowKind(id) {
+    const pos = this.work && this.work.positions[this._bondLeader(id)];
+    if (pos && pos.as === "none_appl") return "none_appl";
+    const a = this._applType(id);
+    if (["washer", "dryer", "dishwasher"].includes(a)) return a;
+    return pos && pos.light && ["drum", "line"].includes(pos.light.type) ? "washer" : null;
+  },
+
   _isLight(id) {
     if (this._isTv(id)) return true;
-    if (this._applType(id) || ((this.work.positions[this._bondLeader(id)] || {}).as === "none_appl")) return true;
+    if (this._glowKind(id)) return true;
     const b = this._bondOf(id);
     const ids = b ? b[1] : [id];
     return ids.some((m) => {
@@ -5503,8 +5514,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!pos) return null;
     const lamp = this._isLamp(id);
     const tv = this._isTv(id);
-    const appl = !tv && this._applType(id);
-    const s = pos.light && pos.light.type ? { ...this._defaultShape(pos.light.type, lamp), ...pos.light } : this._defaultShape(tv ? "screen" : appl ? (appl === "dishwasher" ? "line" : "drum") : lamp ? "bulb" : "none");
+    const appl = !tv && this._glowKind(id);
+    const s = pos.light && pos.light.type ? { ...this._defaultShape(pos.light.type, lamp), ...pos.light } : this._defaultShape(tv ? "screen" : appl && appl !== "none_appl" ? (appl === "dishwasher" ? "line" : "drum") : lamp ? "bulb" : "none");
     if (s.type === "strip" && (s.x2 == null || s.y2 == null)) Object.assign(s, { x2: clamp(pos.x + 8, 0, 100), y2: pos.y });
     if (s.type === "line") {
       if (s.x1 == null) Object.assign(s, { x1: clamp(pos.x - 3, 0, 100), y1: pos.y });
@@ -6440,16 +6451,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const W = this._realW();
     const v = (pct) => (W ? ((pct * W) / 100).toFixed(1) : pct.toFixed(1));
     const u = W ? "m" : "% of the plan";
-    const appl = !this._isTv(d.id) && (this._applType(d.id) || ((this.work.positions[this._bondLeader(d.id)] || {}).as === "none_appl" ? "none_appl" : null));
+    const appl = !this._isTv(d.id) && this._glowKind(d.id);
     if (appl) {
-      const kinds = [["washer", "Washer"], ["dryer", "Dryer"], ["dishwasher", "Dishwasher"], ["none_appl", "Not an appliance"]];
+      const kinds = [["washer", "Washer"], ["dryer", "Dryer"], ["dishwasher", "Dishwasher"], ["none_appl", "Something else"]];
       const shapes = [["drum", "Drum"], ["line", "Line"], ["none", "None"]];
       const lead = this._bondLeader(d.id);
       const setBy = (this.work.positions[lead] || {}).as;
-      return `<div class="lsec"><div class="lh">🫧 Appliance on the plan<small>${setBy ? "set by you" : "recognised"}</small></div>
+      const glow = s.type === "drum" || s.type === "line";
+      const help = appl === "none_appl" ? "No machine glow. It shows like any other device." : `${s.type === "drum" ? "Put the marker on the machine's drum in your plan and drag the handle to its size. " : s.type === "line" ? "Drag the two handles to the ends of the machine (e.g. under the kitchen counter). " : "No glow; it still shows its status on tap. "}${glow ? "On the card (Live), it glows while it works: aqua for water, warm for drying, green when finished. Tap shows its status, never the plug." : ""}${this._bondOf(d.id) ? " Readings come from the whole bond (plug power, door, status)." : " Tip: bond its plug and door sensor with it."}`;
+      return `<div class="lsec"><div class="lh">🫧 Machine glow on the plan<small>${setBy ? "set by you" : "recognised"}</small></div>
         <div class="lchips">${kinds.map(([k, l]) => `<button class="${appl === k ? "on" : ""}" data-act="applas" data-as="${k}">${l}</button>`).join("")}</div>
         ${appl === "none_appl" ? "" : `<div class="lchips">${shapes.map(([k, l]) => `<button class="${s.type === k ? "on" : ""}" data-act="lighttype" data-type="${k}">${l}</button>`).join("")}</div>`}
-        <div style="font-size:12px;color:var(--df-sec)">${appl === "none_appl" ? "Treated as a normal device." : s.type === "drum" ? "Put the marker on the machine's drum in your plan and drag the handle to its size." : s.type === "line" ? "Drag the two handles to the ends of the machine (e.g. under the kitchen counter)." : "No effect on the card."} On the card (Live), it glows while it works: aqua for water, warm for drying, green when finished. Tap shows its status, never the plug.${this._bondOf(d.id) ? " Readings come from the whole bond (plug power, door, status)." : " Tip: bond its plug and door sensor with it."}</div></div>`;
+        <div style="font-size:12px;color:var(--df-sec)">${help.trim()}</div></div>`;
     }
     if (this._isTv(d.id)) {
       const on = s.type === "screen";
