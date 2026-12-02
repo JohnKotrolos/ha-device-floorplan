@@ -803,6 +803,10 @@ class FloorplanData:
             if p.get("cut_from"):
                 p["own"] = True
                 p.pop("frame_ref", None)
+            else:
+                # 0.15.1: "outside the house" only means something within a property; without one
+                # there is no way to undo it, so the floor goes back to the house (Align works again).
+                p.pop("own", None)
             p.pop("site", None)
             p.pop("on_site", None)
             p.pop("cut_from", None)

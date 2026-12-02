@@ -1,7 +1,7 @@
-// Device Floorplan 0.15.0: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.1: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
 
 const WS = "device_floorplan";
-const VERSION = "0.15.0";
+const VERSION = "0.15.1";
 
 function kelvinRgb(k) {
   const t = Math.max(1000, Math.min(12000, k)) / 100;
@@ -5598,6 +5598,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (this._besidePlan(plan)) return null;
     const ref = this._houseRef(plan);
     if (ref) return ref.id !== plan.id ? ref : null;
+    if (plan && plan.own) return null;
     if (!plan || plan.kind !== "floor") return null;
     return this.plans.find((p) => p.kind === "floor" && p.id !== plan.id && p.width) || null;
   },

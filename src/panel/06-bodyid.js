@@ -510,6 +510,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (this._besidePlan(plan)) return null; // 0.12.1: a plan beside another keeps its own frame
     const ref = this._houseRef(plan);
     if (ref) return ref.id !== plan.id ? ref : null;
+    if (plan && plan.own) return null; // 0.15.1: outside the house (backend has no house frame for it): Frame, not Align
     // Not saved yet: any other floor with a picture makes this one a later floor.
     if (!plan || plan.kind !== "floor") return null;
     return this.plans.find((p) => p.kind === "floor" && p.id !== plan.id && p.width) || null;

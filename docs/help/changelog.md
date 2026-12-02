@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.1 · Align fix
+
+- **Align with … did nothing after a property was deleted.** A floor you had taken out of the property kept its "outside the house" mark once the property itself was deleted, with no way to undo it. Deleting a property now brings those floors back into the house. Floors cut out of the site plan stay separate, as before.
+- **The Editor no longer shows "Align with …" on a floor that is outside the house.** You get **Frame the house** instead, so the button always works.
+
 ## 0.15.0 · 🎉 Welcome to the Marketplace (HACS), and to the Whole Property
 
 **Device Floorplan is now in the Marketplace (HACS) default store**, and celebrates with its biggest release yet: search "Device Floorplan" in HACS and install it, no custom repository needed. A warm welcome to everyone joining with this release, and thank you to everyone who tested the early versions.
