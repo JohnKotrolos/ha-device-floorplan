@@ -55,7 +55,7 @@ Drop a device onto another one and it lands on **exactly the same spot**. Then a
 - **Keep separate – just the same spot**: two devices, a grey count. Two wall switches on one plate that drive different lamps.
 - **Bond them – one device on the card**: one marker, a green ×N. Three bulbs in one lamp.
 
-Changed your mind? *Bond with …* in a device's card asks again; the bond card has ✕ per member and **Unbond all**. All of it with Undo. More in [Bonds](/together/bonds).
+Changed your mind? *Bond with …* in a device's Inspector asks again; a bond's Inspector has ✕ per member and **Unbond all**. All of it with Undo. More in [Bonds](/together/bonds).
 
 ## The Device Inspector
 
@@ -86,7 +86,7 @@ Skipping changes nothing in Home Assistant, and it's easy to undo:
 
 1. **Search** finds skipped devices too: open one and press **Add to plan**, or drag its row onto the plan.
 2. **More → Skipped** in the Device Explorer lists them all (also the devices of hidden rooms), by room.
-3. **⋮** (top right) → **Choose devices again…** adds whole categories back. Devices already on the plan stay where they are.
+3. **⚙ → Device inclusion** adds whole categories, connection types or integrations back. Devices already on the plan stay where they are.
 
 ## Helpers and entities without a device
 

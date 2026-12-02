@@ -33,13 +33,13 @@ Not both, or the same lamp appears several times.
 
 ![Bond or keep separate](/screens/bond-ask.webp){.shot}
 
-**Bonded automatically.** Device Floorplan bonds a device to another one by itself when it is connected through it, comes from the same integration, has no network connection of its own and its name starts with the other's name or model (*P2S AMS* belongs to *P2S*). Its card says **Bonded automatically**; **Unbond** if the guess is wrong (it stays unbonded).
+**Bonded automatically.** Device Floorplan bonds a device to another one by itself when it is connected through it, comes from the same integration, has no network connection of its own and its name starts with the other's name or model (*P2S AMS* belongs to *P2S*). Its Inspector says **Bonded automatically**; **Unbond** if the guess is wrong (it stays unbonded).
 
-## The bond card
+## The bond in the Device Inspector
 
-Click a bonded marker: rename it (*Dining lights*), see what it means on the card (*switched together*, *detected if any*, *average*), the members with their state, ✕ takes one out (it stays on the same spot as its own device), **Unbond all**. *More options*: what a tap does and what the marker shows (*on if any is on* or *2 of 3*). Click a member to open its own card (*‹ Back to bond*).
+Click a bonded marker and the [Device Inspector](/using/devices#the-device-inspector) shows the bond: rename it (*Dining lights*), **Bonded devices** with each member and its state (✕ takes one out; it stays on the same spot as its own device), the **Primary device** a tap opens, and the usual sections (Position, On the plan it shows, Light on the plan, Picture on the Mobile card). **Unbond all** and **Remove bond from plan** sit at the bottom. Click a member to open its own details (*‹ Back to bond*).
 
-![The bond card](/screens/bond-card.webp){.shot}
+![A bond in the Device Inspector](/screens/bond-card.webp){.shot}
 
 ## On the card
 

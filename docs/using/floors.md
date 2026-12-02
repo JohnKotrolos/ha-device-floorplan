@@ -27,22 +27,23 @@ Device settings in the card (icon, name, tap, overlays) belong to the device and
 
 ## The floor menu
 
-The **⋮** inside a floor tab (always visible on the selected tab, on hover for the others):
+The **⋮** next to the plan's name in the header:
 
 ![The floor menu](/screens/floor-menu.webp){.shot}
 
-- **Floor settings**: name, what the plan is, image type, image, and the guide.
-- **Rename**.
-- **Replace image**: a new picture keeps all positions (they are stored as percentages of the image).
-- **Export…**: CSV, JSON backup or PNG. See [Export and import](/using/export).
-- **Move left / right**: for views. Floors are ordered by level.
-- **Delete…**: removes the plan, its image and its positions, plus its device and entities in Home Assistant. Your devices themselves are not touched.
+- **Floor settings**: name, Home Assistant floor and level, image (**Replace**: a new picture keeps all positions, they are stored as percentages of the image) and perspective.
+- **Frame the house** / **Frame the plan**: the space around the plan on the dashboard cards.
+- **90° left / 90° right**: turn the plan.
+- **Robots**: line a robot vacuum's or mower's map up with the plan. See [Robot vacuums](/using/robots).
+- **Duplicate floor**: copy the whole plan, or a selected part of it.
+- **Export floor**: image, JSON, CSV or AI description. See [Export and import](/using/export).
+- **Delete floor…**: removes the plan, its image and its positions, plus its device and entities in Home Assistant. Your devices themselves are not touched.
 
 A small dot on a tab means that floor has new devices waiting.
 
-## The app menu
+## Settings & tools
 
-The **⋮** on the far right of the header: **Show intro**, **Show/Hide step-by-step guide** (also hides the ⓘ tips), and **Choose devices again…** (reopens *What should go on your plan?*).
+The **⚙** on the far right of the header: **Build your property** / **Manage property**, **Device inclusion** (which devices the Editor offers), **AI assistants**, a new **Floorplan Dashboard** or **Mobile dashboard**, and **Show introduction**. The **?** next to the steps shows or hides the step-by-step guide.
 
 ## Tip: outdoor areas on their own floor
 

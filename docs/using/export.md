@@ -1,6 +1,6 @@
 # Export and import
 
-Open the floor's **⋮ → Export…** (or *Export…* in the I'm ready summary).
+Open the floor's **⋮ → Export floor** (or *Export…* in the I'm ready summary). With a [property](/using/property), the site plan can also export the complete property.
 
 ![Export](/screens/export.webp){.shot}
 
@@ -9,6 +9,7 @@ Open the floor's **⋮ → Export…** (or *Export…* in the I'm ready summary)
 | **CSV** | One row per device: name, device id, area, plan, connection, type, manufacturer, model, x/y in % of the image, x/y in metres (if measured), status | Spreadsheets, inventory, network planning |
 | **JSON backup** | The whole plan: settings, image (embedded), measurements, room pins, hidden rooms, positions, split-device box spots, light shapes, bonds and phantoms | Backups, moving to a new Home Assistant |
 | **PNG** | The plan with the devices drawn on it and a legend | Printing, handing over to an electrician or installer |
+| **AI description** (Markdown) | This floor in plain words: rooms, how they connect (open, passage, door, wall), left and right at each opening, heights and each device's spot | Giving an AI agent (ChatGPT, Claude…) your home's layout; Home Assistant's own voice assistants get it live with **⚙ → AI assistants** |
 
 ::: warning Share carefully
 These files show your home's layout and where your devices, sensors and cameras are.

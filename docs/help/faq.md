@@ -8,11 +8,11 @@ Draw one with a pencil and turn it into a clean plan: [Turn your sketch into a f
 
 Type its name, or the entity id of one of its entities, in the search: the search finds every device, also skipped ones, devices in hidden rooms and on other floors, and entities without a device.
 
-- It may be **skipped**: open **More → Skipped** in the Device Explorer and press **Add to plan** in its details, or use **⋮ → Choose devices again…** to bring back whole categories. See [Get skipped devices back](/using/devices#changed-your-mind-get-skipped-devices-back).
+- It may be **skipped**: open **More → Skipped** in the Device Explorer and press **Add to plan** in its details, or use **⚙ → Device inclusion** to bring back whole categories. See [Get skipped devices back](/using/devices#changed-your-mind-get-skipped-devices-back).
 - Its area is on **another floor**: tick *Devices from all floors*.
 - Its **room is hidden** on this plan: look in the *Hidden rooms* group at the bottom of the list.
 - **Disabled** devices are never listed, and devices "connected via" another device without entities of their own are merged into that device.
-- Reopen *What should go on your plan?* with **⋮ → Choose devices again…**.
+- Check **⚙ → Device inclusion**: its category, connection type or integration may be left out, or an automatic exclusion (no area, unavailable, hidden) may apply.
 
 ## My printer / NAS shows up as one device
 

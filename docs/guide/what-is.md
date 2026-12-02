@@ -8,8 +8,8 @@ Device Floorplan is a Home Assistant integration that puts your devices on **you
 
 <div class="steps-grid">
   <figure><img src="/screens/create-plan.webp" alt=""><figcaption><b>01</b>Add your plan: upload a picture, pick one already in HA, or start from a sample.</figcaption></figure>
-  <figure><img src="/screens/choose-devices.webp" alt=""><figcaption><b>02</b>Choose which kinds of devices belong on the plan. The usual ones are preselected.</figcaption></figure>
-  <figure><img src="/screens/place-auto.webp" alt=""><figcaption><b>03</b>Mark the rooms, press Auto-place, then drag each device to where it really is.</figcaption></figure>
+  <figure><img src="/screens/choose-devices.webp" alt=""><figcaption><b>02</b>Choose which devices belong on the plan. The usual kinds are preselected.</figcaption></figure>
+  <figure><img src="/screens/place-auto.webp" alt=""><figcaption><b>03</b>Mark the rooms, press Auto-place, then drag each device to where it really is. The Device Explorer shows what's left.</figcaption></figure>
   <figure><img src="/screens/card.webp" alt=""><figcaption><b>04</b>Add the card to your dashboard and watch your home update live.</figcaption></figure>
 </div>
 

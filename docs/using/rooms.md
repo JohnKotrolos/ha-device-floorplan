@@ -4,7 +4,7 @@ Room pins tell Device Floorplan where each Home Assistant area is on the plan. A
 
 ## Place the rooms
 
-The right column lists **Rooms on this floor**: the Home Assistant areas on this floor. Rooms with devices come first; areas without devices are listed under **Empty rooms** (you can still pin them, their name shows on the card).
+The right column lists **Rooms on this floor**: the Home Assistant areas on this floor, with their placement status (**All placed** when every room has its pin). **Show devices** shows the markers and each room's device counts while you work on rooms. Rooms with devices come first; areas without devices are listed under **Empty rooms** (you can still pin them, their name shows on the card).
 
 - **Drag** a room onto the plan: the room name lands centred under the pointer, exactly where the card will show it. Drop it in the middle of that room, or
 - **click** a room, then click on the plan. With *then next* ticked, the next room is picked automatically. Press **Esc** to stop.
@@ -15,14 +15,14 @@ Drag a room name to adjust it. **✕** takes a pin off the plan. When all rooms 
 
 ## Room shapes (optional)
 
-Each pinned room has a small **Shape** button. Press it and a four-corner shape appears around the room, with a small toolbox you can move around the plan:
+Each pinned room's row has a shape button (*Draw the room's shape*; *Edit the room's shape* once it has one). Press it and a four-corner shape appears around the room, with a small toolbox you can move around the plan:
 
 - drag the **corners** onto the room's inner edges; edges snap straight when they're close to horizontal or vertical (hold **Alt** for a free angle);
 - press and hold **inside the shape** and drag to move the whole shape;
 - drag an **edge** to move that wall straight out or in; its neighbouring edges stretch or shrink with it;
 - **+** in the middle of an edge adds a corner (L-shaped rooms), **double-click** a corner to remove it;
 - **Overlap or gap?** Where two rooms are open to each other (an open-plan kitchen and living room, a corridor, a door), let their shapes **overlap a little**: light flows between them. Where there is a wall, leave a **small gap**: light stops there. All other rooms stay visible in their own colour while you draw, so you see where shapes meet;
-- **Reset to rectangle**, **🗑 Remove**, **Done**.
+- **Reset** (back to a rectangle around the pin), **Remove**, **Done**.
 
 ### Glue Rooms together (needed before placing devices)
 
@@ -32,7 +32,7 @@ While Room shapes overlap, step 2 isn't finished: the top bar shows **Glue Rooms
 
 Check the shapes on the plan, then **Looks good** or **Undo** (top bar). Glued Rooms still count as open to each other (light and the Comfort heatmap pass between them).
 
-The shape is see-through while you draw. After **Done** it hides and the button turns green (**Shape ✓**). A light now stays inside its room and the rooms that overlap with it: the glow no longer shines through walls into the next room or outside the home. Rooms without a shape work as before; *Done, place devices →* never waits for shapes.
+The shape is see-through while you draw. After **Done** the room shows its outline in its own colour, and its row a ✓. A light now stays inside its room and the rooms that overlap with it: the glow no longer shines through walls into the next room or outside the home. Rooms without a shape work as before; *Done, place devices →* never waits for shapes.
 
 ## Rooms that are not on this plan
 
@@ -50,7 +50,7 @@ Hidden rooms are stored in Home Assistant per plan, and undo works.
 
 ## No rooms?
 
-Rooms come from Home Assistant areas. The guide box links straight to them:
+Rooms come from Home Assistant areas. The step's guide (**?**) links straight to them:
 
 - **No areas yet**: **Create areas** opens Home Assistant's Areas page (your Editor work is saved), **How areas work ↗** opens Home Assistant's docs.
 - **Areas, but no devices in them**: your rooms are listed under *Empty rooms*. Open a device in Home Assistant and choose its area, then come back.

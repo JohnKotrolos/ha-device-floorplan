@@ -18,7 +18,7 @@ Faded layers **ignore clicks**: you can click straight "through" a faded device 
 
 ## The Layers button
 
-The button in the top-right corner of the plan opens **Show on the plan**. The eye next to a layer switches it off completely; the current step's layer is always on. Your choice is remembered in this browser.
+The button in the top-right corner of the plan opens **Layers** (*Choose what appears on the plan*). The eye next to a layer switches it off completely; the current step's layer is always on. Your choice is remembered in this browser. Under **View**: **Colour by** (Connection, Status or None) and **Names** (on hover, always or off).
 
 | Layer | Off means |
 |---|---|
@@ -26,6 +26,8 @@ The button in the top-right corner of the plan opens **Show on the plan**. The e
 | **Bonds** | Bonded markers hidden (handy to see what's left). |
 | **Phantoms** | Phantom markers hidden. |
 | **Light shapes** | Off by default: only the selected light shows its shape. On: every light's shape is outlined. |
+| **Room shapes** | The rooms' outlines hidden (their names stay). |
+| **Legend** | The legend under the plan hidden. |
 | Devices outside the filter | (Place step) Placed devices that don't match the list's filters are hidden instead of faded. |
 
 ![The Layers menu](/screens/layers.webp){.shot}

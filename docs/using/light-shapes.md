@@ -25,7 +25,7 @@ A light in a room with a [room shape](/using/rooms#room-shapes-optional) stays i
 
 Or type the size: **Radius** (or *Width* / *Height* for panels) in metres when the plan is measured, else in % of the plan. *automatic* in the section's corner means you haven't changed it yet.
 
-A [bond](/together/bonds) of lights has **one** shape for the whole bond (set it in the bond card).
+A [bond](/together/bonds) of lights has **one** shape for the whole bond (set it in the bond's Device Inspector).
 
 ## See it at night
 

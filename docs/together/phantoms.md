@@ -26,7 +26,7 @@ On the dashboard card a phantom looks like **any other reading or marker**: the 
 
 ![A phantom and its card](/screens/phantom-card.webp){.shot}
 
-The **phantom card**: name, *Combined devices* (✕ takes one out; **Uses: All readings ▾** under a member picks which of its sensors count, e.g. only its room temperature), and **Value on the card** for numbers: average, lowest, highest or one device. Motion is *detected if any*, doors and windows are *open if any* (*2 open*).
+The **phantom in the Device Inspector**: name, *Combined devices* (✕ takes one out; **Uses: All readings ▾** under a member picks which of its sensors count, e.g. only its room temperature), and **Value on the card** for numbers: average, lowest, highest or one device. Motion is *detected if any*, doors and windows are *open if any* (*2 open*).
 
 ## On the card
 
