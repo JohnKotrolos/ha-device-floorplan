@@ -14640,6 +14640,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const site = m.prop.site;
     const box = new Map(m.prop.rows.filter((r) => r.on_site).map((r) => [r.id, r.on_site]));
     const house = m.levels.filter((l) => l.group === "house").map((l) => ({ ...l, plans: l.plans.filter((q) => box.has(q.id)) })).filter((l) => l.plans.length);
+    const above = house.filter((l) => !(l.level < 0));
+    const below = house.filter((l) => l.level < 0);
     const A = site.a.image_width && site.a.image_height ? site.a.image_width / site.a.image_height : 1.6;
     const col = this._labelCol([site.name, ...house.map((l) => l.plans.map((q) => q.name).join(" · "))]);
     const W = col.W;
@@ -14648,7 +14650,10 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const ph = (56 * Math.PI) / 180;
     const k = 0.25;
     const lift = 0.06;
-    const zf = house.length ? lift + (house.length - 1) * k : 0;
+    const kb = 0.45;
+    const zt = above.length ? lift + (above.length - 1) * k : 0;
+    const zb = below.length * kb;
+    const zf = zt + zb;
     const w = Math.max(120, Math.min(W / (Math.cos(th) + Math.sin(th) / A), H / ((Math.sin(th) + Math.cos(th) / A) * Math.cos(ph) + (zf * Math.sin(ph)) / A)));
     const h = w / A;
     const lab = (ids) => {
@@ -14657,18 +14662,18 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const on = rs.reduce((t, r) => t + r.on, 0);
       return [att ? dfT("mob.n_attention", { n: att }) : "", on ? dfT("mob.n_on", { n: on }) : ""].filter(Boolean).join(" · ") || dfT("mob.quiet");
     };
-    const layers = [{ z: 0, html: this._housePlan(m, site, 100), plans: [site] }];
-    house.slice().reverse().forEach((l, j) => {
-      const spots = l.plans.map((q) => {
-        const b = box.get(q.id);
-        return `<div class="spot" style="left:${(b.x - b.w / 2).toFixed(3)}%;top:${(b.y - b.h / 2).toFixed(3)}%;width:${b.w.toFixed(3)}%;height:${b.h.toFixed(3)}%;transform:rotate(${+b.a || 0}deg)">${this._housePlan(m, q, 100)}</div>`;
-      }).join("");
-      layers.push({ z: (lift + j * k) * h, html: spots, plans: l.plans });
-    });
-    const Z = zf * h;
+    const up = (zb * h) / 2;
+    const spots = (l) => l.plans.map((q) => {
+      const b = box.get(q.id);
+      return `<div class="spot" style="left:${(b.x - b.w / 2).toFixed(3)}%;top:${(b.y - b.h / 2).toFixed(3)}%;width:${b.w.toFixed(3)}%;height:${b.h.toFixed(3)}%;transform:rotate(${+b.a || 0}deg)">${this._housePlan(m, q, 100)}</div>`;
+    }).join("");
+    const layers = [{ z: up, html: this._housePlan(m, site, 100), plans: [site] }];
+    above.slice().reverse().forEach((l, j) => layers.push({ z: (lift + j * k) * h + up, html: spots(l), plans: l.plans }));
+    below.forEach((l, j) => layers.push({ z: -(j + 1) * kb * h + up, html: spots(l), plans: l.plans }));
+    const Z = zt * h;
     const tops = this._labelTops(layers.map((x) => -(x.z - Z / 2) * Math.sin(ph)), H);
     const labels = layers.map((x, i) => `<button class="hl" data-a="floor" data-v="${cesc(x.plans[0].id)}" style="top:calc(50% + ${tops[i].toFixed(1)}px)"><b>${cesc(x.plans.map((q) => q.name).join(" · "))}</b><small>${cesc(lab(x.plans.map((q) => q.id)))}</small></button>`);
-    return `<div class="house prop"><div class="stage" style="left:${col.cx.toFixed(0)}px;width:${w.toFixed(0)}px;height:${h.toFixed(0)}px;--th:${(th * 180) / Math.PI}deg;--ph:${(ph * 180) / Math.PI}deg">${layers.map((x, i) => `<div class="lvl${i ? "" : " ground"}" style="transform:translateZ(${x.z.toFixed(1)}px)">${x.html}</div>`).join("")}</div>${labels.join("")}</div>`;
+    return `<div class="house prop${below.length ? " under" : ""}"><div class="stage" style="left:${col.cx.toFixed(0)}px;width:${w.toFixed(0)}px;height:${h.toFixed(0)}px;--th:${(th * 180) / Math.PI}deg;--ph:${(ph * 180) / Math.PI}deg">${layers.map((x, i) => `<div class="lvl${i ? "" : " ground"}" style="transform:translateZ(${x.z.toFixed(1)}px)">${x.html}</div>`).join("")}</div>${labels.join("")}</div>`;
   },
 
   _labelTops(ys, H) {
@@ -14883,6 +14888,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
    (the ground) only a faint line. Dark lines on a light theme. */
 .house.prop .lvl .spot .plane { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--dfm-fg) 40%, transparent), 0 0 10px 1px color-mix(in srgb, var(--dfm-acc) 35%, transparent), 0 18px 30px -12px rgba(0,0,0,.35); }
 .house.prop .lvl.ground .plane { box-shadow: 0 0 0 1px color-mix(in srgb, var(--dfm-fg) 15%, transparent), 0 18px 30px -12px rgba(0,0,0,.35); }
+.house.prop.under .lvl.ground .plane { opacity: .5; } /* floors below the site show through it */
 .lcap .div { width: 22px; border-top: 1px solid var(--divider-color, rgba(0,0,0,.12)); margin: 1px 0; }
 .lrail { position: absolute; top: 0; right: var(--dfm-ir, 0px); bottom: 0; width: var(--dfm-rail-w, 92px); display:flex; flex-direction:column; align-items:center; gap: 4px; padding: 8px 4px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; z-index: 4; scrollbar-width: none; }
 .lrail::-webkit-scrollbar { display: none; }

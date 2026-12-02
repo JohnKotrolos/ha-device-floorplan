@@ -77,6 +77,10 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const site = m.prop.site;
     const box = new Map(m.prop.rows.filter((r) => r.on_site).map((r) => [r.id, r.on_site]));
     const house = m.levels.filter((l) => l.group === "house").map((l) => ({ ...l, plans: l.plans.filter((q) => box.has(q.id)) })).filter((l) => l.plans.length);
+    // Floors below 0 (a basement, an underground garage) go under the site, one step down per level; the site turns
+    // see-through so they show. A bigger step than upstairs brings them out in front of the (larger) site.
+    const above = house.filter((l) => !(l.level < 0));
+    const below = house.filter((l) => l.level < 0); // m.levels: highest first, so -1 before -2
     const A = site.a.image_width && site.a.image_height ? site.a.image_width / site.a.image_height : 1.6;
     const col = this._labelCol([site.name, ...house.map((l) => l.plans.map((q) => q.name).join(" · "))]);
     const W = col.W;
@@ -85,7 +89,10 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const ph = (56 * Math.PI) / 180;
     const k = 0.25; // gap between house floors, as a share of the site's depth
     const lift = 0.06; // the ground floor stands just above the site
-    const zf = house.length ? lift + (house.length - 1) * k : 0;
+    const kb = 0.45; // gap between the site and each floor below it
+    const zt = above.length ? lift + (above.length - 1) * k : 0;
+    const zb = below.length * kb; // depth under the site
+    const zf = zt + zb;
     const w = Math.max(120, Math.min(W / (Math.cos(th) + Math.sin(th) / A), H / ((Math.sin(th) + Math.cos(th) / A) * Math.cos(ph) + (zf * Math.sin(ph)) / A)));
     const h = w / A;
     const lab = (ids) => {
@@ -94,19 +101,19 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const on = rs.reduce((t, r) => t + r.on, 0);
       return [att ? dfT("mob.n_attention", { n: att }) : "", on ? dfT("mob.n_on", { n: on }) : ""].filter(Boolean).join(" · ") || dfT("mob.quiet");
     };
-    const layers = [{ z: 0, html: this._housePlan(m, site, 100), plans: [site] }];
-    house.slice().reverse().forEach((l, j) => {
-      const spots = l.plans.map((q) => {
-        const b = box.get(q.id);
-        return `<div class="spot" style="left:${(b.x - b.w / 2).toFixed(3)}%;top:${(b.y - b.h / 2).toFixed(3)}%;width:${b.w.toFixed(3)}%;height:${b.h.toFixed(3)}%;transform:rotate(${+b.a || 0}deg)">${this._housePlan(m, q, 100)}</div>`;
-      }).join("");
-      layers.push({ z: (lift + j * k) * h, html: spots, plans: l.plans });
-    });
-    const Z = zf * h;
+    const up = (zb * h) / 2; // with floors below, the whole stack moves up by half their depth to stay centred
+    const spots = (l) => l.plans.map((q) => {
+      const b = box.get(q.id);
+      return `<div class="spot" style="left:${(b.x - b.w / 2).toFixed(3)}%;top:${(b.y - b.h / 2).toFixed(3)}%;width:${b.w.toFixed(3)}%;height:${b.h.toFixed(3)}%;transform:rotate(${+b.a || 0}deg)">${this._housePlan(m, q, 100)}</div>`;
+    }).join("");
+    const layers = [{ z: up, html: this._housePlan(m, site, 100), plans: [site] }];
+    above.slice().reverse().forEach((l, j) => layers.push({ z: (lift + j * k) * h + up, html: spots(l), plans: l.plans }));
+    below.forEach((l, j) => layers.push({ z: -(j + 1) * kb * h + up, html: spots(l), plans: l.plans }));
+    const Z = zt * h;
     // Labels on the right, top floor first, at least one label's height apart.
     const tops = this._labelTops(layers.map((x) => -(x.z - Z / 2) * Math.sin(ph)), H);
     const labels = layers.map((x, i) => `<button class="hl" data-a="floor" data-v="${cesc(x.plans[0].id)}" style="top:calc(50% + ${tops[i].toFixed(1)}px)"><b>${cesc(x.plans.map((q) => q.name).join(" · "))}</b><small>${cesc(lab(x.plans.map((q) => q.id)))}</small></button>`);
-    return `<div class="house prop"><div class="stage" style="left:${col.cx.toFixed(0)}px;width:${w.toFixed(0)}px;height:${h.toFixed(0)}px;--th:${(th * 180) / Math.PI}deg;--ph:${(ph * 180) / Math.PI}deg">${layers.map((x, i) => `<div class="lvl${i ? "" : " ground"}" style="transform:translateZ(${x.z.toFixed(1)}px)">${x.html}</div>`).join("")}</div>${labels.join("")}</div>`;
+    return `<div class="house prop${below.length ? " under" : ""}"><div class="stage" style="left:${col.cx.toFixed(0)}px;width:${w.toFixed(0)}px;height:${h.toFixed(0)}px;--th:${(th * 180) / Math.PI}deg;--ph:${(ph * 180) / Math.PI}deg">${layers.map((x, i) => `<div class="lvl${i ? "" : " ground"}" style="transform:translateZ(${x.z.toFixed(1)}px)">${x.html}</div>`).join("")}</div>${labels.join("")}</div>`;
   },
 
   /** The floor labels' centres (px from the middle): each at its floor's height where

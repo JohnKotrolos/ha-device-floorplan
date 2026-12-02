@@ -142,6 +142,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
    (the ground) only a faint line. Dark lines on a light theme. */
 .house.prop .lvl .spot .plane { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--dfm-fg) 40%, transparent), 0 0 10px 1px color-mix(in srgb, var(--dfm-acc) 35%, transparent), 0 18px 30px -12px rgba(0,0,0,.35); }
 .house.prop .lvl.ground .plane { box-shadow: 0 0 0 1px color-mix(in srgb, var(--dfm-fg) 15%, transparent), 0 18px 30px -12px rgba(0,0,0,.35); }
+.house.prop.under .lvl.ground .plane { opacity: .5; } /* floors below the site show through it */
 .lcap .div { width: 22px; border-top: 1px solid var(--divider-color, rgba(0,0,0,.12)); margin: 1px 0; }
 .lrail { position: absolute; top: 0; right: var(--dfm-ir, 0px); bottom: 0; width: var(--dfm-rail-w, 92px); display:flex; flex-direction:column; align-items:center; gap: 4px; padding: 8px 4px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; z-index: 4; scrollbar-width: none; }
 .lrail::-webkit-scrollbar { display: none; }
