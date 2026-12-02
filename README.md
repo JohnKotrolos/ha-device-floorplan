@@ -108,6 +108,16 @@ upload your picture (or start from a sample plan), drag your rooms onto it, pres
 - **Nothing is created or changed in Home Assistant**: no helpers, groups or template
   sensors; your devices stay exactly as they are.
 
+### Your whole property, one plan (new in 0.15)
+
+<img width="800" alt="The Property Builder" src="https://github.com/user-attachments/assets/2ba44a25-fee6-4012-9902-ebbf5676e87d" />
+
+Bring the site plan (garden, driveway, pool), the house and its floors, other buildings
+and side views together as one **property**. The **Property Builder** works from the
+floorplans you already have; the cards then move through all of it, and the site plan
+shows the house with its devices in place.
+[More about Property](https://johnkotrolos.github.io/ha-device-floorplan/using/property).
+
 ## The Floorplan Editor
 
 A sidebar panel that takes you from a picture to a live plan in three steps:
@@ -117,8 +127,11 @@ A sidebar panel that takes you from a picture to a live plan in three steps:
 2. **Mark rooms**: drag your HA areas onto the plan and draw their shapes: drag corners
    or whole walls, let open rooms overlap, leave a gap for a wall. **Glue Rooms** then
    makes neighbouring rooms meet on one line.
-3. **Place devices**: **Auto-place**, click-to-place or drag; **snap to wall** for
-   switches and sensors.
+3. **Place devices**: the **Device Explorer** shows what's to place, placed and new, room
+   by room; **Auto-place** (all, or one room), click-to-place or drag. The **Device
+   Inspector** sets each device up in folding sections with a summary each.
+
+<img width="800" alt="Device Explorer and Device Inspector" src="https://github.com/user-attachments/assets/e8729286-9ae7-4216-b297-7e315b0ef0b0" />
 
 Plus: a floorplan from a file, from `config/www` or from seven **sample plans**; a frame
 around the plan; search across names, rooms, models and entities; undo/redo and

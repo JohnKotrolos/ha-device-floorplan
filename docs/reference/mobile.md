@@ -2,10 +2,6 @@
 
 **Device Floorplan (mobile)** is a whole dashboard for your phone, made only from what you placed in the Floorplan: plans are floors, plan rooms are rooms, and your placed devices, bonds and entities are the devices. Nothing to set up.
 
-::: warning Test build
-New in 0.13.9.13 (dev builds), reworked in 0.13.9.14–0.13.9.16. The look and the details may still change.
-:::
-
 ## Add it
 
 - **The easy way**: in the Floorplan Editor, **⋮** → **Create a new mobile dashboard…**. Everything is filled in (name *Mobile*, the icon `dfp:mobile`, the Floorplan card whose settings it uses): press **Create** and it is in your sidebar. Then, in the Home Assistant app on your phone, choose it as the dashboard the app opens with (Settings → Companion app). **⋮** → **Create a new dashboard…** does the same for a desktop dashboard with all your floorplans.
@@ -27,7 +23,7 @@ It takes its people settings, room names, look and **overlay settings** from the
 | Where | What |
 |---|---|
 | **Home** | What is happening now (Home is never a plan; the plan on it shows its floor's name): a small live plan, one chip per overlay with something to say (lights on, open doors, low batteries…) and the outside temperature, your rooms (most active first), cameras and people. |
-| **Bottom bar** | **☰** opens Home Assistant's menu (when its top bar is hidden), **Home** goes to a place (the floors, then that floor's rooms), the round button on the right opens **Overlays**, **Devices** and **People**. |
+| **Bottom bar** | Three buttons, always there. Left: **☰** (Home Assistant's menu) on Home, **Back** everywhere else. Middle: **the place you are in** (the home, a floor or a room); tap it for the **Navigator**, the list of the home, its floors and their rooms, with what is happening in each. Right: **Control**: the overlays, every device and the people. |
 | **Room page** | The room's name, its temperature and humidity (the average of all its readings, air conditioners included) and a small floor picture with the room marked. Under it the room cut out of the real plan, with only its own devices; **Hide** folds it away. Then the room's devices by what they are: **Lights**, **Comfort**, **Security**, **Appliances & media**, **Other**, with switches and brightness sliders. **›** on a group opens the plan in that overlay. |
 | **Devices** | Every device, by room, with a search. |
 | **People** | Who is home and in which room (tap: that room). |
@@ -40,6 +36,22 @@ It takes its people settings, room names, look and **overlay settings** from the
 
 On a whole floor (Home, a floor's rooms, an overlay's plan) a tap opens the room you tap, and a swipe left or right goes to the next floor; devices are not tapped there. On a room's plan, a swipe goes to the next room (in the same order as the Rooms list) and a tap on a device opens its details.
 
+## Activity and your own settings
+
+Two round buttons sit next to the greeting at the top of Home:
+
+**Activity** (the pulse) opens **Home activity**:
+
+- **Just happened**: what changed in the last two hours, in plain sentences: doors and windows, lights, appliances and robots, people coming and going, alarms, leaks and smoke, air quality, a sudden temperature or humidity change. Repeats are grouped ("Front door opened and closed", "3 lights turned on"), so you never read the same thing twice. Filter it to **Needs attention**, show earlier activity, and tap a row for the device. Home Assistant's notifications are one row on top.
+- **Home review**: today's notable events (air poor for a while, a door open for long, a leak and how long it lasted, appliances and robots that ran, who came home, devices that were offline) and **Current issues**: what needs a look right now.
+- A **Home Assistant restart** is one line ("Home Assistant restarted"), and the times a restart resets ("5 min ago", an appliance's running time) are left out, so a restart never looks like a burst of activity.
+
+**Display settings** (the gear) are yours only, on every phone where you sign in; the dashboard stays as it is for everyone else:
+
+- **Density**: *Compact* fits more rooms on a screen, *Balanced* is the default, *Detailed* shows everything a room has to say. It applies to the Home tiles and the Navigator.
+- **Look**: Light, Dark or Follow HA.
+- **Home sections**: their order, and which ones show. **Reset** goes back to the dashboard's settings.
+
 ## Landscape: the house explorer
 
 Turn the phone sideways. The plan fills the screen; the overlays are on the right, the navigation in a slim strip on the left, beside the plan (never over it).
@@ -48,6 +60,9 @@ Turn the phone sideways. The plan fills the screen; the overlays are on the righ
 - **The plan**: the whole floor. A plan much taller than the screen (a long, narrow plan) is shown at the full width and scrolls up and down; left / right still changes floor. Tap a device to use it. Tap an empty spot of a room to **choose** it: the room is outlined and its label on the plan shows its name and values; tap the room again or outside any room to clear it.
 - **Right side**: the overlays (they set what the plan shows) and Home Replay on the plan's round button.
 - **Under the floors**: the tools of the overlay you are in, as round buttons, so the plan keeps the whole height: Lights: All off, All on and your scenes; Network: Zigbee, Wi-Fi, Bluetooth and Matter (tap to show or hide, several at once; Zigbee to start with); Cleaning: Start and your actions. **ⓘ** opens the overlay's legend and its slider.
+
+- **Pinch to zoom** (on by default; **Pinch to zoom** in the settings turns it off): two fingers zoom the plan, one finger moves it while zoomed, **Fit** goes back. While zoomed, a sideways swipe moves the plan instead of changing floor.
+- **With a [property](/using/property)**: **⌂** shows the house stacked on its site plan in 3D, one label per floor; tap a floor to open it.
 
 Turning the phone keeps the place: a room page becomes its floor with that room chosen; a chosen room becomes its room page when you turn back; a floor stays that floor; Home stays Home. The room view itself is the portrait room page.
 
@@ -59,6 +74,7 @@ Turning the phone keeps the place: a room page becomes its floor with that room 
 | `default_overlay` | the overlay the plans open in | `live` |
 | `layout` | `auto` (sideways on a phone = house explorer), `portrait`, `landscape` | `auto` |
 | `hide_header` | `true` / `false` | `true` |
+| `zoom` | `true` / `false` (landscape) | `true` |
 | `copy_settings` | `true` / `false` | `true` |
 | `plans` | a list of plan ids to show | the plans with a level |
 | `people` | a list of person entities to show | every person |

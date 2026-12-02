@@ -40,6 +40,7 @@ export default defineConfig({
           { text: "How devices behave", link: "/using/device-rules" },
           { text: "Editor layers", link: "/using/layers" },
           { text: "Floors and plans", link: "/using/floors" },
+          { text: "Property: the whole site", link: "/using/property" },
           { text: "Robot vacuums", link: "/using/robots" },
           { text: "Energy", link: "/using/energy" },
           { text: "New and removed devices", link: "/using/new-devices" },

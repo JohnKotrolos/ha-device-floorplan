@@ -57,21 +57,28 @@ Drop a device onto another one and it lands on **exactly the same spot**. Then a
 
 Changed your mind? *Bond with …* in a device's card asks again; the bond card has ✕ per member and **Unbond all**. All of it with Undo. More in [Bonds](/together/bonds).
 
-## The device card
+## The Device Inspector
 
-Click a marker (or a placed device in the list) to open its card above the list. It starts simple:
+Click a marker (or a device in the list) and the **Device Inspector** opens over the list. It looks the same for every kind of item: a device, an entity without a device, a bond, a phantom, a split part.
 
-![A device card](/screens/place-selected.webp){.shot}
+![The Device Inspector, sections folded with their summaries](/screens/inspector.webp){.shot}
 
-- Name, room, connection, status, **Confirm position**, **More info**, **Device page**, **Remove from plan**.
+- **The header:** the name, room and integration, its connection and placement status, and **More info**, **Device page**, **Snap to wall**, **Remove from plan**.
+- **What is it?** One choice for what the device is (the detected type is shown first). It decides where it is listed and what it does on the card: lights glow, appliances run, a TV glows.
+- **Sections that fold**, each with a one-line summary of what is set, so you see everything at a glance:
+  - **Position & placement:** mounting height (Floor, Desk, Wall, High, Ceiling or metres), Bring to front / Send to back on a shared spot, Bond with a device on the same spot, Move to this floor.
+  - **On the plan it shows:** an **icon**, a **picture** from the library or your own (size, turn, colour, tint), or a **touch area** for something already drawn in your plan (a TV, an AC).
+  - **Light on the plan:** see [Light shapes](/using/light-shapes).
+  - **The device's effect**, when it has one: TV glow, air flow for an AC, an appliance's drum, a door or window opening.
+  - **State & visibility:** how it looks when on, off or unavailable.
+  - **Picture on the Mobile card:** the plan picture, an icon or a photo of the real device.
+  - **Advanced:** split it (*it controls something elsewhere*, see [Split devices](/together/split)), skip it, and more options.
+- **Expand all / Collapse all**, and **ⓘ** tips for the details instead of long texts.
 - *Connected through …* / *N devices connect through it* for hubs and bridges.
-- **💡 Light on the plan** for anything with a light: see [Light shapes](/using/light-shapes).
-- **📍 Split: it controls something elsewhere**: a relay behind the wall switch whose lamp is on the ceiling, a panel with two relays. See [Split devices](/together/split).
-- **More options ▾** (remembered): **Skip this device**, and **Skip all N not on the plan from ‹integration›** for software-heavy integrations (NAS, router, cloud).
 
-What a marker shows, its icon and its tap are set on the dashboard card, not here: *names in the Editor, looks on the card*. See [Edit markers on the plan](/reference/card#edit-markers-on-the-plan).
+Opening, closing and looking through the sections never changes anything; your settings only change when you change them.
 
-A **bond** opens the bond card, a **phantom** the phantom card: see [Bonds, phantoms & split devices](/together/).
+What a marker shows on the card, its name and its tap are set on the dashboard card: see [Edit markers on the plan](/reference/card#edit-markers-on-the-plan). A **bond** shows its members on top, a **phantom** its sources: see [Bonds, phantoms & split devices](/together/).
 
 ## Changed your mind? Get skipped devices back
 

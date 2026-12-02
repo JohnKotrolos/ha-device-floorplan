@@ -70,6 +70,8 @@ See [Horizontal and vertical disagree](/using/measure#horizontal-and-vertical-di
 
 Open an issue on GitHub with your Home Assistant version, the Device Floorplan version and what you expected to happen. Screenshots help a lot.
 
+**Attach the diagnostics:** Settings → Devices & services → Device Floorplan → ⋮ → **Download diagnostics**. It's your setup in one file (plans, rooms and settings) without your home's location, pictures or device positions, and it helps us find the cause much faster.
+
 
 ## Does it work on phones?
 

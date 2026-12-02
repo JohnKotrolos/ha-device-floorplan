@@ -70,6 +70,15 @@ On the card a round **floor button** sits right next to the **Layers** button, o
 
 Switch floors from other cards too: `floor:` in the action, or `?floor=first_floor` in a link (see below).
 
+**With a [property](/using/property)** the floor rail shows the whole place: the site plan, the house's floors, other buildings and side views. **Floor when the card opens** (card editor) chooses where the card starts. On the site plan the house's devices sit in place on the house, and with **House picture over the site plan** (Look) the house's own picture shows on top, at the strength you choose; viewers switch it under Layers.
+
+## Pinch to zoom & swipe
+
+In the card editor, next to **Tap** and **Long press**:
+
+- **Pinch to zoom**: two fingers zoom the plan (1× to 4×), Ctrl + wheel or a trackpad pinch on a computer. While zoomed, one finger moves the plan, a quick tap still opens a marker, and **Fit** (bottom right) glides back. Markers, people and labels keep their size; the plan and its light effects grow. **Off by default**, so wall panels stay as they are. In YAML: `zoom: true`.
+- **Swipe to change floor**: up / down for the next floor, left / right between plans of one floor (touch screens, on by default, `floor_swipe: false` turns it off). While zoomed in, a swipe moves the plan instead.
+
 ## Network
 
 - **Icon** = connection: Zigbee, Wi-Fi / LAN, Matter, Bluetooth, Z-Wave. No values on the plan; the signal is in the device's popup.
@@ -130,6 +139,7 @@ Card editor → **People** → **Add person**:
 - **Person**: the person entity (picture, home / away).
 - **Room sensor 1**: any entity whose state is a room: Bermuda's *Area* sensor, ESPresense, a room-presence or template sensor, a phone's area sensor.
 - **Room sensor 2**: used when sensor 1 is unknown or reports a room that isn't on this plan (e.g. sensor 1 = watch, sensor 2 = phone).
+- **Position from Sextant** (shown when the [Sextant](https://github.com/davidcoulson/sextant) integration is installed): the person appears where Sextant places them, inside their room, and glides when they move. When Sextant is unsure it falls back to the room sensors. Device Floorplan lines Sextant's map up with your plan by itself, from the rooms both know (same Home Assistant areas).
 
 The state is matched to a room pin by the area's name, its id or one of its aliases. The person's picture (or initials) sits at that room's pin; several people in one room sit side by side.
 
