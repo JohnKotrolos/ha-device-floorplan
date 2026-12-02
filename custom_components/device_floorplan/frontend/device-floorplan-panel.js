@@ -12904,7 +12904,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const lead = `<p class="fhelp allead">Building alignment places <b>${hn}</b> on <b>${esc(name(d.site))}</b>: where it stands and which way it faces. <b>${esc(name(d.main))}</b>, the main floor, is the reference. Floors lined up to ${esc(name(d.main))} follow it.</p>`;
     return `${lead}<div class="proprow"><span>Drag <b>${esc(name(d.main))}</b> onto the house on <b>${esc(name(d.site))}</b>, then turn it until the outer walls match.</span></div>
       <div class="${split ? "alsplit" : ""}"><div class="alleft">
-      <div class="frstage alstage" id="sitestage" style="--ar:${ar}">
+      <div class="frstage alstage" id="sitestage" style="--ar:${ar};--sh:clamp(200px, calc(100vh - 500px), 45vh)">
         <img class="alref" src="${esc(this._imgSrc(site) || "")}" alt="" style="left:0;top:0;width:100%;height:100%" draggable="false">
         <div class="alimgw" data-siteimg="1" style="${pos}"><img class="alimg" src="${esc(this._imgSrc(main) || "")}" alt="" draggable="false">${handles}</div>
       </div>
