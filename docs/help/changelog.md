@@ -1,9 +1,13 @@
 # Changelog
 
-## 0.15.1 · Align fix
+## 0.15.1 · Fixes for the property
 
 - **Align with … did nothing after a property was deleted.** A floor you had taken out of the property kept its "outside the house" mark once the property itself was deleted, with no way to undo it. Deleting a property now brings those floors back into the house. Floors cut out of the site plan stay separate, as before.
 - **The Editor no longer shows "Align with …" on a floor that is outside the house.** You get **Frame the house** instead, so the button always works.
+- **3D Home on the phone: floors below ground now go under the site plan.** A basement or an underground garage (level −1 and lower) used to stand on top of the site like a ground floor. It now sits under it, a little in front so you can see it, and the site turns see-through while there is one.
+- **Building alignment fits on shorter screens.** The map leaves room for the Rotation and Size controls, so you no longer have to scroll to reach them.
+- **Forms inside Build your property and Buildings & floors** (Add a view, Rename, Assign existing plan, Create new plan) no longer show a black box in dark mode.
+- **Build your property → Areas** explains how to move a room to another floorplan.
 
 ## 0.15.0 · 🎉 Welcome to the Marketplace (HACS), and to the Whole Property
 
