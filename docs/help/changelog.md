@@ -55,7 +55,7 @@ The Editor got its biggest makeover since the first release: a new **Device Expl
   - folding sections with a **live summary** each: Position & placement · On the plan it shows (Icon / Picture / Touch area) · Light on the plan · the device's effect (TV glow, air flow, appliance, opening) · State & visibility · Picture on the Mobile card · Advanced;
   - **Expand all / Collapse all**, ⓘ tips instead of long help paragraphs, and removal kept apart at the bottom with a clear confirmation;
   - nothing you saved before changes: the Inspector only shows it in a new way.
-- **Placing is clearer:** "Placing <name> · click on the plan" with **Stop (Esc)**, then straight on to the next one.
+- **Placing is clearer:** "Placing *the device* · click on the plan" with **Stop (Esc)**, then straight on to the next one.
 - **Hidden devices** are never offered or auto-placed; **Auto-place** keeps devices inside the room's shape.
 - **One dashboard dialog** for plans, name, icon and the look of a card.
 - **Bonds take their category** (a 3D printer bond is one Appliances tile).
