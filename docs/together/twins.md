@@ -17,7 +17,13 @@ It happens automatically. You don't need to do anything:
 - The merged twin gets **no row of its own** in the device list, no marker on the plan and no count in *To place*.
 - The device it was merged into shows the chip **Includes its twin device** in its Device Inspector. Hover over or tap the chip to see the twin's name.
 
+- The twin's connection is added to the merged marker: on the **Network** overlay, an ESP32 shows both Wi-Fi and Bluetooth.
+
 Nothing changes in Home Assistant. Both devices stay as they are, and every entity stays a normal entity.
+
+::: info Your router's view of the same device
+Routers like FRITZ!Box, UniFi or ASUSWRT list every Wi-Fi device as a network client with its MAC address. Device Floorplan skips those clients automatically. It still reads them: when a client's MAC matches one of your placed devices, the Network overlay uses it to show which access point that device is connected to.
+:::
 
 ## Twin, bond or split?
 
