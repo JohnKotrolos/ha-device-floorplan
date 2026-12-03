@@ -1763,6 +1763,7 @@ function glueShapes(shapes, ratio, tol = 4) {
   for (const k of ids) S[k] = shapes[k].map((p) => [p[0], p[1] / ratio, ...p.slice(2)]); // keeps an open-edge flag
   const area = (P) => P.reduce((a, p, i) => a + p[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * p[1], 0) / 2;
   const edge = (P, i) => {
+    if (Number(P[i][3])) return null; // 0.15.2: a bent wall (usually an outside wall) is never glued or glued to
     const A = P[i];
     const B = P[(i + 1) % P.length];
     const L = Math.hypot(B[0] - A[0], B[1] - A[1]);

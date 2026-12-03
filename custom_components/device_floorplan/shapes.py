@@ -76,3 +76,47 @@ def area_m2(pts: Any, plan: dict[str, Any]) -> float | None:
         return None
     a = shape_area_pct2(pts, w / h) * (w / 100.0) * (h / 100.0) * mx * my
     return round(a, 1) if a < 10 else round(a)
+
+
+def union_area_m2(polys: list[Any], width: float, height: float, mx: float, my: float, step_m: float = 0.05) -> float | None:
+    """The floor area covered by several rooms, each spot counted once (open-plan overlaps): scan lines every
+    `step_m` (5 cm) across the floor; on each line the rooms' spans are merged and measured exactly."""
+    if not (polys and width and height and mx and my):
+        return None
+    ratio = width / height
+    flat = []
+    for pts in polys:
+        f = flat_shape(pts, ratio)
+        if isinstance(f, list) and len(f) >= 3:
+            # in metres
+            flat.append([(p[0] / 100.0 * width * mx, p[1] / 100.0 * height * my) for p in f])
+    if not flat:
+        return None
+    y0 = min(y for f in flat for _, y in f)
+    y1 = max(y for f in flat for _, y in f)
+    total = 0.0
+    n = max(1, int((y1 - y0) / step_m))
+    dy = (y1 - y0) / n
+    for i in range(n):
+        y = y0 + (i + 0.5) * dy
+        spans: list[tuple[float, float]] = []
+        for f in flat:
+            xs = []
+            for j, (ax, ay) in enumerate(f):
+                bx, by = f[(j + 1) % len(f)]
+                if (ay <= y < by) or (by <= y < ay):
+                    xs.append(ax + (y - ay) * (bx - ax) / (by - ay))
+            xs.sort()
+            spans.extend((xs[k], xs[k + 1]) for k in range(0, len(xs) - 1, 2))
+        spans.sort()
+        cur_a = cur_b = None
+        for a, b in spans:
+            if cur_b is None or a > cur_b:
+                if cur_b is not None:
+                    total += cur_b - cur_a
+                cur_a, cur_b = a, b
+            else:
+                cur_b = max(cur_b, b)
+        if cur_b is not None:
+            total += cur_b - cur_a
+    return total * dy

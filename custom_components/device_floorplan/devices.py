@@ -20,7 +20,7 @@ from homeassistant.helpers import (
 
 from .const import DOMAIN
 from .robots import PACE, due_rooms
-from .shapes import area_m2, flat_shape
+from .shapes import area_m2, flat_shape, union_area_m2
 from .store import FloorplanData
 
 _LOGGER = logging.getLogger(__name__)
@@ -1305,8 +1305,12 @@ def build_plan_payload(
         hits.sort(key=lambda k: ("router" in devices[k], len(devices[k]["name"])))
         if hits:
             aps[node] = hits[0]
-    # 0.15.2: the floor's room area: the visible rooms with a shape (open-plan overlaps counted per room as drawn).
-    floor_m2 = sum(v["area_m2"] for v in areas.values() if isinstance(v.get("area_m2"), (int, float)))
+    # 0.15.2: the floor's room area: the visible rooms with a shape, each spot counted once (open-plan overlaps).
+    floor_m2 = (
+        union_area_m2([shapes[k] for k in areas if shapes.get(k)], width, height, scale.get("x"), scale.get("y")) or 0
+        if any(isinstance(v.get("area_m2"), (int, float)) for v in areas.values())
+        else 0
+    )
     real_w = round(width * scale["x"], 2) if scale["x"] and width else None
     real_h = round(height * scale["y"], 2) if scale["y"] and height else None
     return {

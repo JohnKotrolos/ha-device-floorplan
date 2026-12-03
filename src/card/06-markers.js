@@ -58,13 +58,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
       } else at = active && d.pos ? d.pos : d.dock || d.pos;
       if (!at && !placed) continue;
       const p = at ? rbApply(cfg.m, at) : { x: placed.x, y: placed.y };
-      if (ov === "live" && placed && at && at === d.pos) this._rbAt.set(placed.id, { x: +p.x.toFixed(3), y: +p.y.toFixed(3) });
       let head = null;
       if (at === d.pos && active && d.pos.a != null) {
         const r = (d.pos.a * Math.PI) / 180;
         const q = rbApply(cfg.m, { x: d.pos.x + Math.cos(r), y: d.pos.y + Math.sin(r) });
         head = (Math.atan2(q.y - p.y, (q.x - p.x) * ratio) * 180) / Math.PI + 90;
       }
+      // 0.15.2: its picture follows it there, turned with its heading (a picture's top is the robot's front).
+      if (ov === "live" && placed && at && at === d.pos) this._rbAt.set(placed.id, { x: +p.x.toFixed(3), y: +p.y.toFixed(3), head });
       const low = Number((this._config.health || {}).low ?? 20);
       let col = RB_COL[d.state] || RB_COL.idle;
       let badge = "";

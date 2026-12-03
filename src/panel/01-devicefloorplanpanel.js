@@ -388,7 +388,8 @@ class DeviceFloorplanPanel extends HTMLElement {
 
   /** Entities without a device only show up when placed on this plan or found by the search. */
   _listable(d) {
-    if (d.split) return false;
+    // 0.15.2: a placed part of a device also lists in the room it acts in (never counted: the device counts once).
+    if (d.split) return !!(this.work && this.work.positions[d.id]);
     if (!d.loose || d.physical) return true;
     return !!(this.work && this.work.positions[d.id]) || !!this.s.q.trim();
   }

@@ -403,6 +403,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** 0.14.9.9: the group a device is listed under (Group by Room / Type / Connection); also the plan's focus. */
   _gkey(d) {
     const g = this.s.groupBy;
+    if (d.split) return g === "room" ? this._spotRoom(d.id) || "__none" : g === "conn" ? ((this.byId.get(d.of) || {}).conns || [])[0] || "other" : this._whatHead(this.byId.get(d.of) || d);
     return d.loose && !d.physical ? "__loose" : g === "conn" ? d.conns[0] || "other" : g === "type" ? this._whatHead(d) : d.area_id || "__none";
   },
 
@@ -473,7 +474,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       // 0.15 #5: line 2 = ✓ placed (green) · ◌ approximate (amber) · N new (blue) · skipped (grey, opens the
       // Skipped view for this group); right: "N left" (blue pill) or "All placed" (green).
       // A group row counts every status it holds, in every view (Skipped view too).
-      const cnt = (st) => g.items.filter((d) => stOf(d) === st).length;
+      const cnt = (st) => g.items.filter((d) => !d.split && stOf(d) === st).length; // 0.15.2: parts listed, not counted
       const nOk = cnt("placed");
       const nAp = cnt("approx");
       const nEl = cnt("elsewhere");
@@ -576,7 +577,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // 0.15.2 Device parts: "⑂ 2 controllable parts" / "⑂ 8 parts · 5 placed" under a controller (placed only).
     const prt = !d.loose && this.work && this.work.positions[d.id] ? this._partsOf(d) : null;
     const nP = prt ? this._splitSpots(d.id).length : 0;
-    const partsLn = prt ? `<span style="color:var(--df-parts)">⑂ ${nP ? `${prt.length} parts · ${nP} placed` : `${prt.length} controllable parts`}</span>` : "";
+    const ofDev = d.split ? this.byId.get(d.of) : null;
+    const partsLn = prt ? `<span style="color:var(--df-parts)">⑂ ${nP ? `${prt.length} parts · ${nP} placed` : `${prt.length} controllable parts`}</span>`
+      : ofDev ? `<span style="color:var(--df-parts)">⑂ part of ${esc(ofDev.name)}</span>` : "";
     const meta = (ep ? `<span>${esc(ep.role)}</span>` : kind ? `<span>${esc(kind)}</span>` : "") + isNew + bat + area + parts + partsLn + ent + hit;
     const drag = st !== "skipped";
     let act = "";

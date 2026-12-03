@@ -8,7 +8,7 @@ One device whose switches or covers act in different places (a 2-channel relay, 
 
 - **Device parts** appears for a device with two or more controllable parts (lights, switches, covers, fans, valves; never its LED or child-lock settings), unless "What is it?" says it's a camera, robot, climate, media or appliance.
 - **Place all in their rooms** puts each part near its room in one tap (by its Home Assistant area, else the room named in its name). **Place where it acts** places one part exactly.
-- **Show connections** draws the controller and its parts on the plan with **slate dashed lines**; a part has its own **Controlled by** card.
+- **Show connections** draws the controller and its parts on the plan with **slate dashed lines**; a part has its own **Controlled by** card. Placed parts also list in the Explorer under the room they act in (counted once, with their device).
 - The old "Split: it controls something elsewhere" is still in Advanced as **Place a part elsewhere**, for devices that aren't detected.
 - Thanks **@bramjongen** (Discussion #28) for the Node-RED case and the idea.
 
@@ -29,12 +29,12 @@ One device whose switches or covers act in different places (a 2-channel relay, 
 
 ### 📐 Rooms
 
-- **Curved walls and round rooms:** drag the **+** in the middle of a wall sideways to bend it into an arc (back to the line makes it straight again; a click still adds a corner). **Round** makes an oval room.
-- **Room sizes in m²** (ft² with US units) on measured plans: in the room list, the shape tool, the card's room popup and the phone's room page, and as `area_m2` / `floor_area_m2` on the plan sensor. A robot's "% cleaned" uses it when the robot doesn't report the room size.
+- **Curved walls and round rooms:** drag the **+** in the middle of a wall sideways to bend it into an arc (back to the line makes it straight again; a click still adds a corner). **Round** makes an oval room. Glue Rooms never moves a bent wall (it is almost always an outside wall).
+- **Room sizes in m²** (ft² with US units) on measured plans: in the room list, the shape tool, the card's room popup and the phone's room page, and as `area_m2` / `floor_area_m2` on the plan sensor (where open-plan rooms overlap, that part counts once). A robot's "% cleaned" uses it when the robot doesn't report the room size.
 
 ### 🤖 Robots and appliances
 
-- **The robot's picture follows the robot** while it cleans (it used to stay at the dock), and a robot away from the dock (cleaning, returning, paused, error) counts as On, so **On: Hidden** keeps the picture hidden for the whole run. Thanks **@jan-tdy** (#3).
+- **The robot's picture follows the robot** while it cleans, turned with its heading (it used to stay at the dock), and a robot away from the dock (cleaning, returning, paused, error) counts as On, so **On: Hidden** keeps the picture hidden for the whole run. Thanks **@jan-tdy** (#3).
 - **Robot trail with older TapoVac-ADV versions:** the pixel path is converted through the calibration points (TapoVac-ADV 7.13+ sends `path_mm`; thanks @jan-tdy).
 - **Appliance running time survives a Home Assistant restart** (it used to start again at 2 min), and long times read "3 h 53 min" / "3:53".
 - Machine glow: **Something else** on a robot removes the section instead of leaving it as "Off".

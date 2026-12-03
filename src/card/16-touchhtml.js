@@ -55,11 +55,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!url) continue;
       const busy = !replay && this._busyOn(it.id);
       if (part === "hl") {
-        out.push(picMarkup({ p, url, look, hl, x: x0, y: y0, part }));
+        out.push(picMarkup({ p: at && at.head != null ? { ...p, r: Math.round(at.head) } : p, url, look, hl, x: x0, y: y0, part }));
         continue;
       }
       if (at) this._picFollow.add(it.id);
-      out.push(picMarkup({ p, url, look, hl, busy, x: x0, y: y0, part, attrs: `data-touch="${cesc(it.id)}" data-ent="${cesc(body.lead)}" role="button" aria-label="${cesc(`${body.name}${state === "un" ? ` · ${dfT("unavailable_l")}` : ""}`)}"` }));
+      out.push(picMarkup({ p: at && at.head != null ? { ...p, r: Math.round(at.head) } : p, url, look, hl, busy, x: x0, y: y0, part, attrs: `data-touch="${cesc(it.id)}" data-ent="${cesc(body.lead)}" role="button" aria-label="${cesc(`${body.name}${state === "un" ? ` · ${dfT("unavailable_l")}` : ""}`)}"` }));
     }
     return out.join("");
   },

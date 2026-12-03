@@ -1726,6 +1726,7 @@ function glueShapes(shapes, ratio, tol = 4) {
   for (const k of ids) S[k] = shapes[k].map((p) => [p[0], p[1] / ratio, ...p.slice(2)]);
   const area = (P) => P.reduce((a, p, i) => a + p[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * p[1], 0) / 2;
   const edge = (P, i) => {
+    if (Number(P[i][3])) return null;
     const A = P[i];
     const B = P[(i + 1) % P.length];
     const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
@@ -2283,7 +2284,7 @@ class DeviceFloorplanPanel extends HTMLElement {
   }
 
   _listable(d) {
-    if (d.split) return false;
+    if (d.split) return !!(this.work && this.work.positions[d.id]);
     if (!d.loose || d.physical) return true;
     return !!(this.work && this.work.positions[d.id]) || !!this.s.q.trim();
   }
@@ -4684,6 +4685,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _gkey(d) {
     const g = this.s.groupBy;
+    if (d.split) return g === "room" ? this._spotRoom(d.id) || "__none" : g === "conn" ? ((this.byId.get(d.of) || {}).conns || [])[0] || "other" : this._whatHead(this.byId.get(d.of) || d);
     return d.loose && !d.physical ? "__loose" : g === "conn" ? d.conns[0] || "other" : g === "type" ? this._whatHead(d) : d.area_id || "__none";
   },
 
@@ -4744,7 +4746,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const open = searching || one ? true : s.collapsed[key] === false;
       const room = s.groupBy === "room" && !g.k.startsWith("__");
       const stOf = (d) => statuses.get(d.id);
-      const cnt = (st) => g.items.filter((d) => stOf(d) === st).length;
+      const cnt = (st) => g.items.filter((d) => !d.split && stOf(d) === st).length;
       const nOk = cnt("placed");
       const nAp = cnt("approx");
       const nEl = cnt("elsewhere");
@@ -4839,7 +4841,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const kind = d.loose ? "" : [(CONN[(d.conns || [])[0]] || {}).label, this._whatHead(d)].filter(Boolean).join(" · ");
     const prt = !d.loose && this.work && this.work.positions[d.id] ? this._partsOf(d) : null;
     const nP = prt ? this._splitSpots(d.id).length : 0;
-    const partsLn = prt ? `<span style="color:var(--df-parts)">⑂ ${nP ? `${prt.length} parts · ${nP} placed` : `${prt.length} controllable parts`}</span>` : "";
+    const ofDev = d.split ? this.byId.get(d.of) : null;
+    const partsLn = prt ? `<span style="color:var(--df-parts)">⑂ ${nP ? `${prt.length} parts · ${nP} placed` : `${prt.length} controllable parts`}</span>`
+      : ofDev ? `<span style="color:var(--df-parts)">⑂ part of ${esc(ofDev.name)}</span>` : "";
     const meta = (ep ? `<span>${esc(ep.role)}</span>` : kind ? `<span>${esc(kind)}</span>` : "") + isNew + bat + area + parts + partsLn + ent + hit;
     const drag = st !== "skipped";
     let act = "";

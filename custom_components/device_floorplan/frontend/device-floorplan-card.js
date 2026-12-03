@@ -3850,13 +3850,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
       } else at = active && d.pos ? d.pos : d.dock || d.pos;
       if (!at && !placed) continue;
       const p = at ? rbApply(cfg.m, at) : { x: placed.x, y: placed.y };
-      if (ov === "live" && placed && at && at === d.pos) this._rbAt.set(placed.id, { x: +p.x.toFixed(3), y: +p.y.toFixed(3) });
       let head = null;
       if (at === d.pos && active && d.pos.a != null) {
         const r = (d.pos.a * Math.PI) / 180;
         const q = rbApply(cfg.m, { x: d.pos.x + Math.cos(r), y: d.pos.y + Math.sin(r) });
         head = (Math.atan2(q.y - p.y, (q.x - p.x) * ratio) * 180) / Math.PI + 90;
       }
+      if (ov === "live" && placed && at && at === d.pos) this._rbAt.set(placed.id, { x: +p.x.toFixed(3), y: +p.y.toFixed(3), head });
       const low = Number((this._config.health || {}).low ?? 20);
       let col = RB_COL[d.state] || RB_COL.idle;
       let badge = "";
@@ -8499,11 +8499,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!url) continue;
       const busy = !replay && this._busyOn(it.id);
       if (part === "hl") {
-        out.push(picMarkup({ p, url, look, hl, x: x0, y: y0, part }));
+        out.push(picMarkup({ p: at && at.head != null ? { ...p, r: Math.round(at.head) } : p, url, look, hl, x: x0, y: y0, part }));
         continue;
       }
       if (at) this._picFollow.add(it.id);
-      out.push(picMarkup({ p, url, look, hl, busy, x: x0, y: y0, part, attrs: `data-touch="${cesc(it.id)}" data-ent="${cesc(body.lead)}" role="button" aria-label="${cesc(`${body.name}${state === "un" ? ` · ${dfT("unavailable_l")}` : ""}`)}"` }));
+      out.push(picMarkup({ p: at && at.head != null ? { ...p, r: Math.round(at.head) } : p, url, look, hl, busy, x: x0, y: y0, part, attrs: `data-touch="${cesc(it.id)}" data-ent="${cesc(body.lead)}" role="button" aria-label="${cesc(`${body.name}${state === "un" ? ` · ${dfT("unavailable_l")}` : ""}`)}"` }));
     }
     return out.join("");
   },
