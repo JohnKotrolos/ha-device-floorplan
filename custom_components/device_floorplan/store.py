@@ -20,6 +20,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.util import slugify
 
+from .shapes import flat_shape
 from .const import (
     DOMAIN,
     IMAGES_DIR,
@@ -497,6 +498,7 @@ class FloorplanData:
 
     @staticmethod
     def _inside(x: float, y: float, poly: list[list[float]]) -> bool:
+        poly = flat_shape(poly)  # 0.15.2: curved sides (close enough without the plan's ratio, for counting)
         inside = False
         j = len(poly) - 1
         for i in range(len(poly)):
@@ -1156,10 +1158,15 @@ class FloorplanData:
                 if not isinstance(pts, list) or len(pts) < 3:
                     continue
                 # A third value 1 = the edge from this corner to the next is open (no wall): light passes.
-                shapes[str(aid)] = [
-                    [round(min(100.0, max(0.0, float(p[0]))), 3), round(min(100.0, max(0.0, float(p[1]))), 3)] + ([1] if len(p) > 2 and p[2] else [])
-                    for p in pts[:40]
-                ]
+                # 0.15.2: a fourth value = that side's bulge (a curved wall, -1..1; shapes.py).
+                def _pt(p: list) -> list:
+                    xy = [round(min(100.0, max(0.0, float(p[0]))), 3), round(min(100.0, max(0.0, float(p[1]))), 3)]
+                    bulge = round(max(-1.0, min(1.0, float(p[3]))), 3) if len(p) > 3 and p[3] else 0
+                    if bulge:
+                        return [*xy, 1 if p[2] else 0, bulge]
+                    return xy + ([1] if len(p) > 2 and p[2] else [])
+
+                shapes[str(aid)] = [_pt(p) for p in pts[:40]]
             plan["shapes"] = shapes
         if "site" in changes:
             # 0.15 Property: the site plan, a view of the whole property (one for now).
@@ -1255,7 +1262,7 @@ class FloorplanData:
             for k, v in (changes["bond_meta"] or {}).items():
                 if str(k) not in plan.get("bonds", {}) or not isinstance(v, dict):
                     continue
-                m = {kk: str(vv)[:80] for kk, vv in v.items() if kk in ("name", "icon", "tap", "show", "lights", "primary") and vv}
+                m = {kk: str(vv)[:80] for kk, vv in v.items() if kk in ("name", "icon", "tap", "show", "lights", "primary", "twin") and vv}
                 if m:
                     meta[str(k)] = m
             plan["bond_meta"] = meta
@@ -1549,6 +1556,11 @@ class FloorplanData:
                 opts["kind"] = kind
             else:
                 opts.pop("kind", None)
+        if "twin" in changes:  # 0.15.2: "Separate them" (a twin found by its MAC stays its own device)
+            if changes["twin"] == "own":
+                opts["twin"] = "own"
+            else:
+                opts.pop("twin", None)
         if "part" in changes:
             if changes["part"] in ("own", "part"):
                 opts["part"] = changes["part"]

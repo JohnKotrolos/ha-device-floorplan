@@ -31,6 +31,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
    *  A robot that does several floors shows only on the plan whose map it is using. Path and dock: _robotHtml. */
   _robotSpecs(a, ov, out) {
     this._rb = [];
+    this._rbAt = new Map(); // 0.15.2: placed robots away from the dock in Live: item id → live spot (their picture follows)
     if (!["live", "cleaning", "health"].includes(ov)) return out;
     const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
     let items = null;
@@ -57,6 +58,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       } else at = active && d.pos ? d.pos : d.dock || d.pos;
       if (!at && !placed) continue;
       const p = at ? rbApply(cfg.m, at) : { x: placed.x, y: placed.y };
+      if (ov === "live" && placed && at && at === d.pos) this._rbAt.set(placed.id, { x: +p.x.toFixed(3), y: +p.y.toFixed(3) });
       let head = null;
       if (at === d.pos && active && d.pos.a != null) {
         const r = (d.pos.a * Math.PI) / 180;
@@ -222,6 +224,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 
   _robotMarker(s) {
+    // 0.15.2: a robot whose picture follows it is drawn by its picture (one robot on the plan, not two).
+    if (this._picFollow && this._picFollow.has(s.item.id)) return "";
     const pulse = ["error", "paused"].includes(s.state) && this._overlay !== "health" ? s.state : "";
     const badge = s.badge ? `<span class="rbg ${s.tone}">${cesc(s.badge)}</span>` : "";
     return `<button class="m robot on ${pulse} ${this._hl === s.key ? "hl" : ""}" style="left:${s.x}%;top:${s.y}%;--dfc-c:${s.color}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name} · ${s.tip}`)}"><span class="ic"><ha-icon icon="${cesc(s.icon)}"></ha-icon>${s.head != null ? `<i class="rhd" style="transform:rotate(${s.head.toFixed(1)}deg)"></i>` : ""}</span>${badge}<span class="tip">${cesc(s.name)}<span class="tst"> · ${cesc(s.tip)}</span></span></button>`;
@@ -304,6 +308,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (usual) kv.push([dfT("clean.usually_takes"), dfT("unit.min", { n: usual })]);
     if (ref && ref.a && ref.n >= 2) kv.push([dfT("clean.robot_usually"), `${Math.round(ref.a)} m²`]);
     if (c && c.t) kv.push([dfT("clean.due"), due]);
+    if (room.area_m2) kv.push([dfT("room.size"), `${room.area_m2} m²`]); // 0.15.2: from the room's shape
     const stats = kv.length ? `<div class="kv">${kv.map(([k, v]) => `<span>${cesc(k)}</span><span>${cesc(v)}</span>`).join("")}</div>` : "";
     const robots = Object.entries(a.robots || {}).filter(([e]) => this._hass.states[e]);
     const can = robots.filter(([e]) => Number(this._hass.states[e].attributes.supported_features || 0) & CLEAN_AREA);

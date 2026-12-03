@@ -487,6 +487,19 @@ class DeviceFloorplanPanel extends HTMLElement {
     return { x: per.h || one, y: per.v || one, h: per.h, v: per.v, refs: this.work.refs };
   }
 
+  /** 0.15.2: a room's floor area from its shape ("18.4 m²"), on a measured plan only; "" otherwise. */
+  _roomM2(aid) {
+    const p = this._plan();
+    const sc = this._scale();
+    const sh = this.work && (this.work.shapes || {})[aid];
+    if (!p || !sc.x || !sc.y || !Array.isArray(sh) || sh.length < 3) return "";
+    const a = dfShapeArea(sh, this._ratio()) * (p.width / 100) * (p.height / 100) * sc.x * sc.y;
+    if (!(a > 0)) return "";
+    const us = this._hass && this._hass.config && this._hass.config.unit_system && this._hass.config.unit_system.length === "mi";
+    const v = us ? a * 10.7639 : a;
+    return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${us ? "ft²" : "m²"}`;
+  }
+
   _distM(a, b) {
     const p = this._plan();
     const sc = this._scale();

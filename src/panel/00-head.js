@@ -5,7 +5,7 @@
  */
 
 const WS = "device_floorplan";
-const VERSION = "0.15.1.1";
+const VERSION = "0.15.2";
 
 /** Colour temperature (K) → rgb (Tanner Helland approximation), for light colours (#112). */
 function kelvinRgb(k) {
@@ -190,6 +190,7 @@ const TIP_TEXT = {
   hl: ["Highlight", "An extra effect on top of the On look, e.g. a glow or a spin while it's running.", ""],
   mobile: ["Picture on the Mobile card", "Used on the device tiles of the Mobile dashboard/card. Your floorplan always shows the plan picture or the icon.", ""],
   bond: ["Bond", "Several devices shown as one marker. A tap opens the tap target; each device keeps working on its own in Home Assistant.", "bonds"],
+  twin: ["Twin", "One physical device that Home Assistant lists twice (for example an ESP32's Wi-Fi device and its Bluetooth side). It shows as one marker; each overlay gets the values it needs from either side, and it is offline only when both are.", "twins"],
   split: ["Split", "For a device that controls something elsewhere (e.g. a relay switching a light in another room). The light gets its own marker where it shines; the device stays where it is.", "split"],
   dashsrc: ["Look and settings from", "Copies its overlays, look, rooms and people from one of your Floorplan cards. The plans come from above.", ""],
   skip: ["Skip", "Leaves it off the plan. Nothing changes in Home Assistant; Restore brings it back.", ""],
@@ -221,6 +222,7 @@ const STATUSES = [
 /** 0.10.2: readable text for any error HA hands back ({code, message}, a number, a string). */
 // 0.15: a command the running integration doesn't know = HA not restarted after an update.
 const RESTART_MSG = "Device Floorplan was updated. Restart Home Assistant to finish the update.";
+const RELOAD_MSG = "Device Floorplan was updated. Reload this page to finish the update.";
 const errText = (e) => (e && e.code === "unknown_command" ? RESTART_MSG : null) || (e && (e.message || e.code)) || (typeof e === "string" || typeof e === "number" ? String(e) : "Connection to Home Assistant was lost.");
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -367,7 +369,9 @@ const STYLE = `
   --df-ok-tint: color-mix(in srgb, var(--df-ok) 12%, var(--df-card));
   --df-hover: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
   /* 0.15 #4: ONE colour per device status, everywhere (markers, legend, Explorer, Inspector). Amber = attention. */
-  --st-todo: var(--df-primary); --st-ok: var(--df-ok); --st-ap: var(--df-warn); --st-else: #64748b; --st-skip: var(--df-sec); }
+  --st-todo: var(--df-primary); --st-ok: var(--df-ok); --st-ap: var(--df-warn); --st-else: #64748b; --st-skip: var(--df-sec);
+  /* 0.15.2: Device parts = slate (#607d8b; lighter on dark themes), never the room palette, the bond blue or red. */
+  --df-parts: color-mix(in srgb, #607d8b 78%, var(--primary-text-color)); }
 * { box-sizing: border-box; }
 button { font: inherit; color: inherit; }
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -618,6 +622,28 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .insp .iico { width:40px; height:40px; border-radius:10px; background: color-mix(in srgb, var(--df-sec) 12%, transparent); display:flex; align-items:center; justify-content:center; flex:none; --mdc-icon-size:22px; }
 .insp .ihd .nm { font-size:16px; font-weight:600; }
 .insp .ichips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+/* 0.15.2 Inspector header v2 */
+.insp .roomchip { display:inline-flex; align-items:center; gap:5px; padding:2px 9px 2px 6px; border-radius:999px; border:1px solid color-mix(in srgb, var(--rc) 55%, var(--df-div)); background: color-mix(in srgb, var(--rc) 14%, var(--df-card)); color: var(--primary-text-color); font:inherit; font-size:12px; cursor:pointer; }
+.insp .roomchip ha-icon { --mdc-icon-size:15px; color: var(--rc); }
+.insp .roomchip.on { box-shadow: 0 0 0 2px var(--rc); }
+.insp .ibrand { font-size:12px; color: var(--df-sec); }
+.insp .ictx { flex-basis:100%; font-size:12.5px; color: var(--df-sec); }
+.insp .whatchip { margin-left:6px; padding:1px 8px; border-radius:999px; border:1px solid var(--df-div); background: var(--df-hover); color: var(--df-sec); font:inherit; font-size:11.5px; cursor:pointer; vertical-align:middle; }
+.insp .nm + .whatchip, .insp .nmin + .whatchip { margin-top:4px; }
+.insp .ilabel { margin:10px 2px 2px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); }
+.insp .isec.parts { border-left:3px solid var(--df-parts); }
+.insp .isec.parts .isi ha-icon { color: var(--df-parts); }
+.insp .prt { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 0; border-bottom:1px solid var(--df-div); }
+.insp .prt .pico { --mdc-icon-size:18px; color: var(--df-parts); }
+.insp .prt .pnm { flex:1; min-width:120px; font-size:13px; }
+.insp .prt .ren { opacity:.6; }
+.insp .prt .pacts { display:flex; gap:4px; margin-left:auto; }
+.insp .cby { border:1px solid var(--df-div); border-left:3px solid var(--df-parts); border-radius:10px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; }
+.insp .cbyh { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); }
+.insp .cbyr { display:flex; align-items:center; gap:8px; }
+.insp .cbyn { flex:1; min-width:0; display:flex; flex-direction:column; }
+.insp .cbyn small { color: var(--df-sec); }
+.insp .cby .link { align-self:flex-start; padding:0; }
 .insp .ichip { font-size:11.5px; padding:2px 8px; border-radius:999px; background: color-mix(in srgb, var(--df-sec) 12%, transparent); color: var(--df-sec); white-space:nowrap; }
 .insp .ichipw { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
 .insp .ichip.ok { background: color-mix(in srgb, var(--df-ok, #43a047) 16%, transparent); color: var(--df-ok, #2e7d32); }
@@ -893,7 +919,7 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .zoom span { min-width:44px; text-align:center; color: var(--primary-text-color); }
 .side { flex: 0 0 360px; min-width: 0; min-height:0; background: var(--df-card); border:1px solid var(--df-div); border-radius:12px; display:flex; flex-direction:column; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; }
 .lmwrap.nomenu { width:34px; flex:none; } /* keeps the row's columns in line without a ⋮ */
-.restartbar { margin:0 16px 8px; padding:8px 12px; border:1px solid var(--df-div); border-radius:10px; background: var(--df-card); }
+.restartbar { margin:0 16px 8px; padding:8px 12px; border:1px solid var(--df-div); border-radius:10px; background: var(--df-card); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .sidehead { padding:12px 14px 4px; display:flex; flex-direction:column; gap:2px; }
 .sidehead h2 { margin:0; font-size:16px; font-weight:500; display:flex; align-items:baseline; gap:8px; }
 .sidehead p { margin:0; font-size:12px; color: var(--df-sec); line-height:1.4; }
@@ -963,6 +989,7 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .shc { position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; background:#fff; border:2.5px solid #b3261e; cursor:grab; pointer-events:auto; touch-action:none; z-index:6; box-shadow:0 1px 3px rgba(0,0,0,.35); }
 .shp { position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%; background: rgba(179,38,30,.85); color:#fff; font-size:13px; line-height:16px; text-align:center; cursor:copy; pointer-events:auto; touch-action:none; z-index:5; opacity:.75; }
 .shp:hover { opacity:1; }
+.shp.bent { background: var(--df-primary); } /* 0.15.2: a bent wall's handle sits on its arc */
 .she { position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; border-radius:5px; background:#b3261e; color:#fff; font-size:10px; line-height:18px; text-align:center; cursor:pointer; pointer-events:auto; z-index:5; opacity:.85; }
 .she.open { background:#2e7d32; }
 .shbox { position:absolute; z-index:20; width:290px; max-height:calc(100% - 72px); overflow:auto; background: var(--df-card); border:1px solid var(--df-div); border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,.25); padding:10px 12px; font-size:13px; display:flex; flex-direction:column; gap:8px; }
@@ -1823,7 +1850,8 @@ function glueShapes(shapes, ratio, tol = 4) {
 }
 
 /** Is a point inside a polygon ([[x, y], …], % of the plan)? */
-function ptInPoly(x, y, poly) {
+function ptInPoly(x, y, poly, ratio = 1) {
+  poly = dfFlatShape(poly, ratio) || []; // 0.15.2: curved sides count as their arc
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, yi] = poly[i];

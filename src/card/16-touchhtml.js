@@ -27,14 +27,22 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (this._overlay !== "live") return "";
     const replay = this._rpIn(); // 0.12.3: in Replay the picture takes the look of the replayed moment
     const out = [];
+    if (part !== "hl") this._picFollow = new Set();
     for (const it of this._items(a)) {
       const body = this._bodyOf(it);
       const p = body && body.pic;
       if (!p || !Number.isFinite(it.x)) continue;
+      // 0.15.2: a robot (or mower) is On while it is away from the dock (cleaning, returning, paused, error) and its
+      // picture follows it there; docked it is Off, at its placed spot. A "Show in Live when…" entity still wins.
+      const rbE = [body.lead, ...(body.sents || [])].find((e) => /^(vacuum|lawn_mower)\./.test(e || ""));
+      const at = !replay && this._rbAt ? this._rbAt.get(it.id) : null;
+      const x0 = at ? at.x : it.x, y0 = at ? at.y : it.y;
       // 0.12.4: one rule for every picture. The entity picked in Edit markers ("Show in Live when…") decides
       // On / Off (with an optional "counts as on when"); without one, the item's own entities do.
       const pl = this._per(it, "live");
-      const st = this._picState(body.sents, pl.when || pl.lead, pl.when_on); // 0.12.5: else the entity that leads
+      const rbSt = rbE && !pl.when ? this._hass.states[rbE] : null;
+      const st = rbSt ? (rbSt.state === "unavailable" ? "un" : RB_ACTIVE.includes(rbSt.state) ? "on" : "off")
+        : this._picState(body.sents, pl.when || pl.lead, pl.when_on); // 0.12.5: else the entity that leads
       const state = st;
       const look = (p.looks || {})[state] || PIC_LOOK[state];
       // Highlight: with an entity picked in Edit markers it follows that entity (by default only while On);
@@ -47,10 +55,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!url) continue;
       const busy = !replay && this._busyOn(it.id);
       if (part === "hl") {
-        out.push(picMarkup({ p, url, look, hl, x: it.x, y: it.y, part }));
+        out.push(picMarkup({ p, url, look, hl, x: x0, y: y0, part }));
         continue;
       }
-      out.push(picMarkup({ p, url, look, hl, busy, x: it.x, y: it.y, part, attrs: `data-touch="${cesc(it.id)}" data-ent="${cesc(body.lead)}" role="button" aria-label="${cesc(`${body.name}${state === "un" ? ` · ${dfT("unavailable_l")}` : ""}`)}"` }));
+      if (at) this._picFollow.add(it.id);
+      out.push(picMarkup({ p, url, look, hl, busy, x: x0, y: y0, part, attrs: `data-touch="${cesc(it.id)}" data-ent="${cesc(body.lead)}" role="button" aria-label="${cesc(`${body.name}${state === "un" ? ` · ${dfT("unavailable_l")}` : ""}`)}"` }));
     }
     return out.join("");
   },

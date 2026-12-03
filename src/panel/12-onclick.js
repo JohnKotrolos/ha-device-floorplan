@@ -57,6 +57,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       case "menu":
         this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }));
         break;
+      case "pagereload":
+        location.reload();
+        break;
       case "reload":
         this._reload();
         break;
@@ -1272,6 +1275,26 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         lsSet("tools", s.toolsOpen);
         this._render();
         break;
+      // 0.15.2 twins
+      case "twinsep":
+      case "twinjoin":
+        await this._ws("devices/options", { device_id: id, twin: act === "twinsep" ? "own" : null }).catch((err) => this._saveError(err));
+        await this._reloadDevices();
+        this._toast(act === "twinsep" ? "Separated: it stays its own device" : "Treated as twins again: one marker", false);
+        this._render();
+        break;
+      case "twinkeep": {
+        // Keep the selected one's marker; the other one leaves the plan and becomes part of it (same MAC).
+        const other = id;
+        if (!this.work.positions[other]) break;
+        this._change(() => delete this.work.positions[other]);
+        clearTimeout(this._saveT);
+        await this._flushSave(); // saved first, so the device list sees one placed twin and merges the other
+        await this._reloadDevices();
+        this._toast("One marker: its twin is now part of it · Undo brings the second marker back", false);
+        this._render();
+        break;
+      }
       case "partown":
       case "partauto":
         await this._ws("devices/options", { device_id: id, part: act === "partown" ? "own" : null }).catch((err) => this._saveError(err));
@@ -1290,6 +1313,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.shapeEdit = aid;
         if (!(this.work.shapes || {})[aid]) this._change(() => { this.work.shapes = { ...(this.work.shapes || {}), [aid]: this._shapeRect(aid) }; });
         else this._render();
+        break;
+      }
+      case "shround": {
+        // 0.15.2: a round room / tower: four walls bent outwards (a quarter circle each) through the middles of its box.
+        const sp = s.shapeEdit && (this.work.shapes || {})[s.shapeEdit];
+        if (!sp) break;
+        const xs = sp.map((q) => q[0]), ys = sp.map((q) => q[1]);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        const mx = Math.round(((x0 + x1) / 2) * 1000) / 1000, my = Math.round(((y0 + y1) / 2) * 1000) / 1000;
+        const b = -0.4142; // tan(22.5°): a quarter circle, bending away from the middle
+        this._change(() => (this.work.shapes[s.shapeEdit] = [[mx, y0, 0, b], [x1, my, 0, b], [mx, y1, 0, b], [x0, my, 0, b]]));
         break;
       }
       case "shapereset":
@@ -1749,6 +1783,49 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       }
+      // 0.15.2 Inspector header v2 / Device parts
+      case "whatopen":
+        s.whatOpen = s.whatOpen === id ? null : id;
+        this._render();
+        break;
+      case "inroom":
+        s.inspRoom = s.inspRoom && s.inspRoom.sel === s.sel && s.inspRoom.aid === id ? null : { sel: s.sel, aid: id };
+        this._render();
+        break;
+      case "kidsopen":
+        s.kidsOpen = s.kidsOpen === s.sel ? null : s.sel;
+        this._render();
+        break;
+      case "entset":
+        this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id, view: "settings" }, bubbles: true, composed: true }));
+        break;
+      case "partsall": {
+        const d = this.byId.get(s.sel);
+        if (d) this._placeAllParts(d);
+        this._render();
+        break;
+      }
+      case "partsconn": {
+        const dev = id || s.sel;
+        s.partsConn = s.partsConn === dev ? null : dev;
+        this._render();
+        break;
+      }
+      case "partsoff": {
+        const d = this.byId.get(s.sel);
+        if (!d) break;
+        const keys = this._splitSpots(d.id);
+        if (!keys.length || !confirm(`Take all ${keys.length} parts of ${d.name} off the plan? The controller stays where it is.`)) break;
+        this._change(() => { for (const k of keys) delete this.work.positions[k]; });
+        for (const k of keys) {
+          const it = this.byId.get(k);
+          if (it && it.split) { this.byId.delete(k); this.devices = this.devices.filter((x) => x !== it); }
+        }
+        if (s.partsConn === d.id) s.partsConn = null;
+        this._toast(`${keys.length} parts taken off the plan · Undo brings them back`);
+        this._render();
+        break;
+      }
       case "desel":
         this._fromRow = s.sel;
         s.sel = null;
@@ -1819,6 +1896,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.dialog = { type: "bondask", a: s.sel, b: id };
         this._render();
         break;
+      case "bondtwin":
       case "bondyes": {
         const dl = s.dialog;
         s.dialog = null;
@@ -1828,11 +1906,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._change(() => {
           for (const m of ids) this._bond(m, target);
         });
+        // 0.15.2: "Same device (twin)": a bond marked as one physical device (wording, offline only when both are).
+        const tb = this._bondOf(target);
+        if (act === "bondtwin" && tb) this._change(() => { this.work.bond_meta = { ...(this.work.bond_meta || {}), [tb[0]]: { ...((this.work.bond_meta || {})[tb[0]] || {}), twin: "1" } }; });
         s.sel = this._bondLeader(target);
         s.memberView = null;
         const n = ((this._bondOf(target) || [null, []])[1]).length;
         this._render();
-        this._toast(`Bonded: ${n} together · one device on the card`);
+        this._toast(act === "bondtwin" ? "Twins: one physical device, one marker on the card" : `Bonded: ${n} together · one device on the card`);
         break;
       }
       case "bondno":
@@ -1884,8 +1965,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       case "applas": {
         const pos = this.work.positions[this._bondLeader(s.sel)];
         if (pos) this._change(() => {
-          pos.as = el.dataset.as;
-          if (el.dataset.as === "none_appl" && pos.light && ["drum", "line"].includes(pos.light.type)) delete pos.light;
+          const off = el.dataset.as === "none_appl";
+          if (off && pos.light && ["drum", "line"].includes(pos.light.type)) delete pos.light;
+          // 0.15.2: on a device that isn't a washer / dryer / dishwasher (a robot…), "Something else" only removes
+          // the machine glow; nothing is stored, so the section disappears instead of staying as "Off".
+          // What the device is by itself (its name and readings), not by an earlier choice or a drawn drum.
+          const keep = { as: pos.as, light: pos.light };
+          delete pos.as;
+          delete pos.light;
+          const natural = this._applType(s.sel);
+          if (keep.as !== undefined) pos.as = keep.as;
+          if (keep.light !== undefined) pos.light = keep.light;
+          if (off && !["washer", "dryer", "dishwasher"].includes(natural)) {
+            if (["washer", "dryer", "dishwasher", "none_appl"].includes(pos.as)) delete pos.as;
+          } else pos.as = el.dataset.as;
         });
         break;
       }

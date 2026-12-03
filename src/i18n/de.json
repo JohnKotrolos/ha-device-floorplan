@@ -54,6 +54,7 @@
   "clean.cleaning_l": "wird gereinigt",
   "clean.cleaning_now": "Wird gerade gereinigt",
   "clean.due": "Fällig",
+  "room.size": "Raumgröße",
   "clean.every_d": "alle {n} T.",
   "clean.in_d": "in {n} T.",
   "clean.last7": "Letzte 7 Tage",

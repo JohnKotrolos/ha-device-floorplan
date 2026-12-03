@@ -84,7 +84,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const on = !!r.pos;
       const active = s.placingRoom === r.area_id;
       const shp = !!shapes[r.area_id];
-      const state = on ? "On plan" : active ? "Click on the plan" : r.mate ? `On ${esc(r.mate)}` : "Drag to the plan";
+      const m2 = shp ? this._roomM2(r.area_id) : ""; // 0.15.2: its size, once the plan is measured
+      const state = on ? `On plan${m2 ? ` · ${m2}` : ""}` : active ? "Click on the plan" : r.mate ? `On ${esc(r.mate)}` : "Drag to the plan";
       const c = rc.get(r.area_id);
       // The device counts only with "Show devices" on.
       const cnt = !devOn ? "" : c && (c.left || c.placed || c.skipped) ? ` · ${this._cntHtml(c.left, c.placed, c.skipped, true)}` : r.count ? "" : " · no devices yet";
@@ -572,7 +573,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const rb = this.work && this.work.positions[d.id] && this._bondOf(d.id);
     const parts = d.parts && d.parts.length ? `<span style="color:var(--df-ok)">🔗 Bonded ×${d.parts.length + 1}</span>` : rb ? `<span style="color:var(--df-ok)" title="${esc(this._bondName(rb))}">🔗 Bonded</span>` : "";
     const kind = d.loose ? "" : [(CONN[(d.conns || [])[0]] || {}).label, this._whatHead(d)].filter(Boolean).join(" · ");
-    const meta = (ep ? `<span>${esc(ep.role)}</span>` : kind ? `<span>${esc(kind)}</span>` : "") + isNew + bat + area + parts + ent + hit;
+    // 0.15.2 Device parts: "⑂ 2 controllable parts" / "⑂ 8 parts · 5 placed" under a controller (placed only).
+    const prt = !d.loose && this.work && this.work.positions[d.id] ? this._partsOf(d) : null;
+    const nP = prt ? this._splitSpots(d.id).length : 0;
+    const partsLn = prt ? `<span style="color:var(--df-parts)">⑂ ${nP ? `${prt.length} parts · ${nP} placed` : `${prt.length} controllable parts`}</span>` : "";
+    const meta = (ep ? `<span>${esc(ep.role)}</span>` : kind ? `<span>${esc(kind)}</span>` : "") + isNew + bat + area + parts + partsLn + ent + hit;
     const drag = st !== "skipped";
     let act = "";
     if (!ep) {

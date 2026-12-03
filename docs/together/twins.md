@@ -25,13 +25,22 @@ Nothing changes in Home Assistant. Both devices stay as they are, and every enti
 Routers like FRITZ!Box, UniFi or ASUSWRT list every Wi-Fi device as a network client with its MAC address. Device Floorplan skips those clients automatically. It still reads them: when a client's MAC matches one of your placed devices, the Network overlay uses it to show which access point that device is connected to.
 :::
 
+## Same MAC address: twins with their own entities
+
+Some twins have entities of their own (a battery, sensors): the same device seen through a second integration. When two devices have **the same MAC address** in Home Assistant, Device Floorplan merges them too: one marker, and each overlay takes what it needs from either side (the battery for Health, the sensors for Live). A twin is offline only when both sides are.
+
+- Wrong guess? Open the device → **Advanced → Separate them**. It stays separate (**Treat as twins again** undoes it).
+- Placed both already? The Device Inspector says **Twin of …** with **Keep one marker**, and a dotted grey line joins them while you select either.
+- Found one that Device Floorplan doesn't recognise? Drag one onto the other and choose **Same device (twin)**.
+- A router's own entry for the device (FRITZ!, UniFi…) is never merged: it stays skipped, and is only read for the access point.
+
 ## Twin, bond or split?
 
 | It is… | Feature | On the plan |
 |---|---|---|
 | One device listed **twice** in Home Assistant | Twin (automatic) | One marker |
 | **Several devices** that are one thing in your home | [Bond](/together/bonds) | One marker, green ×N |
-| **One device** that acts in **more than one place** | [Split device](/together/split) | The device plus a spot where it acts, joined by a dashed line |
+| **One device** that acts in **more than one place** | [Device parts](/together/split) | The device plus its parts where they act, joined by slate dashed lines |
 
 Hubs and bridges are never merged. Their devices have entities of their own, so each one keeps its own marker.
 

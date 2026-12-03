@@ -20,6 +20,7 @@ from homeassistant.helpers import (
 
 from .const import DOMAIN
 from .robots import PACE, due_rooms
+from .shapes import area_m2, flat_shape
 from .store import FloorplanData
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,6 +58,13 @@ NETWORK_INTEGRATIONS = {
     "fritzbox", "roku", "kodi", "plex", "jellyfin", "frigate", "octoprint",
     "moonraker", "upnp", "xiaomi_aqara",
 }
+
+
+def _room_m2(pts: Any, width: float, height: float, scale: dict[str, Any]) -> float | None:
+    """0.15.2: a room's floor area in m² (shape × the plan's measurement); None on a plan that isn't measured."""
+    if not (width and height and scale.get("x") and scale.get("y")):
+        return None
+    return area_m2(pts, {"image_width": width, "image_height": height, "metres_per_px_x": scale["x"], "metres_per_px_y": scale["y"]})
 
 def room_names(area_reg: ar.AreaRegistry) -> set[str]:
     """The names of the areas, lowercased (to spot software room devices)."""
@@ -674,6 +682,37 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         parent = device.via_device_id
         if parent and parent in entries and not ents_by_device[device.id]:
             merged_into[device.id] = parent
+    # 0.15.2 twins (SPEC-TWINS): two devices with the same MAC are one physical device listed twice (ESPHome Wi-Fi and
+    # its Bluetooth side, the same device through a second integration). The one with fewer entities is merged into
+    # the other, its entities included, so every overlay gets its values. Not when both are already placed (then
+    # they are marked as twins: the Editor offers "Keep one marker"), not when the user chose "Separate them",
+    # and never a router's network-client entry (it has its own rule: skipped, read for the access point).
+    placed_anywhere = {k for p in data.plans.values() for k in (p.get("positions") or {})}
+    by_mac: dict[str, list[str]] = {}
+    for device in entries.values():
+        if device.id in merged_into:
+            continue
+        doms = {e.domain for e in ents_by_device[device.id]}
+        if "device_tracker" in doms and doms <= NET_CLIENT_DOMAINS:
+            continue
+        if (mac := device_mac(device)) is not None:
+            by_mac.setdefault(mac, []).append(device.id)
+    twin_merged: set[str] = set()
+    twin_pairs: dict[str, list[str]] = {}
+    for ids in by_mac.values():
+        if len(ids) < 2:
+            continue
+        ids.sort(key=lambda i: (i not in placed_anywhere, -len(ents_by_device[i])))
+        parent = ids[0]
+        for child in ids[1:]:
+            if "own" in (data.device_opts.get(child, {}).get("twin"), data.device_opts.get(parent, {}).get("twin")):
+                continue
+            if child in placed_anywhere:
+                twin_pairs.setdefault(child, []).append(parent)
+                twin_pairs.setdefault(parent, []).append(child)
+                continue
+            merged_into[child] = parent
+            twin_merged.add(child)
     # Parts of one physical thing (printer + AMS, NAS + drives): one row, one marker.
     part_of = find_parts(hass, data, entries, set(merged_into))
     for child, root in list(merged_into.items()):
@@ -803,6 +842,23 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         if len(parent["conns"]) > 1 and "other" in parent["conns"]:
             parent["conns"].remove("other")
 
+    # 0.15.2 twins: a merged twin's entities come along (battery → Health, its sensors → Live); placed-apart twins and
+    # "Separate them" are marked for the Editor.
+    for child in twin_merged:
+        parent = out.get(merged_into.get(child, ""))
+        if parent is None:
+            continue
+        parent.setdefault("twins", []).append(child)
+        have = {e["entity_id"] for e in parent["entities"]}
+        for e in sorted(ents_by_device.get(child, []), key=_entity_rank):
+            if e.entity_category is None and e.hidden_by is None and e.entity_id not in have:
+                parent["entities"].append({"entity_id": e.entity_id, "name": e.name or e.original_name or e.entity_id, "domain": e.domain, "dc": e.device_class or e.original_device_class})
+    for dev_id, others in twin_pairs.items():
+        if dev_id in out:
+            out[dev_id]["twin_of"] = [o for o in others if o in out]
+    for device in entries.values():
+        if device.id in out and data.device_opts.get(device.id, {}).get("twin") == "own":
+            out[device.id]["twin_override"] = "own"
     # Devices that could be parts but were set to "show as its own device" keep a hint.
     for device in entries.values():
         if device.id in out and data.device_opts.get(device.id, {}).get("part") == "own":
@@ -1166,7 +1222,10 @@ def build_plan_payload(
             # People (#67): a room sensor may report the name, the id or an alias.
             **({"aliases": sorted(area.aliases)} if area and getattr(area, "aliases", None) else {}),
             "x": pos["x"], "y": pos["y"], "px": px, "py": py,
-            **({"shape": shapes[area_id]} if shapes.get(area_id) else {}),
+            # 0.15.2: curved sides are sent as short straight pieces, so every card and automation keeps working.
+            **({"shape": flat_shape(shapes[area_id], (width / height) if width and height else 1.0)} if shapes.get(area_id) else {}),
+            # 0.15.2: the room's floor area from its shape, on measured plans only.
+            **({"area_m2": m2} if shapes.get(area_id) and (m2 := _room_m2(shapes[area_id], width, height, scale)) is not None else {}),
         }
 
     # Bonds (#40): members share one position; the card shows one marker per bond.
@@ -1202,6 +1261,7 @@ def build_plan_payload(
             **({"show": meta["show"]} if meta.get("show") else {}),
             **({"lights": meta["lights"]} if meta.get("lights") == "lamp" else {}),  # 0.12.6: one light per lamp
             **({"primary": primary} if primary else {}),
+            **({"twin": True} if meta.get("twin") else {}),  # 0.15.2: one physical device placed twice, merged by the user
             "members": placed,
             "names": [(devices.get(m) or entities_out.get(m[7:]))["name"] for m in placed],
             "entities": mains,
@@ -1245,6 +1305,8 @@ def build_plan_payload(
         hits.sort(key=lambda k: ("router" in devices[k], len(devices[k]["name"])))
         if hits:
             aps[node] = hits[0]
+    # 0.15.2: the floor's room area: the visible rooms with a shape (open-plan overlaps counted per room as drawn).
+    floor_m2 = sum(v["area_m2"] for v in areas.values() if isinstance(v.get("area_m2"), (int, float)))
     real_w = round(width * scale["x"], 2) if scale["x"] and width else None
     real_h = round(height * scale["y"], 2) if scale["y"] and height else None
     return {
@@ -1265,6 +1327,7 @@ def build_plan_payload(
         "metres_per_px_y": round(scale["y"], 6) if scale["y"] else None,
         "real_width_m": real_w,
         "real_height_m": real_h,
+        "floor_area_m2": (round(floor_m2, 1) if floor_m2 < 10 else round(floor_m2)) if floor_m2 else None,
         "approx_count": sum(1 for d in devices.values() if d["approx"]),
         "devices": devices,
         "entities": entities_out,

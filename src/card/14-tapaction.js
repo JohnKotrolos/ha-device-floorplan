@@ -341,7 +341,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const wk = t.closest("[data-wk]");
     if (wk && !t.closest("[data-camx]")) {
       const ws = this._specs && this._specs.get(wk.dataset.wk);
-      if (ws) return this._runAction(ws);
+      if (ws) {
+        this._pickNote(ws.item && ws.item.id, ws); // 0.15.2: a camera window selects its device in the editor too
+        return this._runAction(ws);
+      }
       return;
     }
     const cx = t.closest("[data-camx]");

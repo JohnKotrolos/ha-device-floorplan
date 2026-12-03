@@ -93,7 +93,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const head = this._ihead({
       icon: meta.icon ? `<ha-icon icon="${esc(meta.icon)}"></ha-icon>` : lead ? this._iconHtml(lead) : SVG.link,
       name: `<input class="nmin" id="bondname" data-bond="${esc(b[0])}" value="${esc(this._bondName(b))}" aria-label="Bond name" maxlength="60">`,
-      sub: `<span class="bh"><span class="bcount">×${ids.length}</span>Bonded · one marker ${this._tip("bond")}</span>`,
+      // 0.15.2 header v2: "2 linked devices · 1 marker on the plan"; a twin (one physical device placed twice) says so.
+      sub: meta.twin ? `<span class="bh">Twin · one physical device, ${ids.length} entries in Home Assistant ${this._tip("twin")}</span>` : `<span class="bh"><span class="bcount">×${ids.length}</span>${ids.length} linked devices · 1 marker on the plan ${this._tip("bond")}</span>`,
       chips,
       what: lead ? this._whatHtml(lead, `bond:${b[0]}`) : "",
       primary: st === "approx" ? [`<button class="btn primary" data-act="confirm">Confirm position</button>`] : [],

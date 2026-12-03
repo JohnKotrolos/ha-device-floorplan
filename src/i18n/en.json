@@ -54,6 +54,7 @@
   "clean.cleaning_l": "cleaning",
   "clean.cleaning_now": "Cleaning now",
   "clean.due": "Due",
+  "room.size": "Room size",
   "clean.every_d": "every {n} d",
   "clean.in_d": "in {n} d",
   "clean.last7": "Last 7 days",

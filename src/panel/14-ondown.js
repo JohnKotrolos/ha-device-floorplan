@@ -50,18 +50,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._gesture = { kind: "she", i, start, p0: this._pt(e), orig: clone(this.work.shapes[s.shapeEdit]), moved: false, snap: this._snap() };
       return;
     }
-    if ((shc || shp) && s.shapeEdit) {
+    // 0.15.2: "+" on a side: a click adds a corner there (as before); a drag sideways bends the side into an arc.
+    if (shp && s.shapeEdit) {
       e.preventDefault();
-      const pts = this.work.shapes[s.shapeEdit];
-      const snap = this._snap();
-      let i = shc ? Number(shc.dataset.shc) : Number(shp.dataset.shp) + 1;
-      if (shp) {
-        const a = pts[i - 1];
-        const b = pts[i % pts.length];
-        pts.splice(i, 0, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ...(a[2] ? [1] : [])]);
-      }
-      this._gesture = { kind: "shc", i, start, moved: !!shp, snap };
-      if (shp) this._render();
+      this._gesture = { kind: "shbend", i: Number(shp.dataset.shp), start, moved: false, snap: this._snap() };
+      return;
+    }
+    if (shc && s.shapeEdit) {
+      e.preventDefault();
+      this._gesture = { kind: "shc", i: Number(shc.dataset.shc), start, moved: false, snap: this._snap() };
       return;
     }
     // 0.7.3: press inside a room's shape (Mark rooms) and drag: the whole shape moves.
@@ -69,7 +66,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const p = this._pt(e);
       const sh = this.work.shapes || {};
       const vis = s.layers.roomshapes !== false;
-      const hit = s.shapeEdit && sh[s.shapeEdit] && ptInPoly(p.x, p.y, sh[s.shapeEdit]) ? s.shapeEdit : vis ? Object.keys(sh).find((k) => ptInPoly(p.x, p.y, sh[k])) : null;
+      const hit = s.shapeEdit && sh[s.shapeEdit] && ptInPoly(p.x, p.y, sh[s.shapeEdit], this._ratio()) ? s.shapeEdit : vis ? Object.keys(sh).find((k) => ptInPoly(p.x, p.y, sh[k], this._ratio())) : null;
       if (hit) {
         e.preventDefault();
         this._gesture = { kind: "shmove", aid: hit, start, p0: p, orig: clone(sh[hit]), moved: false, snap: this._snap() };
@@ -223,21 +220,23 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (!pos || !pos.opening) return;
       const o = pos.opening;
       const other = g.which === "1" ? [o.x2, o.y2] : [o.x1, o.y1];
-      // Straight along the wall: snap to the other end's row or column (Alt: any angle).
+      // 0.15.2: straight only when nearly straight (as room corners): within a few pixels of the other end's row
+      // or column; otherwise the bar keeps its angle (walls at an angle). Alt: never snaps.
+      const W = (this._vpW || 800) * (this.s.z || 1), H = (this._vpH || 500) * (this.s.z || 1);
+      const tol = 9; // px on screen
+      let horiz = false, vert = false;
       if (!e.altKey) {
-        const R = this._ratio();
-        if (Math.abs(p.x - other[0]) < Math.abs(p.y - other[1]) / R) p = { x: other[0], y: p.y };
-        else p = { x: p.x, y: other[1] };
+        if (Math.abs((p.y - other[1]) * H) / 100 < tol) { p = { x: p.x, y: other[1] }; horiz = true; }
+        else if (Math.abs((p.x - other[0]) * W) / 100 < tol) { p = { x: other[0], y: p.y }; vert = true; }
       }
       // 0.7.2: and to the ends of other bars, so bars of the same opening get the same length.
       if (!e.altKey) {
-        const W = (this._vpW || 800) * (this.s.z || 1), H = (this._vpH || 500) * (this.s.z || 1);
-        const horiz = Math.abs(p.y - other[1]) < 1e-6;
         for (const [k, q] of Object.entries(this.work.positions)) {
           if (k === g.id || !q.opening || q.opening.x1 == null) continue;
           for (const [ex, ey] of [[q.opening.x1, q.opening.y1], [q.opening.x2, q.opening.y2]]) {
             if (horiz && Math.abs((ex - p.x) * W) / 100 < 10) p = { x: ex, y: p.y };
-            else if (!horiz && Math.abs((ey - p.y) * H) / 100 < 10) p = { x: p.x, y: ey };
+            else if (vert && Math.abs((ey - p.y) * H) / 100 < 10) p = { x: p.x, y: ey };
+            else if (!horiz && !vert && Math.hypot(((ex - p.x) * W) / 100, ((ey - p.y) * H) / 100) < 10) p = { x: ex, y: ey };
           }
         }
       }
@@ -322,7 +321,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const xs = g.orig.map((q) => q[0]), ys = g.orig.map((q) => q[1]);
         dx = Math.max(-Math.min(...xs), Math.min(100 - Math.max(...xs), dx));
         dy = Math.max(-Math.min(...ys), Math.min(100 - Math.max(...ys), dy));
-        this.work.shapes[g.aid] = g.orig.map((q) => [r3(q[0] + dx), r3(q[1] + dy), ...(q[2] ? [1] : [])]);
+        this.work.shapes[g.aid] = g.orig.map((q) => [r3(q[0] + dx), r3(q[1] + dy), ...dfPtRest(q)]);
         this._render();
       } else {
         const o = g.orig;
@@ -351,7 +350,25 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const mx = (d * nx) / k;
       const my = d * ny;
       const r3 = (v) => Math.round(Math.min(100, Math.max(0, v)) * 1000) / 1000;
-      for (const j of [g.i, (g.i + 1) % n]) pts[j] = [r3(g.orig[j][0] + mx), r3(g.orig[j][1] + my), ...(g.orig[j][2] ? [1] : [])];
+      for (const j of [g.i, (g.i + 1) % n]) pts[j] = [r3(g.orig[j][0] + mx), r3(g.orig[j][1] + my), ...dfPtRest(g.orig[j])];
+      this._render();
+      return;
+    }
+    if (g.kind === "shbend") {
+      const pts = this.work.shapes[s.shapeEdit];
+      if (!pts || !g.moved) return;
+      const P = pts[g.i], Q = pts[(g.i + 1) % pts.length];
+      const R = this._ratio() || 1;
+      const p = this._pt(e);
+      // How far the pointer is from the straight side (true units), signed: the arc goes through the pointer.
+      const dx = Q[0] - P[0], dy = (Q[1] - P[1]) / R;
+      const c = Math.hypot(dx, dy) || 1;
+      const d = ((p.x - (P[0] + Q[0]) / 2) * -dy + ((p.y - (P[1] + Q[1]) / 2) / R) * dx) / c;
+      // Snaps straight within a few pixels of the side.
+      const px = (Math.abs(d) * (this._vpW || 800) * (this.s.z || 1)) / 100;
+      const b = px < 8 ? 0 : Math.max(-1, Math.min(1, d / (c / 2)));
+      pts[g.i] = [P[0], P[1], ...(b ? [P[2] ? 1 : 0, Math.round(b * 1000) / 1000] : P[2] ? [1] : [])];
+      this._shSnapped = !b;
       this._render();
       return;
     }
@@ -359,7 +376,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const pts = this.work.shapes[s.shapeEdit];
       if (!pts) return;
       const p = this._shapeSnap(pts, g.i, this._pt(e), e.altKey);
-      pts[g.i] = [Math.round(p.x * 1000) / 1000, Math.round(p.y * 1000) / 1000, ...(pts[g.i][2] ? [1] : [])];
+      pts[g.i] = [Math.round(p.x * 1000) / 1000, Math.round(p.y * 1000) / 1000, ...dfPtRest(pts[g.i])];
       this._render();
       return;
     }
@@ -554,7 +571,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       return;
     }
     if (g.kind === "shbox") return;
-    if (g.kind === "shc" || g.kind === "she") {
+    if (g.kind === "shbend" && !g.moved) {
+      // A click on "+": a new corner in the middle of the side (on its arc when bent; the side becomes two straight ones).
+      const pts = this.work.shapes[s.shapeEdit];
+      if (!pts) return;
+      const P = pts[g.i], Q = pts[(g.i + 1) % pts.length];
+      const m = dfSideMid(P, Q, this._ratio());
+      this._pushUndo(g.snap);
+      pts[g.i] = [P[0], P[1], ...(P[2] ? [1] : [])];
+      pts.splice(g.i + 1, 0, [Math.round(m[0] * 1000) / 1000, Math.round(m[1] * 1000) / 1000, ...(P[2] ? [1] : [])]);
+      this._scheduleSave();
+      this._render();
+      return;
+    }
+    if (g.kind === "shc" || g.kind === "she" || g.kind === "shbend") {
       if (g.moved) {
         this._pushUndo(g.snap);
         this._scheduleSave();

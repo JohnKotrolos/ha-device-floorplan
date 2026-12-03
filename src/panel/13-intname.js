@@ -297,7 +297,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** A room's drawn shape (corners in plan %), or null. */
   _roomPoly(aid) {
     const poly = (this.work.shapes || {})[aid];
-    return Array.isArray(poly) && poly.length >= 3 ? poly : null;
+    return Array.isArray(poly) && poly.length >= 3 ? dfFlatShape(poly, this._ratio()) : null; // 0.15.2: curved sides
   },
 
   /** FEEDBACK 0.14.9.1 #4/#5: free spots for `want` NEW markers of one room, nearest to its pin first.
@@ -323,7 +323,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       return c;
     };
     const own = this._roomPoly(aid);
-    const others = Object.entries(this.work.shapes || {}).filter(([k, p]) => k !== aid && Array.isArray(p) && p.length >= 3).map(([, p]) => p);
+    const others = Object.entries(this.work.shapes || {}).filter(([k, p]) => k !== aid && Array.isArray(p) && p.length >= 3).map(([, p]) => dfFlatShape(p, ratio));
     const pins = Object.entries(this.work.anchors || {}).filter(([k, p]) => k !== aid && p && Number.isFinite(p.x)).map(([, p]) => U(p));
     const a = U(anchor);
     const okAt = (u, v, m) => {

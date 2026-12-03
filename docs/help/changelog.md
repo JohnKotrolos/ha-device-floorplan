@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.15.2 · Device parts, a clearer Device Inspector, curved rooms
+
+### ⑂ Device parts (new)
+
+One device whose switches or covers act in different places (a 2-channel relay, a KNX actuator, a Node-RED device with lights and covers) now shows its parts right at the top of the Device Inspector.
+
+- **Device parts** appears for a device with two or more controllable parts (lights, switches, covers, fans, valves; never its LED or child-lock settings), unless "What is it?" says it's a camera, robot, climate, media or appliance.
+- **Place all in their rooms** puts each part near its room in one tap (by its Home Assistant area, else the room named in its name). **Place where it acts** places one part exactly.
+- **Show connections** draws the controller and its parts on the plan with **slate dashed lines**; a part has its own **Controlled by** card.
+- The old "Split: it controls something elsewhere" is still in Advanced as **Place a part elsewhere**, for devices that aren't detected.
+- Thanks **@bramjongen** (Discussion #28) for the Node-RED case and the idea.
+
+### 🪪 Device Inspector header
+
+- **Room chip** (its colour and icon; a tap shows the room on the plan), **status**, **connection** and brand in one row.
+- **"What is it?"** is a small chip when it's known; the full row only when it's a guess.
+- **One context line** from Home Assistant: "Docked · 87 %", "Cooling · 23 °C", "On · 28 W", "Clear · 4 min ago".
+- Counts instead of long name lists ("53 devices connect through it ⓘ"), and "2 linked devices · 1 marker on the plan" for bonds.
+- Opening **Position & placement** highlights the device's room.
+- "What is it?" wins: a camera with a privacy switch no longer gets a Light section.
+
+### 🔁 Twin devices
+
+- **Same MAC, same device:** two devices with the same MAC address in Home Assistant are merged into one marker, and every overlay gets the values it needs from either side (battery → Health, sensors → Live). **Separate them** if it's wrong.
+- Already placed both? The Inspector says **Twin of …** with **Keep one marker**, and a dotted grey line joins them.
+- Drop a device onto another one: **Same device (twin)** is the first choice, next to Bond them and Keep separate. A twin is offline only when both sides are.
+
+### 📐 Rooms
+
+- **Curved walls and round rooms:** drag the **+** in the middle of a wall sideways to bend it into an arc (back to the line makes it straight again; a click still adds a corner). **Round** makes an oval room.
+- **Room sizes in m²** (ft² with US units) on measured plans: in the room list, the shape tool, the card's room popup and the phone's room page, and as `area_m2` / `floor_area_m2` on the plan sensor. A robot's "% cleaned" uses it when the robot doesn't report the room size.
+
+### 🤖 Robots and appliances
+
+- **The robot's picture follows the robot** while it cleans (it used to stay at the dock), and a robot away from the dock (cleaning, returning, paused, error) counts as On, so **On: Hidden** keeps the picture hidden for the whole run. Thanks **@jan-tdy** (#3).
+- **Robot trail with older TapoVac-ADV versions:** the pixel path is converted through the calibration points (TapoVac-ADV 7.13+ sends `path_mm`; thanks @jan-tdy).
+- **Appliance running time survives a Home Assistant restart** (it used to start again at 2 min), and long times read "3 h 53 min" / "3:53".
+- Machine glow: **Something else** on a robot removes the section instead of leaving it as "Off".
+
+### ✏️ Editor
+
+- **Openings at an angle:** door and window bars snap straight only when nearly straight; walls at an angle keep their angle.
+- **The update message says what to do:** "Reload this page" when Home Assistant already runs the new version, "Restart Home Assistant" when it doesn't yet.
+- **Card editor:** tapping any marker on the plan (camera windows and robots too) opens its settings on the side and scrolls to them.
+- Clearer tooltips for Preview on the plan, Tint and Outline inset. New guide page: **Twin devices**.
+
 ## 0.15.1 · Fixes for the property
 
 - **Align with … did nothing after a property was deleted.** A floor you had taken out of the property kept its "outside the house" mark once the property itself was deleted, with no way to undo it. Deleting a property now brings those floors back into the house. Floors cut out of the site plan stay separate, as before.

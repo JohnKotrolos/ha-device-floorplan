@@ -56,9 +56,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const A = this.byId.get(dlg.a) || { name: "This device" };
       const B = this.byId.get(dlg.b) || { name: "the other device" };
       return `<div class="modal" data-act="modalbg"><div class="dialog bondask" role="dialog" aria-modal="true" style="max-width:480px"><h2>${esc(A.name)} is now on the same spot as ${esc(B.name)}</h2>
-        <p>Are they one thing (like bulbs in one lamp), or just placed close together?</p>
-        <div class="acts" style="flex-wrap:wrap"><button class="btn" data-act="bondno">Keep separate – just the same spot</button><button class="btn primary" data-act="bondyes">Bond them – one device on the card</button></div>
-        <p style="font-size:12px;color:var(--df-sec);margin:4px 0 0">ⓘ A bond shows as one marker and is switched together. You can unbond any time.</p></div></div>`;
+        <p>Is it the same device listed twice, several devices that are one thing (like bulbs in one lamp), or just placed close together?</p>
+        <div class="acts" style="flex-wrap:wrap;flex-direction:column;align-items:stretch"><button class="btn" data-act="bondtwin">Same device (twin) – one marker</button><button class="btn primary" data-act="bondyes">Bond them – several devices, one thing</button><button class="btn" data-act="bondno">Keep separate – just the same spot</button></div>
+        <p style="font-size:12px;color:var(--df-sec);margin:4px 0 0">ⓘ A twin or a bond shows as one marker. You can undo it any time.</p></div></div>`;
     }
     if (dlg.type === "ready") return wrap(this._readyHtml(), 580);
     if (dlg.type === "added") return wrap(this._addedHtml(), 520);

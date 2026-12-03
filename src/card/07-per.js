@@ -508,7 +508,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const bats = allowed.filter((eid) => devBat(eid) && live(hass.states[eid]) && num(hass.states[eid].state));
       if (bats.length) bat = bats.sort((x, y) => Number(hass.states[x].state) - Number(hass.states[y].state))[0];
     }
-    const unavailable = item.bond ? (item.entities || []).some((e) => (hass.states[e] || {}).state === "unavailable") : item.main_entity && devOffline(hass, item, this._rpT() != null);
+    // 0.15.2: a twin (one physical device listed twice) is offline only when both sides are; a bond when any member is.
+    const offE = (e) => (hass.states[e] || {}).state === "unavailable";
+    const unavailable = item.bond ? (item.twin ? (item.entities || []).length > 0 && (item.entities || []).every(offE) : (item.entities || []).some(offE)) : item.main_entity && devOffline(hass, item, this._rpT() != null);
     const pos = item.box || item;
     if (bat) {
       const st = hass.states[bat];

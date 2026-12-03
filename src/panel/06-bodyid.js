@@ -298,7 +298,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (g && g.kind === "own") {
       const twins = Object.keys(this.work.positions).filter((k) => k !== d.id && (this._openGeo(k) || {}).base === d.id);
       acts = `<button class="btn" data-act="opendel">✕ Remove the bar</button>${twins.length ? `<button class="btn" data-act="openswap">⇄ Switch side of ${twins.length === 1 ? nm(twins[0]) : "the twins"}</button>` : ""}`;
-      hint = `Drag the two ends along the wall (they snap straight and to other bars' ends, Alt for any angle).${twins.length ? ` ${twins.map(nm).join(", ")} ${twins.length === 1 ? "sits" : "sit"} beside it and follow${twins.length === 1 ? "s" : ""}.` : " Put a second sensor of the same opening on this spot and it gets a twin bar beside this one."} On the card: ${what}.`;
+      hint = `Drag the two ends along the wall (they snap straight when nearly straight, and to other bars' ends; Alt: no snapping).${twins.length ? ` ${twins.map(nm).join(", ")} ${twins.length === 1 ? "sits" : "sit"} beside it and follow${twins.length === 1 ? "s" : ""}.` : " Put a second sensor of the same opening on this spot and it gets a twin bar beside this one."} On the card: ${what}.`;
     } else if (g) {
       // 0.7.3: a shutter and a contact of the same opening can share one bar.
       const be = this._openingEnt(g.base) || "";
@@ -387,6 +387,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (d.split) return d.entity_id.startsWith("light.") || d.as === "light";
       if (d.loose) return String(d.entity_id || "").startsWith("light.");
       if ((d.category || d.group) === "lights") return true; // 0.13.2: a plug in Lights (Christmas lights)
+      if (this._ownHandled(d)) return false; // 0.15.2: "What is it?" wins (a camera with a privacy switch is no lamp)
       const e = this.mainEntity[d.id] || d.main_entity;
       const spots = new Set(this._splitSpots(d.id).map((k) => k.slice(7)));
       return (e && e.startsWith("light.") && !spots.has(e)) || this._ownLights(d).length > 0;
@@ -449,7 +450,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const r = this._ratio(); // work in a square space: x in %, y scaled by the plan's height
     const P = [pos.x, pos.y / r];
     let best = null;
-    const inside = shapes.filter((sh) => ptInPoly(pos.x, pos.y, sh));
+    const inside = shapes.filter((sh) => ptInPoly(pos.x, pos.y, sh, this._ratio()));
     for (const sh of inside.length ? inside : shapes) {
       for (let i = 0; i < sh.length; i++) {
         const A = [sh[i][0], sh[i][1] / r];

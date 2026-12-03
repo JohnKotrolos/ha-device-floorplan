@@ -500,7 +500,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const p = this._plan();
     const noImage = p && !p.image_url;
     // 0.8.2: the header runs the full width; steps, guide and plan on the left; the right column starts under the header.
-    const restart = this.backendVersion && this.backendVersion !== VERSION ? `<div class="restartbar">${this._stat("warn", RESTART_MSG)}</div>` : "";
+    // 0.15.2: which side is newer says what to do. Home Assistant already runs the newer version (the browser still has
+    // the old page): reload the page. The page is newer (new files, Home Assistant not restarted yet): restart.
+    const vcmp = (x, y) => {
+      const A = String(x).split(/[^0-9]+/).filter(Boolean).map(Number), B = String(y).split(/[^0-9]+/).filter(Boolean).map(Number);
+      for (let i = 0; i < Math.max(A.length, B.length); i++) if ((A[i] || 0) !== (B[i] || 0)) return (A[i] || 0) - (B[i] || 0);
+      return 0;
+    };
+    const restart = !this.backendVersion || this.backendVersion === VERSION ? ""
+      : vcmp(this.backendVersion, VERSION) > 0
+        ? `<div class="restartbar">${this._stat("warn", RELOAD_MSG)} <button class="btn" data-act="pagereload">Reload page</button></div>`
+        : `<div class="restartbar">${this._stat("warn", RESTART_MSG)}</div>`;
     return `${this._headerHtml(false)}${restart}<div class="body"><div class="lcol">${noImage ? "" : this._toolbarHtml()}${this._guideHtml()}
       <main>${this._planHtml()}</main></div>${noImage ? "" : this._sideHtml()}</div>${this._toastHtml()}${this._modalHtml()}${this._menuHtml()}`;
   },

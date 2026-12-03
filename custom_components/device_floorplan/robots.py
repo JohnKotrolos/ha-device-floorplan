@@ -24,7 +24,9 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 
+from .shapes import area_m2, flat_shape
 from .const import SIGNAL_PLAN_UPDATED
+from .store import FloorplanData
 
 # 0.14.9.30 (#3): keys named in millimetres come first (TapoVac: position_mm, path_mm).
 POS_KEYS = ("vacuum_position", "robot_position", "position_mm", "position")
@@ -319,6 +321,7 @@ class RobotWatcher:
         poly = (plan.get("shapes") or {}).get(area)
         if not path or not poly or len(poly) < 3:
             return None
+        poly = flat_shape(poly, (plan.get("width") or 1) / (plan.get("height") or 1))  # 0.15.2: curved sides
         s = self.data.scale(plan)
         w, h = plan.get("width") or 0, plan.get("height") or 0
         # Metres per plan % when the plan is measured, else robot units taken as mm.
@@ -367,7 +370,7 @@ class RobotWatcher:
             x = m[0] * pos[0] + m[1] * pos[1] + m[2]
             y = m[3] * pos[0] + m[4] * pos[1] + m[5]
             hidden = set(plan.get("hidden_rooms") or [])
-            area = next((a for a, poly in (plan.get("shapes") or {}).items() if a not in hidden and len(poly) >= 3 and _inside(x, y, poly)), None)
+            area = next((a for a, poly in (plan.get("shapes") or {}).items() if a not in hidden and len(poly) >= 3 and _inside(x, y, flat_shape(poly, (plan.get("width") or 1) / (plan.get("height") or 1)))), None)
         # Area cleaned since the last update goes to the room the robot was in.
         if total is not None:
             if run["base"] is not None and run["cur"] and total >= run["base"]:
@@ -408,7 +411,14 @@ class RobotWatcher:
         if own:
             return own
         ref = (plan.get("room_area") or {}).get(area) or {}
-        return ref.get("a") if ref.get("a") and ref.get("n", 0) >= 1 else None
+        if ref.get("a") and ref.get("n", 0) >= 1:
+            return ref.get("a")
+        # 0.15.2: else the room's size from its shape on a measured plan.
+        sc = FloorplanData.scale(plan)
+        w, h = plan.get("width") or 0, plan.get("height") or 0
+        if not (sc["x"] and sc["y"] and w and h):
+            return None
+        return area_m2((plan.get("shapes") or {}).get(area), {"image_width": w, "image_height": h, "metres_per_px_x": sc["x"], "metres_per_px_y": sc["y"]})
 
     @classmethod
     def _cover(cls, plan: dict[str, Any], area: str, m2: float | None, own: float | None = None) -> dict[str, Any]:
