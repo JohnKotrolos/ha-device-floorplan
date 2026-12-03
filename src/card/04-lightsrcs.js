@@ -244,11 +244,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (active && !time && pr && live(pr) && num(pr.state)) time = tshort = dfT("appl.pct_done", { n: Math.round(Number(pr.state)) });
     if (active && !time) {
       const since = [S(ap.running), S(ap.status)].find((x) => x && live(x));
-      // 0.14.9.42: a start inside a restart is the restart's: the time is "since HA restarted" (unknown before it)
-      const w = since ? dfInRestart(this._hass, since.last_changed) : null;
+      // 0.15.2: when it really started, from the history (a restart or a reconnect is not a start); until
+      // the history has answered, a start inside a restart says "since HA restarted" as before.
+      const t0 = since ? dfRunStart(this._hass, since, since === S(ap.running) ? (v) => v === "on" : (v) => ["water", "spin", "heat", "run", "attention"].includes(applPhase(v))) : null;
+      const w = since && !t0 ? dfInRestart(this._hass, since.last_changed) : null;
       if (since && w) time = tshort = dfT("appl.since_restart");
       else if (since) {
-        const n = Math.max(0, Math.round((this._now() - new Date(since.last_changed).getTime()) / 60000));
+        const n = Math.max(0, Math.round((this._now() - (t0 || new Date(since.last_changed).getTime())) / 60000));
         time = dfT("appl.min_elapsed", { n });
         tshort = dfT("unit.min", { n });
       }

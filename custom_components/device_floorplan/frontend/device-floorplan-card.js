@@ -399,6 +399,35 @@ function dfSpanLive(hass, t0, t1) {
   for (const w of dfRestartWins(hass)) ms -= Math.max(0, Math.min(t1, w.b) - Math.max(t0, w.a));
   return Math.max(0, ms);
 }
+
+function dfRunStart(hass, st, isOn) {
+  const C = (window.__dfRunStart = window.__dfRunStart || {});
+  const eid = st.entity_id;
+  const key = `${eid}|${st.last_changed}`;
+  const c = C[eid];
+  if (c && c.key === key) return c.t;
+  C[eid] = { key, t: null };
+  if (!hass || !hass.callWS) return null;
+  hass
+    .callWS({ type: "history/history_during_period", start_time: new Date(Date.now() - 2 * 86400000).toISOString(), entity_ids: [eid], minimal_response: true, no_attributes: true, significant_changes_only: false })
+    .then((r) => {
+      let on = false;
+      let t = null;
+      for (const h of (r && r[eid]) || []) {
+        const v = h.s ?? h.state;
+        const at = h.lu != null ? h.lu * 1000 : Date.parse(h.last_updated || h.last_changed);
+        if (v === "unavailable" || v === "unknown" || !Number.isFinite(at)) continue;
+        const now = isOn(v);
+        if (now && !on && !dfInRestart(hass, at)) t = at;
+        if (now && !on && t == null) t = at;
+        if (!now) t = null;
+        on = now;
+      }
+      if (C[eid] && C[eid].key === key && on && t) C[eid].t = t;
+    })
+    .catch(() => {});
+  return null;
+}
 const RB_ACTIVE = ["cleaning", "mowing", "returning", "paused", "error"];
 const RB_OWN = ["33,150,243", "142,36,170", "0,150,136", "255,112,67", "121,85,72", "233,30,99"];
 const rbOwn = (a, eid) => {
@@ -2837,10 +2866,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (active && !time && pr && live(pr) && num(pr.state)) time = tshort = dfT("appl.pct_done", { n: Math.round(Number(pr.state)) });
     if (active && !time) {
       const since = [S(ap.running), S(ap.status)].find((x) => x && live(x));
-      const w = since ? dfInRestart(this._hass, since.last_changed) : null;
+      const t0 = since ? dfRunStart(this._hass, since, since === S(ap.running) ? (v) => v === "on" : (v) => ["water", "spin", "heat", "run", "attention"].includes(applPhase(v))) : null;
+      const w = since && !t0 ? dfInRestart(this._hass, since.last_changed) : null;
       if (since && w) time = tshort = dfT("appl.since_restart");
       else if (since) {
-        const n = Math.max(0, Math.round((this._now() - new Date(since.last_changed).getTime()) / 60000));
+        const n = Math.max(0, Math.round((this._now() - (t0 || new Date(since.last_changed).getTime())) / 60000));
         time = dfT("appl.min_elapsed", { n });
         tshort = dfT("unit.min", { n });
       }
