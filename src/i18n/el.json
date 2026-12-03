@@ -22,6 +22,8 @@
   "appl.idle": "Αδρανές",
   "appl.min_elapsed": "{n} λεπ. από την έναρξη",
   "appl.min_left": "απομένουν {n} λεπ.",
+  "appl.hm_left": "απομένουν {h} ώρ. {m} λεπ.",
+  "appl.hm_elapsed": "{h} ώρ. {m} λεπ. από την έναρξη",
   "appl.paused": "Σε παύση",
   "appl.pct_done": "{n}% ολοκληρώθηκε",
   "appl.run_coffee": "Παρασκευή",

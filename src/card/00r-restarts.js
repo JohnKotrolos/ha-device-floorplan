@@ -67,3 +67,12 @@ function dfRunStart(hass, st, isOn) {
     .catch(() => {});
   return null;
 }
+
+/** 0.15.2: an appliance's time as the machines show it: "45 min" under an hour, else "3 h 53 min" (long) and
+ *  "3:53" (tile / marker). kind: "left" (remaining) or "elapsed". Returns [long, short]. */
+function dfApplDur(n, kind) {
+  if (n < 60) return [dfT(kind === "left" ? "appl.min_left" : "appl.min_elapsed", { n }), dfT("unit.min", { n })];
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  return [dfT(kind === "left" ? "appl.hm_left" : "appl.hm_elapsed", { h, m }), `${h}:${String(m).padStart(2, "0")}`];
+}

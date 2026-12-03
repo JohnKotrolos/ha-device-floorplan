@@ -235,10 +235,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         const [h, m] = v.split(":").map(Number);
         min = h * 60 + m;
       } else if (num(v)) min = Math.round(Number(v) * ((rem.attributes || {}).unit_of_measurement === "h" ? 60 : (rem.attributes || {}).unit_of_measurement === "s" ? 1 / 60 : 1));
-      if (min != null && min >= 0) {
-        time = dfT("appl.min_left", { n: min });
-        tshort = dfT("unit.min", { n: min });
-      }
+      if (min != null && min >= 0) [time, tshort] = dfApplDur(min, "left");
     }
     const pr = S(ap.progress);
     if (active && !time && pr && live(pr) && num(pr.state)) time = tshort = dfT("appl.pct_done", { n: Math.round(Number(pr.state)) });
@@ -251,8 +248,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (since && w) time = tshort = dfT("appl.since_restart");
       else if (since) {
         const n = Math.max(0, Math.round((this._now() - (t0 || new Date(since.last_changed).getTime())) / 60000));
-        time = dfT("appl.min_elapsed", { n });
-        tshort = dfT("unit.min", { n });
+        [time, tshort] = dfApplDur(n, "elapsed");
       }
     }
     const pretty = (t) => String(t).replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
