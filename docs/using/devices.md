@@ -105,7 +105,7 @@ Real appliances without a device in Home Assistant (SmartIR air conditioners, IR
 
 ## One marker per physical device
 
-A device that is "connected via" another device and has no entities of its own (the Bluetooth side of an ESP32) is merged into it (its card says *Includes its twin device*). Devices that belong to another one, like a printer's filament unit or a NAS's drives, are [bonded automatically](/together/bonds): one row, one marker, a green ×N, *Unbond* if the guess is wrong. Hubs and bridges are not affected.
+A device that is "connected via" another device and has no entities of its own (the Bluetooth side of an ESP32) is merged into it (its card says *Includes its twin device*; see [Twin devices](/together/twins)). Devices that belong to another one, like a printer's filament unit or a NAS's drives, are [bonded automatically](/together/bonds): one row, one marker, a green ×N, *Unbond* if the guess is wrong. Hubs and bridges are not affected.
 
 ## Snap to wall
 

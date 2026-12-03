@@ -1,12 +1,13 @@
 # Bonds, phantoms & split devices
 
-Real homes don't map one-to-one onto Home Assistant devices. Three Device Floorplan features fix that, and one question tells you which one you need: **where does the thing sit?**
+Real homes don't map one-to-one onto Home Assistant devices. Three Device Floorplan features fix that (and one automatic merge), and one question tells you which one you need: **where does the thing sit?**
 
 | It is… | Use | Example |
 |---|---|---|
 | **Several devices on one spot** that are really one thing | [Bond](/together/bonds) | Three bulbs in one ceiling fixture |
 | **One answer from devices anywhere**, with no spot of its own | [Phantom](/together/phantoms) | "Any window open?", the average of two thermometers |
 | **One device acting in two places** | [Split device](/together/split) | A relay behind the wall switch that powers the ceiling lamp |
+| **One device listed twice** in Home Assistant | [Twin](/together/twins) (automatic) | An ESP32's Wi-Fi device and its Bluetooth side |
 
 All three live in the **Floorplan Editor** and exist only in Device Floorplan: nothing is created or changed in Home Assistant, and the devices' entities stay normal entities that any other card can use.
 
