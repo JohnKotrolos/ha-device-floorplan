@@ -1206,7 +1206,9 @@ def build_plan_payload(
             if pt is None or not (0 <= pt[0] <= 100 and 0 <= pt[1] <= 100):
                 continue
             anchors[aid] = {**apos, "x": pt[0], "y": pt[1]}
-            if (shape := (cont.get("shapes") or {}).get(aid)) and all(q := [data.site_to_plan(plan, p[0], p[1]) for p in shape]):
+            # 0.15.2: a curved room comes along as its short straight pieces (the site plan's own proportions).
+            cr = (cont.get("width") or 1) / (cont.get("height") or 1)
+            if (shape := (cont.get("shapes") or {}).get(aid)) and all(q := [data.site_to_plan(plan, p[0], p[1]) for p in flat_shape(shape, cr)]):
                 shapes[aid] = [[round(a, 3), round(b, 3)] for a, b in q]
     for area_id, pos in anchors.items():
         if area_id.startswith("__energy_"):
