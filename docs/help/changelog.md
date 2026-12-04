@@ -47,6 +47,8 @@ A dryer in Home Assistant is often a smart plug plus a door sensor, both named a
 ### Fixes
 
 - Device parts: the list in the Device Inspector was centred and squeezed (an older style rule).
+- **Robots:** the card no longer fails in the Cleaning overlay while a robot without a map cleans (#20).
+- **Ecovacs robots** (Home Assistant's own integration): the live position, dock and path are read from the robot's map picture; line it up once in Robots → Map alignment (#20).
 
 ### ⑂ Device parts (new)
 

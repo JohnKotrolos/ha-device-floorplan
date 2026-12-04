@@ -1,5 +1,10 @@
 Object.assign(DeviceFloorplanCard.prototype, {
 
+  /** One redraw function per card for robot maps read in the background (#20, rbSvgData). */
+  _rbRedraw() {
+    return (this.__rbRe = this.__rbRe || (() => { if (this.isConnected && this._hass) this._update(true); }));
+  },
+
   /** Marker specs for the current overlay. */
   _markers(a) {
     const ov = this._overlay;
@@ -56,7 +61,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     for (const [eid, cfg] of Object.entries(a.robots || {})) {
       const st = this._hass.states[eid];
       if (!cfg || !st) continue;
-      let d = rbRead(this._hass, eid, cfg);
+      let d = rbRead(this._hass, eid, cfg, this._rbRedraw());
       if (!rbOnMap(cfg.map, d)) continue;
       // 0.10: a robot without a map (or not aligned yet) shows where it is placed; that spot is its dock.
       if (!(Array.isArray(cfg.m) && cfg.m.length === 6)) d = { ...d, pos: null, dock: null, lines: [] };
@@ -260,7 +265,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const st = this._hass.states[eid];
     if (!st) return "";
     const cfg = (a.robots || {})[eid] || {};
-    const d = rbRead(this._hass, eid, cfg);
+    const d = rbRead(this._hass, eid, cfg, this._rbRedraw());
     const info = this._rbInfo(eid, d);
     const name = st.attributes.friendly_name || eid;
     const col = RB_COL[d.state] || RB_COL.idle;

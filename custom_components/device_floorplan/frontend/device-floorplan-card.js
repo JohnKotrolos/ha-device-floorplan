@@ -516,10 +516,72 @@ function rbPathUnits(lines, calib, pos) {
   if (Math.hypot(asPx.x - pos.x, asPx.y - pos.y) >= Math.hypot(end.x - pos.x, end.y - pos.y)) return lines;
   return lines.map((l) => l.map(conv));
 }
-function rbRead(hass, eid, cfg) {
+function rbSvgParse(txt) {
+  if (typeof txt !== "string" || !/<svg[\s>]/.test(txt)) return null;
+  const vb = ((txt.match(/<svg[^>]*\sviewBox="([^"]+)"/) || [])[1] || "").trim().split(/[\s,]+/).map(Number);
+  const use = (id) => {
+    const m = txt.match(new RegExp(`<use\\b[^>]*href="#${id}"[^>]*>`));
+    if (!m) return null;
+    const g = (k) => Number((m[0].match(new RegExp(`\\s${k}="(-?[\\d.e]+)"`)) || [])[1] ?? 0);
+    return { x: g("x"), y: g("y"), a: null };
+  };
+  const pos = use("d");
+  if (!pos) return null;
+  const lines = [];
+  const pm = txt.match(/<path\b[^>]*\sd="([^"]+)"[^>]*\stransform="scale\(([^)]*)\)"/);
+  if (pm) {
+    const sc = (pm[2].match(/-?[\d.]+(?:e-?\d+)?/g) || ["1"]).map(Number);
+    const sx = sc[0], sy = sc.length > 1 ? sc[1] : sc[0];
+    const t = pm[1].match(/[MmLlHhVvZz]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) || [];
+    let x = 0, y = 0, cmd = null, cur = null, i = 0;
+    const n = () => Number(t[i++]);
+    while (i < t.length) {
+      if (/[A-Za-z]/.test(t[i])) cmd = t[i++];
+      if (cmd === "M" || cmd === "m") {
+        const a = n(), b = n();
+        x = cmd === "M" ? a : x + a; y = cmd === "M" ? b : y + b;
+        cur = [{ x: x * sx, y: y * sy }]; lines.push(cur);
+        cmd = cmd === "M" ? "L" : "l";
+        continue;
+      }
+      if (cmd === "L") { x = n(); y = n(); } else if (cmd === "l") { x += n(); y += n(); }
+      else if (cmd === "H") x = n(); else if (cmd === "h") x += n();
+      else if (cmd === "V") y = n(); else if (cmd === "v") y += n();
+      else { if (cmd !== "Z" && cmd !== "z") i++; continue; }
+      if (cur) cur.push({ x: x * sx, y: y * sy });
+    }
+  }
+  return { pos, dock: use("c"), lines: lines.filter((l) => l.length > 1), vb: vb.length === 4 && vb.every(num) ? vb : null };
+}
+const RB_SVG = new Map();
+const RB_SVG_DONE = new Set();
+function rbSvgData(ms, onLoad) {
+  if (!ms || !/^image\./.test(ms.entity_id) || !ms.attributes || !ms.attributes.entity_picture) return null;
+  const c = RB_SVG.get(ms.entity_id) || {};
+  RB_SVG.set(ms.entity_id, c);
+  if (onLoad) RB_SVG_DONE.add(onLoad);
+  if (c.key !== ms.state && !c.busy && typeof fetch === "function") {
+    c.busy = true;
+    const key = ms.state;
+    fetch(ms.attributes.entity_picture).then((r) => (r.ok ? r.text() : "")).then((t) => { c.data = rbSvgParse(t); }).catch(() => null).finally(() => {
+      c.key = key; c.busy = false;
+      for (const f of RB_SVG_DONE) { try { f(); } catch (e) {  } }
+    });
+  }
+  return c.data || null;
+}
+function rbRead(hass, eid, cfg, onLoad) {
   const vs = hass.states[eid];
   const ms = cfg && cfg.source ? hass.states[cfg.source] : null;
   const A = { ...((vs && vs.attributes) || {}), ...((ms && ms.attributes) || {}) };
+  const sv = !rbPt(A.vacuum_position || A.robot_position || A.position_mm || A.position) ? rbSvgData(ms, onLoad) : null;
+  if (sv) {
+    Object.assign(A, { vacuum_position: [sv.pos.x, sv.pos.y], path: sv.lines.map((l) => l.map((q) => [q.x, q.y])) }, sv.dock ? { charger: [sv.dock.x, sv.dock.y] } : {});
+    if (sv.vb) {
+      const [x0, y0, w, h] = sv.vb;
+      A.calibration_points = [[x0, y0], [x0 + w, y0], [x0, y0 + h]].map(([x, y]) => ({ vacuum: { x, y }, map: { x: x - x0, y: y - y0 } }));
+    }
+  }
   let lines = rbLines(A.path_mm || A.path || A.vacuum_path || A.cleaned_path);
   const calib = Array.isArray(A.calibration_points) ? A.calibration_points.map((c) => ({ r: rbPt(c && c.vacuum), p: rbPt(c && c.map) })).filter((c) => c.r && c.p) : [];
   const pos = rbPt(A.vacuum_position || A.robot_position || A.position_mm || A.position);
@@ -537,6 +599,7 @@ function rbRead(hass, eid, cfg) {
     room: room != null && typeof room !== "object" ? String(room) : null,
     calib,
     pic: ms && ms.attributes.entity_picture,
+    svg: sv && sv.vb,
     attrs: A,
   };
 }
@@ -3575,7 +3638,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     let clean = null;
     for (const [eid, cfg] of Object.entries(a.robots || {})) {
       if (!h.states[eid]) continue;
-      const inf = this._rbInfo(eid, rbRead(h, eid, cfg));
+      const inf = this._rbInfo(eid, rbRead(h, eid, cfg, this._rbRedraw()));
       if (inf.err) clean = { dot: "var(--error-color, #db4437)" };
       else if (inf.attn && !clean) clean = { dot: "#ffa000" };
     }
@@ -3826,6 +3889,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
 });
 Object.assign(DeviceFloorplanCard.prototype, {
 
+  _rbRedraw() {
+    return (this.__rbRe = this.__rbRe || (() => { if (this.isConnected && this._hass) this._update(true); }));
+  },
+
   _markers(a) {
     const ov = this._overlay;
     const out = [];
@@ -3873,7 +3940,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     for (const [eid, cfg] of Object.entries(a.robots || {})) {
       const st = this._hass.states[eid];
       if (!cfg || !st) continue;
-      let d = rbRead(this._hass, eid, cfg);
+      let d = rbRead(this._hass, eid, cfg, this._rbRedraw());
       if (!rbOnMap(cfg.map, d)) continue;
       if (!(Array.isArray(cfg.m) && cfg.m.length === 6)) d = { ...d, pos: null, dock: null, lines: [] };
       const active = RB_ACTIVE.includes(d.state);
@@ -4059,7 +4126,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const st = this._hass.states[eid];
     if (!st) return "";
     const cfg = (a.robots || {})[eid] || {};
-    const d = rbRead(this._hass, eid, cfg);
+    const d = rbRead(this._hass, eid, cfg, this._rbRedraw());
     const info = this._rbInfo(eid, d);
     const name = st.attributes.friendly_name || eid;
     const col = RB_COL[d.state] || RB_COL.idle;

@@ -181,7 +181,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     let clean = null;
     for (const [eid, cfg] of Object.entries(a.robots || {})) {
       if (!h.states[eid]) continue;
-      const inf = this._rbInfo(eid, rbRead(h, eid, cfg));
+      const inf = this._rbInfo(eid, rbRead(h, eid, cfg, this._rbRedraw()));
       if (inf.err) clean = { dot: "var(--error-color, #db4437)" };
       else if (inf.attn && !clean) clean = { dot: "#ffa000" };
     }
