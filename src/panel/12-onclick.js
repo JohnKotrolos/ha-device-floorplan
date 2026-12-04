@@ -37,6 +37,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this.s.rmenu = null;
       if (inert) return this._render();
     }
+    // 0.15.8: an editor opened in place (the "What is it?" row, a Why panel) closes on a click outside it
+    if ((this.s.whatOpen || this.s.idWhy) && !e.target.closest(".iwhat, .idline, .idwhy, .idblock, [data-act='whatopen'], [data-act='idwhy']")) {
+      this.s.whatOpen = null;
+      this.s.idWhy = null;
+      if (inert) return this._render();
+    }
     if (this.s.layersOpen && !e.target.closest(".layerctl")) {
       this.s.layersOpen = false;
       if (inert) return this._render();
@@ -1376,14 +1382,26 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         await this._identUndo();
         break;
       case "idagain": {
+        // 0.15.8: the result shows right under the button (Advanced → Identification), nothing opens elsewhere
+        const od = this.byId.get(id);
+        const was = od ? this._whatLabel(od.ident_improve ? this._identWhat(od) : this._whatOf(od)) : "";
         await this._ws("devices/options", { device_id: id, ident: "again" }).catch((err) => this._saveError(err));
         await this._reloadDevices();
         const nd = this.byId.get(id);
-        s.idWhy = id;
-        this._toast(nd && nd.ident ? `Identified again: ${nd.ident.label}${nd.ident_improve ? " · a better type is offered above" : ""}` : "Identified again", false);
+        if (nd && nd.ident) {
+          const now = this._whatLabel(nd.ident_improve ? this._identWhat(nd) : this._whatOf(nd));
+          s.idRun = { id, now, was, same: now === was, conf: { high: "High", medium: "Medium", ambiguous: "Ambiguous" }[nd.ident.confidence] || "" };
+        }
+        this._openFor = s.sel; // keep the result (the device didn't change)
         this._render();
         break;
       }
+      case "idgoadv":
+        // 0.15.8: "1 suggestion ›" at the top: Advanced → Identification
+        this._setOpen(["adv"], true);
+        this._render();
+        requestAnimationFrame(() => requestAnimationFrame(() => { const b = this.shadowRoot.querySelector(".idblock"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); }));
+        break;
       case "idreview":
         s.listMenu = false;
         s.dialog = { type: "ident" };

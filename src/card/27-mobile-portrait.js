@@ -750,7 +750,14 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   _roomGroups(r) {
     const gfold = lsGet("dfm_gfold") || {};
     return DFM_GROUPS.map((g) => {
-      const list = r.items.filter((x) => x.g === g).sort((a, b) => b.attention - a.attention || Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
+      // 0.15.8: Security lists every live camera of the room, whatever its device's type (a tablet stays in Other,
+      // its camera shows here), like HA's area pages; read from the camera entity, not from the plan's overlay.
+      const S = this._hass.states;
+      const cams = g !== "security" ? [] : r.items.filter((x) => x.g !== "security" && !x.ents.some((e) => ["vacuum", "lawn_mower"].includes(domainOf(e)))).map((x) => {
+        const cam = x.ents.find((e) => domainOf(e) === "camera" && live(S[e]) && !dfcHidden(e));
+        return cam ? { ...x, lead: cam, st: S[cam], g: "security", open: [], alertOpen: [], alarm: [], warn: [], battery: null, power: null, attention: 0, on: false } : null;
+      }).filter(Boolean);
+      const list = [...r.items.filter((x) => x.g === g), ...cams].sort((a, b) => b.attention - a.attention || Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
       if (!list.length) return "";
       const sum = g === "lights" ? "" : this._sum(DFM_GOV[g] === "live" ? "live" : DFM_GOV[g], list) || "";
       const tg = g === "lights" ? list.filter((x) => x.st && DFM_TOGGLE.has(domainOf(x.lead)) && !x.offline) : [];

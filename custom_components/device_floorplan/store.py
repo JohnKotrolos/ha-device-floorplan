@@ -1807,6 +1807,8 @@ def _clean_pos(pos: dict[str, Any]) -> dict[str, Any]:
         entry["approx"] = True
     if isinstance(pos.get("h"), (int, float)) and not isinstance(pos.get("h"), bool):
         entry["h"] = round(min(10.0, max(0.0, float(pos["h"]))), 2)  # 0.13.9.8: mounting height (m)
+    elif pos.get("h_off") is True:
+        entry["h_off"] = True  # 0.15.8: "Not set" chosen: no automatic height from the device's kind
     if pos.get("z"):
         entry["z"] = int(pos["z"])
     if isinstance(pos.get("label"), str) and pos["label"].strip():

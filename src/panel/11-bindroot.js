@@ -210,14 +210,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const id = this.s.sel;
     const pos = id && this.work.positions[id];
     if (!pos) return;
-    const v = t.value === "" ? null : Math.min(10, Math.max(0, Math.round(Number(t.value) * 100) / 100));
+    // 0.15.8: "auto" = back to the kind's automatic height; "" (Not set) = no height, not even the automatic one
+    const auto = t.value === "auto";
+    const v = t.value === "" || auto ? null : Math.min(10, Math.max(0, Math.round(Number(t.value) * 100) / 100));
     if (v != null && !Number.isFinite(v)) return;
     const bond = this._bondOf(id);
+    const box = t.dataset.hfor === "box";
     const apply = () => {
-      const recs = t.dataset.hfor === "box" ? [pos.box].filter(Boolean) : (bond ? bond[1] : [id]).map((m) => this.work.positions[m]).filter(Boolean);
+      const recs = box ? [pos.box].filter(Boolean) : (bond ? bond[1] : [id]).map((m) => this.work.positions[m]).filter(Boolean);
       for (const r of recs) {
         if (v == null) delete r.h;
         else r.h = v;
+        if (box) continue;
+        if (v == null && !auto && t.type !== "number") r.h_off = true;
+        else delete r.h_off;
       }
     };
     if (now) return this._change(apply);

@@ -5,7 +5,7 @@
  */
 
 const WS = "device_floorplan";
-const VERSION = "0.15.7";
+const VERSION = "0.15.8";
 
 /** Colour temperature (K) → rgb (Tanner Helland approximation), for light colours (#112). */
 function kelvinRgb(k) {
@@ -174,7 +174,7 @@ const TIP_TEXT = {
   hl: ["Highlight", "An extra effect on top of the On look, e.g. a glow or a spin while it's running.", ""],
   mobile: ["Picture on the Mobile card", "Used on the device tiles of the Mobile dashboard/card. Your floorplan always shows the plan picture or the icon.", ""],
   bond: ["Bond", "Several devices shown as one marker. A tap opens the tap target; each device keeps working on its own in Home Assistant.", "bonds"],
-  devsugg: ["Device suggestions", "Device Identification reads what Home Assistant already knows about your devices and works out what each one really is, so setting up your real devices in Device Floorplan is easier. Nothing changes until you accept.\n\nIt also corrects the older detection, which went by a device's leading entity. A tablet whose leading entity was its camera was listed under Cameras, and an NSPanel whose leading entity was a relay was listed under Switches & plugs. Now the tablet is a Control panel, and so is the NSPanel, with its relays, buttons and display.\n\nDevices that together make up one appliance can become a bond. A dryer in Home Assistant is often a smart plug (power use, running state through your automations) and a door sensor. Bonded, they show as one device on your floorplan: the Dryer. Each part can still have its own marker for the Network and Health overlays, set in the Device Inspector.", ""],
+  devsugg: ["Device suggestions", "Device Identification reads what HA already knows about your devices and works out what each one really is, so setting up your real devices in Device Floorplan is easier. Nothing changes until you accept.\n\nIt also corrects the older detection, which relied on a device's leading entity. A tablet whose leading entity was its camera was listed under Cameras, and an NSPanel whose leading entity was a relay was listed under Switches & plugs. Now the tablet is a Control panel, and so is the NSPanel, with its relays, buttons and display.\n\nAutomatic bond suggestions. Devices that together make up one appliance can become a bond. A dryer in HA is often a smart plug (power use, running state through your automations) and a door sensor. Bonded, they show as one device on your floorplan: the Dryer. Each part can still have its own marker for the Network and Health overlays, set in the Device Inspector.", ""],
   samedevice: ["Same device", "One physical device that Home Assistant lists twice, found by its MAC address (an ESP32's Wi-Fi device and its Bluetooth side, a camera also seen by the router). It shows as one marker and every overlay gets the values it needs from either entry. Separate it if it's wrong.", ""],
   split: ["Split", "For a device that controls something elsewhere (e.g. a relay switching a light in another room). The light gets its own marker where it shines; the device stays where it is.", "split"],
   dashsrc: ["Look and settings from", "Copies its overlays, look, rooms and people from one of your Floorplan cards. The plans come from above.", ""],
@@ -648,11 +648,31 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .insp .idfx { color: var(--df-sec); margin-top:2px; }
 .insp .idft { display:flex; align-items:center; gap:6px; margin-top:4px; color: var(--df-sec); font-size:12px; --mdc-icon-size:14px; }
 /* 0.15.7: the suggestions banner: same width as "N new devices", Review aligned, ✕ inside (in the banners' right gutter) */
-.newbar { position:relative; padding-right:34px; }
-.idbanner { margin-top:6px; padding:0 34px 0 0; }
-.idbanner .idmain { flex:1; display:flex; align-items:center; gap:8px; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; padding:8px 0 8px 10px; --mdc-icon-size:20px; }
-.idbanner .idico { color: var(--df-primary); --mdc-icon-size:18px; }
-.idbanner .idx { position:absolute; right:4px; top:50%; transform:translateY(-50%); }
+/* (doubled class names: an older .newbar rule further down has the same weight) */
+button.newbar[data-act="shownew"], .newbar.idbanner { position:relative; padding:8px 34px 8px 10px; }
+.newbar.idbanner { margin-top:6px; }
+.newbar.idbanner .idmain { flex:1; display:flex; align-items:center; gap:8px; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; padding:0; --mdc-icon-size:20px; }
+.newbar.idbanner .idico { color: var(--df-primary); --mdc-icon-size:18px; width:20px; flex:none; display:flex; justify-content:center; }
+.newbar.idbanner .idx { position:absolute; right:6px; top:50%; transform:translateY(-50%); }
+.ipop.long { width:420px; max-width:90vw; }
+/* 0.15.8: Advanced → Identification (the review's row reused) */
+.insp .idblock { display:flex; flex-direction:column; gap:6px; padding:8px 0; border-top:1px solid var(--df-div); }
+.insp .idbh { font-weight:600; }
+.insp .idnow { display:flex; align-items:baseline; gap:8px; font-size:13px; }
+.insp .idnow > span, .insp .idsugh { color: var(--df-sec); font-size:12.5px; min-width:64px; }
+.insp .idnow small { color: var(--df-sec); }
+.insp .idrow2.insp2 { border-bottom:0; padding:2px 0; }
+.insp .idres { display:flex; align-items:center; gap:4px; font-size:12.5px; color: var(--df-sec); }
+.insp .idres svg { width:14px; height:14px; color: var(--df-ok); }
+.insp .idline .idgo { display:inline-flex; align-items:center; gap:4px; font-size:12.5px; }
+.idwhy2 .idr.alt ha-icon { color: var(--df-sec); }
+.insp .onwall { display:inline-flex; align-items:center; gap:4px; color: var(--df-ok); font-size:12.5px; }
+.insp .onwall svg { width:14px; height:14px; }
+.idex { display:flex; flex-direction:column; gap:4px; margin-top:10px; padding-top:8px; border-top:1px solid var(--df-div); }
+.idex .idrow2 { border-bottom:0; padding:6px 0; }
+.idexic > span:not(:nth-child(2)) { display:flex; flex-direction:column; align-items:center; }
+.idexic small { font-size:10px; color: var(--df-sec); }
+.idexl { font-size:12.5px; color: var(--df-sec); }
 .idlist { display:flex; flex-direction:column; max-height:55vh; overflow:auto; }
 /* 0.15.6 review device identification (two sections) */
 .idhead { display:flex; align-items:flex-start; gap:10px; --mdc-icon-size:22px; }

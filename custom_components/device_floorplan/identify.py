@@ -625,6 +625,11 @@ def appliance_in_name(*names: str) -> dict[str, str] | None:
     return None
 
 
+def kind_mount(kind: str | None) -> str | None:
+    """0.15.8: where a kind is usually mounted (DKB `mount`: floor / desk / wall / high / ceiling), else None."""
+    return _DKB.kinds.get(kind or "", {}).get("mount")
+
+
 def appliance_label(appliance: str) -> str:
     """The Device Knowledge Base's name of an Appliance kind ("washer" → "Washing machine")."""
     return next((k["label"] for k in _DKB.kinds.values() if k.get("line") == f"appliances:{appliance}"), appliance.replace("_", " ").capitalize())

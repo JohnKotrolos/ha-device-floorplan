@@ -666,12 +666,16 @@ def _integration_type(hass: HomeAssistant, domain: str | None) -> str | None:
 
 def identify_device(
     hass: HomeAssistant, ent_reg: er.EntityRegistry, device: Any, integrations: list[str], children: int,
-    conns: list[str], net_client: bool, area_names: set[str], sax: set[str],
+    conns: list[str], net_client: bool, area_names: set[str], sax: set[str], part_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     """What the device physically is (identify.identify): {kind, label, category, line, confidence, reasons, nature…}.
     Reads all its entities (disabled ones too). 0.15.5: cached, and worked out again only when the device, one of its
     entities, its links or the Device Knowledge Base changed (so opening the Editor or the card costs nothing)."""
     ents = er.async_entries_for_device(ent_reg, device.id, include_disabled_entities=True)
+    # 0.15.8: a device split into child devices (HA 2026.12: each outlet / channel) or with DF parts is identified
+    # with its parts' entities too, so a 2-gang relay whose parent keeps only diagnostics is still a relay.
+    for pid in part_ids or ():
+        ents = [*ents, *er.async_entries_for_device(ent_reg, pid, include_disabled_entities=True)]
     room = is_room_device(device, conns, area_names)
     key = (getattr(device, "modified_at", None), device.name_by_user, tuple((e.entity_id, getattr(e, "modified_at", None)) for e in ents),
            tuple(conns), net_client, room, children, dkb_version(), integrations[0] if integrations else None)
@@ -690,6 +694,27 @@ def identify_device(
     result = identify(device_facts(device), facts, integ, children, sax, flags)
     _IDENT_CACHE[device.id] = (key, result)
     return result
+
+
+_MOUNT = {"floor": 0.0, "desk": 0.8, "wall": 1.5, "high": 2.2}
+
+
+def _mount_of(kind: str | None, dcs: list[str | None]) -> str | None:
+    from .identify import kind_mount
+
+    m = kind_mount(kind)
+    if m == "ceiling" and "moisture" in dcs and not {"smoke", "gas", "carbon_monoxide"} & set(dcs):
+        m = "floor"
+    return m
+
+
+def mount_height(kind: str | None, dcs: list[str | None], plan: dict[str, Any]) -> float | None:
+    """0.15.8: the usual mounting height of a kind (DKB `mount`), in metres; ceiling = the plan's ceiling height.
+    A smoke / leak detector: on the ceiling, but a water-leak sensor (moisture only) on the floor."""
+    m = _mount_of(kind, dcs)
+    if m == "ceiling":
+        return float(plan.get("ceiling") or 2.6)
+    return _MOUNT.get(m) if m else None
 
 
 def auto_category(data: FloorplanData, device_id: str, ident: dict[str, Any] | None) -> tuple[str, bool]:
@@ -967,7 +992,8 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         doms = {e.domain for e in entities}
         net_client = "device_tracker" in doms and doms <= NET_CLIENT_DOMAINS
         try:
-            ident = identify_device(hass, ent_reg, device, integrations, children.get(device.id, 0), conns, net_client, area_names, sax)
+            ident = identify_device(hass, ent_reg, device, integrations, children.get(device.id, 0), conns, net_client, area_names, sax,
+                                    [c for c, r in part_of.items() if r == device.id])
         except Exception:
             _LOGGER.debug("Could not identify device %s", device.id, exc_info=True)
             ident = None
@@ -1038,6 +1064,8 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             **({"ident": ident} if ident else {}),
             **({"pinned": True} if pinned else {}),
             **({"ident_improve": True} if not virtual and ident_improves(data, device.id, ident) else {}),
+            # 0.15.8: where this kind is usually mounted (the Editor shows the automatic height while none is set)
+            **({"mount": m} if ident and ident.get("nature", "physical") == "physical" and ident.get("category") == (opts.get("category") or category) and (m := _mount_of(ident.get("kind"), [e.device_class or e.original_device_class for e in entities])) else {}),
             "ieee": device_ieee(device),
             "mac": device_mac(device),
             "zha_group": is_zha_group(device, integrations),
@@ -1402,7 +1430,8 @@ def build_plan_payload(
                 ident_ctx = (room_names(area_reg), switch_as_x_sources(hass), kids)
             doms = {e.domain for e in entities}
             ident = identify_device(hass, ent_reg, device, integrations, ident_ctx[2].get(device.id, 0), conns,
-                                    "device_tracker" in doms and doms <= NET_CLIENT_DOMAINS, ident_ctx[0], ident_ctx[1])
+                                    "device_tracker" in doms and doms <= NET_CLIENT_DOMAINS, ident_ctx[0], ident_ctx[1],
+                                    [c for c, r in part_of.items() if r == device.id])
             dopts = data.device_opts.get(device.id, {})
             auto, pinned = auto_category(data, device.id, ident)
             item["category"] = dopts.get("category") or auto
@@ -1415,6 +1444,12 @@ def build_plan_payload(
                 item["appliance"] = data.device_opts[device.id]["appliance"]  # 0.13.9.18
             if data.device_opts.get(device.id, {}).get("kind"):
                 item["kind"] = data.device_opts[device.id]["kind"]  # 0.15 #8
+            # 0.15.8: a mounting height from the kind (Device Knowledge Base) while the user set none, so Sextant and AI
+            # assistants get a 3D position at once. Only when the type shown is the detected one; "Not set" (h_off) wins.
+            if "h" not in item and not pos.get("h_off") and ident.get("category") == item["category"] and ident.get("nature", "physical") == "physical":
+                h = mount_height(ident.get("kind"), [e.device_class or e.original_device_class for e in entities], plan)
+                if h is not None:
+                    item["h"], item["h_auto"] = h, True
         except Exception:
             _LOGGER.debug("Could not categorise %s", device.id, exc_info=True)
         if pos.get("pic"):

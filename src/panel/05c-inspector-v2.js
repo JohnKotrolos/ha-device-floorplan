@@ -25,26 +25,36 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const cur = this._whatCur(this.deviceOpts[optKey], this._whatDetected(d));
     const v = cur || this._whatDetected(d);
     const known = !!cur || !/^other:|:$/.test(v);
-    if (!known || this.s.whatOpen === optKey) return { chip: "", row: this._whatHtml(d, optKey) + this._identHtml(d, !cur) };
+    if (!known || this.s.whatOpen === optKey) return { chip: "", row: this._whatHtml(d, optKey) + this._identHtml(d) };
     // 0.15.4: a blue dot when a better detection waits; "Why?" for what was detected
     const dot = d && d.ident_improve ? `<span class="iddot" aria-label="A better type was detected"></span>` : "";
-    return { chip: `<button class="whatchip" data-act="whatopen" data-id="${esc(optKey)}" title="What is it? Change it">${dot}${esc(this._whatLabel(v))}<ha-icon class="wpen" icon="mdi:pencil-outline" aria-hidden="true"></ha-icon></button>`, row: this._identHtml(d, !cur) };
+    return { chip: `<button class="whatchip" data-act="whatopen" data-id="${esc(optKey)}" title="What is it? Change it">${dot}${esc(this._whatLabel(v))}<ha-icon class="wpen" icon="mdi:pencil-outline" aria-hidden="true"></ha-icon></button>`, row: this._identHtml(d) };
   },
 
   // ------------------------------------------------------------------ 0.15.4 device identification (SPEC §6)
   /** Under the header: "Detected: Control panel · Why? · Accept" for a device that keeps an older type; for a device
    *  shown as detected only the Why? panel when opened. */
-  _identHtml(d, auto) {
+  _identHtml(d) {
+    // 0.15.8: at the top only "1 suggestion ›" (to Advanced → Identification); everything else lives there
+    if (!d || !d.ident || d.split || d.loose || !d.ident_improve) return "";
+    return `<div class="idline"><button class="link idgo" data-act="idgoadv" data-id="${esc(d.id)}"><span class="iddot" aria-hidden="true"></span>1 suggestion ›</button></div>`;
+  },
+
+  /** 0.15.8: Advanced → Identification: what it is now, the suggestion (the review's own row), Run again + its result. */
+  _identBlockHtml(d) {
     if (!d || !d.ident || d.split || d.loose) return "";
     const s = this.s;
-    const why = s.idWhy === d.id;
-    let line = "";
-    if (d.ident_improve) {
-      line = `<div class="idline"><span class="iddot" aria-hidden="true"></span><span>Detected: <b>${esc(this._whatLabel(this._identWhat(d)))}</b></span> · <button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${why}">Why?</button><span style="flex:1"></span><button class="link" data-act="idkeep" data-id="${esc(d.id)}" title="Keep ${esc(this._whatLabel(this._whatDetected(d)))}; this detection is not offered again">Keep</button><button class="link" data-act="idaccept" data-id="${esc(d.id)}">Accept</button></div>`;
-    } else if (auto && !d.pinned) {
-      line = `<div class="idline quiet"><button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${why}">Why ${esc(this._whatLabel(this._identWhat(d)))}?</button></div>`;
-    } else return "";
-    return line + (why ? this._identWhyHtml(d) : "");
+    const opts = this.deviceOpts[d.id] || {};
+    const src = opts.category ? "your type" : d.pinned ? "kept from before" : "detected";
+    const open = s.idWhy === d.id;
+    const sug = d.ident_improve ? this._identRowHtml(d, null, open ? "all" : "", true) : "";
+    const why = !d.ident_improve ? `<button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${open}">Why ${esc(this._whatLabel(this._identWhat(d)))}? ${open ? "▴" : "▾"}</button>${open ? this._identWhyShort(d.ident.reasons || [], true) : ""}` : "";
+    const r = s.idRun && s.idRun.id === d.id ? s.idRun : null;
+    const res = r ? `<div class="idres">${r.same ? `${SVG.check}Ran just now: still <b>${esc(r.now)}</b> (${esc(r.conf)})` : `Ran just now: now looks like <b>${esc(r.now)}</b> (was ${esc(r.was)})`}</div>` : "";
+    return `<div class="idblock"><div class="idbh">Identification</div>
+      <div class="idnow"><span>Now</span><b>${esc(this._whatLabel(this._whatOf(d)))}</b><small>(${src})</small></div>
+      ${sug ? `<div class="idsugh">Suggested</div>${sug}` : why}
+      <div class="idrun"><button class="btn" data-act="idagain" data-id="${esc(d.id)}" title="Work out again what this device is, from everything Home Assistant knows now. Nothing changes without your OK.">Run identification again</button></div>${res}</div>`;
   },
 
   _identWhyHtml(d) {
@@ -78,12 +88,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const cycles = ["washer", "dryer", "dishwasher", "oven", "coffee", "printer"].includes((this._identWhat(d) || "").split(":")[1]);
     if (to === "appliances" && was !== "appliances" && cycles) out.push("Adds machine status");
     if (to !== was) out.push(`Listed under ${(GROUPS[to] || GROUPS.other)[0]}`);
+    // 0.15.8: the Mobile card's group inside the room (its DFM_CAT); fans and air purifiers stay in Comfort (#29),
+    // and a camera always shows in Security too (0f), so a move is never a loss: neutral, with the camera noted.
     const ph = { lights: "Lights", climate: "Comfort", contacts: "Security", motion: "Security", cameras: "Security", appliances: "Appliances", media: "Media" };
-    // the phone keeps fans and air purifiers in Comfort whatever their category (card #29)
     const fan = (d.entities || []).some((e) => e.domain === "fan" || e.domain === "humidifier");
-    const sec = (c) => (fan && c !== "lights" ? "Comfort" : ph[c]);
-    if (sec(was) && sec(was) !== sec(to)) out.push(`Leaves ${sec(was)} on the phone`);
-    if (sec(to) && sec(to) !== sec(was)) out.push(`On the phone in ${sec(to)}`);
+    const grp = (c) => (fan && c !== "lights" ? "Comfort" : c === "sensors" ? null : ph[c] || "Other");
+    const cam = (d.entities || []).some((e) => e.domain === "camera");
+    if (grp(was) && grp(to) && grp(was) !== grp(to)) out.push(`Moves from ${grp(was)} to ${grp(to)} on the Mobile card${cam && grp(was) === "Security" ? " · its camera stays in Security" : ""}`);
     const notHouse = new Set(["appliances", "media", "moving", "computers"]);
     const doors = (d.entities || []).some((e) => e.domain === "binary_sensor" && ["door", "window", "opening", "garage_door"].includes(e.dc));
     if (doors && notHouse.has(to) && !notHouse.has(was)) out.push("Its doors stop counting as house openings");
@@ -157,8 +168,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<span class="idacts"><button class="link" data-act="idwhy2" data-id="${esc(k)}" aria-expanded="${!!open}">Why ${open ? "▴" : "▾"}</button><button class="btn small2 idkeepb" data-act="${act}" data-id="${esc(id)}" title="${esc(title)}">${label}</button></span>`;
   },
 
+  /** 0.15.8: "How to read a suggestion", under the Device suggestions info: a real row (same look), YI Dome. */
+  _identExampleHtml() {
+    const was = this._identIcon("computers:", "computers"), now = this._identIcon("cameras:camera", "cameras");
+    return `<span class="idex"><b>How to read a suggestion</b>
+      <span class="idrow2"><span class="idicons idexic" aria-hidden="true"><span><ha-icon icon="${was}"></ha-icon><small>Before</small></span><span>›</span><span><ha-icon class="to" icon="${now}"></ha-icon><small>Now</small></span></span>
+      <span class="idn"><span class="idt"><span class="idnm"><b>YI Dome</b>${this._confPill("high")}</span><span class="idacts"><span class="link">Why ▾</span></span></span><small>Computer / server → <b>Camera</b></small></span></span>
+      <span class="idexl">Left: what Device Floorplan identified before. Right: what it identifies now.</span>
+      <span class="idexl"><b>Why ▾</b> shows what the suggestion is based on.</span>
+      <span class="idexl">Tick it and Accept to apply.</span></span>`;
+  },
+
   /** One identity row: ☐ · old › new icon · name + confidence · actions; Old → New · room; what changes; Why. */
-  _identRowHtml(d, sel, open) {
+  _identRowHtml(d, sel, open, insp = false) {
     const id = d.ident;
     const was = this._whatDetected(d), to = this._identWhat(d);
     // The same type name on both sides (an older type that kept the precise kind): the category is what changes
@@ -166,9 +188,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const fx = this._identEffects(d, false);
     const two = id.hardware ? ` (on a ${esc(id.hardware.toLowerCase())})` : "";
     const k = `d:${d.id}`;
-    return `<div class="idrow2"><label class="idck"><input type="checkbox" data-act="idsel" data-id="${esc(k)}"${sel[k] ? " checked" : ""} aria-label="Select ${esc(d.name)}"></label>
+    const acts = insp
+      ? `<span class="idacts"><button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${!!open}">Why ${open ? "▴" : "▾"}</button><button class="btn small2 idkeepb" data-act="idkeep" data-id="${esc(d.id)}" title="Keep ${esc(this._whatLabel(was))}; this suggestion is not offered again">Keep current</button><button class="btn primary small2 idkeepb" data-act="idaccept" data-id="${esc(d.id)}">Accept</button></span>`
+      : this._identActs(k, open, "idkeep", d.id, "Keep current", `Keep ${this._whatLabel(was)}; this suggestion is not offered again`);
+    return `<div class="idrow2${insp ? " insp2" : ""}">${insp ? "" : `<label class="idck"><input type="checkbox" data-act="idsel" data-id="${esc(k)}"${sel[k] ? " checked" : ""} aria-label="Select ${esc(d.name)}"></label>`}
       <span class="idicons" aria-hidden="true"><ha-icon icon="${this._identIcon(was, d.category_auto)}"></ha-icon><span>›</span><ha-icon class="to" icon="${this._identIcon(to, id.category)}"></ha-icon></span>
-      <span class="idn"><span class="idt"><span class="idnm"><b>${esc(d.name)}</b>${this._confPill(id.confidence)}</span>${this._identActs(k, open, "idkeep", d.id, "Keep current", `Keep ${this._whatLabel(was)}; this suggestion is not offered again`)}</span>
+      <span class="idn"><span class="idt"><span class="idnm">${insp ? "" : `<b>${esc(d.name)}</b>`}${this._confPill(id.confidence)}</span>${acts}</span>
         <small>${esc(l1)} → <b>${esc(l2)}</b>${two}${d.area_name ? ` · ${esc(d.area_name)}` : ""}</small>
         ${fx.length ? `<span class="idchips">${fx.map((f) => `<span class="idchip${/^Leaves/.test(f) ? " amber" : ""}">${esc(f)}</span>`).join("")}</span>` : ""}
         ${open ? this._identWhyShort(id.reasons || [], open === "all") : ""}</span></div>`;
@@ -178,7 +203,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _identWhyShort(reasons, all) {
     if (!reasons.length) return "";
     const list = all ? reasons : reasons.slice(0, 1);
-    return `<span class="idwhy2">${list.map((r) => `<span class="idr"><ha-icon icon="mdi:check" aria-hidden="true"></ha-icon>${esc(r)}</span>`).join("")}${!all && reasons.length > 1 ? `<button class="link" data-act="idwhyall">details</button>` : ""}</span>`;
+    return `<span class="idwhy2">${list.map((r) => `<span class="idr${/^Also looks like/.test(r) ? " alt" : ""}"><ha-icon icon="${/^Also looks like/.test(r) ? "mdi:approximately-equal" : "mdi:check"}" aria-hidden="true"></ha-icon>${esc(r)}</span>`).join("")}${!all && reasons.length > 1 ? `<button class="link" data-act="idwhyall">details</button>` : ""}</span>`;
   },
 
   /** One appliance row: the bond (or the plug's appliance) on top, its devices underneath, one line of why. */
@@ -209,8 +234,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const lists = ds.filter((x) => x.d.category_auto !== x.d.ident.category).length;
       parts.push(`${ds.length} device${ds.length > 1 ? "s" : ""} change type${lists === ds.length ? " and list" : lists ? ` (${lists} change list)` : ""}`);
     }
-    const left = ds.filter((x) => this._identEffects(x.d, false).some((f) => /^Leaves/.test(f))).length;
-    if (left) parts.push(`${left} leave${left > 1 ? "" : "s"} a section on the phone`);
+    const mv = ds.filter((x) => this._identEffects(x.d, false).some((f) => /on the Mobile card/.test(f))).length;
+    if (mv) parts.push(`${mv} move${mv > 1 ? "" : "s"} group on the Mobile card`);
     if (bs.length) parts.push(`${bs.length} bond${bs.length > 1 ? "s" : ""} (one marker each)`);
     if (ks.length) parts.push(`${ks.length} plug${ks.length > 1 ? "s" : ""} shown as appliance${ks.length > 1 ? "s" : ""}`);
     return parts.join(" · ");

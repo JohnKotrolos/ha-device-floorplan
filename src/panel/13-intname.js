@@ -248,11 +248,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _placeAt(id, p, approx = false) {
     const d = this.byId.get(id);
+    const fresh = !this.work.positions[id];
     if (!approx) {
       (this._fresh || (this._fresh = new Set())).add(id);
       (this._placedNow || (this._placedNow = new Set())).add(id); // its inspector opens Position & placement
     }
     this._moveTo(id, Math.round(p.x * 1000) / 1000, Math.round(p.y * 1000) / 1000, approx);
+    // 0.15.8: a wall-mounted kind (control panel, wall switch, thermostat…) lands on its room's nearest wall when
+    // first placed; it can be dragged away freely afterwards
+    if (fresh && d && d.mount === "wall") {
+      const w = this._wallSpot(id);
+      if (w) this._moveTo(id, w.x, w.y, approx);
+    }
     if (d) this._markSeen([id]);
   },
 

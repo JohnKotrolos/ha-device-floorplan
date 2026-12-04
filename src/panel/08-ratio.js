@@ -278,10 +278,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       stack: ["Same spot", "Devices on the same spot stay separate devices. Bond them only if they are one thing (like bulbs in one lamp): drag one onto the other.", "bonds"],
     }[key];
     if (!T) return "";
-    const extra = key === "rooms" ? this._connGuideHtml(true) : "";  // 0.14.9.15: the shared connections guide
+    // 0.14.9.15: the shared connections guide; 0.15.8: a small example under the device suggestions info
+    const extra = key === "rooms" ? this._connGuideHtml(true) : key === "devsugg" ? this._identExampleHtml() : "";
     const on = this.s.itip === key;
     // 0.14.9.8: the box itself goes to the top level of the editor (see _html), placed next to this button by _fitPop.
-    if (on && !this._ipop) this._ipop = `<span class="ipop ${extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b><span class="ipb">${esc(T[1])}</span>${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>`;
+    if (on && !this._ipop) this._ipop = `<span class="ipop ${(T[1] || "").length > 400 ? "long" : extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b><span class="ipb">${esc(T[1])}</span>${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>`;
     return `<span class="itipw"><button class="itip ${on ? "on" : ""}" data-act="itip" data-key="${key}" aria-label="What is ${esc(T[0])}?" aria-expanded="${on}">i</button></span>`;
   },
 });

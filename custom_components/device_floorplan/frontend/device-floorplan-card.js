@@ -1,6 +1,6 @@
-// Device Floorplan 0.15.7: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.8: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
 
-const CARD_VERSION = "0.15.7";
+const CARD_VERSION = "0.15.8";
 const RELEASE_TIP = { v: "0.15", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
 const TIP_KEY = "device_floorplan_release_tip";
 const PANEL_PATH = "/device-floorplan";
@@ -13953,7 +13953,12 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   _roomGroups(r) {
     const gfold = lsGet("dfm_gfold") || {};
     return DFM_GROUPS.map((g) => {
-      const list = r.items.filter((x) => x.g === g).sort((a, b) => b.attention - a.attention || Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
+      const S = this._hass.states;
+      const cams = g !== "security" ? [] : r.items.filter((x) => x.g !== "security" && !x.ents.some((e) => ["vacuum", "lawn_mower"].includes(domainOf(e)))).map((x) => {
+        const cam = x.ents.find((e) => domainOf(e) === "camera" && live(S[e]) && !dfcHidden(e));
+        return cam ? { ...x, lead: cam, st: S[cam], g: "security", open: [], alertOpen: [], alarm: [], warn: [], battery: null, power: null, attention: 0, on: false } : null;
+      }).filter(Boolean);
+      const list = [...r.items.filter((x) => x.g === g), ...cams].sort((a, b) => b.attention - a.attention || Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
       if (!list.length) return "";
       const sum = g === "lights" ? "" : this._sum(DFM_GOV[g] === "live" ? "live" : DFM_GOV[g], list) || "";
       const tg = g === "lights" ? list.filter((x) => x.st && DFM_TOGGLE.has(domainOf(x.lead)) && !x.offline) : [];

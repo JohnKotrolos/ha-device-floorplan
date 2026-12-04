@@ -37,6 +37,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       } else if (s.dialog) return this._closeDialog();
       else if (s.placing || s.placingRoom || s.placingBox) Object.assign(s, { placing: null, placingRoom: null, placingBox: null, hover: null });
       else if (s.tool === "measure" && s.m1) Object.assign(s, { m1: null, m2: null, mh: null, ask: false });
+      else if (s.whatOpen) s.whatOpen = null; // 0.15.8: the "What is it?" editor
+      else if (s.idWhy) s.idWhy = null;
       else if (s.pop) s.pop = null;
       else if (s.fan) s.fan = null;
       else if (s.roomHl && s.tool === "rooms") s.roomHl = null;

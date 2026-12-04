@@ -512,8 +512,14 @@ class DeviceFloorplanPanel extends HTMLElement {
 
   _matches(d, st) {
     const s = this.s;
-    // Searching finds everything: filters, skipped, hidden rooms and other floors are ignored.
-    if (s.q.trim()) return this._hay(d).includes(s.q.trim().toLowerCase());
+    // Searching covers all floors, skipped devices, hidden rooms and entities without a device; 0.15.8: the view
+    // tab and the Type / Connection filters still apply (they stay visible, with the matches per tab).
+    if (s.q.trim()) {
+      if (!this._hay(d).includes(s.q.trim().toLowerCase())) return false;
+      if (s.conn.length && !d.conns.some((c) => s.conn.includes(c))) return false;
+      if (s.type.length && !s.type.some((t) => this._inType(d, t))) return false;
+      return !s.status.length || s.status.includes(st) || (s.status.includes("skipped") && st === "hiddenroom");
+    }
     if (!this._listable(d)) return false;
     if (!this._inScope(d)) return false;
     if (s.conn.length && !d.conns.some((c) => s.conn.includes(c))) return false;

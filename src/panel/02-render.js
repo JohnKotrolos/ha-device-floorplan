@@ -2,6 +2,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   // ---------------------------------------------------------------- render
   _render() {
+    // 0.15.8: another device selected: what was open in place for the last one closes
+    if (this._openFor !== this.s.sel) {
+      this._openFor = this.s.sel;
+      this.s.whatOpen = null;
+      this.s.idWhy = null;
+      this.s.idRun = null;
+    }
     cancelAnimationFrame(this._raf);
     this._raf = requestAnimationFrame(() => this._renderNow());
   },

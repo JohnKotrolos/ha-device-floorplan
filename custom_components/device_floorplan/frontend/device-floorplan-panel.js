@@ -1,7 +1,7 @@
-// Device Floorplan 0.15.7: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.8: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
 
 const WS = "device_floorplan";
-const VERSION = "0.15.7";
+const VERSION = "0.15.8";
 
 function kelvinRgb(k) {
   const t = Math.max(1000, Math.min(12000, k)) / 100;
@@ -155,7 +155,7 @@ const TIP_TEXT = {
   hl: ["Highlight", "An extra effect on top of the On look, e.g. a glow or a spin while it's running.", ""],
   mobile: ["Picture on the Mobile card", "Used on the device tiles of the Mobile dashboard/card. Your floorplan always shows the plan picture or the icon.", ""],
   bond: ["Bond", "Several devices shown as one marker. A tap opens the tap target; each device keeps working on its own in Home Assistant.", "bonds"],
-  devsugg: ["Device suggestions", "Device Identification reads what Home Assistant already knows about your devices and works out what each one really is, so setting up your real devices in Device Floorplan is easier. Nothing changes until you accept.\n\nIt also corrects the older detection, which went by a device's leading entity. A tablet whose leading entity was its camera was listed under Cameras, and an NSPanel whose leading entity was a relay was listed under Switches & plugs. Now the tablet is a Control panel, and so is the NSPanel, with its relays, buttons and display.\n\nDevices that together make up one appliance can become a bond. A dryer in Home Assistant is often a smart plug (power use, running state through your automations) and a door sensor. Bonded, they show as one device on your floorplan: the Dryer. Each part can still have its own marker for the Network and Health overlays, set in the Device Inspector.", ""],
+  devsugg: ["Device suggestions", "Device Identification reads what HA already knows about your devices and works out what each one really is, so setting up your real devices in Device Floorplan is easier. Nothing changes until you accept.\n\nIt also corrects the older detection, which relied on a device's leading entity. A tablet whose leading entity was its camera was listed under Cameras, and an NSPanel whose leading entity was a relay was listed under Switches & plugs. Now the tablet is a Control panel, and so is the NSPanel, with its relays, buttons and display.\n\nAutomatic bond suggestions. Devices that together make up one appliance can become a bond. A dryer in HA is often a smart plug (power use, running state through your automations) and a door sensor. Bonded, they show as one device on your floorplan: the Dryer. Each part can still have its own marker for the Network and Health overlays, set in the Device Inspector.", ""],
   samedevice: ["Same device", "One physical device that Home Assistant lists twice, found by its MAC address (an ESP32's Wi-Fi device and its Bluetooth side, a camera also seen by the router). It shows as one marker and every overlay gets the values it needs from either entry. Separate it if it's wrong.", ""],
   split: ["Split", "For a device that controls something elsewhere (e.g. a relay switching a light in another room). The light gets its own marker where it shines; the device stays where it is.", "split"],
   dashsrc: ["Look and settings from", "Copies its overlays, look, rooms and people from one of your Floorplan cards. The plans come from above.", ""],
@@ -619,11 +619,31 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .insp .idfx { color: var(--df-sec); margin-top:2px; }
 .insp .idft { display:flex; align-items:center; gap:6px; margin-top:4px; color: var(--df-sec); font-size:12px; --mdc-icon-size:14px; }
 /* 0.15.7: the suggestions banner: same width as "N new devices", Review aligned, ✕ inside (in the banners' right gutter) */
-.newbar { position:relative; padding-right:34px; }
-.idbanner { margin-top:6px; padding:0 34px 0 0; }
-.idbanner .idmain { flex:1; display:flex; align-items:center; gap:8px; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; padding:8px 0 8px 10px; --mdc-icon-size:20px; }
-.idbanner .idico { color: var(--df-primary); --mdc-icon-size:18px; }
-.idbanner .idx { position:absolute; right:4px; top:50%; transform:translateY(-50%); }
+/* (doubled class names: an older .newbar rule further down has the same weight) */
+button.newbar[data-act="shownew"], .newbar.idbanner { position:relative; padding:8px 34px 8px 10px; }
+.newbar.idbanner { margin-top:6px; }
+.newbar.idbanner .idmain { flex:1; display:flex; align-items:center; gap:8px; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; padding:0; --mdc-icon-size:20px; }
+.newbar.idbanner .idico { color: var(--df-primary); --mdc-icon-size:18px; width:20px; flex:none; display:flex; justify-content:center; }
+.newbar.idbanner .idx { position:absolute; right:6px; top:50%; transform:translateY(-50%); }
+.ipop.long { width:420px; max-width:90vw; }
+/* 0.15.8: Advanced → Identification (the review's row reused) */
+.insp .idblock { display:flex; flex-direction:column; gap:6px; padding:8px 0; border-top:1px solid var(--df-div); }
+.insp .idbh { font-weight:600; }
+.insp .idnow { display:flex; align-items:baseline; gap:8px; font-size:13px; }
+.insp .idnow > span, .insp .idsugh { color: var(--df-sec); font-size:12.5px; min-width:64px; }
+.insp .idnow small { color: var(--df-sec); }
+.insp .idrow2.insp2 { border-bottom:0; padding:2px 0; }
+.insp .idres { display:flex; align-items:center; gap:4px; font-size:12.5px; color: var(--df-sec); }
+.insp .idres svg { width:14px; height:14px; color: var(--df-ok); }
+.insp .idline .idgo { display:inline-flex; align-items:center; gap:4px; font-size:12.5px; }
+.idwhy2 .idr.alt ha-icon { color: var(--df-sec); }
+.insp .onwall { display:inline-flex; align-items:center; gap:4px; color: var(--df-ok); font-size:12.5px; }
+.insp .onwall svg { width:14px; height:14px; }
+.idex { display:flex; flex-direction:column; gap:4px; margin-top:10px; padding-top:8px; border-top:1px solid var(--df-div); }
+.idex .idrow2 { border-bottom:0; padding:6px 0; }
+.idexic > span:not(:nth-child(2)) { display:flex; flex-direction:column; align-items:center; }
+.idexic small { font-size:10px; color: var(--df-sec); }
+.idexl { font-size:12.5px; color: var(--df-sec); }
 .idlist { display:flex; flex-direction:column; max-height:55vh; overflow:auto; }
 /* 0.15.6 review device identification (two sections) */
 .idhead { display:flex; align-items:flex-start; gap:10px; --mdc-icon-size:22px; }
@@ -2500,7 +2520,12 @@ class DeviceFloorplanPanel extends HTMLElement {
 
   _matches(d, st) {
     const s = this.s;
-    if (s.q.trim()) return this._hay(d).includes(s.q.trim().toLowerCase());
+    if (s.q.trim()) {
+      if (!this._hay(d).includes(s.q.trim().toLowerCase())) return false;
+      if (s.conn.length && !d.conns.some((c) => s.conn.includes(c))) return false;
+      if (s.type.length && !s.type.some((t) => this._inType(d, t))) return false;
+      return !s.status.length || s.status.includes(st) || (s.status.includes("skipped") && st === "hiddenroom");
+    }
     if (!this._listable(d)) return false;
     if (!this._inScope(d)) return false;
     if (s.conn.length && !d.conns.some((c) => s.conn.includes(c))) return false;
@@ -2713,6 +2738,12 @@ class DeviceFloorplanPanel extends HTMLElement {
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   _render() {
+    if (this._openFor !== this.s.sel) {
+      this._openFor = this.s.sel;
+      this.s.whatOpen = null;
+      this.s.idWhy = null;
+      this.s.idRun = null;
+    }
     cancelAnimationFrame(this._raf);
     this._raf = requestAnimationFrame(() => this._renderNow());
   },
@@ -4574,6 +4605,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const done = active.length - left;
     const apx = active.filter((d) => statuses.get(d.id) === "approx").length;
     let shown = all.filter((d) => this._matches(d, statuses.get(d.id)));
+    const q0 = s.q.trim().toLowerCase();
+    const sCands = searching ? all.filter((d) => this._hay(d).includes(q0) && (!s.conn.length || d.conns.some((c) => s.conn.includes(c))) && (!s.type.length || s.type.some((t) => this._inType(d, t)))) : [];
+    const sOk = sCands.filter((d) => !["skipped", "hiddenroom", "elsewhere"].includes(statuses.get(d.id)));
+    const sCount = { left: sOk.filter((d) => statuses.get(d.id) === "unplaced").length, done: sOk.filter((d) => statuses.get(d.id) !== "unplaced").length, apx: sOk.filter((d) => statuses.get(d.id) === "approx").length };
+    this._sAll = sCands.length;
     if (s.roomOnly && !searching) shown = shown.filter((d) => d.area_id === s.roomOnly);
     this._shownOrder = [];
     const newCount = scoped.filter((d) => this._isNew(d) && statuses.get(d.id) !== "skipped").length;
@@ -4602,7 +4638,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const hidChips = s.toolsOpen ? "" : this._hiddenChipsHtml(plan);
     const controls = s.toolsOpen ? `<div class="controls">
         <label class="sbox"><ha-icon icon="mdi:magnify"></ha-icon><input class="search" id="q" type="search" placeholder="Name, room, model or entity…" value="${esc(s.q)}" aria-label="Search devices and entities"></label>
-        ${searching ? `<div class="sscope">Searching all floors and statuses · includes skipped, hidden rooms and entities without a device</div>` : `<div class="frow3 two">${fbtn("type", "Type", "mdi:shape-outline")}${fbtn("conn", "Connection", "mdi:wifi")}</div>${pop}${achips}<div class="grow">${grp}</div>`}</div>` : "";
+        ${searching ? `<div class="sscope">Searching all floors</div>` : ""}${`<div class="frow3 two">${fbtn("type", "Type", "mdi:shape-outline")}${fbtn("conn", "Connection", "mdi:wifi")}</div>${pop}${achips}<div class="grow">${grp}</div>`}</div>` : "";
     const total = done + left;
     const pc = (n) => (total ? (n / total) * 100 : 0);
     const lk = (v, cls, txt) => `<button class="plk ${cls}" data-act="view" data-v="${v}">${txt}</button>`;
@@ -4615,7 +4651,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           <button class="small" data-act="sidehide" title="Hide the side panel" aria-label="Hide the side panel">${SVG.panel}</button>
           <button class="small tgl ${s.toolsOpen ? "on" : ""}" data-act="tools" title="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-label="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-pressed="${s.toolsOpen}"><ha-icon icon="mdi:tune-variant"></ha-icon></button></div>
         ${total ? `<div class="prog" title="${total} included devices${s.allFloors ? "" : " on this floor"} · skipped devices and other floors are not counted">${progTxt}<span class="rem">${left ? lk("unplaced", "rem", `${left} to place`) : "all placed"}</span></div><div class="pbar" role="progressbar" aria-valuenow="${Math.round(pc(done))}" aria-valuemin="0" aria-valuemax="100"><i class="pok" style="width:${pc(done - apx)}%"></i>${apx ? `<i class="pap" style="width:${pc(apx)}%"></i>` : ""}</div>` : ""}
-        ${searching ? "" : this._viewNavHtml(scoped, statuses, { left, done, apx })}</div>`;
+        ${searching ? this._viewNavHtml(sCands, statuses, sCount) : this._viewNavHtml(scoped, statuses, { left, done, apx })}</div>`;
     const ov = this._overlayPts(searching);
     const skippedDevs = searching || s.status.length || s.roomOnly ? [] : scoped.filter((d) => ["skipped", "hiddenroom"].includes(statuses.get(d.id)) && (!d.loose || d.physical));
     return `<aside class="side" aria-label="Device Explorer" data-droptext="Drop to remove from plan">
@@ -4826,6 +4862,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _listHtml(shown, statuses) {
     const s = this.s;
+    if (!shown.length && s.q.trim() && s.status.length && this._sAll) return `<p style="padding:20px 14px;margin:0;font-size:14px;color:var(--df-sec)">Nothing in this view · <button class="link" data-act="view" data-v="all">${this._sAll} in All</button></p>`;
     if (!shown.length) return `<p style="padding:20px 14px;margin:0;font-size:14px;color:var(--df-sec)">${s.q.trim() ? `Nothing found for “${esc(s.q.trim())}”. Try part of the name or the entity id (e.g. <i>dryer</i> or <i>binary_sensor.</i>).` : "No devices match."} ${this._filtering() || s.roomOnly ? '<button class="link" data-act="clearall">Clear search and filters</button>' : ""}</p>`;
     const groups = new Map();
     const keyOf = (d) => this._gkey(d);
@@ -5158,7 +5195,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const s = { placed: "Confirmed", approx: "Approximate", unplaced: "Not on the plan", hiddenroom: "Room hidden", skipped: "Skipped", elsewhere: this._elseName() }[st] || "";
     if (!pos) return s;
     const pre = { 0: "Floor", 0.8: "Desk", 1.5: "Wall", 2.2: "High on the wall", 2.6: "Ceiling" };
-    const h = typeof pos.h === "number" ? `${pre[pos.h] ? `${pre[pos.h]} ` : ""}${pos.h} m` : "height not set";
+    const d = this.byId.get(this.s.sel);
+    const am = { floor: 0, desk: 0.8, wall: 1.5, high: 2.2, ceiling: Number((this._plan() || {}).ceiling || 2.6) }[d && !pos.h_off && !this._bondOf(d.id) ? d.mount : ""];
+    const h = typeof pos.h === "number" ? `${pre[pos.h] ? `${pre[pos.h]} ` : ""}${pos.h} m` : am != null ? `${pre[am] || "Ceiling"} ${am} m · automatic` : "height not set";
     return [s, h].filter(Boolean).join(" · ");
   },
 
@@ -5220,7 +5259,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const byH = cl.m.every((m) => typeof m.pos.h === "number");
       stack = `<div class="note">Same spot as ${esc(others)} · not bonded ${this._tip("stack")}<br>${byH ? `<span style="color:var(--df-sec)">Order follows the mounting height (highest on top).</span>` : `<button class="link" data-act="front">Bring to front</button><button class="link" data-act="back">Send to back</button>${this._tip("front")}`}${same.length ? `<br><button class="link" data-act="bondask" data-id="${esc(same[0].d.id)}">Bond with ${esc(same[0].d.name)}…</button>` : ""}</div>`;
     }
-    const snap = pos && this._wallSpot(this.s.sel) ? (() => {
+    const rooms = Object.values((this.work && this.work.shapes) || {}).some((sh) => Array.isArray(sh) && sh.length >= 3);
+    const snap = pos && rooms ? (() => {
+      if (!this._wallSpot(this.s.sel)) return `<span class="acts"><button class="btn" disabled title="Already on the edge of its Room">${SVG.magnet}Snap to wall</button><span class="onwall">${SVG.check}On the wall</span>${this._tip("snap")}</span>`;
       const n = this._stackOf(this.s.sel).length;
       return `<span class="acts"><button class="btn" data-act="snapwall" title="${n > 1 ? `Move all ${n} devices at this spot onto the nearest edge of their Room` : "Move it onto the nearest edge of its Room"}">${SVG.magnet}Snap to wall</button>${this._tip("snap")}</span>`;
     })() : "";
@@ -5390,7 +5431,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         advSum.push("Kept apart");
       }
       if (about) adv.push(`<div class="irow"><span class="rowl">Device</span><span class="ivr">${esc(about)}</span></div>`);
-      if (d.ident && !d.split && !d.loose) adv.push(`<div class="irow"><span class="rowl">Identified as <b>${esc(d.ident.label || "")}</b> <span class="ivr">(${esc(d.ident.confidence || "")})</span></span><button class="btn" data-act="idagain" data-id="${esc(d.id)}" title="Work out again what this device is, from everything Home Assistant knows now. Nothing changes without your OK.">Run identification again</button></div>`);
+      if (d.ident && !d.split && !d.loose) adv.push(this._identBlockHtml(d));
       if (st !== "skipped") {
         adv.push(`<span class="acts"><button class="btn" data-act="skipone">Skip this device</button>${this._tip("skip")}</span>`);
         if (d.integration) {
@@ -5434,22 +5475,30 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const cur = this._whatCur(this.deviceOpts[optKey], this._whatDetected(d));
     const v = cur || this._whatDetected(d);
     const known = !!cur || !/^other:|:$/.test(v);
-    if (!known || this.s.whatOpen === optKey) return { chip: "", row: this._whatHtml(d, optKey) + this._identHtml(d, !cur) };
+    if (!known || this.s.whatOpen === optKey) return { chip: "", row: this._whatHtml(d, optKey) + this._identHtml(d) };
     const dot = d && d.ident_improve ? `<span class="iddot" aria-label="A better type was detected"></span>` : "";
-    return { chip: `<button class="whatchip" data-act="whatopen" data-id="${esc(optKey)}" title="What is it? Change it">${dot}${esc(this._whatLabel(v))}<ha-icon class="wpen" icon="mdi:pencil-outline" aria-hidden="true"></ha-icon></button>`, row: this._identHtml(d, !cur) };
+    return { chip: `<button class="whatchip" data-act="whatopen" data-id="${esc(optKey)}" title="What is it? Change it">${dot}${esc(this._whatLabel(v))}<ha-icon class="wpen" icon="mdi:pencil-outline" aria-hidden="true"></ha-icon></button>`, row: this._identHtml(d) };
   },
 
-  _identHtml(d, auto) {
+  _identHtml(d) {
+    if (!d || !d.ident || d.split || d.loose || !d.ident_improve) return "";
+    return `<div class="idline"><button class="link idgo" data-act="idgoadv" data-id="${esc(d.id)}"><span class="iddot" aria-hidden="true"></span>1 suggestion ›</button></div>`;
+  },
+
+  _identBlockHtml(d) {
     if (!d || !d.ident || d.split || d.loose) return "";
     const s = this.s;
-    const why = s.idWhy === d.id;
-    let line = "";
-    if (d.ident_improve) {
-      line = `<div class="idline"><span class="iddot" aria-hidden="true"></span><span>Detected: <b>${esc(this._whatLabel(this._identWhat(d)))}</b></span> · <button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${why}">Why?</button><span style="flex:1"></span><button class="link" data-act="idkeep" data-id="${esc(d.id)}" title="Keep ${esc(this._whatLabel(this._whatDetected(d)))}; this detection is not offered again">Keep</button><button class="link" data-act="idaccept" data-id="${esc(d.id)}">Accept</button></div>`;
-    } else if (auto && !d.pinned) {
-      line = `<div class="idline quiet"><button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${why}">Why ${esc(this._whatLabel(this._identWhat(d)))}?</button></div>`;
-    } else return "";
-    return line + (why ? this._identWhyHtml(d) : "");
+    const opts = this.deviceOpts[d.id] || {};
+    const src = opts.category ? "your type" : d.pinned ? "kept from before" : "detected";
+    const open = s.idWhy === d.id;
+    const sug = d.ident_improve ? this._identRowHtml(d, null, open ? "all" : "", true) : "";
+    const why = !d.ident_improve ? `<button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${open}">Why ${esc(this._whatLabel(this._identWhat(d)))}? ${open ? "▴" : "▾"}</button>${open ? this._identWhyShort(d.ident.reasons || [], true) : ""}` : "";
+    const r = s.idRun && s.idRun.id === d.id ? s.idRun : null;
+    const res = r ? `<div class="idres">${r.same ? `${SVG.check}Ran just now: still <b>${esc(r.now)}</b> (${esc(r.conf)})` : `Ran just now: now looks like <b>${esc(r.now)}</b> (was ${esc(r.was)})`}</div>` : "";
+    return `<div class="idblock"><div class="idbh">Identification</div>
+      <div class="idnow"><span>Now</span><b>${esc(this._whatLabel(this._whatOf(d)))}</b><small>(${src})</small></div>
+      ${sug ? `<div class="idsugh">Suggested</div>${sug}` : why}
+      <div class="idrun"><button class="btn" data-act="idagain" data-id="${esc(d.id)}" title="Work out again what this device is, from everything Home Assistant knows now. Nothing changes without your OK.">Run identification again</button></div>${res}</div>`;
   },
 
   _identWhyHtml(d) {
@@ -5478,9 +5527,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (to !== was) out.push(`Listed under ${(GROUPS[to] || GROUPS.other)[0]}`);
     const ph = { lights: "Lights", climate: "Comfort", contacts: "Security", motion: "Security", cameras: "Security", appliances: "Appliances", media: "Media" };
     const fan = (d.entities || []).some((e) => e.domain === "fan" || e.domain === "humidifier");
-    const sec = (c) => (fan && c !== "lights" ? "Comfort" : ph[c]);
-    if (sec(was) && sec(was) !== sec(to)) out.push(`Leaves ${sec(was)} on the phone`);
-    if (sec(to) && sec(to) !== sec(was)) out.push(`On the phone in ${sec(to)}`);
+    const grp = (c) => (fan && c !== "lights" ? "Comfort" : c === "sensors" ? null : ph[c] || "Other");
+    const cam = (d.entities || []).some((e) => e.domain === "camera");
+    if (grp(was) && grp(to) && grp(was) !== grp(to)) out.push(`Moves from ${grp(was)} to ${grp(to)} on the Mobile card${cam && grp(was) === "Security" ? " · its camera stays in Security" : ""}`);
     const notHouse = new Set(["appliances", "media", "moving", "computers"]);
     const doors = (d.entities || []).some((e) => e.domain === "binary_sensor" && ["door", "window", "opening", "garage_door"].includes(e.dc));
     if (doors && notHouse.has(to) && !notHouse.has(was)) out.push("Its doors stop counting as house openings");
@@ -5546,16 +5595,29 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<span class="idacts"><button class="link" data-act="idwhy2" data-id="${esc(k)}" aria-expanded="${!!open}">Why ${open ? "▴" : "▾"}</button><button class="btn small2 idkeepb" data-act="${act}" data-id="${esc(id)}" title="${esc(title)}">${label}</button></span>`;
   },
 
-  _identRowHtml(d, sel, open) {
+  _identExampleHtml() {
+    const was = this._identIcon("computers:", "computers"), now = this._identIcon("cameras:camera", "cameras");
+    return `<span class="idex"><b>How to read a suggestion</b>
+      <span class="idrow2"><span class="idicons idexic" aria-hidden="true"><span><ha-icon icon="${was}"></ha-icon><small>Before</small></span><span>›</span><span><ha-icon class="to" icon="${now}"></ha-icon><small>Now</small></span></span>
+      <span class="idn"><span class="idt"><span class="idnm"><b>YI Dome</b>${this._confPill("high")}</span><span class="idacts"><span class="link">Why ▾</span></span></span><small>Computer / server → <b>Camera</b></small></span></span>
+      <span class="idexl">Left: what Device Floorplan identified before. Right: what it identifies now.</span>
+      <span class="idexl"><b>Why ▾</b> shows what the suggestion is based on.</span>
+      <span class="idexl">Tick it and Accept to apply.</span></span>`;
+  },
+
+  _identRowHtml(d, sel, open, insp = false) {
     const id = d.ident;
     const was = this._whatDetected(d), to = this._identWhat(d);
     const [l1, l2] = this._whatLabel(was) === this._whatLabel(to) ? [(GROUPS[d.category_auto] || GROUPS.other)[0], (GROUPS[id.category] || GROUPS.other)[0]] : [this._whatLabel(was), this._whatLabel(to)];
     const fx = this._identEffects(d, false);
     const two = id.hardware ? ` (on a ${esc(id.hardware.toLowerCase())})` : "";
     const k = `d:${d.id}`;
-    return `<div class="idrow2"><label class="idck"><input type="checkbox" data-act="idsel" data-id="${esc(k)}"${sel[k] ? " checked" : ""} aria-label="Select ${esc(d.name)}"></label>
+    const acts = insp
+      ? `<span class="idacts"><button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${!!open}">Why ${open ? "▴" : "▾"}</button><button class="btn small2 idkeepb" data-act="idkeep" data-id="${esc(d.id)}" title="Keep ${esc(this._whatLabel(was))}; this suggestion is not offered again">Keep current</button><button class="btn primary small2 idkeepb" data-act="idaccept" data-id="${esc(d.id)}">Accept</button></span>`
+      : this._identActs(k, open, "idkeep", d.id, "Keep current", `Keep ${this._whatLabel(was)}; this suggestion is not offered again`);
+    return `<div class="idrow2${insp ? " insp2" : ""}">${insp ? "" : `<label class="idck"><input type="checkbox" data-act="idsel" data-id="${esc(k)}"${sel[k] ? " checked" : ""} aria-label="Select ${esc(d.name)}"></label>`}
       <span class="idicons" aria-hidden="true"><ha-icon icon="${this._identIcon(was, d.category_auto)}"></ha-icon><span>›</span><ha-icon class="to" icon="${this._identIcon(to, id.category)}"></ha-icon></span>
-      <span class="idn"><span class="idt"><span class="idnm"><b>${esc(d.name)}</b>${this._confPill(id.confidence)}</span>${this._identActs(k, open, "idkeep", d.id, "Keep current", `Keep ${this._whatLabel(was)}; this suggestion is not offered again`)}</span>
+      <span class="idn"><span class="idt"><span class="idnm">${insp ? "" : `<b>${esc(d.name)}</b>`}${this._confPill(id.confidence)}</span>${acts}</span>
         <small>${esc(l1)} → <b>${esc(l2)}</b>${two}${d.area_name ? ` · ${esc(d.area_name)}` : ""}</small>
         ${fx.length ? `<span class="idchips">${fx.map((f) => `<span class="idchip${/^Leaves/.test(f) ? " amber" : ""}">${esc(f)}</span>`).join("")}</span>` : ""}
         ${open ? this._identWhyShort(id.reasons || [], open === "all") : ""}</span></div>`;
@@ -5564,7 +5626,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _identWhyShort(reasons, all) {
     if (!reasons.length) return "";
     const list = all ? reasons : reasons.slice(0, 1);
-    return `<span class="idwhy2">${list.map((r) => `<span class="idr"><ha-icon icon="mdi:check" aria-hidden="true"></ha-icon>${esc(r)}</span>`).join("")}${!all && reasons.length > 1 ? `<button class="link" data-act="idwhyall">details</button>` : ""}</span>`;
+    return `<span class="idwhy2">${list.map((r) => `<span class="idr${/^Also looks like/.test(r) ? " alt" : ""}"><ha-icon icon="${/^Also looks like/.test(r) ? "mdi:approximately-equal" : "mdi:check"}" aria-hidden="true"></ha-icon>${esc(r)}</span>`).join("")}${!all && reasons.length > 1 ? `<button class="link" data-act="idwhyall">details</button>` : ""}</span>`;
   },
 
   _applRowHtml(a, sel, open) {
@@ -5593,8 +5655,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const lists = ds.filter((x) => x.d.category_auto !== x.d.ident.category).length;
       parts.push(`${ds.length} device${ds.length > 1 ? "s" : ""} change type${lists === ds.length ? " and list" : lists ? ` (${lists} change list)` : ""}`);
     }
-    const left = ds.filter((x) => this._identEffects(x.d, false).some((f) => /^Leaves/.test(f))).length;
-    if (left) parts.push(`${left} leave${left > 1 ? "" : "s"} a section on the phone`);
+    const mv = ds.filter((x) => this._identEffects(x.d, false).some((f) => /on the Mobile card/.test(f))).length;
+    if (mv) parts.push(`${mv} move${mv > 1 ? "" : "s"} group on the Mobile card`);
     if (bs.length) parts.push(`${bs.length} bond${bs.length > 1 ? "s" : ""} (one marker each)`);
     if (ks.length) parts.push(`${ks.length} plug${ks.length > 1 ? "s" : ""} shown as appliance${ks.length > 1 ? "s" : ""}`);
     return parts.join(" · ");
@@ -6070,9 +6132,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!pos || String(d.id).startsWith("ph:")) return "";
     const ceil = String((this._plan() || {}).ceiling || 2.6);
     const presets = [["0", "Floor"], ["0.8", "Desk"], ["1.5", "Wall"], ["2.2", "High on the wall"], [ceil, "Ceiling"]];
+    const MOUNT = { floor: ["0", "Floor"], desk: ["0.8", "Desk"], wall: ["1.5", "Wall"], high: ["2.2", "High on the wall"], ceiling: [ceil, "Ceiling"] };
+    const am = !this._bondOf(d.id) && d.mount && MOUNT[d.mount];
     const row = (which, v, label, tip) => {
       const known = v != null && presets.some(([pv]) => Number(pv) === v);
-      return `<label class="fl"><span>${label} ${this._tip(tip)}</span><span style="display:flex;gap:6px;align-items:center"><select data-hfor="${which}" style="flex:1"><option value="" ${v == null ? "selected" : ""}>Not set</option>${presets.map(([pv, pl]) => `<option value="${pv}" ${known && Number(pv) === v ? "selected" : ""}>${pl} (${pv} m)</option>`).join("")}${v != null && !known ? `<option value="${v}" selected>Other (${v} m)</option>` : ""}</select><input type="number" data-hfor="${which}" min="0" max="10" step="0.1" value="${v == null ? "" : v}" style="width:70px" aria-label="${esc(label)} in metres"> m</span></label>`;
+      const auto = which === "pos" && am && v == null && !pos.h_off;
+      return `<label class="fl"><span>${label} ${this._tip(tip)}</span><span style="display:flex;gap:6px;align-items:center"><select data-hfor="${which}" style="flex:1">${which === "pos" && am ? `<option value="auto" ${auto ? "selected" : ""}>${am[1]} (${am[0]} m) · automatic</option>` : ""}<option value="" ${v == null && !auto ? "selected" : ""}>Not set</option>${presets.map(([pv, pl]) => `<option value="${pv}" ${known && Number(pv) === v ? "selected" : ""}>${pl} (${pv} m)</option>`).join("")}${v != null && !known ? `<option value="${v}" selected>Other (${v} m)</option>` : ""}</select><input type="number" data-hfor="${which}" min="0" max="10" step="0.1" value="${v == null ? "" : v}" placeholder="${which === "pos" && am && !pos.h_off ? am[0] : ""}" style="width:70px" aria-label="${esc(label)} in metres"> m</span></label>`;
     };
     const bond = this._bondOf(d.id);
     return `<div class="fl" style="display:flex;flex-direction:column;gap:4px">${row("pos", pos.h, bond ? "Mounting height of the bond" : "Mounting height", "height")}${pos.box ? row("box", pos.box.h, "Height of its box", "box") : ""}</div>`;
@@ -7281,9 +7346,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       stack: ["Same spot", "Devices on the same spot stay separate devices. Bond them only if they are one thing (like bulbs in one lamp): drag one onto the other.", "bonds"],
     }[key];
     if (!T) return "";
-    const extra = key === "rooms" ? this._connGuideHtml(true) : "";
+    const extra = key === "rooms" ? this._connGuideHtml(true) : key === "devsugg" ? this._identExampleHtml() : "";
     const on = this.s.itip === key;
-    if (on && !this._ipop) this._ipop = `<span class="ipop ${extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b><span class="ipb">${esc(T[1])}</span>${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>`;
+    if (on && !this._ipop) this._ipop = `<span class="ipop ${(T[1] || "").length > 400 ? "long" : extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b><span class="ipb">${esc(T[1])}</span>${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>`;
     return `<span class="itipw"><button class="itip ${on ? "on" : ""}" data-act="itip" data-key="${key}" aria-label="What is ${esc(T[0])}?" aria-expanded="${on}">i</button></span>`;
   },
 });
@@ -8140,14 +8205,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const id = this.s.sel;
     const pos = id && this.work.positions[id];
     if (!pos) return;
-    const v = t.value === "" ? null : Math.min(10, Math.max(0, Math.round(Number(t.value) * 100) / 100));
+    const auto = t.value === "auto";
+    const v = t.value === "" || auto ? null : Math.min(10, Math.max(0, Math.round(Number(t.value) * 100) / 100));
     if (v != null && !Number.isFinite(v)) return;
     const bond = this._bondOf(id);
+    const box = t.dataset.hfor === "box";
     const apply = () => {
-      const recs = t.dataset.hfor === "box" ? [pos.box].filter(Boolean) : (bond ? bond[1] : [id]).map((m) => this.work.positions[m]).filter(Boolean);
+      const recs = box ? [pos.box].filter(Boolean) : (bond ? bond[1] : [id]).map((m) => this.work.positions[m]).filter(Boolean);
       for (const r of recs) {
         if (v == null) delete r.h;
         else r.h = v;
+        if (box) continue;
+        if (v == null && !auto && t.type !== "number") r.h_off = true;
+        else delete r.h_off;
       }
     };
     if (now) return this._change(apply);
@@ -8527,6 +8597,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this.s.vmore = false;
       this.s.gmenu = null;
       this.s.rmenu = null;
+      if (inert) return this._render();
+    }
+    if ((this.s.whatOpen || this.s.idWhy) && !e.target.closest(".iwhat, .idline, .idwhy, .idblock, [data-act='whatopen'], [data-act='idwhy']")) {
+      this.s.whatOpen = null;
+      this.s.idWhy = null;
       if (inert) return this._render();
     }
     if (this.s.layersOpen && !e.target.closest(".layerctl")) {
@@ -9831,14 +9906,24 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         await this._identUndo();
         break;
       case "idagain": {
+        const od = this.byId.get(id);
+        const was = od ? this._whatLabel(od.ident_improve ? this._identWhat(od) : this._whatOf(od)) : "";
         await this._ws("devices/options", { device_id: id, ident: "again" }).catch((err) => this._saveError(err));
         await this._reloadDevices();
         const nd = this.byId.get(id);
-        s.idWhy = id;
-        this._toast(nd && nd.ident ? `Identified again: ${nd.ident.label}${nd.ident_improve ? " · a better type is offered above" : ""}` : "Identified again", false);
+        if (nd && nd.ident) {
+          const now = this._whatLabel(nd.ident_improve ? this._identWhat(nd) : this._whatOf(nd));
+          s.idRun = { id, now, was, same: now === was, conf: { high: "High", medium: "Medium", ambiguous: "Ambiguous" }[nd.ident.confidence] || "" };
+        }
+        this._openFor = s.sel;
         this._render();
         break;
       }
+      case "idgoadv":
+        this._setOpen(["adv"], true);
+        this._render();
+        requestAnimationFrame(() => requestAnimationFrame(() => { const b = this.shadowRoot.querySelector(".idblock"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); }));
+        break;
       case "idreview":
         s.listMenu = false;
         s.dialog = { type: "ident" };
@@ -11037,11 +11122,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _placeAt(id, p, approx = false) {
     const d = this.byId.get(id);
+    const fresh = !this.work.positions[id];
     if (!approx) {
       (this._fresh || (this._fresh = new Set())).add(id);
       (this._placedNow || (this._placedNow = new Set())).add(id);
     }
     this._moveTo(id, Math.round(p.x * 1000) / 1000, Math.round(p.y * 1000) / 1000, approx);
+    if (fresh && d && d.mount === "wall") {
+      const w = this._wallSpot(id);
+      if (w) this._moveTo(id, w.x, w.y, approx);
+    }
     if (d) this._markSeen([id]);
   },
 
@@ -12081,6 +12171,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       } else if (s.dialog) return this._closeDialog();
       else if (s.placing || s.placingRoom || s.placingBox) Object.assign(s, { placing: null, placingRoom: null, placingBox: null, hover: null });
       else if (s.tool === "measure" && s.m1) Object.assign(s, { m1: null, m2: null, mh: null, ask: false });
+      else if (s.whatOpen) s.whatOpen = null;
+      else if (s.idWhy) s.idWhy = null;
       else if (s.pop) s.pop = null;
       else if (s.fan) s.fan = null;
       else if (s.roomHl && s.tool === "rooms") s.roomHl = null;

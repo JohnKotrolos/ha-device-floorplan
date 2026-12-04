@@ -133,7 +133,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const s = { placed: "Confirmed", approx: "Approximate", unplaced: "Not on the plan", hiddenroom: "Room hidden", skipped: "Skipped", elsewhere: this._elseName() }[st] || "";
     if (!pos) return s;
     const pre = { 0: "Floor", 0.8: "Desk", 1.5: "Wall", 2.2: "High on the wall", 2.6: "Ceiling" };
-    const h = typeof pos.h === "number" ? `${pre[pos.h] ? `${pre[pos.h]} ` : ""}${pos.h} m` : "height not set";
+    const d = this.byId.get(this.s.sel);
+    const am = { floor: 0, desk: 0.8, wall: 1.5, high: 2.2, ceiling: Number((this._plan() || {}).ceiling || 2.6) }[d && !pos.h_off && !this._bondOf(d.id) ? d.mount : ""];
+    const h = typeof pos.h === "number" ? `${pre[pos.h] ? `${pre[pos.h]} ` : ""}${pos.h} m` : am != null ? `${pre[am] || "Ceiling"} ${am} m · automatic` : "height not set";
     return [s, h].filter(Boolean).join(" · ");
   },
 
@@ -198,7 +200,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const byH = cl.m.every((m) => typeof m.pos.h === "number");
       stack = `<div class="note">Same spot as ${esc(others)} · not bonded ${this._tip("stack")}<br>${byH ? `<span style="color:var(--df-sec)">Order follows the mounting height (highest on top).</span>` : `<button class="link" data-act="front">Bring to front</button><button class="link" data-act="back">Send to back</button>${this._tip("front")}`}${same.length ? `<br><button class="link" data-act="bondask" data-id="${esc(same[0].d.id)}">Bond with ${esc(same[0].d.name)}…</button>` : ""}</div>`;
     }
-    const snap = pos && this._wallSpot(this.s.sel) ? (() => {
+    // 0.15.8: always there once the plan has rooms; on the wall already: shown done, so it can still be found
+    const rooms = Object.values((this.work && this.work.shapes) || {}).some((sh) => Array.isArray(sh) && sh.length >= 3);
+    const snap = pos && rooms ? (() => {
+      if (!this._wallSpot(this.s.sel)) return `<span class="acts"><button class="btn" disabled title="Already on the edge of its Room">${SVG.magnet}Snap to wall</button><span class="onwall">${SVG.check}On the wall</span>${this._tip("snap")}</span>`;
       const n = this._stackOf(this.s.sel).length;
       return `<span class="acts"><button class="btn" data-act="snapwall" title="${n > 1 ? `Move all ${n} devices at this spot onto the nearest edge of their Room` : "Move it onto the nearest edge of its Room"}">${SVG.magnet}Snap to wall</button>${this._tip("snap")}</span>`;
     })() : "";
@@ -388,7 +393,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
       if (about) adv.push(`<div class="irow"><span class="rowl">Device</span><span class="ivr">${esc(about)}</span></div>`);
       // 0.15.5: run device identification again for this device (after a change in Home Assistant, or to see it fresh)
-      if (d.ident && !d.split && !d.loose) adv.push(`<div class="irow"><span class="rowl">Identified as <b>${esc(d.ident.label || "")}</b> <span class="ivr">(${esc(d.ident.confidence || "")})</span></span><button class="btn" data-act="idagain" data-id="${esc(d.id)}" title="Work out again what this device is, from everything Home Assistant knows now. Nothing changes without your OK.">Run identification again</button></div>`);
+      if (d.ident && !d.split && !d.loose) adv.push(this._identBlockHtml(d)); // 0.15.8: Advanced → Identification
       if (st !== "skipped") {
         adv.push(`<span class="acts"><button class="btn" data-act="skipone">Skip this device</button>${this._tip("skip")}</span>`);
         if (d.integration) {
