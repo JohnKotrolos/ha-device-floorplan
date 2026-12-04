@@ -23,7 +23,25 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (isSel && !sp.length && !((ov === "live" || ov === "lights") && this._applOf(item))) sp = this._selSpec(item, ov, name0(item)).map((x) => ({ ...x, on: true, dim: false, cls: "" }));
       out.push(...sp);
     }
+    if (ov === "network" || ov === "health") out.push(...this._apartSpecs(a, ov, fa));
     return this._robotSpecs(a, ov, out);
+  },
+
+  /** SPEC-APPLIANCE-BONDS §4: a bond member placed apart (its own spot, `box`) shows there in Network and Health,
+   *  joined to the bond's marker by a dashed line (_apartLines); the bond's marker stays and shows everything. */
+  _apartSpecs(a, ov, fa) {
+    const out = [];
+    for (const [bid, b] of Object.entries(a.bonds || {})) {
+      for (const m of b.members || []) {
+        const d = (a.devices || {})[m];
+        if (!d || !d.box) continue;
+        const item = { id: m, ...d, standalone: false, apartOf: `bond:${bid}` };
+        if (fa && this._roomOf(item, a) !== fa) continue;
+        if (this._hidden(item, ov)) continue;
+        out.push(...this._specsFor(item, ov, false));
+      }
+    }
+    return out;
   },
 
   /** 0.10: robots. Live: a robot out cleaning is one marker at its live position instead of its usual one.

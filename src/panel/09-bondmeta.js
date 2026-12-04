@@ -77,6 +77,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<div class="mem"><span class="cring" style="--c1:${v.c1}">${icon}</span><button class="link" data-act="selid" data-id="${esc(ids[0])}" title="${esc(name)}">${esc(name)}</button><span class="bcount" style="margin-left:6px">×${ids.length}</span><span class="mst">${esc(state)}</span><button class="small" data-act="phoutbond" data-id="${esc(b[0])}" aria-label="Take ${esc(name)} out" title="Take out">${SVG.close}</button></div>`;
   },
 
+  /** SPEC-APPLIANCE-BONDS §4 "Place apart": a member's own spot, shown only in the Network and Health overlays (the
+   *  split device's box / radio spot, reused); the bond stays one marker everywhere else. */
+  _apartHtml(ids, short) {
+    const s = this.s;
+    const rows = ids.map((m, i) => {
+      const pos = this.work.positions[m] || {};
+      if (s.placingBox === m) return `<div class="aprow">Click on the plan where <b>${esc(short[i])}</b> really is · <button class="link" data-act="boxcancel">Cancel</button></div>`;
+      if (pos.box) return `<div class="aprow">📍 <b>${esc(short[i])}</b> has its own spot · <button class="link" data-act="boxdel" data-id="${esc(m)}">Back on the bond's marker</button></div>`;
+      return `<div class="aprow"><button class="link" data-act="boxadd" data-id="${esc(m)}">Place ${esc(short[i])} apart</button></div>`;
+    }).join("");
+    return `<div class="irow"><span class="rowl">Own spot ${this._tip("bondapart", ["Place apart", "A member placed apart gets its own marker in the Network and Health overlays, where it really is, joined to the bond by a dashed line. Everywhere else the bond stays one marker."])}</span></div>${rows}`;
+  },
+
   _bondCardHtml(b) {
     const ids = b[1].filter((m) => this.work.positions[m]);
     const meta = this._bondMeta(b[0]);
@@ -108,7 +121,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         <div class="mems">${ids.map((m, i) => this._memberRow(m, ids.length > 2 ? "bout" : null, short[i])).join("")}</div>
         <div style="font-size:12px;color:var(--df-sec)">${ids.length > 2
           ? "Drag a device onto this marker to add it. ✕ takes one out of the bond; it stays on the plan, on the same spot. The others stay bonded."
-          : "Drag a device onto this marker to add it. To split the two, use Unbond below; both stay on the plan, on the same spot."}</div>`,
+          : "Drag a device onto this marker to add it. To split the two, use Unbond below; both stay on the plan, on the same spot."}</div>
+        ${this._apartHtml(ids, short)}`,
     }));
     secs.push(this._secPos(bd, st, bp));
     secs.push(this._secBody(bd, bp, true, this._secEffects(lead || { id: ids[0] }, true)));

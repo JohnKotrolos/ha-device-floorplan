@@ -342,6 +342,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `${drop}${tpls}${err}`;
   },
 
+  /** Device inclusion's totals, as its "Your device selection": devices (not loose entities) and how many are included. */
+  _inclCounts() {
+    const devs = this.devices.filter((d) => !d.loose || d.physical);
+    return { all: devs.length, inc: devs.filter((d) => !this.skipped.has(d.id)).length };
+  },
+
   /** First run (and 0.14.9.6: again later from the list's ⋯ menu): what goes on the plan. */
   /** 0.14.9.9: Device inclusion. One screen for the first run (Continue) and
    * later (Settings → Device inclusion: Apply selection). Categories are the "What is it?" headings with live

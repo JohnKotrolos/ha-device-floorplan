@@ -1607,8 +1607,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._toast("Shown with the device again: it is at the device's spot");
         break;
       }
-      case "boxadd":
-        s.placingBox = s.sel;
+      case "boxadd": // a split device's box, or (SPEC-APPLIANCE-BONDS §4) a bond member placed apart: data-id
+        s.placingBox = el.dataset.id || s.sel;
         s.placing = null;
         this._render();
         break;
@@ -1617,9 +1617,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       case "boxdel": {
-        const sel = s.sel;
-        this._change(() => delete this.work.positions[sel].box);
-        this._toast("Box / radio spot removed");
+        const id = el.dataset.id || s.sel;
+        this._change(() => delete this.work.positions[id].box);
+        this._toast(this._bondOf(id) ? "Back on the bond's marker" : "Box / radio spot removed");
         break;
       }
       case "skipint": {

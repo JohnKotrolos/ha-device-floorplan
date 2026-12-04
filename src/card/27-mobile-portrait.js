@@ -755,7 +755,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const camOf = (x) => !x.ents.some((e) => ["vacuum", "lawn_mower"].includes(domainOf(e))) && x.ents.find((e) => domainOf(e) === "camera" && live(this._hass.states[e]) && !dfcHidden(e));
       const cams = g !== "security" ? [] : r.items.map((x) => ({ x, cam: camOf(x) })).filter((c) => c.cam);
       const list = r.items.filter((x) => x.g === g && !(g === "security" && domainOf(x.lead) === "camera" && camOf(x))).sort((a, b) => b.attention - a.attention || Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
-      const tiles = cams.length ? `<div class="hs rcams">${cams.map((c) => this._camTile(null, c)).join("")}</div>` : "";
+      const tiles = cams.length ? `<div class="gridw rcams">${cams.map((c) => this._camTile(null, c)).join("")}</div>` : "";
       if (!list.length && !tiles) return "";
       const sum = g === "lights" ? "" : this._sum(DFM_GOV[g] === "live" ? "live" : DFM_GOV[g], list) || "";
       const tg = g === "lights" ? list.filter((x) => x.st && DFM_TOGGLE.has(domainOf(x.lead)) && !x.offline) : [];

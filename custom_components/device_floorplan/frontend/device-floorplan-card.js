@@ -1,6 +1,6 @@
-// Device Floorplan 0.15.9: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.2: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
 
-const CARD_VERSION = "0.15.9";
+const CARD_VERSION = "0.15.2";
 const RELEASE_TIP = { v: "0.15", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
 const TIP_KEY = "device_floorplan_release_tip";
 const PANEL_PATH = "/device-floorplan";
@@ -3845,7 +3845,23 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (isSel && !sp.length && !((ov === "live" || ov === "lights") && this._applOf(item))) sp = this._selSpec(item, ov, name0(item)).map((x) => ({ ...x, on: true, dim: false, cls: "" }));
       out.push(...sp);
     }
+    if (ov === "network" || ov === "health") out.push(...this._apartSpecs(a, ov, fa));
     return this._robotSpecs(a, ov, out);
+  },
+
+  _apartSpecs(a, ov, fa) {
+    const out = [];
+    for (const [bid, b] of Object.entries(a.bonds || {})) {
+      for (const m of b.members || []) {
+        const d = (a.devices || {})[m];
+        if (!d || !d.box) continue;
+        const item = { id: m, ...d, standalone: false, apartOf: `bond:${bid}` };
+        if (fa && this._roomOf(item, a) !== fa) continue;
+        if (this._hidden(item, ov)) continue;
+        out.push(...this._specsFor(item, ov, false));
+      }
+    }
+    return out;
   },
 
   _robotSpecs(a, ov, out) {
@@ -7598,8 +7614,21 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const svg = this.shadowRoot.querySelector("svg.lines");
     if (svg) {
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-      svg.innerHTML = this._eFlowSvg(box, W, H, svg.getCurrentTime ? svg.getCurrentTime() : 0) + this._linkLines(W, H) + lines + this._placeWins(box, W, H);
+      svg.innerHTML = this._eFlowSvg(box, W, H, svg.getCurrentTime ? svg.getCurrentTime() : 0) + this._linkLines(W, H) + this._apartLines(W, H) + lines + this._placeWins(box, W, H);
     }
+  },
+
+  _apartLines(W, H) {
+    if (!this._specs || !["network", "health"].includes(this._overlay)) return "";
+    const specs = [...this._specs.values()];
+    let out = "";
+    for (const s of specs) {
+      if (!s.item || !s.item.apartOf) continue;
+      const b = specs.find((x) => x.item && x.item.id === s.item.apartOf);
+      if (!b) continue;
+      out += `<line class="hub" x1="${(s.x / 100) * W}" y1="${(s.y / 100) * H}" x2="${(b.x / 100) * W}" y2="${(b.y / 100) * H}"/>`;
+    }
+    return out;
   },
 
   _linkLines(W, H) {
@@ -13956,7 +13985,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const camOf = (x) => !x.ents.some((e) => ["vacuum", "lawn_mower"].includes(domainOf(e))) && x.ents.find((e) => domainOf(e) === "camera" && live(this._hass.states[e]) && !dfcHidden(e));
       const cams = g !== "security" ? [] : r.items.map((x) => ({ x, cam: camOf(x) })).filter((c) => c.cam);
       const list = r.items.filter((x) => x.g === g && !(g === "security" && domainOf(x.lead) === "camera" && camOf(x))).sort((a, b) => b.attention - a.attention || Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
-      const tiles = cams.length ? `<div class="hs rcams">${cams.map((c) => this._camTile(null, c)).join("")}</div>` : "";
+      const tiles = cams.length ? `<div class="gridw rcams">${cams.map((c) => this._camTile(null, c)).join("")}</div>` : "";
       if (!list.length && !tiles) return "";
       const sum = g === "lights" ? "" : this._sum(DFM_GOV[g] === "live" ? "live" : DFM_GOV[g], list) || "";
       const tg = g === "lights" ? list.filter((x) => x.st && DFM_TOGGLE.has(domainOf(x.lead)) && !x.offline) : [];

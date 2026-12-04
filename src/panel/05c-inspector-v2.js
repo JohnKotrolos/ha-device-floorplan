@@ -171,15 +171,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<span class="idacts"><button class="link" data-act="idwhy2" data-id="${esc(k)}" aria-expanded="${!!open}">Why ${open ? "▴" : "▾"}</button><button class="btn small2 idkeepb" data-act="${act}" data-id="${esc(id)}" title="${esc(title)}">${label}</button></span>`;
   },
 
-  /** 0.15.8: "How to read a suggestion", under the Device suggestions info: a real row (same look), YI Dome. */
+  /** "How to read a suggestion", under the Device suggestions info: the review's own row (same component) with
+   *  YI Dome's data, greyed and inert, then three numbered notes. */
   _identExampleHtml() {
-    const was = this._identIcon("computers:", "computers"), now = this._identIcon("cameras:camera", "cameras");
+    const d = { id: "__example", name: "YI Dome", pinned: true, category_auto: "computers", entities: [], ident: { category: "cameras", line: "cameras:camera", confidence: "high", reasons: [] } };
+    const row = this._identRowHtml(d, {}, false)
+      .replace(/<span class="idchips">[\s\S]*?<\/span>(?=\s*<\/span><\/div>$)/, "")
+      .replace(/data-act=/g, "data-ex=")
+      .replace(/<(input|button)\b/g, '<$1 disabled tabindex="-1"');
     return `<span class="idex"><span class="idexh">How to read a suggestion</span>
-      <span class="idrow2"><span class="idicons idexic" aria-hidden="true"><span><ha-icon icon="${was}"></ha-icon><small>Before</small></span><span>›</span><span><ha-icon class="to" icon="${now}"></ha-icon><small>Now</small></span></span>
-      <span class="idn"><span class="idt"><span class="idnm"><b>YI Dome</b>${this._confPill("high")}</span><span class="idacts"><span class="link">Why ▾</span></span></span><small>Computer / server → <b>Camera</b></small></span></span>
-      <span class="idexl">Left: what Device Floorplan identified before. Right: what it identifies now.</span>
-      <span class="idexl"><b>Why ▾</b> shows what the suggestion is based on.</span>
-      <span class="idexl">Tick it and Accept to apply.</span></span>`;
+      <span class="idexrow" aria-hidden="true">${row}</span>
+      <span class="idexl"><b>①</b> <b>Before › Now:</b> the old and the new type</span>
+      <span class="idexl"><b>②</b> <b>Why ▾:</b> what the suggestion is based on</span>
+      <span class="idexl"><b>③</b> <b>Tick it, then Accept</b> · or <b>Keep current</b> to say no</span></span>`;
   },
 
   /** One identity row: ☐ · old › new icon · name + confidence · actions; Old → New · room; what changes; Why. */

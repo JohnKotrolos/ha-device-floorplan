@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.15.7 · Automatic Device Identification, appliance bonds, device parts, a clearer Device Inspector, curved rooms
+## 0.15.2 · Automatic Device Identification, appliance bonds, device parts, a clearer Device Inspector, curved rooms
 
 ### 🔎 Automatic Device Identification
 
@@ -41,6 +41,7 @@ A dryer in Home Assistant is often a smart plug plus a door sensor, both named a
 - A plug alone named after an appliance, that measures power or is used by an automation, gets **Show as a dishwasher?**: it stays a plug and looks and acts like the dishwasher on the plan.
 - The door sensor of a bonded appliance is the appliance's door, so it doesn't count as an open door of the house.
 - **Not together** (or **Keep as a plug**) stops the suggestion.
+- **Place apart:** a bond member can get its own spot for the **Network** and **Health** overlays (Bonded devices → Own spot), joined to the bond by a dashed line; everywhere else the bond stays one marker.
 - Your own choice in **What is it?** always wins and is never offered a change.
 
 ### Fixes

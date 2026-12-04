@@ -41,6 +41,10 @@ Click a bonded marker and the [Device Inspector](/using/devices#the-device-inspe
 
 ![A bond in the Device Inspector](/screens/bond-card.webp){.shot}
 
+### Place a member apart
+
+A bond is one marker, but its devices don't always sit in one place: the dryer's plug is behind the machine, its door sensor on the door. Under **Bonded devices → Own spot**, **Place … apart** and click on the plan where that device really is. It gets its own marker **only in the Network and Health overlays**, joined to the bond by a dashed line, so its signal and battery show where it is. Everywhere else the bond stays one marker that shows everything. **Back on the bond's marker** undoes it.
+
 ## On the card
 
 A bond is always **one marker**, its members never appear separately; in the card editor's device list it is called *Name (bonded)*, automatic bonds too. Its value comes from its members:

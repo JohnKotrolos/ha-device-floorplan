@@ -5,7 +5,7 @@
  */
 
 const WS = "device_floorplan";
-const VERSION = "0.15.9";
+const VERSION = "0.15.2";
 
 /** Colour temperature (K) → rgb (Tanner Helland approximation), for light colours (#112). */
 function kelvinRgb(k) {
@@ -681,11 +681,8 @@ button.newbar[data-act="shownew"], .newbar.idbanner { position:relative; padding
 .idex { display:flex; flex-direction:column; gap:4px; margin-top:10px; padding-top:8px; border-top:1px solid var(--df-div); }
 .ipop .idex b { display:inline; margin:0; font-size:inherit; }
 .ipop .idex .idexh { font-weight:600; font-size:13px; }
-.idexic { align-items:flex-start; }
-.idexic > span:nth-child(2) { margin-top:2px; }
 .idex .idrow2 { border-bottom:0; padding:6px 0; }
-.idexic > span:not(:nth-child(2)) { display:flex; flex-direction:column; align-items:center; }
-.idexic small { font-size:10px; color: var(--df-sec); }
+.idexrow { display:block; opacity:.7; pointer-events:none; } /* the real review row, as an example: greyed, inert */
 .idexl { font-size:12.5px; color: var(--df-sec); }
 .idlist { display:flex; flex-direction:column; max-height:55vh; overflow:auto; }
 /* 0.15.6 review device identification (two sections) */
@@ -856,6 +853,7 @@ header h1 .logo { width:28px; height:28px; }
 .details .bcount { background: var(--df-ok); color:#fff; border-radius:9px; font-size:11px; font-weight:600; padding:1px 7px; }
 .details .bcount.ph { background: var(--primary-text-color); color: var(--df-card); }
 .details .mems { display:flex; flex-direction:column; gap:2px; }
+.details .aprow { font-size:13px; padding:2px 0; } /* bond member placed apart (Network, Health) */
 .details .mem { display:flex; align-items:center; gap:8px; padding:4px 2px; border-radius:8px; }
 .details .mem .cring { width:22px; height:22px; border-radius:50%; border:2px solid var(--c1); display:flex; align-items:center; justify-content:center; --mdc-icon-size:13px; flex:none; background: var(--df-card); }
 .details .mem .link { padding:0; text-align:left; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
