@@ -5571,7 +5571,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _applList() {
     const bonded = new Set(Object.values((this.work && this.work.bonds) || {}).flat());
-    return (this.applSugg || []).filter((a) => a.members.every((m) => this.byId.get(m) && !this.skipped.has(m)) && !a.members.some((m) => bonded.has(m)));
+    return (this.applSugg || []).filter((a) => a.members.every((m) => this.byId.get(m) && !this.skipped.has(m)) && !a.members.some((m) => bonded.has(m)) && !(a.type === "kind" && (this.deviceOpts[a.members[0]] || {}).appliance));
   },
 
   _identAll() {
@@ -5746,8 +5746,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       undo.appl.push(target);
     }
     this.s.idUndo = undo;
-    this.s.dialog = null;
     await this._reloadDevices();
+    if (this.s.dialog === dlg && this._identAll().length) Object.assign(dlg, { sel: {}, confirm: false });
+    else if (this.s.dialog === dlg) this.s.dialog = null;
     const n = undo.ids.length + undo.bonds.length + chosen.filter((y) => y.a && y.a.type === "kind").length;
     this.s.toast = null;
     this._toast(`${n} suggestion${n > 1 ? "s" : ""} applied · positions, look and parts are kept`, { act: "idundo" });

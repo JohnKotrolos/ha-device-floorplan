@@ -127,7 +127,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
    *  or "Show as a dishwasher?" for a plug alone. Hidden once its devices are bonded, skipped or answered. */
   _applList() {
     const bonded = new Set(Object.values((this.work && this.work.bonds) || {}).flat());
-    return (this.applSugg || []).filter((a) => a.members.every((m) => this.byId.get(m) && !this.skipped.has(m)) && !a.members.some((m) => bonded.has(m)));
+    return (this.applSugg || []).filter((a) => a.members.every((m) => this.byId.get(m) && !this.skipped.has(m)) && !a.members.some((m) => bonded.has(m)) && !(a.type === "kind" && (this.deviceOpts[a.members[0]] || {}).appliance));
   },
 
   /** Every suggestion of the review: identity rows ("d:<id>") and appliance rows ("a:<key>"). */
@@ -317,8 +317,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       undo.appl.push(target);
     }
     this.s.idUndo = undo;
-    this.s.dialog = null;
     await this._reloadDevices();
+    // The review stays open while suggestions are left (an action's result shows where it was done): the applied ones
+    // are gone from it, nothing is ticked, the rest can be done next. It closes only when nothing is left.
+    if (this.s.dialog === dlg && this._identAll().length) Object.assign(dlg, { sel: {}, confirm: false });
+    else if (this.s.dialog === dlg) this.s.dialog = null;
     const n = undo.ids.length + undo.bonds.length + chosen.filter((y) => y.a && y.a.type === "kind").length;
     this.s.toast = null;
     this._toast(`${n} suggestion${n > 1 ? "s" : ""} applied · positions, look and parts are kept`, { act: "idundo" });
