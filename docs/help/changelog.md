@@ -15,7 +15,7 @@ Device Floorplan now looks at everything a device can do (its lights, relays, ou
 ### 🛡 Your setup is unchanged
 
 - Every device you had already set up (placed, skipped, bonded, with a choice of its own) **keeps its type** after the update. New devices get the new detection.
-- Where the detection is better, the Device Explorer shows **N identification improvements · Review** (dismiss it with ✕; it stays under ⋯ More) and the Device Inspector shows "Detected: Control panel · Why? · Keep · Accept". **Accept** (or Accept all) changes only the type and the icon; position, look, parts, bonds and dashboards are kept. **Keep** stops offering that detection.
+- Where the detection is better, the Device Explorer shows **N identification improvements · Review** (each row says what changes for you: where it's listed, the Lights overlay, an appliance's running state, the phone section, the icon) (dismiss it with ✕; it stays under ⋯ More) and the Device Inspector shows "Detected: Control panel · Why? · Keep · Accept". **Accept** (or Accept all) changes only the type and the icon; position, look, parts, bonds and dashboards are kept. **Keep** stops offering that detection.
 - Your own choice in **What is it?** always wins and is never offered a change.
 
 ### Fixes

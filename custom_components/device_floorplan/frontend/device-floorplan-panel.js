@@ -624,6 +624,7 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .idrow { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--df-div); }
 .idrow .idn { flex:1; min-width:0; display:flex; flex-direction:column; }
 .idrow .idn small { color: var(--df-sec); font-size:12px; }
+.idrow .idn small.idfx { color: var(--df-primary); }
 .insp .whatchip .wpen { --mdc-icon-size:14px; color: var(--primary-color); margin-left:4px; vertical-align:-2px; }
 .insp .cby { border:1px solid var(--df-div); border-left:3px solid var(--df-parts); border-radius:10px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; }
 .insp .cbyh { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); }
@@ -5037,7 +5038,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!d) return "other:";
     const appl = this._applType(d.id);
     if (appl) return `appliances:${appl}`;
-    if (d.ident && !d.pinned && !d.loose && !d.split && d.ident.line) return d.ident.line;
+    if (d.ident && !d.pinned && !d.loose && !d.split && d.ident.line) return this._identWhat(d);
     if (PRINTER_INTS.includes(d.integration)) return "appliances:printer";
     const cat = d.category_auto || d.group || "other";
     const ents = d.loose || d.split ? [d.entity_id] : (d.entities || []).map((e) => e.entity_id);
@@ -5087,7 +5088,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!cur && pos && AS_CAT[pos.as] && !this._applType(optKey)) cur = this._whatCur({ category: AS_CAT[pos.as] }, det);
     const groups = WHAT.map(([h, opts]) => `<optgroup label="${esc(h)}">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</optgroup>`).join("");
     const first = d && d.ident_improve
-      ? `<option value="" ${cur ? "" : "selected"}>${esc(this._whatLabel(det))} (current)</option><option value="ident:accept">Detected: ${esc(this._whatLabel(d.ident.line))}</option>`
+      ? `<option value="" ${cur ? "" : "selected"}>${esc(this._whatLabel(det))} (current)</option><option value="ident:accept">Detected: ${esc(this._whatLabel(this._identWhat(d)))}</option>`
       : `<option value="" ${cur ? "" : "selected"}>Detected: ${esc(this._whatLabel(det))}</option>`;
     return `<label class="iwhat"><span>What is it? ${this._tip("what")}</span><select data-act="what" data-key="${esc(optKey)}">${first}${groups}</select></label>`;
   },
@@ -5381,9 +5382,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const why = s.idWhy === d.id;
     let line = "";
     if (d.ident_improve) {
-      line = `<div class="idline"><span class="iddot" aria-hidden="true"></span><span>Detected: <b>${esc(this._whatLabel(d.ident.line))}</b></span> · <button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${why}">Why?</button><span style="flex:1"></span><button class="link" data-act="idkeep" data-id="${esc(d.id)}" title="Keep ${esc(this._whatLabel(this._whatDetected(d)))}; this detection is not offered again">Keep</button><button class="link" data-act="idaccept" data-id="${esc(d.id)}">Accept</button></div>`;
+      line = `<div class="idline"><span class="iddot" aria-hidden="true"></span><span>Detected: <b>${esc(this._whatLabel(this._identWhat(d)))}</b></span> · <button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${why}">Why?</button><span style="flex:1"></span><button class="link" data-act="idkeep" data-id="${esc(d.id)}" title="Keep ${esc(this._whatLabel(this._whatDetected(d)))}; this detection is not offered again">Keep</button><button class="link" data-act="idaccept" data-id="${esc(d.id)}">Accept</button></div>`;
     } else if (auto && !d.pinned) {
-      line = `<div class="idline quiet"><button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${why}">Why ${esc(this._whatLabel(d.ident.line))}?</button></div>`;
+      line = `<div class="idline quiet"><button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${why}">Why ${esc(this._whatLabel(this._identWhat(d)))}?</button></div>`;
     } else return "";
     return line + (why ? this._identWhyHtml(d) : "");
   },
@@ -5394,19 +5395,28 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const effects = d.ident_improve ? this._identEffects(d) : [];
     return `<div class="idwhy"><div class="idwh"><b>${esc(id.kind)}</b><span class="idconf ${conf[1]}">${conf[0]} confidence</span></div>
       ${(id.reasons || []).map((r) => `<div class="idr"><ha-icon icon="mdi:check" aria-hidden="true"></ha-icon>${esc(r)}</div>`).join("")}
-      ${effects.length ? `<div class="idfx">${effects.map(esc).join(" · ")}</div>` : ""}
+      ${effects.length ? `<div class="idfx">What changes: ${effects.map(esc).join(" · ")}</div>` : ""}
       <div class="idft"><ha-icon icon="mdi:shield-check-outline" aria-hidden="true"></ha-icon>${d.ident_improve ? "Position, look and parts are kept." : "Not right? Pick what it is above."}</div></div>`;
+  },
+
+  _identWhat(d) {
+    const l = d.ident && d.ident.line;
+    if (!l || !l.endsWith(":")) return l;
+    return this._whatDetected({ ...d, category_auto: d.ident.category, ident: null, pinned: false });
   },
 
   _identEffects(d) {
     const was = d.category_auto, to = d.ident.category;
     const out = [];
-    if (to === "lights" && was !== "lights") out.push("Joins the Lights overlay");
-    if (was === "lights" && to !== "lights") out.push("Leaves the Lights overlay");
-    if (to === "moving" && was !== "moving") out.push("Its doors stop counting as house openings");
-    if (to === "appliances" && was !== "appliances") out.push("Shown as an appliance");
+    if (to !== was) out.push(`listed under ${(GROUPS[to] || GROUPS.other)[0]}`);
+    if (to === "lights" && was !== "lights") out.push("joins the Lights overlay");
+    if (was === "lights" && to !== "lights") out.push("leaves the Lights overlay");
+    if (to === "appliances" && was !== "appliances") out.push("shows its machine state (running, done)");
+    if (to === "moving" && was !== "moving") out.push("its doors stop counting as house openings");
+    const ph = { lights: "Lights", climate: "Comfort", contacts: "Security", motion: "Security", cameras: "Security", appliances: "Appliances", media: "Media" };
+    if (ph[to] && ph[to] !== ph[was]) out.push(`on the phone in ${ph[to]}`);
     const ent = this.mainEntity[d.id] || d.main_entity;
-    if (dfWhatIcon(d.ident.line, ent) !== dfWhatIcon(this._whatDetected(d), ent)) out.push("New icon");
+    if (dfWhatIcon(this._identWhat(d), ent) !== dfWhatIcon(this._whatDetected(d), ent)) out.push("new icon");
     return out;
   },
 
@@ -5435,8 +5445,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _identReviewHtml(wrap) {
     const list = this._identList();
-    const rows = list.map((d) => `<div class="idrow"><span class="idn"><b>${esc(d.name)}</b><small>${esc(this._whatLabel(this._whatDetected(d)))} → <b>${esc(this._whatLabel(d.ident.line))}</b>${d.area_name ? ` · ${esc(d.area_name)}` : ""}</small></span><button class="link" data-act="idkeep" data-id="${esc(d.id)}">Keep</button><button class="btn" data-act="idaccept" data-id="${esc(d.id)}">Accept</button></div>`).join("");
-    return wrap(`<h2>Identification improvements</h2><p class="fhelp">Device Floorplan now recognises what these devices are. Each keeps its current type until you accept; position, look and parts are kept.</p>
+    const rows = list.map((d) => {
+      const fx = this._identEffects(d);
+      return `<div class="idrow"><span class="idn"><b>${esc(d.name)}</b><small>${this._whatLabel(this._whatDetected(d)) === this._whatLabel(this._identWhat(d)) ? `<b>${esc(this._whatLabel(this._identWhat(d)))}</b>` : `${esc(this._whatLabel(this._whatDetected(d)))} → <b>${esc(this._whatLabel(this._identWhat(d)))}</b>`}${d.area_name ? ` · ${esc(d.area_name)}` : ""}</small><small class="idfx">${fx.length ? esc(fx.join(" · ").replace(/^./, (c) => c.toUpperCase())) : "Only the name changes"}</small></span><button class="link" data-act="idkeep" data-id="${esc(d.id)}">Keep</button><button class="btn" data-act="idaccept" data-id="${esc(d.id)}">Accept</button></div>`;
+    }).join("");
+    return wrap(`<h2>Identification improvements</h2><p class="fhelp">Device Floorplan now recognises what these devices are. The type decides where a device is listed, which overlays and phone section show it, and its icon; each line says what changes. Nothing changes until you accept; position, look and parts are kept.</p>
       <div class="idlist">${rows || `<p>Nothing to review.</p>`}</div>
       <div class="acts"><button class="btn" data-act="closedlg">Close</button>${list.length > 1 ? `<button class="btn primary" data-act="idacceptall">Accept all ${list.length}</button>` : ""}</div>`, 560);
   },
