@@ -13,6 +13,7 @@ import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 
 from .store import FloorplanData
 
@@ -148,3 +149,34 @@ async def sextant_positions(hass: HomeAssistant, data: FloorplanData) -> dict[st
     out = {"available": True, "things": things, "people": people, "fits": {p["id"]: {"rooms": f["n"], "err_px": round(f["err"], 1)} for lst in fits.values() for p, f in lst}}
     _cache.update(at=now, out=out)
     return out
+
+
+# Send to Sextant (hidden until Sextant's import exists, SPEC-SEXTANT-SYNC): one small store in Home Assistant with
+#  - backup: Sextant's whole layout as it was before our last send (plan, floor, at, layout) + the "sent" state of that
+#    floor before it, so "Undo last send" puts both back;
+#  - sent: per plan, what we last sent (rooms by HA area: Sextant points; proxies by MAC: point + height), so a send
+#    writes only what really changed (a proxy moved in Sextant triggers its calibration re-solve).
+_SYNC_KEY = "device_floorplan.sextant_sync"
+
+
+def _sync_store(hass: HomeAssistant) -> Store:
+    return Store(hass, 1, _SYNC_KEY)
+
+
+async def sync_get(hass: HomeAssistant) -> dict[str, Any]:
+    got = await _sync_store(hass).async_load()
+    return got if isinstance(got, dict) else {"backup": None, "sent": {}}
+
+
+async def sync_set(hass: HomeAssistant, backup: Any = ..., sent: dict[str, Any] | None = None) -> None:
+    """Replace the backup (None clears it; ... leaves it) and merge per-plan sent states (a None value removes one)."""
+    cur = await sync_get(hass)
+    if backup is not ...:
+        cur["backup"] = backup
+    all_sent = cur.setdefault("sent", {})
+    for plan_id, state in (sent or {}).items():
+        if state is None:
+            all_sent.pop(plan_id, None)
+        else:
+            all_sent[plan_id] = state
+    await _sync_store(hass).async_save(cur)

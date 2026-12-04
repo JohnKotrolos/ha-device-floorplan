@@ -991,6 +991,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       }
+      case "sxsend": // Send to Sextant (hidden dialog, opened only by _sxOpen())
+        await this._sxSend();
+        break;
+      case "sxundo":
+        await this._sxUndo();
+        break;
       case "closedlg":
         this._closeDialog();
         break;

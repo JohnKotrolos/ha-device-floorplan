@@ -203,13 +203,27 @@ Object.assign(DeviceFloorplanPanel.prototype, {
    *  can be tapped there, also when it is off. */
   /** 0.13.9.8: mounting height (m), optional. A bond has one height (kept on every member); a split device's box has its
    *  own. Used by AI assistants and to stack devices on one spot (highest on top) when they all have one. */
+  /** 0.15.8: mounting heights by the kind's mount (Device Knowledge Base); "Ceiling" = this floor's ceiling height. */
+  _mountTable() {
+    const ceil = String((this._plan() || {}).ceiling || 2.6);
+    return { floor: ["0", "Floor"], desk: ["0.8", "Desk"], wall: ["1.5", "Wall"], high: ["2.2", "High on the wall"], ceiling: [ceil, "Ceiling"] };
+  },
+
+  /** A placed device's height in metres: the one set, else the automatic one (not for bonds or after "Not set"); null if none. */
+  _heightOf(d, pos) {
+    if (!pos) return null;
+    if (Number.isFinite(pos.h)) return pos.h;
+    const am = d && !this._bondOf(d.id) && d.mount && !pos.h_off && this._mountTable()[d.mount];
+    return am ? Number(am[0]) : null;
+  },
+
   _heightHtml(d, pos) {
     if (!pos || String(d.id).startsWith("ph:")) return "";
     // 0.14.9.14: "Ceiling" is this floor's ceiling height (Floor settings).
     const ceil = String((this._plan() || {}).ceiling || 2.6);
     const presets = [["0", "Floor"], ["0.8", "Desk"], ["1.5", "Wall"], ["2.2", "High on the wall"], [ceil, "Ceiling"]];
     // 0.15.8: the kind's usual height (Device Knowledge Base) while none is set: shown as "automatic"
-    const MOUNT = { floor: ["0", "Floor"], desk: ["0.8", "Desk"], wall: ["1.5", "Wall"], high: ["2.2", "High on the wall"], ceiling: [ceil, "Ceiling"] };
+    const MOUNT = this._mountTable();
     const am = !this._bondOf(d.id) && d.mount && MOUNT[d.mount];
     const row = (which, v, label, tip) => {
       const known = v != null && presets.some(([pv]) => Number(pv) === v);
