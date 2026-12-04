@@ -99,6 +99,13 @@ One device whose switches or covers act in different places (a 2-channel relay, 
 - Clearer tooltips for Preview on the plan, Tint and Outline inset.
 - **Mark rooms:** the room-shape buttons wrap on a narrow panel; "Show devices" says on hover why the markers are faded.
 - **Room devices** (Sextant) are recognised again now that Sextant sets a model ("Room").
+- **One way to select everywhere:** Device inclusion (connection types, integrations) and the Device Explorer filters have "N of M selected · Select all · Clear", like the suggestions review.
+- **Device inclusion** has one name and icon wherever it opens: the Device Explorer's ⋯ menu says "Device inclusion… 113 of 493", the gear menu "113 of 493 devices included · 380 skipped".
+- **Lists in dialogs keep their place:** clicking inside a dialog (Why ▾, a tick box) no longer jumps its list back to the top.
+- **Info pop-ups (ⓘ)** close first (Esc or a click outside closes only the pop-up), and long ones are wider.
+- The **What is it?** list opened with the pencil closes like any other menu (outside click, Esc, choosing).
+- **Bonds in the Device Inspector:** with two devices, **Unbond…** splits them (no ✕ that leaves a bond of one); with three or more, ✕ takes one out. Remove from plan sits at the bottom.
+- **Round room** is gone from the room shapes: bend a wall instead (Curved walls, above).
 
 ## 0.15.1 · Fixes for the property
 
