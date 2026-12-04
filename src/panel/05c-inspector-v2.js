@@ -216,7 +216,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const menu = s.partsMenu === d.id && nPlaced ? `<div class="pmenu"><button class="link danger" data-act="partsoff">Take all parts off the plan…</button></div>` : "";
       return `<p class="fhelp">Place each part where it acts. ${this._tip("split")}</p>${rows}${more}<div class="pfoot">${foot.join("")}</div>${menu}`;
     };
-    return this._isec("parts", { title: "Device parts", sum, icon: "mdi:source-branch", cls: "parts", body });
+    return this._isec("parts", { title: "Device parts", sum, icon: "mdi:source-branch", cls: "prtsec", body });
   },
 
   /** A part's "Controlled by" card. */

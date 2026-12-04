@@ -631,7 +631,7 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .insp .whatchip { margin-left:6px; padding:1px 8px; border-radius:999px; border:1px solid var(--df-div); background: var(--df-hover); color: var(--df-sec); font:inherit; font-size:11.5px; cursor:pointer; vertical-align:middle; }
 .insp .nm + .whatchip, .insp .nmin + .whatchip { margin-top:4px; }
 .insp .ilabel { margin:10px 2px 2px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); }
-.insp .isec.parts .isi ha-icon { color: var(--df-parts); }
+.insp .isec.prtsec .isi ha-icon { color: var(--df-parts); }
 .insp .prt { display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--df-div); }
 .insp .prt .pico { --mdc-icon-size:18px; color: var(--df-parts); flex:none; }
 .insp .prt .pmain { flex:1; min-width:0; display:flex; flex-direction:column; }
