@@ -20,7 +20,6 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.util import slugify
 
-from .shapes import flat_shape
 from .const import (
     DOMAIN,
     IMAGES_DIR,
@@ -35,6 +34,7 @@ from .const import (
     STORAGE_VERSION,
     WWW_IMAGE_EXT,
 )
+from .shapes import flat_shape
 
 PLAN_KINDS = ("floor", "view")
 IMAGE_KINDS = ("top", "angled")
@@ -111,6 +111,10 @@ class FloorplanData:
         self.seen = set(data.get("seen", []))
         self.main_entity = data.get("main_entity", {})
         self.device_opts = data.get("device_opts", {})
+        # 0.15.5: "twin" became "same device" before any release; test setups saved with 0.15.2–0.15.4 are converted
+        for o in self.device_opts.values():
+            if o.pop("twin", None) == "own":
+                o["merge"] = "off"
         self.setup_done = bool(data.get("setup_done", False))
         self.card_state = data.get("card_state", {})
         self.ai_share = bool(data.get("ai_share", False))
@@ -171,6 +175,9 @@ class FloorplanData:
         plan.setdefault("sort", 0)
         plan.setdefault("bonds", {})
         plan.setdefault("bond_meta", {})
+        for m in plan["bond_meta"].values():  # 0.15.5: a test setup's "twin" bond is now "same_device"
+            if isinstance(m, dict) and m.pop("twin", None):
+                m["same_device"] = "1"
         plan.setdefault("phantoms", {})
         plan.setdefault("shapes", {})
 
@@ -1268,7 +1275,7 @@ class FloorplanData:
             for k, v in (changes["bond_meta"] or {}).items():
                 if str(k) not in plan.get("bonds", {}) or not isinstance(v, dict):
                     continue
-                m = {kk: str(vv)[:80] for kk, vv in v.items() if kk in ("name", "icon", "tap", "show", "lights", "primary", "twin") and vv}
+                m = {kk: str(vv)[:80] for kk, vv in v.items() if kk in ("name", "icon", "tap", "show", "lights", "primary", "same_device") and vv}
                 if m:
                     meta[str(k)] = m
             plan["bond_meta"] = meta
@@ -1571,11 +1578,11 @@ class FloorplanData:
                 opts.pop("ident_kept", None)
             elif isinstance(v, str) and v.startswith("keep:"):
                 opts["ident_kept"] = v[5:45]
-        if "twin" in changes:  # 0.15.2: "Separate them" (a twin found by its MAC stays its own device)
-            if changes["twin"] == "own":
-                opts["twin"] = "own"
+        if "merge" in changes:  # 0.15.5 (was "twin"): "Separate": a device found by its MAC stays its own device
+            if changes["merge"] == "off":
+                opts["merge"] = "off"
             else:
-                opts.pop("twin", None)
+                opts.pop("merge", None)
         if "part" in changes:
             if changes["part"] in ("own", "part"):
                 opts["part"] = changes["part"]

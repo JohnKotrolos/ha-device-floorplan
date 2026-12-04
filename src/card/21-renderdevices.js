@@ -17,7 +17,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       if (this._fov && !ovs.includes(this._fov)) this._fov = "";
       fov.innerHTML = `<option value="">All overlays</option>${ovs.map((o) => `<option value="${cesc(o)}" ${this._fov === o ? "selected" : ""}>Only in ${cesc(eng._ovDef(o).label)}</option>`).join("")}`;
     }
-    const items = eng._items(a).map((it) => ({ ...it, label: it.twin ? `${it.name} (twin)` : it.bond || (it.parts && it.parts.length) ? `${it.name} (bonded)` : it.phantom ? `${it.name} (phantom)` : it.name }));
+    const items = eng._items(a).map((it) => ({ ...it, label: it.same_device ? `${it.name} (same device)` : it.bond || (it.parts && it.parts.length) ? `${it.name} (bonded)` : it.phantom ? `${it.name} (phantom)` : it.name }));
     // 0.10: robots on the plan's robot list but not placed: their name and icon are set here too.
     const known = new Set(items.flatMap((it) => [it.main_entity, ...(it.entities || [])]));
     for (const eid of Object.keys(a.robots || {})) {

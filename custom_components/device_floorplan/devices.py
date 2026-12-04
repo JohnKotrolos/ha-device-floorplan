@@ -19,7 +19,13 @@ from homeassistant.helpers import (
 )
 
 from .const import DOMAIN
-from .identify import classify, device_facts, entity_facts, switch_as_x_sources
+from .identify import (
+    device_facts,
+    dkb_version,
+    entity_facts,
+    identify,
+    switch_as_x_sources,
+)
 from .robots import PACE, due_rooms
 from .shapes import area_m2, flat_shape, union_area_m2
 from .store import FloorplanData
@@ -638,22 +644,47 @@ def _category(entities: list[er.RegistryEntry], integrations: list[str], group: 
 
 
 # ---------------------------------------------------------------- 0.15.4 device identification (SPEC-DEVICE-IDENTIFICATION)
+_IDENT_CACHE: dict[str, tuple[tuple, dict[str, Any]]] = {}
+
+
+def _integration_type(hass: HomeAssistant, domain: str | None) -> str | None:
+    """The integration's own type from its manifest (device / hub / service / helper), when it's loaded."""
+    if not domain:
+        return None
+    try:
+        from homeassistant.loader import async_get_loaded_integration
+
+        return getattr(async_get_loaded_integration(hass, domain), "integration_type", None)
+    except Exception:  # noqa: BLE001 - not loaded (yet): no evidence from it
+        return None
+
+
 def identify_device(
     hass: HomeAssistant, ent_reg: er.EntityRegistry, device: Any, integrations: list[str], children: int,
     conns: list[str], net_client: bool, area_names: set[str], sax: set[str],
 ) -> dict[str, Any]:
-    """What the device physically is: {category, kind, confidence, reasons, line}. Reads all its entities (disabled
-    ones too); never the user's names, rooms or choices, so renaming or moving it changes nothing."""
+    """What the device physically is (identify.identify): {kind, label, category, line, confidence, reasons, nature…}.
+    Reads all its entities (disabled ones too). 0.15.5: cached, and worked out again only when the device, one of its
+    entities, its links or the Device Knowledge Base changed (so opening the Editor or the card costs nothing)."""
     ents = er.async_entries_for_device(ent_reg, device.id, include_disabled_entities=True)
+    room = is_room_device(device, conns, area_names)
+    key = (getattr(device, "modified_at", None), device.name_by_user, tuple((e.entity_id, getattr(e, "modified_at", None)) for e in ents),
+           tuple(conns), net_client, room, children, dkb_version(), integrations[0] if integrations else None)
+    hit = _IDENT_CACHE.get(device.id)
+    if hit and hit[0] == key:
+        return hit[1]
     facts = []
     for e in ents:
         st = None if (e.device_class or e.original_device_class) else hass.states.get(e.entity_id)
         facts.append(entity_facts(e, st.attributes.get("device_class") if st is not None else None))
+    integ = integrations[0] if integrations else None
     flags = {
-        "conns": conns, "net_client": net_client, "room_device": is_room_device(device, conns, area_names),
-        "names": [e.original_name or "" for e in ents],
+        "conns": conns, "net_client": net_client, "room_device": room,
+        "names": [e.original_name or "" for e in ents], "integration_type": _integration_type(hass, integ),
     }
-    return classify(device_facts(device), facts, integrations[0] if integrations else None, children, sax, flags)
+    result = identify(device_facts(device), facts, integ, children, sax, flags)
+    _IDENT_CACHE[device.id] = (key, result)
+    return result
 
 
 def auto_category(data: FloorplanData, device_id: str, ident: dict[str, Any] | None) -> tuple[str, bool]:
@@ -666,11 +697,13 @@ def auto_category(data: FloorplanData, device_id: str, ident: dict[str, Any] | N
 
 
 def ident_improves(data: FloorplanData, device_id: str, ident: dict[str, Any] | None) -> bool:
-    """A pinned device whose detection is another category: offered as an improvement, unless the user chose its type
-    or kept the old one for this very detection."""
+    """A pinned real device whose detection is another category: offered as an improvement, unless the user chose its
+    type or kept the old one for this very detection."""
     opts = data.device_opts.get(device_id, {})
     if not ident or not opts.get("category_was") or opts.get("category") or opts.get("kind") or opts.get("appliance"):
         return False
+    if ident.get("nature", "physical") != "physical" or ident.get("confidence") == "ambiguous" or ident.get("line", ":").endswith(":"):
+        return False  # 0.15.5: only real devices, with enough evidence and a precise type (never software, router entries or "Other …")
     return ident["category"] != opts["category_was"] and opts.get("ident_kept") != ident["line"]
 
 
@@ -738,7 +771,7 @@ def _entity_rank(ent: er.RegistryEntry) -> tuple[int, int, str]:
 
 @callback
 def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
-    """All physical devices (Bluetooth twins merged into their parent), areas, floors."""
+    """All physical devices (Bluetooth sides merged into their device), areas, floors."""
     dev_reg = dr.async_get(hass)
     ent_reg = er.async_get(hass)
     area_reg = ar.async_get(hass)
@@ -758,10 +791,10 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         parent = device.via_device_id
         if parent and parent in entries and not ents_by_device[device.id]:
             merged_into[device.id] = parent
-    # 0.15.2 twins (SPEC-TWINS): two devices with the same MAC are one physical device listed twice (ESPHome Wi-Fi and
-    # its Bluetooth side, the same device through a second integration). The one with fewer entities is merged into
+    # 0.15.2 same device: two devices with the same MAC are one physical device listed twice (ESPHome Wi-Fi
+    # and its Bluetooth side, the same device through a second integration). The one with fewer entities is merged into
     # the other, its entities included, so every overlay gets its values. Not when both are already placed (then
-    # they are marked as twins: the Editor offers "Keep one marker"), not when the user chose "Separate them",
+    # the Editor says "Placed twice" and offers "Keep one marker"), not when the user chose "Separate",
     # and never a router's network-client entry (it has its own rule: skipped, read for the access point).
     placed_anywhere = {k for p in data.plans.values() for k in (p.get("positions") or {})}
     by_mac: dict[str, list[str]] = {}
@@ -773,14 +806,14 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             continue
         if (mac := device_mac(device)) is not None:
             by_mac.setdefault(mac, []).append(device.id)
-    twin_merged: set[str] = set()
-    twin_pairs: dict[str, list[str]] = {}
-    twin_sep: dict[str, list[str]] = {}
-    twin_adopt: dict[str, str] = {}
+    mac_merged: set[str] = set()
+    placed_twice: dict[str, list[str]] = {}
+    kept_apart: dict[str, list[str]] = {}
+    adopt: dict[str, str] = {}
 
     def weak(i: str) -> bool:
         """0.15.3: an entry that is only another view of a device (a router's client entry, a Bluetooth-only
-        entry: no entities, or only tracker / switch / button) never leads its twin."""
+        entry: no entities, or only tracker / switch / button) never leads the real device."""
         doms = {e.domain for e in ents_by_device[i]}
         return not doms or doms <= NET_CLIENT_DOMAINS
 
@@ -790,22 +823,22 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         ids.sort(key=lambda i: (weak(i), i not in placed_anywhere, -len(ents_by_device[i])))
         parent = ids[0]
         for child in ids[1:]:
-            if "own" in (data.device_opts.get(child, {}).get("twin"), data.device_opts.get(parent, {}).get("twin")):
-                twin_sep.setdefault(child, []).append(parent)
-                twin_sep.setdefault(parent, []).append(child)
+            if "off" in (data.device_opts.get(child, {}).get("merge"), data.device_opts.get(parent, {}).get("merge")):
+                kept_apart.setdefault(child, []).append(parent)
+                kept_apart.setdefault(parent, []).append(child)
                 continue
             if child in placed_anywhere and parent not in placed_anywhere and weak(child) and not weak(parent):
                 # the weak entry was the one on the plan: the real device takes over its marker (the Editor moves it)
-                twin_adopt[parent] = child
+                adopt[parent] = child
                 merged_into[child] = parent
-                twin_merged.add(child)
+                mac_merged.add(child)
                 continue
             if child in placed_anywhere:
-                twin_pairs.setdefault(child, []).append(parent)
-                twin_pairs.setdefault(parent, []).append(child)
+                placed_twice.setdefault(child, []).append(parent)
+                placed_twice.setdefault(parent, []).append(child)
                 continue
             merged_into[child] = parent
-            twin_merged.add(child)
+            mac_merged.add(child)
     # Parts of one physical thing (printer + AMS, NAS + drives): one row, one marker.
     part_of = find_parts(hass, data, entries, set(merged_into))
     for child, root in list(merged_into.items()):
@@ -904,7 +937,7 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             # 0.15.4: what it is (detected), whether an older version's category is kept, and whether that's worth changing
             **({"ident": ident} if ident else {}),
             **({"pinned": True} if pinned else {}),
-            **({"ident_improve": True} if ident_improves(data, device.id, ident) else {}),
+            **({"ident_improve": True} if not virtual and ident_improves(data, device.id, ident) else {}),
             "ieee": device_ieee(device),
             "mac": device_mac(device),
             "zha_group": is_zha_group(device, integrations),
@@ -932,7 +965,7 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         if parent is None:
             continue
         parent["merged"].append(child.name_by_user or child.name or child_id)
-        # 0.15.3: what the twin adds; only a twin with functions of its own is worth a line in the header
+        # 0.15.3: what the other entry adds (Advanced: "Also in Home Assistant as"; a router's view: "Seen by")
         try:
             c_int = _integrations(hass, child)
         except Exception:  # noqa: BLE001
@@ -958,29 +991,28 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         if len(parent["conns"]) > 1 and "other" in parent["conns"]:
             parent["conns"].remove("other")
 
-    # 0.15.2 twins: a merged twin's entities come along (battery → Health, its sensors → Live); placed-apart twins and
-    # "Separate them" are marked for the Editor.
-    for child in twin_merged:
+    # 0.15.2 same device: the merged entry's entities come along (battery → Health, its sensors → Live); entries placed
+    # twice and entries kept apart ("Separate") are marked for the Editor.
+    for child in mac_merged:
         parent = out.get(merged_into.get(child, ""))
         if parent is None:
             continue
-        parent.setdefault("twins", []).append(child)
+        parent.setdefault("also_as", []).append(child)
         have = {e["entity_id"] for e in parent["entities"]}
         for e in sorted(ents_by_device.get(child, []), key=_entity_rank):
             if e.entity_category is None and e.hidden_by is None and e.entity_id not in have:
                 parent["entities"].append({"entity_id": e.entity_id, "name": e.name or e.original_name or e.entity_id, "domain": e.domain, "dc": e.device_class or e.original_device_class})
-    for dev_id, others in twin_pairs.items():
+    for dev_id, others in placed_twice.items():
         if dev_id in out:
-            out[dev_id]["twin_of"] = [o for o in others if o in out]
-    for device in entries.values():
-        if device.id in out and data.device_opts.get(device.id, {}).get("twin") == "own":
-            out[device.id]["twin_override"] = "own"
-            out[device.id]["net_client"] = False  # 0.15.3: separated on purpose: never hidden as a router's client
-    # 0.15.3: both of a separated pair say so (and offer "Treat as twins again")
-    for dev_id, others in twin_sep.items():
+            out[dev_id]["placed_twice_with"] = [o for o in others if o in out]
+    # 0.15.3: both of a pair kept apart say so (and offer "Treat as the same device"); a device kept apart on purpose
+    # is never hidden as a router's client
+    for dev_id, others in kept_apart.items():
         if dev_id in out:
-            out[dev_id]["twin_separated"] = [o for o in others if o in out]
-    for lead, child in twin_adopt.items():
+            out[dev_id]["kept_apart_from"] = [o for o in others if o in out]
+            if data.device_opts.get(dev_id, {}).get("merge") == "off":
+                out[dev_id]["net_client"] = False
+    for lead, child in adopt.items():
         if lead in out:
             out[lead]["adopt_pos"] = child
     # Devices that could be parts but were set to "show as its own device" keep a hint.
@@ -1404,7 +1436,7 @@ def build_plan_payload(
             **({"show": meta["show"]} if meta.get("show") else {}),
             **({"lights": meta["lights"]} if meta.get("lights") == "lamp" else {}),  # 0.12.6: one light per lamp
             **({"primary": primary} if primary else {}),
-            **({"twin": True} if meta.get("twin") else {}),  # 0.15.2: one physical device placed twice, merged by the user
+            **({"same_device": True} if meta.get("same_device") else {}),  # 0.15.2: one physical device placed twice, merged by the user
             "members": placed,
             "names": [(devices.get(m) or entities_out.get(m[7:]))["name"] for m in placed],
             "entities": mains,

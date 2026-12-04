@@ -251,7 +251,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const pos = onPlan ? this.work.positions[d.id] : null;
     const kind = d.split ? "split" : d.loose ? "loose" : "device";
     // Header
-    // 0.15.3: a twin that is only a router's view of the device says so on the network chip, not in its own line
+    // 0.15.3: an entry that is only a router's view of the device says so on the network chip, not in its own line
     const seenBy = (d.merged_info || []).filter((m) => m.router && m.integration).map((m) => this._intName(m.integration));
     const conns = (d.conns || []).map((c) => `<span class="ichip" ${c === "network" && seenBy.length ? `title="Seen by ${esc([...new Set(seenBy)].join(", "))}"` : ""} style="color:${(CONN[c] || CONN.other).color};background:color-mix(in srgb, ${(CONN[c] || CONN.other).color} 14%, transparent)">${(CONN[c] || CONN.other).label}</span>`).join("");
     const stChip = { placed: ["✓ Confirmed", "ok"], approx: ["◌ Approximate", "ap"], unplaced: ["Not on the plan yet", "tp"], hiddenroom: ["Its room is hidden on this plan", ""], skipped: ["Skipped · nothing changes in HA", ""], elsewhere: [`${this._plan() && this._plan().site ? "In House ·" : "On"} ${(this._otherFloorPlan(d) || {}).name || "another floor"}`, "el"] }[st] || ["", ""];
@@ -315,13 +315,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // 0.15.2: one context line from Home Assistant's own state, plus relationships (one line each).
     const ctx = [this._ctxLine(d)];
     if (d.parts && d.parts.length) ctx.push(`<button class="link" style="padding:0" data-act="isec" data-key="adv">${d.parts.length + 1} linked devices · 1 marker on the plan</button>`);
-    // 0.15.3: only a twin with functions of its own gets a line (Bluetooth-only / router entries add nothing to read)
-    const realTwins = (d.merged_info || []).filter((m) => m.real);
-    if (realTwins.length) ctx.push(`<span title="${esc(realTwins.map((m) => m.name).join(", "))}">Also via ${esc([...new Set(realTwins.map((m) => (m.integration ? this._intName(m.integration) : m.name)))].join(", "))} · twin</span>${this._tip("twin")}`);
-    // 0.15.2 twins placed apart (same MAC, both on the plan): say so, and offer one marker.
-    for (const o of d.twin_of || []) {
+    // 0.15.5: the same device listed twice is merged silently (Advanced says so); only "placed twice" needs a fix here.
+    for (const o of d.placed_twice_with || []) {
       const od = this.byId.get(o);
-      if (od) ctx.push(`<span>Twin of ${esc(od.name)} · same physical device ${this._tip("twin")}</span> <button class="link" style="padding:0" data-act="twinkeep" data-id="${esc(o)}">Keep one marker</button>`);
+      if (od) ctx.push(`<span>Placed twice: ${esc(od.name)} is the same device ${this._tip("samedevice")}</span> <button class="link" style="padding:0" data-act="keepone" data-id="${esc(o)}">Keep one marker</button>`);
     }
     const ctxHtml = ctx.filter(Boolean).length ? `<div class="ictx">${ctx.filter(Boolean).join(" · ")}</div>` : "";
     const head = this._ihead({ back, icon: this._iconHtml(d), name: name + wc.chip, sub, chips: chips + ctxHtml, what: wc.row, quick, primary, hint: hint + sugg });
@@ -376,15 +373,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           advSum.push(spots.length ? `Split: ${spots.length} part${spots.length === 1 ? "" : "s"} placed` : "Can be split");
         }
       }
-      // 0.15.2 twins found by their MAC: "Separate them" (stays separate), or back to automatic.
-      for (const t of d.twins || []) {
-        adv.push(`<div class="irow"><span class="rowl">Includes its twin (same MAC) ${this._tip("twin")}</span><button class="btn" data-act="twinsep" data-id="${esc(t)}">Separate them</button></div>`);
-        advSum.push("Twin");
+      // 0.15.5: the same device through another integration (same MAC): one line, and Separate if it's wrong.
+      const infoOf = (id) => (d.merged_info || []).find((m) => m.id === id);
+      for (const t of d.also_as || []) {
+        const m = infoOf(t);
+        const where = m ? `${esc(m.name)}${m.integration ? ` (${esc(this._intName(m.integration))})` : ""}` : esc(t);
+        adv.push(`<div class="irow"><span class="rowl">Also in Home Assistant as: ${where} ${this._tip("samedevice")}</span><button class="btn" data-act="mergeoff" data-id="${esc(t)}">Separate</button></div>`);
+        advSum.push("Same device");
       }
-      for (const o of d.twin_separated || []) {
+      for (const o of d.kept_apart_from || []) {
         const od = this.byId.get(o);
-        adv.push(`<div class="irow"><span class="rowl">Separated from its twin <b>${esc(od ? od.name : o)}</b> ${this._tip("twin")}</span><button class="btn" data-act="twinjoin" data-id="${esc(o)}">Treat as twins again</button></div>`);
-        advSum.push("Separated twin");
+        adv.push(`<div class="irow"><span class="rowl">Kept apart from <b>${esc(od ? od.name : o)}</b> (same MAC) ${this._tip("samedevice")}</span><button class="btn" data-act="mergeon" data-id="${esc(o)}">Treat as the same device</button></div>`);
+        advSum.push("Kept apart");
       }
       if (about) adv.push(`<div class="irow"><span class="rowl">Device</span><span class="ivr">${esc(about)}</span></div>`);
       if (st !== "skipped") {

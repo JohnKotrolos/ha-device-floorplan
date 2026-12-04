@@ -1,0 +1,258 @@
+{
+ "language": "cs",
+ "validated": false,
+ "words": {
+  "světlo": {
+   "light": 1.0
+  },
+  "lampa": {
+   "light": 1.0
+  },
+  "žárovka": {
+   "light": 1.0
+  },
+  "osvětlení": {
+   "light": 1.0
+  },
+  "led pásek": {
+   "light": 1.0
+  },
+  "nástěnný vypínač": {
+   "wall_switch": 1.0
+  },
+  "vypínač": {
+   "wall_switch": 1.0
+  },
+  "zásuvka": {
+   "smart_plug": 1.0
+  },
+  "chytrá zásuvka": {
+   "smart_plug": 1.0
+  },
+  "prodlužovačka": {
+   "power_strip": 1.0
+  },
+  "relé": {
+   "relay_module": 1.0
+  },
+  "ovládací panel": {
+   "control_panel": 1.0
+  },
+  "ovladač": {
+   "remote": 1.0
+  },
+  "dálkový ovladač": {
+   "remote": 1.0
+  },
+  "tlačítko": {
+   "remote": 1.0
+  },
+  "termostat": {
+   "thermostat": 1.0
+  },
+  "termohlavice": {
+   "thermostat": 1.0
+  },
+  "klimatizace": {
+   "air_conditioner": 1.0
+  },
+  "tepelné čerpadlo": {
+   "heat_pump": 1.0
+  },
+  "bojler": {
+   "water_heater": 1.0
+  },
+  "ohřívač vody": {
+   "water_heater": 1.0
+  },
+  "ventilátor": {
+   "fan": 1.0
+  },
+  "čistička vzduchu": {
+   "air_purifier": 1.0
+  },
+  "čistička": {
+   "air_purifier": 1.0
+  },
+  "odvlhčovač": {
+   "dehumidifier": 1.0
+  },
+  "zvlhčovač": {
+   "dehumidifier": 1.0
+  },
+  "pračka": {
+   "washing_machine": 1.0
+  },
+  "sušička": {
+   "dryer": 1.0
+  },
+  "myčka": {
+   "dishwasher": 1.0
+  },
+  "trouba": {
+   "oven": 1.0
+  },
+  "varná deska": {
+   "oven": 1.0
+  },
+  "sporák": {
+   "oven": 1.0
+  },
+  "mikrovlnka": {
+   "oven": 1.0
+  },
+  "lednice": {
+   "fridge": 1.0
+  },
+  "chladnička": {
+   "fridge": 1.0
+  },
+  "mraznička": {
+   "fridge": 1.0
+  },
+  "kávovar": {
+   "coffee_machine": 1.0
+  },
+  "vysavač": {
+   "robot_vacuum": 1.0
+  },
+  "robotický vysavač": {
+   "robot_vacuum": 1.0
+  },
+  "sekačka": {
+   "robot_mower": 1.0
+  },
+  "robotická sekačka": {
+   "robot_mower": 1.0
+  },
+  "televize": {
+   "tv": 1.0
+  },
+  "reproduktor": {
+   "speaker": 1.0
+  },
+  "kamera": {
+   "camera": 1.0
+  },
+  "zvonek": {
+   "doorbell": 1.0
+  },
+  "videozvonek": {
+   "doorbell": 1.0
+  },
+  "zámek": {
+   "lock": 1.0
+  },
+  "alarm": {
+   "alarm_panel": 1.0
+  },
+  "siréna": {
+   "siren": 1.0
+  },
+  "detektor kouře": {
+   "smoke_leak": 1.0
+  },
+  "únik vody": {
+   "smoke_leak": 1.0
+  },
+  "zaplavení": {
+   "smoke_leak": 1.0
+  },
+  "dveřní senzor": {
+   "contact_sensor": 1.0
+  },
+  "okenní senzor": {
+   "contact_sensor": 1.0
+  },
+  "garáž": {
+   "garage_door": 1.0
+  },
+  "garážová vrata": {
+   "garage_door": 1.0
+  },
+  "brána": {
+   "garage_door": 1.0
+  },
+  "roleta": {
+   "shutter": 1.0
+  },
+  "žaluzie": {
+   "shutter": 1.0
+  },
+  "závěs": {
+   "shutter": 1.0
+  },
+  "markýza": {
+   "shutter": 1.0
+  },
+  "pohybový senzor": {
+   "motion_sensor": 1.0
+  },
+  "pohyb": {
+   "motion_sensor": 1.0
+  },
+  "přítomnost": {
+   "motion_sensor": 1.0
+  },
+  "teploměr": {
+   "environment_sensor": 1.0
+  },
+  "teplota": {
+   "environment_sensor": 1.0
+  },
+  "vlhkost": {
+   "environment_sensor": 1.0
+  },
+  "rostlina": {
+   "plant_sensor": 1.0
+  },
+  "ventil": {
+   "valve": 1.0
+  },
+  "zavlažování": {
+   "valve": 1.0
+  },
+  "elektroměr": {
+   "energy_meter": 1.0
+  },
+  "měřič energie": {
+   "energy_meter": 1.0
+  },
+  "střídač": {
+   "solar": 1.0
+  },
+  "fotovoltaika": {
+   "solar": 1.0
+  },
+  "nabíječka": {
+   "ev_charger": 1.0
+  },
+  "nabíjecí stanice": {
+   "ev_charger": 1.0
+  },
+  "telefon": {
+   "phone": 1.0
+  },
+  "mobil": {
+   "phone": 1.0
+  },
+  "hodinky": {
+   "phone": 1.0
+  },
+  "vozidlo": {
+   "car": 1.0
+  },
+  "router": {
+   "router": 1.0
+  },
+  "opakovač": {
+   "router": 1.0
+  },
+  "počítač": {
+   "computer": 1.0
+  },
+  "server": {
+   "computer": 1.0
+  }
+ }
+}

@@ -24,8 +24,8 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 
-from .shapes import area_m2, flat_shape
 from .const import SIGNAL_PLAN_UPDATED
+from .shapes import area_m2, flat_shape
 from .store import FloorplanData
 
 # 0.14.9.30 (#3): keys named in millimetres come first (TapoVac: position_mm, path_mm).

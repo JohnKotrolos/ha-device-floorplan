@@ -1,0 +1,1091 @@
+{
+ "_source": "Home Assistant translations (homeassistant-2026.2.3-py3-none-any.whl), Apache-2.0",
+ "words": {
+  "en": {
+   "light": {
+    "light": 1.0
+   },
+   "lock": {
+    "lock": 1.0
+   },
+   "vacuum": {
+    "robot_vacuum": 1.0
+   },
+   "lawn mower": {
+    "robot_mower": 1.0
+   },
+   "camera": {
+    "camera": 1.0
+   },
+   "fan": {
+    "fan": 1.0
+   },
+   "valve": {
+    "valve": 1.0
+   },
+   "siren": {
+    "siren": 1.0
+   },
+   "water heater": {
+    "water_heater": 1.0
+   },
+   "humidifier": {
+    "dehumidifier": 1.0
+   },
+   "remote": {
+    "remote": 1.0
+   },
+   "alarm control panel": {
+    "alarm_panel": 1.0
+   },
+   "blind": {
+    "shutter": 1.0
+   },
+   "shutter": {
+    "shutter": 1.0
+   },
+   "curtain": {
+    "shutter": 1.0
+   },
+   "awning": {
+    "shutter": 1.0
+   },
+   "shade": {
+    "shutter": 1.0
+   },
+   "garage": {
+    "garage_door": 1.0
+   },
+   "gate": {
+    "garage_door": 1.0
+   },
+   "smoke": {
+    "smoke_leak": 1.0
+   },
+   "moisture": {
+    "smoke_leak": 1.0
+   },
+   "gas": {
+    "smoke_leak": 1.0
+   },
+   "carbon monoxide": {
+    "smoke_leak": 1.0
+   },
+   "motion": {
+    "motion_sensor": 1.0
+   },
+   "occupancy": {
+    "motion_sensor": 1.0
+   },
+   "presence": {
+    "motion_sensor": 1.0
+   },
+   "vibration": {
+    "vibration_sensor": 1.0
+   },
+   "garage door": {
+    "garage_door": 1.0
+   },
+   "tv": {
+    "tv": 1.0
+   },
+   "speaker": {
+    "speaker": 1.0
+   }
+  },
+  "de": {
+   "leuchte": {
+    "light": 1.0
+   },
+   "schloss": {
+    "lock": 1.0
+   },
+   "staubsauger": {
+    "robot_vacuum": 1.0
+   },
+   "rasenmäher": {
+    "robot_mower": 1.0
+   },
+   "kamera": {
+    "camera": 1.0
+   },
+   "ventilator": {
+    "fan": 1.0
+   },
+   "ventil": {
+    "valve": 1.0
+   },
+   "sirene": {
+    "siren": 1.0
+   },
+   "warmwasserbereiter": {
+    "water_heater": 1.0
+   },
+   "luftbefeuchter": {
+    "dehumidifier": 1.0
+   },
+   "fernbedienung": {
+    "remote": 1.0
+   },
+   "alarmzentrale": {
+    "alarm_panel": 1.0
+   },
+   "jalousie": {
+    "shutter": 1.0
+   },
+   "rollladen": {
+    "shutter": 1.0
+   },
+   "vorhang": {
+    "shutter": 1.0
+   },
+   "markise": {
+    "shutter": 1.0
+   },
+   "rollo": {
+    "shutter": 1.0
+   },
+   "garage": {
+    "garage_door": 1.0
+   },
+   "tor": {
+    "garage_door": 1.0
+   },
+   "rauch": {
+    "smoke_leak": 1.0
+   },
+   "feuchte": {
+    "smoke_leak": 1.0
+   },
+   "gas": {
+    "smoke_leak": 1.0
+   },
+   "kohlenmonoxid": {
+    "smoke_leak": 1.0
+   },
+   "bewegung": {
+    "motion_sensor": 1.0
+   },
+   "belegung": {
+    "motion_sensor": 1.0
+   },
+   "anwesenheit": {
+    "motion_sensor": 1.0
+   },
+   "erschütterung": {
+    "vibration_sensor": 1.0
+   },
+   "garagentor": {
+    "garage_door": 1.0
+   },
+   "fernseher": {
+    "tv": 1.0
+   },
+   "lautsprecher": {
+    "speaker": 1.0
+   }
+  },
+  "fr": {
+   "lumière": {
+    "light": 1.0
+   },
+   "verrou": {
+    "lock": 1.0
+   },
+   "aspirateur": {
+    "robot_vacuum": 1.0
+   },
+   "tondeuse à gazon": {
+    "robot_mower": 1.0
+   },
+   "caméra": {
+    "camera": 1.0
+   },
+   "ventilateur": {
+    "fan": 1.0
+   },
+   "vanne": {
+    "valve": 1.0
+   },
+   "sirène": {
+    "siren": 1.0
+   },
+   "chauffe-eau": {
+    "water_heater": 1.0
+   },
+   "humidificateur": {
+    "dehumidifier": 1.0
+   },
+   "télécommande": {
+    "remote": 1.0
+   },
+   "centrale d’alarme": {
+    "alarm_panel": 1.0
+   },
+   "store vénitien": {
+    "shutter": 1.0
+   },
+   "volet": {
+    "shutter": 1.0
+   },
+   "rideau": {
+    "shutter": 1.0
+   },
+   "auvent": {
+    "shutter": 1.0
+   },
+   "store": {
+    "shutter": 1.0
+   },
+   "garage": {
+    "garage_door": 1.0
+   },
+   "portail": {
+    "garage_door": 1.0
+   },
+   "fumée": {
+    "smoke_leak": 1.0
+   },
+   "humidité": {
+    "smoke_leak": 1.0
+   },
+   "gaz": {
+    "smoke_leak": 1.0
+   },
+   "monoxyde de carbone": {
+    "smoke_leak": 1.0
+   },
+   "mouvement": {
+    "motion_sensor": 1.0
+   },
+   "occupation": {
+    "motion_sensor": 1.0
+   },
+   "présence": {
+    "motion_sensor": 1.0
+   },
+   "vibration": {
+    "vibration_sensor": 1.0
+   },
+   "porte de garage": {
+    "garage_door": 1.0
+   },
+   "tv": {
+    "tv": 1.0
+   },
+   "haut-parleur": {
+    "speaker": 1.0
+   }
+  },
+  "es": {
+   "luz": {
+    "light": 1.0
+   },
+   "cerradura": {
+    "lock": 1.0
+   },
+   "aspiradora": {
+    "robot_vacuum": 1.0
+   },
+   "cortacésped": {
+    "robot_mower": 1.0
+   },
+   "cámara": {
+    "camera": 1.0
+   },
+   "ventilador": {
+    "fan": 1.0
+   },
+   "válvula": {
+    "valve": 1.0
+   },
+   "sirena": {
+    "siren": 1.0
+   },
+   "calentador de agua": {
+    "water_heater": 1.0
+   },
+   "humidificador": {
+    "dehumidifier": 1.0
+   },
+   "mando a distancia": {
+    "remote": 1.0
+   },
+   "panel de control de alarma": {
+    "alarm_panel": 1.0
+   },
+   "persiana": {
+    "shutter": 1.0
+   },
+   "contraventana": {
+    "shutter": 1.0
+   },
+   "cortina": {
+    "shutter": 1.0
+   },
+   "toldo": {
+    "shutter": 1.0
+   },
+   "estor": {
+    "shutter": 1.0
+   },
+   "garaje": {
+    "garage_door": 1.0
+   },
+   "puerta": {
+    "garage_door": 1.0
+   },
+   "humo": {
+    "smoke_leak": 1.0
+   },
+   "humedad": {
+    "smoke_leak": 1.0
+   },
+   "gas": {
+    "smoke_leak": 1.0
+   },
+   "monóxido de carbono": {
+    "smoke_leak": 1.0
+   },
+   "movimiento": {
+    "motion_sensor": 1.0
+   },
+   "ocupación": {
+    "motion_sensor": 1.0
+   },
+   "presencia": {
+    "motion_sensor": 1.0
+   },
+   "vibración": {
+    "vibration_sensor": 1.0
+   },
+   "puerta de garaje": {
+    "garage_door": 1.0
+   },
+   "tv": {
+    "tv": 1.0
+   },
+   "altavoz": {
+    "speaker": 1.0
+   }
+  },
+  "it": {
+   "luce": {
+    "light": 1.0
+   },
+   "serratura": {
+    "lock": 1.0
+   },
+   "aspirapolvere": {
+    "robot_vacuum": 1.0
+   },
+   "tosaerba": {
+    "robot_mower": 1.0
+   },
+   "telecamera": {
+    "camera": 1.0
+   },
+   "ventilatore": {
+    "fan": 1.0
+   },
+   "valvola": {
+    "valve": 1.0
+   },
+   "sirena": {
+    "siren": 1.0
+   },
+   "umidificatore": {
+    "dehumidifier": 1.0
+   },
+   "telecomando": {
+    "remote": 1.0
+   },
+   "pannello di controllo degli allarmi": {
+    "alarm_panel": 1.0
+   },
+   "veneziana": {
+    "shutter": 1.0
+   },
+   "tapparella": {
+    "shutter": 1.0
+   },
+   "tenda": {
+    "shutter": 1.0
+   },
+   "tenda da sole": {
+    "shutter": 1.0
+   },
+   "oscurante": {
+    "shutter": 1.0
+   },
+   "box auto": {
+    "garage_door": 1.0
+   },
+   "cancello": {
+    "garage_door": 1.0
+   },
+   "fumo": {
+    "smoke_leak": 1.0
+   },
+   "umidità": {
+    "smoke_leak": 1.0
+   },
+   "gas": {
+    "smoke_leak": 1.0
+   },
+   "monossido di carbonio": {
+    "smoke_leak": 1.0
+   },
+   "movimento": {
+    "motion_sensor": 1.0
+   },
+   "occupazione": {
+    "motion_sensor": 1.0
+   },
+   "presenza": {
+    "motion_sensor": 1.0
+   },
+   "vibrazione": {
+    "vibration_sensor": 1.0
+   },
+   "porta del box auto": {
+    "garage_door": 1.0
+   },
+   "tv": {
+    "tv": 1.0
+   },
+   "altoparlante": {
+    "speaker": 1.0
+   }
+  },
+  "el": {
+   "φως": {
+    "light": 1.0
+   },
+   "κλείδωμα": {
+    "lock": 1.0
+   },
+   "σκούπα": {
+    "robot_vacuum": 1.0
+   },
+   "χλοοκοπτικό": {
+    "robot_mower": 1.0
+   },
+   "κάμερα": {
+    "camera": 1.0
+   },
+   "ανεμιστήρας": {
+    "fan": 1.0
+   },
+   "βαλβίδα": {
+    "valve": 1.0
+   },
+   "σειρήνα": {
+    "siren": 1.0
+   },
+   "θερμοσίφωνας": {
+    "water_heater": 1.0
+   },
+   "υγραντήρας": {
+    "dehumidifier": 1.0
+   },
+   "τηλεχειριστήριο": {
+    "remote": 1.0
+   },
+   "πίνακας ελέγχου συναγερμού": {
+    "alarm_panel": 1.0
+   },
+   "περσίδα": {
+    "shutter": 1.0
+   },
+   "παντζούρι": {
+    "shutter": 1.0
+   },
+   "κουρτίνα": {
+    "shutter": 1.0
+   },
+   "τέντα": {
+    "shutter": 1.0
+   },
+   "σκιά": {
+    "shutter": 1.0
+   },
+   "γκαράζ": {
+    "garage_door": 1.0
+   },
+   "πύλη": {
+    "garage_door": 1.0
+   },
+   "καπνός": {
+    "smoke_leak": 1.0
+   },
+   "υγρασία": {
+    "smoke_leak": 1.0
+   },
+   "αέριο": {
+    "smoke_leak": 1.0
+   },
+   "μονοξείδιο του άνθρακα": {
+    "smoke_leak": 1.0
+   },
+   "κίνηση": {
+    "motion_sensor": 1.0
+   },
+   "κατάληψη": {
+    "motion_sensor": 1.0
+   },
+   "παρουσία": {
+    "motion_sensor": 1.0
+   },
+   "δόνηση": {
+    "vibration_sensor": 1.0
+   },
+   "γκαραζόπορτα": {
+    "garage_door": 1.0
+   },
+   "τηλεόραση": {
+    "tv": 1.0
+   },
+   "ηχείο": {
+    "speaker": 1.0
+   }
+  },
+  "nl": {
+   "licht": {
+    "light": 1.0
+   },
+   "slot": {
+    "lock": 1.0
+   },
+   "stofzuiger": {
+    "robot_vacuum": 1.0
+   },
+   "grasmaaier": {
+    "robot_mower": 1.0
+   },
+   "camera": {
+    "camera": 1.0
+   },
+   "ventilator": {
+    "fan": 1.0
+   },
+   "sirene": {
+    "siren": 1.0
+   },
+   "boiler": {
+    "water_heater": 1.0
+   },
+   "luchtbevochtiger": {
+    "dehumidifier": 1.0
+   },
+   "afstandsbediening": {
+    "remote": 1.0
+   },
+   "alarmbedieningspaneel": {
+    "alarm_panel": 1.0
+   },
+   "jaloezie": {
+    "shutter": 1.0
+   },
+   "rolluik": {
+    "shutter": 1.0
+   },
+   "gordijn": {
+    "shutter": 1.0
+   },
+   "luifel": {
+    "shutter": 1.0
+   },
+   "rolgordijn": {
+    "shutter": 1.0
+   },
+   "garage": {
+    "garage_door": 1.0
+   },
+   "hek": {
+    "garage_door": 1.0
+   },
+   "rook": {
+    "smoke_leak": 1.0
+   },
+   "vocht": {
+    "smoke_leak": 1.0
+   },
+   "gas": {
+    "smoke_leak": 1.0
+   },
+   "koolmonoxide": {
+    "smoke_leak": 1.0
+   },
+   "beweging": {
+    "motion_sensor": 1.0
+   },
+   "bezetting": {
+    "motion_sensor": 1.0
+   },
+   "aanwezigheid": {
+    "motion_sensor": 1.0
+   },
+   "trilling": {
+    "vibration_sensor": 1.0
+   },
+   "garagedeur": {
+    "garage_door": 1.0
+   },
+   "tv": {
+    "tv": 1.0
+   },
+   "speaker": {
+    "speaker": 1.0
+   }
+  },
+  "pl": {
+   "światło": {
+    "light": 1.0
+   },
+   "zamek": {
+    "lock": 1.0
+   },
+   "odkurzacz": {
+    "robot_vacuum": 1.0
+   },
+   "kosiarka do trawy": {
+    "robot_mower": 1.0
+   },
+   "kamera": {
+    "camera": 1.0
+   },
+   "wentylator": {
+    "fan": 1.0
+   },
+   "zawór": {
+    "valve": 1.0
+   },
+   "syrena": {
+    "siren": 1.0
+   },
+   "podgrzewacz wody": {
+    "water_heater": 1.0
+   },
+   "nawilżacz": {
+    "dehumidifier": 1.0
+   },
+   "pilot": {
+    "remote": 1.0
+   },
+   "panel kontrolny alarmu": {
+    "alarm_panel": 1.0
+   },
+   "żaluzja": {
+    "shutter": 1.0
+   },
+   "okiennica": {
+    "shutter": 1.0
+   },
+   "zasłona": {
+    "shutter": 1.0
+   },
+   "markiza": {
+    "shutter": 1.0
+   },
+   "roleta": {
+    "shutter": 1.0
+   },
+   "garaż": {
+    "garage_door": 1.0
+   },
+   "brama": {
+    "garage_door": 1.0
+   },
+   "dym": {
+    "smoke_leak": 1.0
+   },
+   "wilgoć": {
+    "smoke_leak": 1.0
+   },
+   "gaz": {
+    "smoke_leak": 1.0
+   },
+   "tlenek węgla": {
+    "smoke_leak": 1.0
+   },
+   "ruch": {
+    "motion_sensor": 1.0
+   },
+   "zajętość": {
+    "motion_sensor": 1.0
+   },
+   "obecność": {
+    "motion_sensor": 1.0
+   },
+   "wibracje": {
+    "vibration_sensor": 1.0
+   },
+   "brama garażowa": {
+    "garage_door": 1.0
+   },
+   "tv": {
+    "tv": 1.0
+   },
+   "głośnik": {
+    "speaker": 1.0
+   }
+  },
+  "pt": {
+   "luz": {
+    "light": 1.0
+   },
+   "fechadura": {
+    "lock": 1.0
+   },
+   "aspirador": {
+    "robot_vacuum": 1.0
+   },
+   "corta-relva": {
+    "robot_mower": 1.0
+   },
+   "câmara": {
+    "camera": 1.0
+   },
+   "ventoinha": {
+    "fan": 1.0
+   },
+   "válvula": {
+    "valve": 1.0
+   },
+   "sirene": {
+    "siren": 1.0
+   },
+   "caldeira": {
+    "water_heater": 1.0
+   },
+   "humidificador": {
+    "dehumidifier": 1.0
+   },
+   "remoto": {
+    "remote": 1.0
+   },
+   "painel de controlo do alarme": {
+    "alarm_panel": 1.0
+   },
+   "estore": {
+    "shutter": 1.0
+   },
+   "persiana": {
+    "shutter": 1.0
+   },
+   "cortina": {
+    "shutter": 1.0
+   },
+   "toldo": {
+    "shutter": 1.0
+   },
+   "garagem": {
+    "garage_door": 1.0
+   },
+   "portão": {
+    "garage_door": 1.0
+   },
+   "fumo": {
+    "smoke_leak": 1.0
+   },
+   "humidade": {
+    "smoke_leak": 1.0
+   },
+   "gás": {
+    "smoke_leak": 1.0
+   },
+   "monóxido de carbono": {
+    "smoke_leak": 1.0
+   },
+   "movimento": {
+    "motion_sensor": 1.0
+   },
+   "ocupação": {
+    "motion_sensor": 1.0
+   },
+   "presença": {
+    "motion_sensor": 1.0
+   },
+   "vibração": {
+    "vibration_sensor": 1.0
+   },
+   "porta de garagem": {
+    "garage_door": 1.0
+   },
+   "tv": {
+    "tv": 1.0
+   },
+   "coluna": {
+    "speaker": 1.0
+   }
+  },
+  "sv": {
+   "lampa": {
+    "light": 1.0
+   },
+   "lås": {
+    "lock": 1.0
+   },
+   "dammsugare": {
+    "robot_vacuum": 1.0
+   },
+   "gräsklippare": {
+    "robot_mower": 1.0
+   },
+   "kamera": {
+    "camera": 1.0
+   },
+   "fläkt": {
+    "fan": 1.0
+   },
+   "ventil": {
+    "valve": 1.0
+   },
+   "siren": {
+    "siren": 1.0
+   },
+   "varmvattenberedare": {
+    "water_heater": 1.0
+   },
+   "luftfuktare": {
+    "dehumidifier": 1.0
+   },
+   "fjärrkontroll": {
+    "remote": 1.0
+   },
+   "larmkontrollpanel": {
+    "alarm_panel": 1.0
+   },
+   "persienn": {
+    "shutter": 1.0
+   },
+   "lucka": {
+    "shutter": 1.0
+   },
+   "gardin": {
+    "shutter": 1.0
+   },
+   "markis": {
+    "shutter": 1.0
+   },
+   "rullgardin": {
+    "shutter": 1.0
+   },
+   "garageport": {
+    "garage_door": 1.0
+   },
+   "grind": {
+    "garage_door": 1.0
+   },
+   "rök": {
+    "smoke_leak": 1.0
+   },
+   "fukt": {
+    "smoke_leak": 1.0
+   },
+   "gas": {
+    "smoke_leak": 1.0
+   },
+   "kolmonoxid": {
+    "smoke_leak": 1.0
+   },
+   "rörelse": {
+    "motion_sensor": 1.0
+   },
+   "beläggning": {
+    "motion_sensor": 1.0
+   },
+   "närvaro": {
+    "motion_sensor": 1.0
+   },
+   "vibration": {
+    "vibration_sensor": 1.0
+   },
+   "tv": {
+    "tv": 1.0
+   },
+   "högtalare": {
+    "speaker": 1.0
+   }
+  },
+  "cs": {
+   "světlo": {
+    "light": 1.0
+   },
+   "zámek": {
+    "lock": 1.0
+   },
+   "vysavač": {
+    "robot_vacuum": 1.0
+   },
+   "sekačka na trávu": {
+    "robot_mower": 1.0
+   },
+   "kamera": {
+    "camera": 1.0
+   },
+   "ventilátor": {
+    "fan": 1.0
+   },
+   "ventil": {
+    "valve": 1.0
+   },
+   "siréna": {
+    "siren": 1.0
+   },
+   "ohřívač vody": {
+    "water_heater": 1.0
+   },
+   "zvlhčovač": {
+    "dehumidifier": 1.0
+   },
+   "dálkové ovládání": {
+    "remote": 1.0
+   },
+   "ovládací panel alarmu": {
+    "alarm_panel": 1.0
+   },
+   "žaluzie": {
+    "shutter": 1.0
+   },
+   "okenice": {
+    "shutter": 1.0
+   },
+   "závěs": {
+    "shutter": 1.0
+   },
+   "markýza": {
+    "shutter": 1.0
+   },
+   "stínítko": {
+    "shutter": 1.0
+   },
+   "garáž": {
+    "garage_door": 1.0
+   },
+   "brána": {
+    "garage_door": 1.0
+   },
+   "kouř": {
+    "smoke_leak": 1.0
+   },
+   "vlhkost": {
+    "smoke_leak": 1.0
+   },
+   "plyn": {
+    "smoke_leak": 1.0
+   },
+   "oxid uhelnatý": {
+    "smoke_leak": 1.0
+   },
+   "pohyb": {
+    "motion_sensor": 1.0
+   },
+   "obsazenost": {
+    "motion_sensor": 1.0
+   },
+   "přítomnost": {
+    "motion_sensor": 1.0
+   },
+   "vibrace": {
+    "vibration_sensor": 1.0
+   },
+   "garážová vrata": {
+    "garage_door": 1.0
+   },
+   "tv": {
+    "tv": 1.0
+   },
+   "reproduktor": {
+    "speaker": 1.0
+   }
+  },
+  "zh": {
+   "灯光": {
+    "light": 1.0
+   },
+   "扫地机": {
+    "robot_vacuum": 1.0
+   },
+   "割草机": {
+    "robot_mower": 1.0
+   },
+   "摄像头": {
+    "camera": 1.0
+   },
+   "风扇": {
+    "fan": 1.0
+   },
+   "阀门": {
+    "valve": 1.0
+   },
+   "警报器": {
+    "siren": 1.0
+   },
+   "热水器": {
+    "water_heater": 1.0
+   },
+   "加湿器": {
+    "dehumidifier": 1.0
+   },
+   "遥控": {
+    "remote": 1.0
+   },
+   "警报控制面板": {
+    "alarm_panel": 1.0
+   },
+   "百叶帘": {
+    "shutter": 1.0
+   },
+   "百叶窗": {
+    "shutter": 1.0
+   },
+   "窗帘": {
+    "shutter": 1.0
+   },
+   "天篷": {
+    "shutter": 1.0
+   },
+   "卷帘": {
+    "shutter": 1.0
+   },
+   "车库门": {
+    "garage_door": 1.0
+   },
+   "大门": {
+    "garage_door": 1.0
+   },
+   "烟雾": {
+    "smoke_leak": 1.0
+   },
+   "潮度": {
+    "smoke_leak": 1.0
+   },
+   "燃气": {
+    "smoke_leak": 1.0
+   },
+   "一氧化碳": {
+    "smoke_leak": 1.0
+   },
+   "运动": {
+    "motion_sensor": 1.0
+   },
+   "此处有人": {
+    "motion_sensor": 1.0
+   },
+   "人体存在": {
+    "motion_sensor": 1.0
+   },
+   "振动": {
+    "vibration_sensor": 1.0
+   },
+   "tv": {
+    "tv": 1.0
+   },
+   "扬声器": {
+    "speaker": 1.0
+   }
+  }
+ }
+}

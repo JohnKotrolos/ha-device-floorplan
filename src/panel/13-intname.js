@@ -90,8 +90,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return pos ? { x: pos.x, y: pos.y } : null;
   },
 
-  /** 0.15.3: the real device takes over the marker its weak twin (router / Bluetooth entry) had on the plan. */
-  _adoptTwinPos() {
+  /** 0.15.3: the real device takes over the marker its other entry (router / Bluetooth) had on the plan. */
+  _adoptSamePos() {
     if (!this.work) return;
     for (const d of this.devices || []) {
       const from = d.adopt_pos;
@@ -118,7 +118,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
             this._scheduleSave();
           }
         }
-        this._adoptTwinPos();
+        this._adoptSamePos();
       }
     } catch (err) {
       this._saveError(err);

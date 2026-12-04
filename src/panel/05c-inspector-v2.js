@@ -51,10 +51,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const id = d.ident;
     const conf = { high: ["High", "ok"], medium: ["Medium", "warn"], ambiguous: ["Ambiguous", "off"] }[id.confidence] || ["", "off"];
     const effects = d.ident_improve ? this._identEffects(d) : [];
-    return `<div class="idwhy"><div class="idwh"><b>${esc(id.kind)}</b><span class="idconf ${conf[1]}">${conf[0]} confidence</span></div>
+    const hw = id.hardware ? `<div class="idr"><ha-icon icon="mdi:chip" aria-hidden="true"></ha-icon>Hardware: ${esc(id.hardware)} · on the plan it stands for the ${esc((id.represents || "").toLowerCase())}</div>` : "";
+    return `<div class="idwhy"><div class="idwh"><b>${esc(id.label || id.kind)}</b><span class="idconf ${conf[1]}">${conf[0]} confidence</span></div>${hw}
       ${(id.reasons || []).map((r) => `<div class="idr"><ha-icon icon="mdi:check" aria-hidden="true"></ha-icon>${esc(r)}</div>`).join("")}
       ${effects.length ? `<div class="idfx">What changes: ${effects.map(esc).join(" · ")}</div>` : ""}
-      <div class="idft"><ha-icon icon="mdi:shield-check-outline" aria-hidden="true"></ha-icon>${d.ident_improve ? "Position, look and parts are kept." : "Not right? Pick what it is above."}</div></div>`;
+      <div class="idft"><ha-icon icon="mdi:shield-check-outline" aria-hidden="true"></ha-icon>${d.ident_improve ? "Position, look and parts are kept." : "Not right? Pick what it is above."}${id.dkb ? `<span style="flex:1"></span><span title="Device Knowledge Base version">DKB ${esc(id.dkb)}</span>` : ""}</div></div>`;
   },
 
   /** The detected "What is it?" line; a general one ("appliances:") keeps the precise kind DF can tell from the device

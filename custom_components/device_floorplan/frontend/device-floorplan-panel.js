@@ -1,7 +1,7 @@
-// Device Floorplan 0.15.4: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.5: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
 
 const WS = "device_floorplan";
-const VERSION = "0.15.4";
+const VERSION = "0.15.5";
 
 function kelvinRgb(k) {
   const t = Math.max(1000, Math.min(12000, k)) / 100;
@@ -121,13 +121,13 @@ const WHAT = [
   ["Sensors", [["motion:motion", "Motion / presence"], ["sensors:temp", "Temperature / humidity"], ["sensors:", "Other sensor"]]],
   ["Safety & security", [["security:alarm", "Alarm"], ["safety:smoke", "Smoke / leak"], ["cameras:camera", "Camera"], ["security:doorbell", "Doorbell"], ["security:", "Other safety / security"]]],
   ["Household appliances", [["appliances:washer", "Washing machine"], ["appliances:dryer", "Dryer"], ["appliances:dishwasher", "Dishwasher"], ["appliances:oven", "Oven"], ["appliances:fridge", "Fridge"], ["appliances:coffee", "Coffee machine"], ["appliances:other", "Other appliance"]]],
-  ["Machines & robots", [["appliances:printer", "3D printer"], ["appliances:vacuum", "Robot vacuum"], ["appliances:mower", "Robot lawn mower"], ["appliances:", "Other machine"]]],
+  ["Machines & robots", [["appliances:printer", "3D printer"], ["appliances:printer_part", "3D printer accessory"], ["appliances:vacuum", "Robot vacuum"], ["appliances:mower", "Robot lawn mower"], ["appliances:", "Other machine"]]],
   ["Media", [["media:tv", "TV / screen"], ["media:speaker", "Speaker"], ["media:", "Other media"]]],
-  ["Network", [["network:router", "Router / repeater"], ["network:hub", "Hub / gateway"], ["network:bt_proxy", "Bluetooth proxy"], ["computers:", "Computer / server"], ["network:", "Other network"]]],
+  ["Network", [["network:router", "Router / repeater"], ["network:hub", "Hub / gateway"], ["network:bt_proxy", "Bluetooth proxy"], ["network:client", "Network client"], ["computers:", "Computer / server"], ["network:", "Other network"]]],
   ["Energy", [["energy:meter", "Meter"], ["energy:solar", "Solar"], ["energy:battery", "Battery"], ["energy:", "Other energy"]]],
   ["People & cars", [["moving:phone", "Phone / watch"], ["moving:car", "Car"], ["moving:", "Other (people & cars)"]]],
   ["Water & garden", [["garden:valve", "Irrigation / valve"], ["garden:plant", "Plant sensor"], ["garden:", "Other garden"]]],
-  ["Controls", [["buttons:panel", "Control panel"], ["buttons:remote", "Remote / button"], ["lights:wall_switch", "Wall switch"], ["buttons:", "Other control"]]],
+  ["Controls", [["buttons:controller", "Controller"], ["buttons:panel", "Control panel"], ["buttons:remote", "Remote / button"], ["lights:wall_switch", "Wall switch"], ["buttons:", "Other control"]]],
   ["Other", [["helpers:service", "Software service"], ["helpers:room", "Room presence (software)"], ["helpers:", "Helper / entity"], ["other:", "Something else"]]],
 ];
 const WHAT_LABEL = Object.fromEntries(WHAT.flatMap(([, o]) => o));
@@ -155,7 +155,7 @@ const TIP_TEXT = {
   hl: ["Highlight", "An extra effect on top of the On look, e.g. a glow or a spin while it's running.", ""],
   mobile: ["Picture on the Mobile card", "Used on the device tiles of the Mobile dashboard/card. Your floorplan always shows the plan picture or the icon.", ""],
   bond: ["Bond", "Several devices shown as one marker. A tap opens the tap target; each device keeps working on its own in Home Assistant.", "bonds"],
-  twin: ["Twin", "One physical device that Home Assistant lists twice (for example an ESP32's Wi-Fi device and its Bluetooth side). It shows as one marker; each overlay gets the values it needs from either side, and it is offline only when both are.", "twins"],
+  samedevice: ["Same device", "One physical device that Home Assistant lists twice, found by its MAC address (an ESP32's Wi-Fi device and its Bluetooth side, a camera also seen by the router). It shows as one marker and every overlay gets the values it needs from either entry. Separate it if it's wrong.", ""],
   split: ["Split", "For a device that controls something elsewhere (e.g. a relay switching a light in another room). The light gets its own marker where it shines; the device stays where it is.", "split"],
   dashsrc: ["Look and settings from", "Copies its overlays, look, rooms and people from one of your Floorplan cards. The plans come from above.", ""],
   skip: ["Skip", "Leaves it off the plan. Nothing changes in Home Assistant; Restore brings it back.", ""],
@@ -1893,6 +1893,7 @@ const WHAT_ICON = {
   "plugs_switches:strip": ["mdi:power-socket-eu", []], "plugs_switches:relay": ["mdi:electric-switch", ["light"]], "security:doorbell": ["mdi:doorbell-video", []],
   "helpers:service": ["mdi:puzzle-outline", []], "helpers:room": ["mdi:home-search-outline", []], "network:bt_proxy": ["mdi:bluetooth-connect", []],
   "network:hub": ["mdi:hub-outline", []],
+  "buttons:controller": ["mdi:tune-vertical-variant", []], "network:client": ["mdi:lan-connect", ["device_tracker"]], "appliances:printer_part": ["mdi:printer-3d-nozzle", []],
 };
 function dfWhatIcon(line, eid) {
   const wi = line && WHAT_ICON[line];
@@ -2223,7 +2224,7 @@ class DeviceFloorplanPanel extends HTMLElement {
     this.work = plan ? { positions: clone(plan.positions) || {}, anchors: clone(plan.anchors) || {}, refs: clone(plan.refs) || [], hidden_rooms: clone(plan.hidden_rooms) || [], bonds: clone(plan.bonds) || {}, bond_meta: clone(plan.bond_meta) || {}, phantoms: clone(plan.phantoms) || {}, shapes: clone(plan.shapes) || {} } : null;
     this._undo = [];
     this._redo = [];
-    if (this._adoptTwinPos) this._adoptTwinPos();
+    if (this._adoptSamePos) this._adoptSamePos();
     Object.assign(this.s, { sel: null, memberView: null, stack: null, itip: null, placing: null, placingRoom: null, fan: null, m1: null, m2: null, mh: null, ask: false, z: 1, g: 1, tx: 0, ty: 0, refSel: null, menu: null, layersOpen: false, imgFailed: null });
     if (!this.s.dialog) this.s.form = null;
     if (plan) {
@@ -3708,7 +3709,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
     }
     const selD = this.s.sel && this.byId.get(this.s.sel);
-    if (sel && selD) for (const o of selD.twin_of || []) {
+    if (sel && selD) for (const o of selD.placed_twice_with || []) {
       const q = this.work.positions[o];
       if (q) parts.push(`<line x1="${sel.x * 10}" y1="${sel.y * 10}" x2="${q.x * 10}" y2="${q.y * 10}" stroke="#9e9e9e" stroke-width="2.2" stroke-dasharray="0.1 5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`);
     }
@@ -5261,11 +5262,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const wc = kind === "device" || (kind === "loose" && d.physical) ? this._whatCompact(d, d.id) : { chip: "", row: "" };
     const ctx = [this._ctxLine(d)];
     if (d.parts && d.parts.length) ctx.push(`<button class="link" style="padding:0" data-act="isec" data-key="adv">${d.parts.length + 1} linked devices · 1 marker on the plan</button>`);
-    const realTwins = (d.merged_info || []).filter((m) => m.real);
-    if (realTwins.length) ctx.push(`<span title="${esc(realTwins.map((m) => m.name).join(", "))}">Also via ${esc([...new Set(realTwins.map((m) => (m.integration ? this._intName(m.integration) : m.name)))].join(", "))} · twin</span>${this._tip("twin")}`);
-    for (const o of d.twin_of || []) {
+    for (const o of d.placed_twice_with || []) {
       const od = this.byId.get(o);
-      if (od) ctx.push(`<span>Twin of ${esc(od.name)} · same physical device ${this._tip("twin")}</span> <button class="link" style="padding:0" data-act="twinkeep" data-id="${esc(o)}">Keep one marker</button>`);
+      if (od) ctx.push(`<span>Placed twice: ${esc(od.name)} is the same device ${this._tip("samedevice")}</span> <button class="link" style="padding:0" data-act="keepone" data-id="${esc(o)}">Keep one marker</button>`);
     }
     const ctxHtml = ctx.filter(Boolean).length ? `<div class="ictx">${ctx.filter(Boolean).join(" · ")}</div>` : "";
     const head = this._ihead({ back, icon: this._iconHtml(d), name: name + wc.chip, sub, chips: chips + ctxHtml, what: wc.row, quick, primary, hint: hint + sugg });
@@ -5318,14 +5317,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           advSum.push(spots.length ? `Split: ${spots.length} part${spots.length === 1 ? "" : "s"} placed` : "Can be split");
         }
       }
-      for (const t of d.twins || []) {
-        adv.push(`<div class="irow"><span class="rowl">Includes its twin (same MAC) ${this._tip("twin")}</span><button class="btn" data-act="twinsep" data-id="${esc(t)}">Separate them</button></div>`);
-        advSum.push("Twin");
+      const infoOf = (id) => (d.merged_info || []).find((m) => m.id === id);
+      for (const t of d.also_as || []) {
+        const m = infoOf(t);
+        const where = m ? `${esc(m.name)}${m.integration ? ` (${esc(this._intName(m.integration))})` : ""}` : esc(t);
+        adv.push(`<div class="irow"><span class="rowl">Also in Home Assistant as: ${where} ${this._tip("samedevice")}</span><button class="btn" data-act="mergeoff" data-id="${esc(t)}">Separate</button></div>`);
+        advSum.push("Same device");
       }
-      for (const o of d.twin_separated || []) {
+      for (const o of d.kept_apart_from || []) {
         const od = this.byId.get(o);
-        adv.push(`<div class="irow"><span class="rowl">Separated from its twin <b>${esc(od ? od.name : o)}</b> ${this._tip("twin")}</span><button class="btn" data-act="twinjoin" data-id="${esc(o)}">Treat as twins again</button></div>`);
-        advSum.push("Separated twin");
+        adv.push(`<div class="irow"><span class="rowl">Kept apart from <b>${esc(od ? od.name : o)}</b> (same MAC) ${this._tip("samedevice")}</span><button class="btn" data-act="mergeon" data-id="${esc(o)}">Treat as the same device</button></div>`);
+        advSum.push("Kept apart");
       }
       if (about) adv.push(`<div class="irow"><span class="rowl">Device</span><span class="ivr">${esc(about)}</span></div>`);
       if (st !== "skipped") {
@@ -5393,10 +5395,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const id = d.ident;
     const conf = { high: ["High", "ok"], medium: ["Medium", "warn"], ambiguous: ["Ambiguous", "off"] }[id.confidence] || ["", "off"];
     const effects = d.ident_improve ? this._identEffects(d) : [];
-    return `<div class="idwhy"><div class="idwh"><b>${esc(id.kind)}</b><span class="idconf ${conf[1]}">${conf[0]} confidence</span></div>
+    const hw = id.hardware ? `<div class="idr"><ha-icon icon="mdi:chip" aria-hidden="true"></ha-icon>Hardware: ${esc(id.hardware)} · on the plan it stands for the ${esc((id.represents || "").toLowerCase())}</div>` : "";
+    return `<div class="idwhy"><div class="idwh"><b>${esc(id.label || id.kind)}</b><span class="idconf ${conf[1]}">${conf[0]} confidence</span></div>${hw}
       ${(id.reasons || []).map((r) => `<div class="idr"><ha-icon icon="mdi:check" aria-hidden="true"></ha-icon>${esc(r)}</div>`).join("")}
       ${effects.length ? `<div class="idfx">What changes: ${effects.map(esc).join(" · ")}</div>` : ""}
-      <div class="idft"><ha-icon icon="mdi:shield-check-outline" aria-hidden="true"></ha-icon>${d.ident_improve ? "Position, look and parts are kept." : "Not right? Pick what it is above."}</div></div>`;
+      <div class="idft"><ha-icon icon="mdi:shield-check-outline" aria-hidden="true"></ha-icon>${d.ident_improve ? "Position, look and parts are kept." : "Not right? Pick what it is above."}${id.dkb ? `<span style="flex:1"></span><span title="Device Knowledge Base version">DKB ${esc(id.dkb)}</span>` : ""}</div></div>`;
   },
 
   _identWhat(d) {
@@ -7140,7 +7143,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const head = this._ihead({
       icon: meta.icon ? `<ha-icon icon="${esc(meta.icon)}"></ha-icon>` : lead ? this._iconHtml(lead) : SVG.link,
       name: `<input class="nmin" id="bondname" data-bond="${esc(b[0])}" value="${esc(this._bondName(b))}" aria-label="Bond name" maxlength="60">`,
-      sub: meta.twin ? `<span class="bh">Twin · one physical device, ${ids.length} entries in Home Assistant ${this._tip("twin")}</span>` : `<span class="bh"><span class="bcount">×${ids.length}</span>${ids.length} linked devices · 1 marker on the plan ${this._tip("bond")}</span>`,
+      sub: meta.same_device ? `<span class="bh">Same device · ${ids.length} entries in Home Assistant</span>` : `<span class="bh"><span class="bcount">×${ids.length}</span>${ids.length} linked devices · 1 marker on the plan ${this._tip("bond")}</span>`,
       chips,
       what: lead ? this._whatHtml(lead, `bond:${b[0]}`) : "",
       primary: st === "approx" ? [`<button class="btn primary" data-act="confirm">Confirm position</button>`] : [],
@@ -7260,8 +7263,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const B = this.byId.get(dlg.b) || { name: "the other device" };
       return `<div class="modal" data-act="modalbg"><div class="dialog bondask" role="dialog" aria-modal="true" style="max-width:480px"><h2>${esc(A.name)} is now on the same spot as ${esc(B.name)}</h2>
         <p>Is it the same device listed twice, several devices that are one thing (like bulbs in one lamp), or just placed close together?</p>
-        <div class="acts" style="flex-wrap:wrap;flex-direction:column;align-items:stretch"><button class="btn" data-act="bondtwin">Same device (twin) – one marker</button><button class="btn primary" data-act="bondyes">Bond them – several devices, one thing</button><button class="btn" data-act="bondno">Keep separate – just the same spot</button></div>
-        <p style="font-size:12px;color:var(--df-sec);margin:4px 0 0">ⓘ A twin or a bond shows as one marker. You can undo it any time.</p></div></div>`;
+        <div class="acts" style="flex-wrap:wrap;flex-direction:column;align-items:stretch"><button class="btn" data-act="bondsame">Same device – one marker</button><button class="btn primary" data-act="bondyes">Bond them – several devices, one thing</button><button class="btn" data-act="bondno">Keep separate – just the same spot</button></div>
+        <p style="font-size:12px;color:var(--df-sec);margin:4px 0 0">ⓘ The same device or a bond shows as one marker. You can undo it any time.</p></div></div>`;
     }
     if (dlg.type === "ready") return wrap(this._readyHtml(), 580);
     if (dlg.type === "added") return wrap(this._addedHtml(), 520);
@@ -9515,17 +9518,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         lsSet("iddis", this._identList().map((d) => `${d.id}:${d.ident.line}`));
         this._render();
         break;
-      case "twinsep":
-      case "twinjoin": {
-        const ids = act === "twinjoin" ? [id, s.sel].filter(Boolean) : [id];
-        for (const x of ids) await this._ws("devices/options", { device_id: x, twin: act === "twinsep" ? "own" : null }).catch((err) => this._saveError(err));
+      case "mergeoff":
+      case "mergeon": {
+        const ids = act === "mergeon" ? [id, s.sel].filter(Boolean) : [id];
+        for (const x of ids) await this._ws("devices/options", { device_id: x, merge: act === "mergeoff" ? "off" : null }).catch((err) => this._saveError(err));
         await this._reloadDevices();
-        if (act === "twinsep") this._toast("Separated: it stays its own device", { act: "twinjoin", id });
-        else this._toast("Treated as twins again: one marker", false);
+        if (act === "mergeoff") this._toast("Separated: it stays its own device", { act: "mergeon", id });
+        else this._toast("Treated as the same device: one marker", false);
         this._render();
         break;
       }
-      case "twinkeep": {
+      case "keepone": {
         const other = id;
         const keep = s.sel;
         if (!this.work.positions[other]) break;
@@ -9540,7 +9543,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         clearTimeout(this._saveT);
         await this._flushSave();
         await this._reloadDevices();
-        this._toast("One marker: its twin is now part of it · Undo brings the second marker back", false);
+        this._toast("One marker: the other entry is now part of it · Undo brings the second marker back", false);
         this._render();
         break;
       }
@@ -10129,7 +10132,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.dialog = { type: "bondask", a: s.sel, b: id };
         this._render();
         break;
-      case "bondtwin":
+      case "bondsame":
       case "bondyes": {
         const dl = s.dialog;
         s.dialog = null;
@@ -10140,12 +10143,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           for (const m of ids) this._bond(m, target);
         });
         const tb = this._bondOf(target);
-        if (act === "bondtwin" && tb) this._change(() => { this.work.bond_meta = { ...(this.work.bond_meta || {}), [tb[0]]: { ...((this.work.bond_meta || {})[tb[0]] || {}), twin: "1" } }; });
+        if (act === "bondsame" && tb) this._change(() => { this.work.bond_meta = { ...(this.work.bond_meta || {}), [tb[0]]: { ...((this.work.bond_meta || {})[tb[0]] || {}), same_device: "1" } }; });
         s.sel = this._bondLeader(target);
         s.memberView = null;
         const n = ((this._bondOf(target) || [null, []])[1]).length;
         this._render();
-        this._toast(act === "bondtwin" ? "Twins: one physical device, one marker on the card" : `Bonded: ${n} together · one device on the card`);
+        this._toast(act === "bondsame" ? "Same device: one marker on the card" : `Bonded: ${n} together · one device on the card`);
         break;
       }
       case "bondno":
@@ -10556,7 +10559,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return pos ? { x: pos.x, y: pos.y } : null;
   },
 
-  _adoptTwinPos() {
+  _adoptSamePos() {
     if (!this.work) return;
     for (const d of this.devices || []) {
       const from = d.adopt_pos;
@@ -10582,7 +10585,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
             this._scheduleSave();
           }
         }
-        this._adoptTwinPos();
+        this._adoptSamePos();
       }
     } catch (err) {
       this._saveError(err);

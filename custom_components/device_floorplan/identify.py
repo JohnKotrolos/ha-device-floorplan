@@ -1,13 +1,14 @@
-"""0.15.4: device identification: what a device physically is (SPEC-DEVICE-IDENTIFICATION).
+"""Device identification: what a device physically is (SPEC-DEVICE-IDENTIFICATION-V2, SPEC-DEVICE-KNOWLEDGE-BASE).
 
-The capabilities of all its entities (disabled ones included) are sorted in four roles: primary (what it exists to
-do), supporting, external (outputs that act elsewhere: relays, outlets) and infrastructure (battery, its own tracker,
-devices behind it). Ordered rules turn them into a category, a kind, a confidence and the reasons. Only operational
-entities decide; names count only together with structure, and only the integration's own names (never a rename).
+0.15.5: evidence-driven. Every source Home Assistant offers becomes evidence with a tier: T1 explicit (a type field such
+as DEVICE_WASHER, a model naming a device type, HA's service flag), T2 strong (what its entities can do, the device's own
+entity and icon, a single-purpose integration), T3 semantic (the integration's icons, keys and entity names), T4 the
+names people give. The category with the most evidence wins (one vote per source); the kind is the most specific one in
+that category. The knowledge (kinds, words in 12 languages, type patterns, Zigbee models, integration hints) lives in
+dkb.json, the Device Knowledge Base; this file holds the logic only.
 
-Effective category = the user's choice › the pinned category (what an older version showed, for every device set up
-before 0.15.4) › this detection. A pinned device whose detection differs is offered as an improvement; nothing changes
-until the user accepts it.
+Effective category = the user's choice › the pinned category (what an older version showed, for devices set up before
+0.15.4) › this detection. Nothing changes until the user accepts an improvement.
 """
 
 from __future__ import annotations
@@ -15,30 +16,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-PRINTER = {"bambu_lab", "octoprint", "prusalink", "moonraker", "creality"}
-ENERGY = {
-    "enphase_envoy", "solaredge", "solaredge_local", "fronius", "sma", "huawei_solar", "solax", "goodwe",
-    "growatt_server", "sungrow", "victron", "powerwall", "tesla_wall_connector", "easee", "wallbox", "zaptec",
-    "ocpp", "go_echarger", "openevse", "evse", "sense", "emporia_vue", "iotawatt", "p1_monitor", "dsmr",
-    "homewizard", "solarman", "foxess", "deye", "apsystems", "hoymiles", "opendtu", "alfen_wallbox", "keba",
-}
-GARDEN = {"plant", "miflora", "rainbird", "hydrawise", "rachio", "gardena_bluetooth", "opensprinkler", "fyta"}
-COMPUTERS = {
-    "synology_dsm", "qnap", "qnap_qsw", "unraid", "truenas", "nut", "apcupsd", "asuswrt_pc", "pi_hole", "adguard",
-    "elkm1_pc", "remote_rpi_gpio", "rpi_power", "proxmoxve", "glances", "system_bridge", "hass_agent", "iotlink",
-}
-NETWORK = {
-    "fritz", "upnp", "unifi", "tplink_omada", "omada", "netgear", "asuswrt", "openwrt", "luci", "mikrotik", "ubus",
-    "keenetic_ndms2", "vodafone_station",
-}
-# Identity hints: only when the entities give no clear answer (ambiguous), a word in the model names what it is.
-# Integrations that expose no device classes (xiaomi_home) need them. Extended only for real cases.
-IDENTITY_HINTS = (
-    ("camera", "cameras", "Camera"), ("airpurifier", "climate", "Air purifier"), ("gateway", "network", "Hub / gateway"),
-    ("sensor_motion", "motion", "Motion sensor"), ("sensor_magnet", "contacts", "Door / window contact"),
-    ("plug", "plugs_switches", "Smart plug"), ("doorbell", "security", "Doorbell"), ("cateye", "security", "Doorbell"),
-)
-
+# 0.15.5: integration knowledge lives in the Device Knowledge Base (dkb.json, made by tools/dkb/build.py).
 SAFETY = {"smoke", "gas", "carbon_monoxide", "moisture", "safety"}
 CONTACT = {"door", "window", "opening", "garage_door"}
 PRESENCE = {"motion", "occupancy", "presence", "moving"}
@@ -52,34 +30,6 @@ R_INPUT = re.compile(r"(button|input|key|press|click|action|scene)", re.IGNORECA
 R_PROGRAMME = re.compile(r"(run_state|operation_state|current_status|\bprogram|remaining time)", re.IGNORECASE)
 R_CAR = re.compile(r"(mileage|odometer|range|tire|tyre|fuel|tank|charging|state of charge|\bsoc\b)", re.IGNORECASE)
 R_VIN = re.compile(r"^[A-HJ-NPR-Z0-9]{17}$")
-
-# The detected kind → the "What is it?" line of the Editor ("category:sub"). Lines that need the device classes
-# (door / window, TV / speaker) are refined in what_line().
-KIND_LINE = {
-    "Software service": "helpers:service", "Room presence (software)": "helpers:room", "Car": "moving:car",
-    "Network client": "network:", "3D printer": "appliances:printer", "Phone / watch": "moving:phone",
-    "Energy device": "energy:", "Garden device": "garden:", "Robot vacuum": "appliances:vacuum",
-    "Robot mower": "appliances:mower", "Thermostat": "climate:ac", "Climate device": "climate:ac",
-    "Water heater": "climate:ac", "Humidifier": "appliances:dehumidifier", "Lock": "security:lock",
-    "Alarm panel": "security:alarm", "Doorbell": "security:doorbell", "Control panel": "buttons:panel",
-    "Camera": "cameras:camera", "Media player": "media:", "Garage door / gate": "contacts:garage",
-    "Shutter / blind controller": "covers:shutter", "Cover": "covers:shutter", "Valve": "garden:valve",
-    "Air purifier": "appliances:air_purifier", "Fan": "climate:fan", "Computer / server": "computers:",
-    "Wall switch": "lights:wall_switch", "Light": "lights:light", "Power strip": "plugs_switches:strip",
-    "Smart plug": "plugs_switches:plug", "Relay module": "plugs_switches:relay", "Switch / relay": "plugs_switches:plug",
-    "Hub with relay": "network:hub", "Appliance": "appliances:", "Safety sensor": "safety:smoke",
-    "Door / window contact": "contacts:door", "Presence sensor": "motion:motion", "Motion sensor": "motion:motion",
-    "Vibration sensor": "motion:", "Plant sensor": "garden:plant", "Remote / button": "buttons:remote",
-    "Siren": "safety:", "Energy meter": "energy:meter", "Hub / bridge": "network:hub", "Hub / gateway": "network:hub",
-    "Environment sensor": "sensors:temp", "Air quality sensor": "sensors:", "Light sensor": "sensors:",
-    "Tracker": "moving:", "Sensor": "sensors:", "Switch": "plugs_switches:plug", "Network device": "network:",
-    "Bluetooth proxy": "network:bt_proxy", "Repeater / router": "network:router", "Bluetooth adapter": "network:",
-    "Network node": "network:", "Device": "network:",
-}
-# A category the "What is it?" line stores differently (the Editor lists the air purifier and the dehumidifier as
-# appliances): the detected category follows its line so both always agree.
-LINE_CATEGORY = {"appliances:air_purifier": "appliances", "appliances:dehumidifier": "appliances"}
-
 
 def _dom(e: dict) -> str:
     return e["entity_id"].split(".", 1)[0]
@@ -184,37 +134,11 @@ def fingerprint(ents: list[dict], children: int, sax_targets: set[str]) -> dict[
     return cap
 
 
-def classify(dev: dict, ents: list[dict], integration: str | None, children: int, sax_targets: set[str], flags: dict) -> dict[str, Any]:
-    """What the device is: {category, kind, confidence, reasons, line}. dev: entry_type, identifiers, model,
-    model_id; ents: dicts with entity_id, entity_category, platform, original_name, translation_key, device_class,
-    original_device_class; flags: net_client, room_device, conns, names (the integration's entity names)."""
-    r = _classify(dev, ents, integration or "", children, sax_targets, flags)
-    if r["confidence"] == "ambiguous":
-        model = f"{dev.get('model_id') or ''} {dev.get('model') or ''}".lower()
-        for word, cat, kind in IDENTITY_HINTS:
-            if word in model:
-                r = {**r, "category": cat, "kind": kind, "confidence": "medium",
-                     "reasons": [f"Identity hint: the model contains '{word}'"] + r["reasons"]}
-                break
-    r["line"] = what_line(r["kind"], r["category"], ents)
-    r["category"] = LINE_CATEGORY.get(r["line"], r["category"])
-    return r
-
-
-def what_line(kind: str, category: str, ents: list[dict]) -> str:
-    line = KIND_LINE.get(kind) or f"{category}:"
-    if line == "contacts:door":
-        dcs = {_dc(e) for e in ents if _dom(e) == "binary_sensor" and e.get("entity_category") is None}
-        if "window" in dcs and "door" not in dcs:
-            return "contacts:window"
-    if line == "media:":
-        dcs = {_dc(e) for e in ents if _dom(e) == "media_player"}
-        return "media:tv" if "tv" in dcs else "media:speaker" if "speaker" in dcs else line
-    return line
-
-
 def _classify(dev: dict, ents: list[dict], integration: str, children: int, sax_targets: set[str], flags: dict) -> dict[str, Any]:
+    """What the device does, from its capabilities only (one source of evidence for identify())."""
     cap = fingerprint(ents, children, sax_targets)
+    hint = _DKB.hints.get(integration)
+    computers = _DKB.computer_integrations
     P, S, X = cap["primary"], cap["support"], cap["external"]
     pk = set(P)
 
@@ -225,15 +149,15 @@ def _classify(dev: dict, ents: list[dict], integration: str, children: int, sax_
         return {"category": cat, "kind": kind, "confidence": conf, "reasons": list(why)}
 
     # 0. what Home Assistant and DF already know structurally
-    if dev.get("entry_type") == "service" and integration not in COMPUTERS:
+    if dev.get("entry_type") == "service" and integration not in computers:
         return out("helpers", "Software service", "high", "Home Assistant marks it a service (no hardware)")
-    if integration in PRINTER:
+    if hint == "printer_3d":
         return out("appliances", "3D printer", "high", f"From the {integration} integration")
-    if integration == "mobile_app":
-        return out("moving", "Phone / watch", "high", "Home Assistant Companion app")
-    if integration in ENERGY:
+    if hint == "phone":
+        return out("moving", "Phone / watch", "high", f"From the {integration} integration")
+    if hint in ("solar", "home_battery", "ev_charger", "energy_meter"):
         return out("energy", "Energy device", "high", f"From the {integration} integration")
-    if integration in GARDEN:
+    if hint in ("plant_sensor", "valve", "garden_device"):
         return out("garden", "Garden device", "high", f"From the {integration} integration")
     if flags.get("room_device") and not (pk & {"camera", "media_player"}):
         return out("helpers", "Room presence (software)", "high", "Named like a room, no hardware link")
@@ -264,6 +188,10 @@ def _classify(dev: dict, ents: list[dict], integration: str, children: int, sax_
         return out("buttons", "Control panel", "high", f"{_count(relays, 'output')} switching other things", "Buttons", "A display")
     if "camera" in pk:
         return out("cameras", "Camera", "high", "A camera")
+    # 0.15.5: outputs for two or more different jobs (lights and covers…) make it a controller, not one of its jobs
+    jobs = {"lights" if k == "light" else "covers" if k.startswith("cover:") else k for k in pk if k == "light" or k.startswith("cover:") or k == "valve"}
+    if len(jobs) >= 2:
+        return out("buttons", "Controller", "high", f"Controls {' and '.join(sorted(jobs))}")
     if "media_player" in pk:
         return out("media", "Media player", "high", "A media player")
     covers = [k for k in pk if k.startswith("cover:")]
@@ -279,7 +207,7 @@ def _classify(dev: dict, ents: list[dict], integration: str, children: int, sax_
         if has("support", "air"):
             return out("climate", "Air purifier", "high", "A fan", "Air quality sensors")
         return out("climate", "Fan", "high", "A fan")
-    if integration in COMPUTERS:
+    if integration in computers:
         return out("computers", "Computer / server", "high", f"From the {integration} integration")
     # 2. lights and outputs
     if "light" in pk:
@@ -323,7 +251,9 @@ def _classify(dev: dict, ents: list[dict], integration: str, children: int, sax_
         return out("energy", "Energy meter", "medium", "Only power / energy sensors")
     if cap["infra"].get("hub"):
         return out("network", "Hub / bridge", "high", cap["infra"]["hub"][0])
-    if has("support", "temperature") or has("support", "humidity"):
+    env = len(S.get("temperature", [])) + len(S.get("humidity", []))
+    measures = sum(len(v) for k, v in S.items() if k in ("temperature", "humidity", "metering", "air", "illuminance", "soil", "sensor", "programme"))
+    if env and env * 3 >= measures:  # 0.15.5: its job only when it's a good part of what it measures
         return out("sensors", "Environment sensor", "high", "Temperature / humidity")
     if has("support", "air"):
         return out("sensors", "Air quality sensor", "high", "Air quality sensors")
@@ -341,7 +271,7 @@ def _classify(dev: dict, ents: list[dict], integration: str, children: int, sax_
         return out("buttons", "Remote / button", "medium", "A battery and nothing else (events only)")
     # 4. fallbacks: a link without entities
     links = set(flags.get("conns") or []) - {"other"}
-    if integration in NETWORK:
+    if hint == "router":
         return out("network", "Network device", "medium", f"From the {integration} integration")
     if links:
         kind = (
@@ -370,6 +300,8 @@ def entity_facts(ent: Any, state_dc: str | None = None) -> dict[str, Any]:
         "translation_key": ent.translation_key,
         "device_class": ent.device_class,
         "original_device_class": ent.original_device_class or state_dc,
+        "original_icon": getattr(ent, "original_icon", None),
+        "name": ent.name,
     }
 
 
@@ -385,4 +317,290 @@ def device_facts(device: Any) -> dict[str, Any]:
         "identifiers": list(getattr(device, "identifiers", ()) or ()),
         "model": getattr(device, "model", None),
         "model_id": getattr(device, "model_id", None),
+        "hw_version": getattr(device, "hw_version", None),
+        "manufacturer": getattr(device, "manufacturer", None),
+        "name": getattr(device, "name", None),
+        "name_by_user": getattr(device, "name_by_user", None),
+        "connections": list(getattr(device, "connections", ()) or ()),
     }
+
+
+# ---------------------------------------------------------------- 0.15.5 Device Knowledge Base + evidence engine
+class _Dkb:
+    """The compiled Device Knowledge Base, loaded once (off the event loop) by load_dkb()."""
+
+    def __init__(self, data: dict | None = None) -> None:
+        d = data or {}
+        self.version: str = d.get("version", "0")
+        self.kinds: dict[str, dict] = d.get("kinds", {})
+        self.alias: dict[str, str] = d.get("alias", {})
+        self.hints: dict[str, str] = d.get("hints", {})
+        self.computer_integrations: set[str] = set(d.get("computer_integrations", []))
+        self.icons: dict[str, str] = d.get("icons", {})
+        self.tkeys: dict[str, str] = d.get("translation_keys", {})
+        self.zigbee: dict[str, str] = d.get("zigbee", {})
+        self.patterns = [(re.compile(p["regex"]), p["fields"]) for p in d.get("patterns", [])]
+        self.relation = set(d.get("relation_words", []))
+        self.view_words = [tuple(_tokens(w)) for w in d.get("view_words", [])]
+        # all languages are always matched: one index of word tuples -> {kind: weight}; Chinese by substring
+        self.index: dict[tuple[str, ...], dict[str, float]] = {}
+        self.cjk: list[tuple[str, dict[str, float]]] = []
+        for ws in d.get("words", {}).values():
+            for w, ks in ws.items():
+                if re.search(r"[\u4e00-\u9fff]", w):
+                    self.cjk.append((w, ks))
+                    continue
+                key = tuple(_tokens(w))
+                if key:
+                    cur = self.index.setdefault(key, {})
+                    for k, x in ks.items():
+                        cur[k] = max(cur.get(k, 0.0), x)
+        self.maxlen = max((len(k) for k in self.index), default=1)
+
+    def spec(self, kind: str) -> int:
+        return self.kinds.get(kind, {}).get("spec", 2)
+
+    def cat(self, kind: str) -> str | None:
+        return self.kinds.get(kind, {}).get("category")
+
+
+_SPLIT = re.compile(r"[^\w+]+", re.UNICODE)
+
+
+def _tokens(text: str) -> list[str]:
+    return [t for t in _SPLIT.split((text or "").lower().replace("_", " ")) if t]
+
+
+_DKB = _Dkb()
+
+
+def load_dkb(path: str) -> str:
+    """Read dkb.json (blocking: call it in the executor). Returns the version, or '0' when missing / broken."""
+    global _DKB
+    import json
+
+    try:
+        with open(path, encoding="utf-8") as f:
+            _DKB = _Dkb(json.load(f))
+    except (OSError, ValueError):
+        _DKB = _Dkb()
+    _MATCH_CACHE.clear()
+    return _DKB.version
+
+
+def dkb_version() -> str:
+    return _DKB.version
+
+
+_CJK = re.compile(r"[\u4e00-\u9fff]")
+
+
+def match(text: str, cut_relations: bool = False) -> list[tuple[str, float, str]]:
+    """Cached front of _match (entity names repeat a lot: "Temperature", "Battery"…)."""
+    key = (text or "", cut_relations, _DKB.version)
+    hit = _MATCH_CACHE.get(key)
+    if hit is None:
+        if len(_MATCH_CACHE) > 20000:
+            _MATCH_CACHE.clear()
+        hit = _MATCH_CACHE[key] = _match(text, cut_relations)
+    return hit
+
+
+_MATCH_CACHE: dict[tuple, list] = {}
+
+
+def _match(text: str, cut_relations: bool = False) -> list[tuple[str, float, str]]:
+    """Kinds a text names: (kind, weight, phrase). Longest phrases first; a word inside a longer phrase doesn't count
+    again. cut_relations: "Distance to <proxy>" names another thing, so everything after the relation word is dropped."""
+    toks = _tokens(text)
+    if cut_relations:
+        for i, t in enumerate(toks):
+            if t in _DKB.relation:
+                toks = toks[:i]
+                break
+    out: list[tuple[str, float, str]] = []
+    i = 0
+    while i < len(toks):
+        for n in range(min(_DKB.maxlen, len(toks) - i), 0, -1):
+            ks = _DKB.index.get(tuple(toks[i:i + n]))
+            if ks:
+                out.extend((k, x, " ".join(toks[i:i + n])) for k, x in ks.items())
+                i += n
+                break
+        else:
+            i += 1
+    if _CJK.search(text or ""):
+        out.extend((k, x, w) for w, ks in _DKB.cjk if w in text for k, x in ks.items())
+    return out
+
+
+_W = {"T1": 100, "T2": 70, "T3": 35, "T4": 20}
+
+
+def identify(dev: dict, ents: list[dict], integration: str | None, children: int, sax_targets: set[str], flags: dict) -> dict[str, Any]:
+    """The device's profile: {kind, label, category, line, confidence, reasons, nature, represents?, dkb}.
+    dev: entry_type, identifiers, connections, manufacturer, model, model_id, hw_version, name, name_by_user;
+    ents: entity facts (entity_facts()); flags: net_client, room_device, conns, names, integration_type."""
+    integration = integration or ""
+    st = _classify(dev, ents, integration, children, sax_targets, flags)
+    st_kind = _DKB.alias.get(st["kind"])
+    ev: list[dict] = []
+    view = False
+
+    def add(src: str, tier: str, kind: str | None, why: str, w: float | None = None) -> None:
+        if not kind or kind not in _DKB.kinds:
+            return
+        w = w if w is not None else _W[tier]
+        if tier == "T1" and _DKB.spec(kind) < 2:  # an explicit field that only says "switch" is no better than a word
+            tier, w = "T3", 35
+        if _DKB.spec(kind) <= 1 and src != "capabilities":
+            w = min(w, 15)  # generic words never add up to beat specific evidence
+        ev.append({"src": src, "tier": tier, "kind": kind, "w": w, "why": why})
+
+    if dev.get("entry_type") == "service":
+        add("ha", "T1", "software_service", "Home Assistant marks it a service (no hardware)", 90)
+    for rx, fields in _DKB.patterns:
+        for f in fields:
+            for m in rx.findall(dev.get(f) or ""):
+                for k, x, ph in match(m):
+                    add("type field", "T1", k, f"Its {f.replace('_', ' ')} declares '{m}'", 100 * x)
+    soft = flags.get("integration_type") == "service" and not dev.get("connections")
+    for f in ("model", "model_id", "hw_version"):
+        v = dev.get(f) or ""
+        toks = _tokens(v)
+        if any(toks[i:i + len(w)] == list(w) for w in _DKB.view_words for i in range(len(toks))):
+            add("model", "T1", "network_client", f"Its model '{v}' is a router's / tracker's view of a device", 95)
+            view = True
+            continue
+        z = _DKB.zigbee.get(v)
+        if z:
+            add("model", "T1", z, f"Known Zigbee model '{v}'", 95)
+        for k, x, ph in match(re.sub(r"DEVICE_[A-Z_]+", "", v)):
+            # a specific type in the maker's model is explicit; "hub" / "bridge" in a software entry's model is not
+            strong = _DKB.spec(k) >= 3 and not _DKB.kinds[k].get("carrier") and not (soft and _DKB.kinds[k].get("family") == "infrastructure")
+            add("model", "T1" if strong else "T2", k, f"Its model '{v}' says '{ph}'", (95 if strong else 70) * x)
+    if st_kind:
+        w = {"high": 80, "medium": 50, "ambiguous": 10}[st["confidence"]]
+        add("capabilities", "T2" if st["confidence"] == "high" else "T3", st_kind, "; ".join(st["reasons"]), w)
+    hint = _DKB.hints.get(integration)
+    if hint and not flags.get("net_client") and not view:
+        add("integration", "T2", hint, f"From the {integration} integration ({_DKB.kinds[hint]['label']})", 70)
+    if (flags.get("integration_type") == "service" and not dev.get("connections") and integration not in _DKB.computer_integrations):
+        add("nature", "T2", "software_service", f"{integration} is a service integration and it has no hardware link", 75)
+    opers = [e for e in ents if not e.get("entity_category")]
+    votes: dict[str, int] = {}
+    seen: set[tuple[str, str]] = set()
+    for e in opers:
+        dom = e["entity_id"].split(".", 1)[0]
+        ic = (e.get("original_icon") or "").removeprefix("mdi:") if dom not in ("button", "number", "select", "text", "update", "device_tracker") else ""
+        k = None
+        while ic and not k:
+            k = _DKB.icons.get(ic)
+            ic = ic.rpartition("-")[0] if not k else ic
+        if not k:
+            continue
+        votes[k] = votes.get(k, 0) + 1
+        if not e.get("original_name") and not e.get("translation_key") and ("own", k) not in seen:
+            seen.add(("own", k))
+            add("own entity", "T2", k, f"Its own entity carries the {ic} icon", 70)
+        elif ("icon", k) not in seen:
+            seen.add(("icon", k))
+            add("entity icons", "T3", k, f"The integration gives {e['entity_id']} the {ic} icon")
+    for k, n in votes.items():
+        if len(opers) >= 3 and n * 2 >= len(opers):
+            add("entity icons", "T2", k, f"{n} of its {len(opers)} entities carry the {k.replace('_', ' ')} icon")
+    for e in opers:
+        k = _DKB.tkeys.get(e.get("translation_key") or "")
+        if k and ("tkey", k) not in seen:
+            seen.add(("tkey", k))
+            add("entity keys", "T3", k, f"It has a '{e['translation_key']}' entity")
+        for f in ("translation_key", "original_name"):
+            for k2, x, ph in match(e.get(f) or "", cut_relations=True):
+                if (f, k2) not in seen:
+                    seen.add((f, k2))
+                    add("entity names", "T3", k2, f"An entity named '{e.get(f)}'", 25 * x)
+    for f in ("name_by_user", "name"):
+        for k, x, ph in match(dev.get(f) or ""):
+            if ("dn", k) not in seen:
+                seen.add(("dn", k))
+                add("device name", "T4", k, f"Its name '{dev.get(f)}' says '{ph}'", 20 * x)
+    for e in ents:
+        for k, x, ph in match(e.get("name") or ""):
+            if ("un", k) not in seen:
+                seen.add(("un", k))
+                add("user names", "T4", k, f"An entity you named '{e.get('name')}'", 10 * x)
+    return _decide(ev, st, ents, flags)
+
+
+def _decide(ev: list[dict], st: dict, ents: list[dict], flags: dict) -> dict[str, Any]:
+    cat_of = _DKB.cat
+    best: dict[str, dict[str, dict]] = {}
+    for e in ev:
+        c = cat_of(e["kind"])
+        if c and e["w"] > best.setdefault(c, {}).get(e["src"], {"w": 0})["w"]:
+            best[c][e["src"]] = e
+    if not best:
+        return _profile("unknown", "ambiguous", ["No evidence of what it is"], ents)
+    score = {c: sum(x["w"] for x in v.values()) for c, v in best.items()}
+    ranked = sorted(score.items(), key=lambda t: -t[1])
+    cat, top = ranked[0]
+    t1 = {cat_of(e["kind"]) for e in ev if e["tier"] == "T1"}
+    if len(t1) > 1:  # an explicit type field beats words in the model, which beat HA's service flag (a VM is a computer)
+        for src in ("type field", "model"):
+            if any(e["src"] == src and e["tier"] == "T1" for e in ev):
+                t1 = {cat_of(e["kind"]) for e in ev if e["src"] == src and e["tier"] == "T1"}
+                break
+    if len(t1) == 1:
+        cat = next(iter(t1))
+        top = score[cat]
+    virtual = any(e["src"] in ("ha", "nature") for e in ev)
+    if virtual and "helpers" in score and not any(e["tier"] == "T1" and e["src"] not in ("ha",) for e in ev) and st["confidence"] != "high":
+        cat, top = "helpers", score["helpers"]  # a service integration's entry with no hardware link and nothing explicit: software
+    if flags.get("net_client"):
+        cat = "network"  # the network side of a real device: listed as a network client (with its likely kind)
+        top = score.get(cat, 0)
+    elif virtual and cat == "network" and "helpers" in score:
+        cat, top = "helpers", score["helpers"]
+    support = sorted(best.get(cat, {}).values(), key=lambda x: -x["w"])
+    kinds: dict[str, float] = {}
+    for e in ev:
+        if cat_of(e["kind"]) == cat:
+            kinds[e["kind"]] = max(kinds.get(e["kind"], 0), e["w"])
+    kind = max(kinds, key=lambda k: (_DKB.spec(k), kinds[k])) if kinds else "network_client"
+    if flags.get("net_client") or (cat == "network" and "network_client" in kinds and kinds["network_client"] >= 90):
+        kind = "network_client"
+    second = max(((c, s) for c, s in score.items() if c != cat), key=lambda t: t[1], default=(None, 0))
+    strong = any(x["tier"] in ("T1", "T2") for x in support)
+    conflict = bool(second[0]) and second[1] >= 0.7 * top and second[1] >= 50
+    conf = "high" if strong and not conflict and top >= 80 else "medium" if top >= 50 or strong else "ambiguous"
+    # a plug / relay switches power for something else: its own name says what it stands for on the plan
+    represents = None
+    if _DKB.kinds.get(kind, {}).get("carrier"):
+        named = [e for e in ev if e["src"] == "device name" and _DKB.spec(e["kind"]) >= 2 and not _DKB.kinds[e["kind"]].get("carrier")
+                 and cat_of(e["kind"]) not in ("network", "computers", "helpers", "moving")]
+        if named:
+            r = max(named, key=lambda e: (_DKB.spec(e["kind"]), e["w"]))
+            represents, conf = r, "medium"
+            support = [*support, r]
+    reasons = [s["why"] for s in support[:4]]
+    if conflict:
+        alt = max((e for e in ev if cat_of(e["kind"]) == second[0]), key=lambda e: e["w"])
+        reasons.append(f"Also looks like: {_DKB.kinds[alt['kind']]['label']}")
+    p = _profile(represents["kind"] if represents else kind, conf, reasons, ents)
+    if represents:
+        p["hardware"] = _DKB.kinds[kind]["label"]
+        p["represents"] = _DKB.kinds[represents["kind"]]["label"]
+    p["nature"] = "network_view" if flags.get("net_client") else "service" if virtual and p["category"] == "helpers" else _DKB.kinds.get(kind, {}).get("nature", "physical")
+    p["sources"] = sorted({s["src"] for s in support})
+    return p
+
+
+def _profile(kind: str, conf: str, reasons: list[str], ents: list[dict]) -> dict[str, Any]:
+    k = _DKB.kinds.get(kind) or {"label": "Device", "category": "network", "line": "network:"}
+    line = k["line"]
+    if line == "contacts:door":
+        dcs = {_dc(e) for e in ents if _dom(e) == "binary_sensor" and e.get("entity_category") is None}
+        if "window" in dcs and "door" not in dcs:
+            line = "contacts:window"
+    return {"kind": kind, "label": k["label"], "category": k["category"], "line": line, "confidence": conf,
+            "reasons": reasons, "dkb": _DKB.version}

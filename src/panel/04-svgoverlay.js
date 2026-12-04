@@ -139,9 +139,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         parts.push(`<line ${xy} stroke="var(--df-parts)" stroke-opacity="${strong ? 1 : 0.4}" stroke-width="${strong ? 2.2 : 1.5}" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`);
       }
     }
-    // 0.15.2 twins placed apart: a dotted grey line between them while either is selected.
+    // 0.15.2 the same device placed twice: a dotted grey line between them while either is selected.
     const selD = this.s.sel && this.byId.get(this.s.sel);
-    if (sel && selD) for (const o of selD.twin_of || []) {
+    if (sel && selD) for (const o of selD.placed_twice_with || []) {
       const q = this.work.positions[o];
       if (q) parts.push(`<line x1="${sel.x * 10}" y1="${sel.y * 10}" x2="${q.x * 10}" y2="${q.y * 10}" stroke="#9e9e9e" stroke-width="2.2" stroke-dasharray="0.1 5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`);
     }

@@ -113,7 +113,7 @@ class NewDeviceWatcher:
             if device_id in self.data.seen or self.data.skipped.get(device_id):
                 continue
             entities = er.async_entries_for_device(ent_reg, device_id)
-            # Bluetooth twins etc. are merged into their parent: not "new".
+            # The same device through a second integration (Bluetooth side…) is merged into it: not "new".
             if device.via_device_id and not entities:
                 continue
             integrations = _integrations(self.hass, device)

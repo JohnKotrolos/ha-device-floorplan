@@ -1,0 +1,16 @@
+{
+  "_about": "How a kind is shown. icon = the default marker icon (the Editor's WHAT_ICON follows the 'What is it?' line; the validator checks they agree). picture = a picture from DF's library (src/shared pictures), later: illustrations, product pictures.",
+  "kinds": {
+    "control_panel": {"icon": "mdi:tablet-dashboard"}, "controller": {"icon": "mdi:tune-vertical-variant"}, "remote": {"icon": "mdi:remote"},
+    "wall_switch": {"icon": "mdi:light-switch"}, "power_strip": {"icon": "mdi:power-socket-eu"}, "relay_module": {"icon": "mdi:electric-switch"},
+    "doorbell": {"icon": "mdi:doorbell-video"}, "hub": {"icon": "mdi:hub-outline"}, "bt_proxy": {"icon": "mdi:bluetooth-connect"},
+    "network_client": {"icon": "mdi:lan-connect"}, "software_service": {"icon": "mdi:puzzle-outline"}, "room_presence": {"icon": "mdi:home-search-outline"},
+    "printer_part": {"icon": "mdi:printer-3d-nozzle", "picture": "printer-3d-filament-unit"},
+    "washing_machine": {"icon": "mdi:washing-machine", "picture": "washing-machine"}, "dryer": {"icon": "mdi:tumble-dryer"},
+    "dishwasher": {"icon": "mdi:dishwasher", "picture": "dishwasher"}, "fridge": {"icon": "mdi:fridge-outline", "picture": "fridge"},
+    "coffee_machine": {"icon": "mdi:coffee-maker-outline", "picture": "coffee-machine"}, "oven": {"icon": "mdi:stove", "picture": "cooktop"},
+    "robot_vacuum": {"icon": "mdi:robot-vacuum", "picture": "robot-vacuum"}, "robot_mower": {"icon": "mdi:robot-mower", "picture": "lawn-mower-robot"},
+    "printer_3d": {"icon": "mdi:printer-3d", "picture": "printer-3d"}, "air_purifier": {"icon": "mdi:air-purifier", "picture": "air-purifier"},
+    "car": {"icon": "mdi:car", "picture": "car-sedan"}, "tv": {"icon": "mdi:television", "picture": "tv-wall"}, "speaker": {"icon": "mdi:speaker", "picture": "speaker"}
+  }
+}

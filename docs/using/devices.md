@@ -65,8 +65,8 @@ Click a marker (or a device in the list) and the **Device Inspector** opens over
 
 - **The header:** the name, room and integration, its connection and placement status, and **More info**, **Device page**, **Snap to wall**, **Remove from plan**.
 - **What is it?** One choice for what the device is (the detected type is shown first). It decides where it is listed, its icon and what it does on the card: lights glow, appliances run, a TV glows. **Why?** shows what the detection is based on ("Two outputs switching other things · Buttons · A display") and how sure it is.
-  - **Detected types (0.15.4):** Device Floorplan looks at what the whole device can do, not at its first entity: an NSPanel is a **Control panel**, a smart wall switch with power metering a **Wall switch**, a multi-outlet plug a **Power strip**, a car with doors, a tracker and a range a **Car**, a Home Assistant service a **Software service**. Renaming a device or its entities, or moving it to another room, never changes what it is.
-  - **Devices you set up before 0.15.4 keep their type.** When the new detection finds a better one, the Inspector shows "Detected: Control panel · Why? · Accept" and the Device Explorer shows **N identification improvements · Review** (also under ⋯ More). Accept changes only the type and its icon; position, look and parts are kept. **Keep** stops offering that detection. Your own choice in "What is it?" always wins.
+  - **How it's detected (0.15.5):** Device Floorplan weighs every clue Home Assistant has: a type the integration states (DEVICE_WASHER), the maker's model, what the entities can do, the icons and names the integration gives them, and, lowest, the names you gave it. The knowledge behind it (kinds of devices, words in 12 languages, Matter device types, Zigbee models) ships with DF as its Device Knowledge Base. A plug named after an appliance ("Bosch Dryer") stands for that appliance on the plan.
+  - **Devices you set up before 0.15.4 keep their type.** When the new detection finds a better one, the Inspector shows "Detected: Control panel · Why? · Accept" and the Device Explorer shows **N identification improvements · Review** (also under ⋯ More). Accept changes only the type and its icon; position, look and parts are kept. **Keep** stops offering that detection. Only real devices are offered (never software or router entries), and never a vaguer type than the one they have. Your own choice in "What is it?" always wins.
 - **Sections that fold**, each with a one-line summary of what is set, so you see everything at a glance:
   - **Position & placement:** mounting height (Floor, Desk, Wall, High, Ceiling or metres), Bring to front / Send to back on a shared spot, Bond with a device on the same spot, Move to this floor.
   - **On the plan it shows:** an **icon**, a **picture** from the library or your own (size, turn, colour, tint), or a **touch area** for something already drawn in your plan (a TV, an AC).
@@ -107,8 +107,17 @@ Real appliances without a device in Home Assistant (SmartIR air conditioners, IR
 
 ## One marker per physical device
 
-A device that is "connected via" another device and has no entities of its own (the Bluetooth side of an ESP32) is merged into it (its card says *Includes its twin device*; see [Twin devices](/together/twins)). Devices that belong to another one, like a printer's filament unit or a NAS's drives, are [bonded automatically](/together/bonds): one row, one marker, a green ×N, *Unbond* if the guess is wrong. Hubs and bridges are not affected.
+A device that is "connected via" another device and has no entities of its own (the Bluetooth side of an ESP32) is merged into it (see [Same device](#same-device) below). Devices that belong to another one, like a printer's filament unit or a NAS's drives, are [bonded automatically](/together/bonds): one row, one marker, a green ×N, *Unbond* if the guess is wrong. Hubs and bridges are not affected.
 
 ## Snap to wall
 
 Wall switches, thermostats, sockets or a doorbell belong on a wall. Select the marker and press **Snap to wall** in its card: its centre moves onto the nearest edge of the Room it is in, so it sits on the wall line at every zoom. Devices stacked on the same spot move together. It's a one-time move; drag it anywhere afterwards.
+
+## Same device
+
+One physical device can appear twice in Home Assistant: an ESP32's Wi-Fi device and its Bluetooth side, a camera that the router also lists. When both entries share a MAC address, Device Floorplan treats them as **one device**: one marker, and every overlay gets the values it needs from either entry (battery → Health, sensors → Live). It's offline only when all its entries are. A router's view of it only adds "Seen by FRITZ!" on its Wi-Fi chip.
+
+- Advanced shows **Also in Home Assistant as: …** with **Separate**, if two devices share a MAC but aren't the same; **Treat as the same device** brings them back together.
+- Both entries already on the plan? The Device Inspector says **Placed twice** and offers **Keep one marker** (the real device keeps its identity and its spot).
+- Dropping one device onto another also offers **Same device** for entries Home Assistant can't match.
+

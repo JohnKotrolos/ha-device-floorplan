@@ -1,6 +1,6 @@
-// Device Floorplan 0.15.4: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.5: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
 
-const CARD_VERSION = "0.15.4";
+const CARD_VERSION = "0.15.5";
 const RELEASE_TIP = { v: "0.15", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
 const TIP_KEY = "device_floorplan_release_tip";
 const PANEL_PATH = "/device-floorplan";
@@ -359,6 +359,7 @@ const WHAT_ICON = {
   "plugs_switches:strip": ["mdi:power-socket-eu", []], "plugs_switches:relay": ["mdi:electric-switch", ["light"]], "security:doorbell": ["mdi:doorbell-video", []],
   "helpers:service": ["mdi:puzzle-outline", []], "helpers:room": ["mdi:home-search-outline", []], "network:bt_proxy": ["mdi:bluetooth-connect", []],
   "network:hub": ["mdi:hub-outline", []],
+  "buttons:controller": ["mdi:tune-vertical-variant", []], "network:client": ["mdi:lan-connect", ["device_tracker"]], "appliances:printer_part": ["mdi:printer-3d-nozzle", []],
 };
 function dfWhatIcon(line, eid) {
   const wi = line && WHAT_ICON[line];
@@ -3681,7 +3682,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const zb = mem.find((d) => d.ieee);
       const rtr = (mem.find((d) => d.router) || {}).router;
       const lead = mem.find((d) => (d.entities || [d.main_entity]).includes((b.entities || [])[0])) || mem[0] || {};
-      out.push({ id: `bond:${bid}`, category: b.category || lead.category, appliance: b.appliance || (b.category ? undefined : lead.appliance), kind: b.kind, photo: (mem.find((d) => d.photo) || {}).photo, mobile_pic: (mem.find((d) => d.mobile_pic) || {}).mobile_pic, bond: true, twin: !!b.twin, ...(mem.length && mem.every((d) => d.linked) ? { linked: mem[0].linked } : {}), h: b.h, router: rtr, light: (mem.find((d) => d.light) || {}).light, air: lead.air, lights: b.lights || "", mlights: mem.map((d) => ({ light: d.light, ent: d.main_entity })), name: bondName(b), icon: b.icon, tap: b.tap, show: b.show, x: b.x, y: b.y, px: b.px, py: b.py, main_entity: (b.entities || [])[0], entities: b.entities || [], allEntities: all, members: b.members || [], pic: (mem.find((d) => d.pic) || {}).pic, touch: (mem.find((d) => d.touch) || {}).touch, names: b.names || [], conns, ieee: zb ? zb.ieee : null, area: (mem[0] || {}).area, domain: b.domain, group: groups.includes("lights") || b.domain === "light" ? "lights" : groups[0] || "lights" });
+      out.push({ id: `bond:${bid}`, category: b.category || lead.category, appliance: b.appliance || (b.category ? undefined : lead.appliance), kind: b.kind, photo: (mem.find((d) => d.photo) || {}).photo, mobile_pic: (mem.find((d) => d.mobile_pic) || {}).mobile_pic, bond: true, same_device: !!b.same_device, ...(mem.length && mem.every((d) => d.linked) ? { linked: mem[0].linked } : {}), h: b.h, router: rtr, light: (mem.find((d) => d.light) || {}).light, air: lead.air, lights: b.lights || "", mlights: mem.map((d) => ({ light: d.light, ent: d.main_entity })), name: bondName(b), icon: b.icon, tap: b.tap, show: b.show, x: b.x, y: b.y, px: b.px, py: b.py, main_entity: (b.entities || [])[0], entities: b.entities || [], allEntities: all, members: b.members || [], pic: (mem.find((d) => d.pic) || {}).pic, touch: (mem.find((d) => d.touch) || {}).touch, names: b.names || [], conns, ieee: zb ? zb.ieee : null, area: (mem[0] || {}).area, domain: b.domain, group: groups.includes("lights") || b.domain === "light" ? "lights" : groups[0] || "lights" });
     }
     this._hIndex = this._hIndex || new Map();
     for (const it of out) {
@@ -4918,7 +4919,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (bats.length) bat = bats.sort((x, y) => Number(hass.states[x].state) - Number(hass.states[y].state))[0];
     }
     const offE = (e) => (hass.states[e] || {}).state === "unavailable";
-    const unavailable = item.bond ? (item.twin ? (item.entities || []).length > 0 && (item.entities || []).every(offE) : (item.entities || []).some(offE)) : item.main_entity && devOffline(hass, item, this._rpT() != null);
+    const unavailable = item.bond ? (item.same_device ? (item.entities || []).length > 0 && (item.entities || []).every(offE) : (item.entities || []).some(offE)) : item.main_entity && devOffline(hass, item, this._rpT() != null);
     const pos = item.box || item;
     if (bat) {
       const st = hass.states[bat];
@@ -10798,7 +10799,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       if (this._fov && !ovs.includes(this._fov)) this._fov = "";
       fov.innerHTML = `<option value="">All overlays</option>${ovs.map((o) => `<option value="${cesc(o)}" ${this._fov === o ? "selected" : ""}>Only in ${cesc(eng._ovDef(o).label)}</option>`).join("")}`;
     }
-    const items = eng._items(a).map((it) => ({ ...it, label: it.twin ? `${it.name} (twin)` : it.bond || (it.parts && it.parts.length) ? `${it.name} (bonded)` : it.phantom ? `${it.name} (phantom)` : it.name }));
+    const items = eng._items(a).map((it) => ({ ...it, label: it.same_device ? `${it.name} (same device)` : it.bond || (it.parts && it.parts.length) ? `${it.name} (bonded)` : it.phantom ? `${it.name} (phantom)` : it.name }));
     const known = new Set(items.flatMap((it) => [it.main_entity, ...(it.entities || [])]));
     for (const eid of Object.keys(a.robots || {})) {
       if (known.has(eid) || !this._hass.states[eid]) continue;

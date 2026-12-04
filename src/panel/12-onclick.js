@@ -1299,19 +1299,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         lsSet("iddis", this._identList().map((d) => `${d.id}:${d.ident.line}`));
         this._render();
         break;
-      // 0.15.2 twins
-      case "twinsep":
-      case "twinjoin": {
+      // 0.15.2 same device (one physical device, several entries in Home Assistant)
+      case "mergeoff":
+      case "mergeon": {
         // 0.15.3: joining clears the choice on both (it may sit on either); separating offers Undo right away
-        const ids = act === "twinjoin" ? [id, s.sel].filter(Boolean) : [id];
-        for (const x of ids) await this._ws("devices/options", { device_id: x, twin: act === "twinsep" ? "own" : null }).catch((err) => this._saveError(err));
+        const ids = act === "mergeon" ? [id, s.sel].filter(Boolean) : [id];
+        for (const x of ids) await this._ws("devices/options", { device_id: x, merge: act === "mergeoff" ? "off" : null }).catch((err) => this._saveError(err));
         await this._reloadDevices();
-        if (act === "twinsep") this._toast("Separated: it stays its own device", { act: "twinjoin", id });
-        else this._toast("Treated as twins again: one marker", false);
+        if (act === "mergeoff") this._toast("Separated: it stays its own device", { act: "mergeon", id });
+        else this._toast("Treated as the same device: one marker", false);
         this._render();
         break;
       }
-      case "twinkeep": {
+      case "keepone": {
         // Keep the selected one's marker; the other one leaves the plan and becomes part of it (same MAC).
         const other = id;
         const keep = s.sel;
@@ -1326,9 +1326,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           } else delete this.work.positions[other];
         });
         clearTimeout(this._saveT);
-        await this._flushSave(); // saved first, so the device list sees one placed twin and merges the other
+        await this._flushSave(); // saved first, so the device list sees one placed entry and merges the other
         await this._reloadDevices();
-        this._toast("One marker: its twin is now part of it · Undo brings the second marker back", false);
+        this._toast("One marker: the other entry is now part of it · Undo brings the second marker back", false);
         this._render();
         break;
       }
@@ -1931,7 +1931,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.dialog = { type: "bondask", a: s.sel, b: id };
         this._render();
         break;
-      case "bondtwin":
+      case "bondsame":
       case "bondyes": {
         const dl = s.dialog;
         s.dialog = null;
@@ -1941,14 +1941,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._change(() => {
           for (const m of ids) this._bond(m, target);
         });
-        // 0.15.2: "Same device (twin)": a bond marked as one physical device (wording, offline only when both are).
+        // 0.15.2: "Same device": a bond marked as one physical device (wording, offline only when all are).
         const tb = this._bondOf(target);
-        if (act === "bondtwin" && tb) this._change(() => { this.work.bond_meta = { ...(this.work.bond_meta || {}), [tb[0]]: { ...((this.work.bond_meta || {})[tb[0]] || {}), twin: "1" } }; });
+        if (act === "bondsame" && tb) this._change(() => { this.work.bond_meta = { ...(this.work.bond_meta || {}), [tb[0]]: { ...((this.work.bond_meta || {})[tb[0]] || {}), same_device: "1" } }; });
         s.sel = this._bondLeader(target);
         s.memberView = null;
         const n = ((this._bondOf(target) || [null, []])[1]).length;
         this._render();
-        this._toast(act === "bondtwin" ? "Twins: one physical device, one marker on the card" : `Bonded: ${n} together · one device on the card`);
+        this._toast(act === "bondsame" ? "Same device: one marker on the card" : `Bonded: ${n} together · one device on the card`);
         break;
       }
       case "bondno":

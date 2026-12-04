@@ -20,6 +20,7 @@ const WHAT_ICON = {
   "plugs_switches:strip": ["mdi:power-socket-eu", []], "plugs_switches:relay": ["mdi:electric-switch", ["light"]], "security:doorbell": ["mdi:doorbell-video", []],
   "helpers:service": ["mdi:puzzle-outline", []], "helpers:room": ["mdi:home-search-outline", []], "network:bt_proxy": ["mdi:bluetooth-connect", []],
   "network:hub": ["mdi:hub-outline", []],
+  "buttons:controller": ["mdi:tune-vertical-variant", []], "network:client": ["mdi:lan-connect", ["device_tracker"]], "appliances:printer_part": ["mdi:printer-3d-nozzle", []],
 };
 /** 0.15.4: the icon a "What is it?" line gives a device led by entity eid; null = keep Home Assistant's (it fits). */
 function dfWhatIcon(line, eid) {

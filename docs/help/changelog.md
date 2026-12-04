@@ -1,28 +1,27 @@
 # Changelog
 
-## 0.15.4 · Device identification
+## 0.15.5 · Device identification, device parts, a clearer Device Inspector, curved rooms
 
 ### 🔎 What a device is, not what its first entity is
 
-Device Floorplan now looks at everything a device can do (its lights, relays, outlets, buttons, sensors, display; disabled entities too) and decides what the physical device is. An NSPanel with two relays, buttons and a display is a **Control panel** (it was a Switch / plug because its first entity is a relay).
+Device Floorplan now uses every clue Home Assistant has about a device and weighs them by how reliable they are: a type the integration states (the LG washer's model says DEVICE_WASHER), the maker's model ("YI 1080p Home Camera", "NSPanel-Easy"), what its entities can do, the icons and names its integration gives them, and, weighed lowest, the names you gave it. An NSPanel with two relays, buttons and a display is a **Control panel** (it was a Switch / plug because its first entity is a relay); a plug named "Bosch Dryer" stands for the dryer on the plan and is still known as a plug.
 
-- New types in **What is it?**: Control panel, Remote / button, Wall switch, Power strip, Relay module, Doorbell, Hub / gateway, Bluetooth proxy, Software service, Room presence (software), each with its own icon on the Floorplan and the card.
-- Better found: cars (tracker + doors + range or mileage), water leak sensors (Safety, not Motion), Synology cameras, Proxmox and Glances computers, Home Assistant's own services (Helpers), room devices such as Sextant's.
-- **Why?** next to the type shows the reasons and how sure it is (High, Medium, Ambiguous).
-- Renaming a device or its entities, moving it to another room or adding a diagnostic sensor never changes what it is.
-- "Buttons & remotes" is now **Controls** (wall switches, remotes, control panels).
+- **Device Knowledge Base:** what DF knows about devices now lives in one file shipped with it: 69 kinds of device, words in 12 languages (English, German, French, Spanish, Italian, Greek, Dutch, Polish, Portuguese, Swedish, Czech, Chinese), the standard Matter device types, Home Assistant's own names for device classes, and about 3,000 Zigbee models (from Zigbee2MQTT's device list) recognised by their model ID. It works fully offline and is updated with DF.
+- New types in **What is it?**: Control panel, Controller (a device that switches lights *and* covers), Remote / button, Wall switch, Power strip, Relay module, Doorbell, Hub / gateway, Bluetooth proxy, Network client, 3D printer accessory, Software service, Room presence (software), each with its own icon on the Floorplan and the card.
+- **Why?** next to the type shows the evidence ("Its model declares 'WASHER'", "Known Zigbee model 'lumi.switch.l2aeu1'"), how sure it is (High, Medium, Ambiguous) and what else it looks like.
+- A router's view of a device (FRITZ! "Tracked device") is a **Network client**; Home Assistant's services, apps and integrations are **Software services**; Proxmox containers and disks are **Computers**.
+- "Buttons & remotes" is now **Controls** (wall switches, remotes, control panels, controllers).
+- Worked out once and remembered: only a device that changes in Home Assistant is looked at again, so opening the Floorplan Editor or a dashboard costs nothing extra.
 
 ### 🛡 Your setup is unchanged
 
 - Every device you had already set up (placed, skipped, bonded, with a choice of its own) **keeps its type** after the update. New devices get the new detection.
-- Where the detection is better, the Device Explorer shows **N identification improvements · Review** (each row says what changes for you: where it's listed, the Lights overlay, an appliance's running state, the phone section, the icon) (dismiss it with ✕; it stays under ⋯ More) and the Device Inspector shows "Detected: Control panel · Why? · Keep · Accept". **Accept** (or Accept all) changes only the type and the icon; position, look, parts, bonds and dashboards are kept. **Keep** stops offering that detection.
+- Where the detection is better for a **real device**, the Device Explorer shows **N identification improvements · Review** (each row says what changes for you: where it's listed, the Lights overlay, an appliance's running state, the phone section, the icon; dismiss it with ✕, it stays under ⋯ More) and the Device Inspector shows "Detected: Control panel · Why? · Keep · Accept". **Accept** (or Accept all) changes only the type and the icon; position, look, parts, bonds and dashboards are kept. **Keep** stops offering that detection. Software and router entries are never offered, and nothing is offered that is vaguer than what you have.
 - Your own choice in **What is it?** always wins and is never offered a change.
 
 ### Fixes
 
 - Device parts: the list in the Device Inspector was centred and squeezed (an older style rule).
-
-## 0.15.3 · Device parts, a clearer Device Inspector, curved rooms
 
 ### ⑂ Device parts (new)
 
@@ -45,12 +44,12 @@ One device whose switches or covers act in different places (a 2-channel relay, 
 - Opening **Position & placement** highlights the device's room.
 - "What is it?" wins: a camera with a privacy switch no longer gets a Light section.
 
-### 🔁 Twin devices
+### 🔁 Same device
 
-- **Same MAC, same device:** two devices with the same MAC address in Home Assistant are merged into one marker, and every overlay gets the values it needs from either side (battery → Health, sensors → Live). The real device always leads: a router's or Bluetooth's entry for it never takes over. Only a twin with functions of its own gets a line ("Also via UPnP · twin"); a router's view of it shows on the Wi-Fi chip ("Seen by FRITZ!Box").
-- **Separate them** if it's wrong (Undo right away); both sides then offer **Treat as twins again**.
-- Already placed both? The Inspector says **Twin of …** with **Keep one marker**, and a dotted grey line joins them.
-- Drop a device onto another one: **Same device (twin)** is the first choice, next to Bond them and Keep separate. A twin is offline only when both sides are.
+- **Same MAC, same device:** two entries with the same MAC address in Home Assistant (an ESP32's Wi-Fi device and its Bluetooth side, a camera the router also lists) are one marker, and every overlay gets the values it needs from either (battery → Health, sensors → Live). The real device always leads; a router's view of it shows on the Wi-Fi chip ("Seen by FRITZ!Box"). It's offline only when all its entries are.
+- Advanced says **Also in Home Assistant as: …** with **Separate** (Undo right away); **Treat as the same device** brings them back.
+- Already placed both? The Device Inspector says **Placed twice** with **Keep one marker**, and a dotted grey line joins them.
+- Drop a device onto another one: **Same device** is the first choice, next to Bond them and Keep separate.
 
 ### 📐 Rooms
 
@@ -70,7 +69,7 @@ One device whose switches or covers act in different places (a 2-channel relay, 
 - **Openings at an angle:** door and window bars snap straight only when nearly straight; walls at an angle keep their angle.
 - **The update message says what to do:** "Reload this page" when Home Assistant already runs the new version, "Restart Home Assistant" when it doesn't yet.
 - **Card editor:** tapping any marker on the plan (camera windows and robots too) opens its settings on the side and scrolls to them.
-- Clearer tooltips for Preview on the plan, Tint and Outline inset. New guide page: **Twin devices**.
+- Clearer tooltips for Preview on the plan, Tint and Outline inset.
 - **Mark rooms:** the room-shape buttons wrap on a narrow panel; "Show devices" says on hover why the markers are faded.
 - **Room devices** (Sextant) are recognised again now that Sextant sets a model ("Room").
 
