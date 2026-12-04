@@ -1,7 +1,7 @@
-// Device Floorplan 0.15.3: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.4: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
 
 const WS = "device_floorplan";
-const VERSION = "0.15.3";
+const VERSION = "0.15.4";
 
 function kelvinRgb(k) {
   const t = Math.max(1000, Math.min(12000, k)) / 100;
@@ -52,7 +52,7 @@ const GROUPS = {
   sensors: ["Sensors", "mdi:thermometer"],
   energy: ["Energy", "mdi:lightning-bolt"],
   garden: ["Water & garden", "mdi:sprinkler-variant"],
-  buttons: ["Buttons & remotes", "mdi:gesture-tap-button"],
+  buttons: ["Controls", "mdi:gesture-tap-button"],
   network: ["Network & repeaters", "mdi:router-wireless"],
   computers: ["Computers & servers", "mdi:server"],
   helpers: ["Helpers & entities", "mdi:tune-variant"],
@@ -115,41 +115,27 @@ async function tracePic(url) {
 
 const WHAT = [
   ["Lights", [["lights:light", "Light"], ["lights:", "Other light"]]],
-  ["Power", [["plugs_switches:plug", "Switch / plug"], ["plugs_switches:", "Other power"]]],
+  ["Power", [["plugs_switches:plug", "Switch / plug"], ["plugs_switches:strip", "Power strip"], ["plugs_switches:relay", "Relay module"], ["plugs_switches:", "Other power"]]],
   ["Climate", [["climate:ac", "AC / heater"], ["climate:fan", "Fan"], ["appliances:air_purifier", "Air purifier"], ["appliances:dehumidifier", "Dehumidifier"], ["climate:", "Other climate"]]],
   ["Doors & windows", [["contacts:door", "Door"], ["contacts:window", "Window"], ["covers:shutter", "Shutter / blind"], ["contacts:garage", "Garage door"], ["security:lock", "Lock"], ["contacts:", "Other door / window"]]],
   ["Sensors", [["motion:motion", "Motion / presence"], ["sensors:temp", "Temperature / humidity"], ["sensors:", "Other sensor"]]],
-  ["Safety & security", [["security:alarm", "Alarm"], ["safety:smoke", "Smoke / leak"], ["cameras:camera", "Camera"], ["security:", "Other safety / security"]]],
+  ["Safety & security", [["security:alarm", "Alarm"], ["safety:smoke", "Smoke / leak"], ["cameras:camera", "Camera"], ["security:doorbell", "Doorbell"], ["security:", "Other safety / security"]]],
   ["Household appliances", [["appliances:washer", "Washing machine"], ["appliances:dryer", "Dryer"], ["appliances:dishwasher", "Dishwasher"], ["appliances:oven", "Oven"], ["appliances:fridge", "Fridge"], ["appliances:coffee", "Coffee machine"], ["appliances:other", "Other appliance"]]],
   ["Machines & robots", [["appliances:printer", "3D printer"], ["appliances:vacuum", "Robot vacuum"], ["appliances:mower", "Robot lawn mower"], ["appliances:", "Other machine"]]],
   ["Media", [["media:tv", "TV / screen"], ["media:speaker", "Speaker"], ["media:", "Other media"]]],
-  ["Network", [["network:router", "Router / repeater"], ["computers:", "Computer / server"], ["network:", "Other network"]]],
+  ["Network", [["network:router", "Router / repeater"], ["network:hub", "Hub / gateway"], ["network:bt_proxy", "Bluetooth proxy"], ["computers:", "Computer / server"], ["network:", "Other network"]]],
   ["Energy", [["energy:meter", "Meter"], ["energy:solar", "Solar"], ["energy:battery", "Battery"], ["energy:", "Other energy"]]],
   ["People & cars", [["moving:phone", "Phone / watch"], ["moving:car", "Car"], ["moving:", "Other (people & cars)"]]],
   ["Water & garden", [["garden:valve", "Irrigation / valve"], ["garden:plant", "Plant sensor"], ["garden:", "Other garden"]]],
-  ["Other", [["buttons:", "Button / remote"], ["helpers:", "Helper / entity"], ["other:", "Something else"]]],
+  ["Controls", [["buttons:panel", "Control panel"], ["buttons:remote", "Remote / button"], ["lights:wall_switch", "Wall switch"], ["buttons:", "Other control"]]],
+  ["Other", [["helpers:service", "Software service"], ["helpers:room", "Room presence (software)"], ["helpers:", "Helper / entity"], ["other:", "Something else"]]],
 ];
 const WHAT_LABEL = Object.fromEntries(WHAT.flatMap(([, o]) => o));
 const WHAT_HEAD_ICON = {
   Lights: "mdi:lightbulb-outline", Power: "mdi:power-socket-eu", Climate: "mdi:thermostat", "Doors & windows": "mdi:door",
   Sensors: "mdi:motion-sensor", "Safety & security": "mdi:shield-home-outline", "Household appliances": "mdi:washing-machine",
   "Machines & robots": "mdi:robot-vacuum", Media: "mdi:television", Network: "mdi:router-wireless", Energy: "mdi:lightning-bolt-outline",
-  "People & cars": "mdi:account-outline", "Water & garden": "mdi:sprinkler-variant", Other: "mdi:dots-horizontal-circle-outline",
-};
-const WHAT_ICON = {
-  "lights:light": ["mdi:lightbulb", ["light"]], "plugs_switches:plug": ["mdi:power-socket-eu", ["switch", "light"]],
-  "climate:ac": ["mdi:air-conditioner", ["climate"]], "climate:fan": ["mdi:fan", ["fan"]],
-  "appliances:air_purifier": ["mdi:air-purifier", ["fan"]], "appliances:dehumidifier": ["mdi:air-humidifier", ["humidifier"]],
-  "contacts:door": ["mdi:door", ["binary_sensor", "cover"]], "contacts:window": ["mdi:window-closed-variant", ["binary_sensor", "cover"]],
-  "covers:shutter": ["mdi:window-shutter", ["cover"]], "contacts:garage": ["mdi:garage", ["cover", "binary_sensor"]], "security:lock": ["mdi:lock", ["lock"]],
-  "motion:motion": ["mdi:motion-sensor", ["binary_sensor"]], "sensors:temp": ["mdi:thermometer", ["sensor"]],
-  "security:alarm": ["mdi:shield-home", ["alarm_control_panel"]], "safety:smoke": ["mdi:smoke-detector-variant", ["binary_sensor"]], "cameras:camera": ["mdi:cctv", ["camera"]],
-  "appliances:washer": ["mdi:washing-machine", []], "appliances:dryer": ["mdi:tumble-dryer", []], "appliances:dishwasher": ["mdi:dishwasher", []],
-  "appliances:oven": ["mdi:stove", []], "appliances:fridge": ["mdi:fridge-outline", []], "appliances:coffee": ["mdi:coffee-maker-outline", []],
-  "appliances:printer": ["mdi:printer-3d", []], "appliances:vacuum": ["mdi:robot-vacuum", ["vacuum"]], "appliances:mower": ["mdi:robot-mower", ["lawn_mower"]],
-  "media:tv": ["mdi:television", ["media_player"]], "media:speaker": ["mdi:speaker", ["media_player"]], "network:router": ["mdi:router-wireless", []],
-  "energy:meter": ["mdi:meter-electric", ["sensor"]], "energy:solar": ["mdi:solar-power", ["sensor"]], "energy:battery": ["mdi:home-battery", ["sensor"]],
-  "moving:phone": ["mdi:cellphone", []], "moving:car": ["mdi:car", []], "garden:valve": ["mdi:valve", ["valve", "switch"]], "garden:plant": ["mdi:flower", ["plant", "sensor"]],
+  "People & cars": "mdi:account-outline", "Water & garden": "mdi:sprinkler-variant", Controls: "mdi:light-switch", Other: "mdi:dots-horizontal-circle-outline",
 };
 const PRINTER_INTS = ["bambu_lab", "octoprint", "prusalink", "moonraker", "creality"];
 const TIP_TEXT = {
@@ -600,7 +586,7 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .insp .whatchip { margin-left:6px; padding:1px 8px; border-radius:999px; border:1px solid var(--df-div); background: var(--df-hover); color: var(--df-sec); font:inherit; font-size:11.5px; cursor:pointer; vertical-align:middle; }
 .insp .nm + .whatchip, .insp .nmin + .whatchip { margin-top:4px; }
 .insp .ilabel { margin:10px 2px 2px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); }
-.insp .isec.parts .isi ha-icon { color: var(--df-parts); }
+.insp .isec.prtsec .isi ha-icon { color: var(--df-parts); }
 .insp .prt { display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--df-div); }
 .insp .prt .pico { --mdc-icon-size:18px; color: var(--df-parts); flex:none; }
 .insp .prt .pmain { flex:1; min-width:0; display:flex; flex-direction:column; }
@@ -615,6 +601,29 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .insp .pfoot .link { display:inline-flex; align-items:center; gap:4px; --mdc-icon-size:16px; font-size:12.5px; }
 .insp .pfoot .link:not(.on)[data-act="partsconn"] { color: var(--df-sec); }
 .insp .pmenu { display:flex; justify-content:flex-end; margin-top:4px; }
+/* 0.15.4 device identification */
+.insp .iddot, .idline .iddot { display:inline-block; width:7px; height:7px; border-radius:50%; background: var(--df-primary); margin-right:5px; vertical-align:1px; flex:none; }
+.insp .idline { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:6px; font-size:12.5px; color: var(--df-sec); }
+.insp .idline b { color: var(--primary-text-color); font-weight:600; }
+.insp .idline .link { font-size:12.5px; padding:0 2px; }
+.insp .idline.quiet { margin-top:2px; }
+.insp .idwhy { margin-top:6px; padding:8px 10px; border:1px solid var(--df-div); border-radius:10px; background: var(--df-card); font-size:12.5px; display:flex; flex-direction:column; gap:3px; }
+.insp .idwh { display:flex; align-items:center; gap:8px; margin-bottom:2px; }
+.idconf { font-size:11px; padding:1px 7px; border-radius:999px; }
+.idconf.ok { color: var(--df-ok); background: var(--df-ok-tint); }
+.idconf.warn { color: var(--df-warn); background: color-mix(in srgb, var(--df-warn) 12%, var(--df-card)); }
+.idconf.off { color: var(--df-sec); background: var(--df-hover); }
+.insp .idr { display:flex; align-items:center; gap:6px; --mdc-icon-size:14px; }
+.insp .idr ha-icon { color: var(--df-ok); }
+.insp .idfx { color: var(--df-sec); margin-top:2px; }
+.insp .idft { display:flex; align-items:center; gap:6px; margin-top:4px; color: var(--df-sec); font-size:12px; --mdc-icon-size:14px; }
+.idbar { display:flex; align-items:center; margin: 6px 12px 0 0; }
+.idbar button.newbar { flex:1; width:auto; }
+.idbar .idico { --mdc-icon-size:18px; }
+.idlist { display:flex; flex-direction:column; max-height:55vh; overflow:auto; }
+.idrow { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--df-div); }
+.idrow .idn { flex:1; min-width:0; display:flex; flex-direction:column; }
+.idrow .idn small { color: var(--df-sec); font-size:12px; }
 .insp .whatchip .wpen { --mdc-icon-size:14px; color: var(--primary-color); margin-left:4px; vertical-align:-2px; }
 .insp .cby { border:1px solid var(--df-div); border-left:3px solid var(--df-parts); border-radius:10px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; }
 .insp .cbyh { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); }
@@ -1865,6 +1874,30 @@ function dfRoomIcon(name) {
   return hit ? hit[1] : "mdi:floor-plan";
 }
 
+const WHAT_ICON = {
+  "lights:light": ["mdi:lightbulb", ["light"]], "plugs_switches:plug": ["mdi:power-socket-eu", ["switch", "light"]],
+  "climate:ac": ["mdi:air-conditioner", ["climate"]], "climate:fan": ["mdi:fan", ["fan"]],
+  "appliances:air_purifier": ["mdi:air-purifier", ["fan"]], "appliances:dehumidifier": ["mdi:air-humidifier", ["humidifier"]],
+  "contacts:door": ["mdi:door", ["binary_sensor", "cover"]], "contacts:window": ["mdi:window-closed-variant", ["binary_sensor", "cover"]],
+  "covers:shutter": ["mdi:window-shutter", ["cover"]], "contacts:garage": ["mdi:garage", ["cover", "binary_sensor"]], "security:lock": ["mdi:lock", ["lock"]],
+  "motion:motion": ["mdi:motion-sensor", ["binary_sensor"]], "sensors:temp": ["mdi:thermometer", ["sensor"]],
+  "security:alarm": ["mdi:shield-home", ["alarm_control_panel"]], "safety:smoke": ["mdi:smoke-detector-variant", ["binary_sensor"]], "cameras:camera": ["mdi:cctv", ["camera"]],
+  "appliances:washer": ["mdi:washing-machine", []], "appliances:dryer": ["mdi:tumble-dryer", []], "appliances:dishwasher": ["mdi:dishwasher", []],
+  "appliances:oven": ["mdi:stove", []], "appliances:fridge": ["mdi:fridge-outline", []], "appliances:coffee": ["mdi:coffee-maker-outline", []],
+  "appliances:printer": ["mdi:printer-3d", []], "appliances:vacuum": ["mdi:robot-vacuum", ["vacuum"]], "appliances:mower": ["mdi:robot-mower", ["lawn_mower"]],
+  "media:tv": ["mdi:television", ["media_player"]], "media:speaker": ["mdi:speaker", ["media_player"]], "network:router": ["mdi:router-wireless", []],
+  "energy:meter": ["mdi:meter-electric", ["sensor"]], "energy:solar": ["mdi:solar-power", ["sensor"]], "energy:battery": ["mdi:home-battery", ["sensor"]],
+  "moving:phone": ["mdi:cellphone", []], "moving:car": ["mdi:car", []], "garden:valve": ["mdi:valve", ["valve", "switch"]], "garden:plant": ["mdi:flower", ["plant", "sensor"]],
+  "buttons:panel": ["mdi:tablet-dashboard", []], "buttons:remote": ["mdi:remote", ["event", "sensor", "binary_sensor", "button", "remote"]], "lights:wall_switch": ["mdi:light-switch", []],
+  "plugs_switches:strip": ["mdi:power-socket-eu", []], "plugs_switches:relay": ["mdi:electric-switch", ["light"]], "security:doorbell": ["mdi:doorbell-video", []],
+  "helpers:service": ["mdi:puzzle-outline", []], "helpers:room": ["mdi:home-search-outline", []], "network:bt_proxy": ["mdi:bluetooth-connect", []],
+  "network:hub": ["mdi:hub-outline", []],
+};
+function dfWhatIcon(line, eid) {
+  const wi = line && WHAT_ICON[line];
+  return wi && !wi[1].includes(String(eid || "").split(".")[0]) ? wi[0] : null;
+}
+
 function dfPtRest(q) {
   const b = Number(q && q[3]) || 0;
   if (b) return [q[2] ? 1 : 0, b];
@@ -3066,8 +3099,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!d.split && !d.loose && this._whatDetected) {
       const det = this._whatDetected(d);
       const v = this._whatCur(this.deviceOpts[d.id], det) || det;
-      const wi = WHAT_ICON[v];
-      if (wi && !wi[1].includes(String(ent || "").split(".")[0])) return `<ha-icon icon="${wi[0]}"></ha-icon>`;
+      const wi = dfWhatIcon(v, ent);
+      if (wi) return `<ha-icon icon="${wi}"></ha-icon>`;
     }
     if (ent && customElements.get("ha-state-icon")) return `<ha-state-icon data-ent="${esc(ent)}" data-fallback="${fb}"></ha-state-icon>`;
     return `<ha-icon icon="${fb}"></ha-icon>`;
@@ -4500,6 +4533,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const menu = s.listMenu ? `<div class="lmenu" role="menu">
         ${filtering && unplacedShown.length ? `<button role="menuitem" data-act="skipall">${SVG.skip}Skip the ${unplacedShown.length} shown not on the plan</button>` : ""}
         <button role="menuitem" data-act="whatplan"><ha-icon icon="mdi:tune-variant"></ha-icon>What goes on your plan…</button>
+        ${this._identList().length ? `<button role="menuitem" data-act="idreview"><ha-icon icon="mdi:line-scan"></ha-icon>Identification improvements<span class="vn">${this._identList().length}</span></button>` : ""}
         ${s.optsHidden ? `<button role="menuitem" data-act="optsshow"><ha-icon icon="mdi:flash"></ha-icon>Show overlay points</button>` : ""}</div>` : "";
     const newBar = newCount && !s.newOnly ? `<button class="newbar" data-act="shownew"><span class="newdot" aria-hidden="true"></span><span class="nb"><b>${newCount} new device${newCount > 1 ? "s" : ""}</b><small>Since your last visit</small></span><span class="nbgo">Review ›</span></button>` : "";
     const grp = `<label class="gby">Group by <select data-act="groupby"><option value="room" ${s.groupBy === "room" ? "selected" : ""}>Room</option><option value="type" ${s.groupBy === "type" ? "selected" : ""}>Type</option><option value="conn" ${s.groupBy === "conn" ? "selected" : ""}>Connection</option></select></label>${plan.kind === "floor" && plan.floor_id ? `<label class="afl"><input type="checkbox" data-act="allfloors" ${s.allFloors ? "checked" : ""}> All floors</label>` : ""}`;
@@ -4523,7 +4557,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const ov = this._overlayPts(searching);
     const skippedDevs = searching || s.status.length || s.roomOnly ? [] : scoped.filter((d) => ["skipped", "hiddenroom"].includes(statuses.get(d.id)) && (!d.loose || d.physical));
     return `<aside class="side" aria-label="Device Explorer" data-droptext="Drop to remove from plan">
-      <div class="stick">${head}${hidChips}${newBar}${ov.need}${controls}</div>
+      <div class="stick">${head}${hidChips}${newBar}${this._identBarHtml()}${ov.need}${controls}</div>
       <div class="list">${this._listHtml(shown, statuses)}${this._doneCard || skippedDevs.length || ov.group ? `<div class="scuts">${this._doneCard || ""}${this._skippedGroupHtml(skippedDevs)}${ov.group}</div>` : ""}</div></aside>`;
   },
 
@@ -5003,6 +5037,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!d) return "other:";
     const appl = this._applType(d.id);
     if (appl) return `appliances:${appl}`;
+    if (d.ident && !d.pinned && !d.loose && !d.split && d.ident.line) return d.ident.line;
     if (PRINTER_INTS.includes(d.integration)) return "appliances:printer";
     const cat = d.category_auto || d.group || "other";
     const ents = d.loose || d.split ? [d.entity_id] : (d.entities || []).map((e) => e.entity_id);
@@ -5023,6 +5058,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       case "sensors": return dcs.has("temperature") || dcs.has("humidity") ? pick("temp") : pick("");
       case "moving": return d.integration === "mobile_app" ? pick("phone") : doms.has("lock") && doms.has("device_tracker") ? pick("car") : pick("");
       case "network": return pick("router");
+      case "buttons": return pick("remote");
       case "garden": return doms.has("valve") ? pick("valve") : d.integration === "plant" ? pick("plant") : pick("");
       default: return pick("");
     }
@@ -5050,7 +5086,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const pos = this.work && this.work.positions[optKey];
     if (!cur && pos && AS_CAT[pos.as] && !this._applType(optKey)) cur = this._whatCur({ category: AS_CAT[pos.as] }, det);
     const groups = WHAT.map(([h, opts]) => `<optgroup label="${esc(h)}">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</optgroup>`).join("");
-    return `<label class="iwhat"><span>What is it? ${this._tip("what")}</span><select data-act="what" data-key="${esc(optKey)}"><option value="" ${cur ? "" : "selected"}>Detected: ${esc(this._whatLabel(det))}</option>${groups}</select></label>`;
+    const first = d && d.ident_improve
+      ? `<option value="" ${cur ? "" : "selected"}>${esc(this._whatLabel(det))} (current)</option><option value="ident:accept">Detected: ${esc(this._whatLabel(d.ident.line))}</option>`
+      : `<option value="" ${cur ? "" : "selected"}>Detected: ${esc(this._whatLabel(det))}</option>`;
+    return `<label class="iwhat"><span>What is it? ${this._tip("what")}</span><select data-act="what" data-key="${esc(optKey)}">${first}${groups}</select></label>`;
   },
 
   _sumPos(st, pos) {
@@ -5331,8 +5370,75 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const cur = this._whatCur(this.deviceOpts[optKey], this._whatDetected(d));
     const v = cur || this._whatDetected(d);
     const known = !!cur || !/^other:|:$/.test(v);
-    if (!known || this.s.whatOpen === optKey) return { chip: "", row: this._whatHtml(d, optKey) };
-    return { chip: `<button class="whatchip" data-act="whatopen" data-id="${esc(optKey)}" title="What is it? Change it">${esc(this._whatLabel(v))}<ha-icon class="wpen" icon="mdi:pencil-outline" aria-hidden="true"></ha-icon></button>`, row: "" };
+    if (!known || this.s.whatOpen === optKey) return { chip: "", row: this._whatHtml(d, optKey) + this._identHtml(d, !cur) };
+    const dot = d && d.ident_improve ? `<span class="iddot" aria-label="A better type was detected"></span>` : "";
+    return { chip: `<button class="whatchip" data-act="whatopen" data-id="${esc(optKey)}" title="What is it? Change it">${dot}${esc(this._whatLabel(v))}<ha-icon class="wpen" icon="mdi:pencil-outline" aria-hidden="true"></ha-icon></button>`, row: this._identHtml(d, !cur) };
+  },
+
+  _identHtml(d, auto) {
+    if (!d || !d.ident || d.split || d.loose) return "";
+    const s = this.s;
+    const why = s.idWhy === d.id;
+    let line = "";
+    if (d.ident_improve) {
+      line = `<div class="idline"><span class="iddot" aria-hidden="true"></span><span>Detected: <b>${esc(this._whatLabel(d.ident.line))}</b></span> · <button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${why}">Why?</button><span style="flex:1"></span><button class="link" data-act="idkeep" data-id="${esc(d.id)}" title="Keep ${esc(this._whatLabel(this._whatDetected(d)))}; this detection is not offered again">Keep</button><button class="link" data-act="idaccept" data-id="${esc(d.id)}">Accept</button></div>`;
+    } else if (auto && !d.pinned) {
+      line = `<div class="idline quiet"><button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${why}">Why ${esc(this._whatLabel(d.ident.line))}?</button></div>`;
+    } else return "";
+    return line + (why ? this._identWhyHtml(d) : "");
+  },
+
+  _identWhyHtml(d) {
+    const id = d.ident;
+    const conf = { high: ["High", "ok"], medium: ["Medium", "warn"], ambiguous: ["Ambiguous", "off"] }[id.confidence] || ["", "off"];
+    const effects = d.ident_improve ? this._identEffects(d) : [];
+    return `<div class="idwhy"><div class="idwh"><b>${esc(id.kind)}</b><span class="idconf ${conf[1]}">${conf[0]} confidence</span></div>
+      ${(id.reasons || []).map((r) => `<div class="idr"><ha-icon icon="mdi:check" aria-hidden="true"></ha-icon>${esc(r)}</div>`).join("")}
+      ${effects.length ? `<div class="idfx">${effects.map(esc).join(" · ")}</div>` : ""}
+      <div class="idft"><ha-icon icon="mdi:shield-check-outline" aria-hidden="true"></ha-icon>${d.ident_improve ? "Position, look and parts are kept." : "Not right? Pick what it is above."}</div></div>`;
+  },
+
+  _identEffects(d) {
+    const was = d.category_auto, to = d.ident.category;
+    const out = [];
+    if (to === "lights" && was !== "lights") out.push("Joins the Lights overlay");
+    if (was === "lights" && to !== "lights") out.push("Leaves the Lights overlay");
+    if (to === "moving" && was !== "moving") out.push("Its doors stop counting as house openings");
+    if (to === "appliances" && was !== "appliances") out.push("Shown as an appliance");
+    const ent = this.mainEntity[d.id] || d.main_entity;
+    if (dfWhatIcon(d.ident.line, ent) !== dfWhatIcon(this._whatDetected(d), ent)) out.push("New icon");
+    return out;
+  },
+
+  async _identSet(ids, how) {
+    for (const id of ids) {
+      const d = this.byId.get(id);
+      if (!d || !d.ident) continue;
+      await this._ws("devices/options", { device_id: id, ident: how === "accept" ? "accept" : `keep:${d.ident.line}` }).catch((err) => this._saveError(err));
+    }
+    await this._reloadDevices();
+    if (how === "accept") this._toast(ids.length > 1 ? `${ids.length} devices updated` : "Updated: position, look and parts are kept", false);
+    this._render();
+  },
+
+  _identList() {
+    return this.devices.filter((d) => d.ident_improve && !d.loose && !this.skipped.has(d.id));
+  },
+
+  _identBarHtml() {
+    const list = this._identList();
+    if (!list.length) return "";
+    const dis = new Set(lsGet("iddis", []));
+    if (list.every((d) => dis.has(`${d.id}:${d.ident.line}`))) return "";
+    return `<div class="idbar"><button class="newbar" data-act="idreview"><ha-icon class="idico" icon="mdi:line-scan" aria-hidden="true"></ha-icon><span class="nb"><b>${list.length} identification improvement${list.length > 1 ? "s" : ""}</b><small>Your setup is unchanged</small></span><span class="nbgo">Review ›</span></button><button class="small" data-act="iddismiss" title="Dismiss (still under More)" aria-label="Dismiss">${SVG.close}</button></div>`;
+  },
+
+  _identReviewHtml(wrap) {
+    const list = this._identList();
+    const rows = list.map((d) => `<div class="idrow"><span class="idn"><b>${esc(d.name)}</b><small>${esc(this._whatLabel(this._whatDetected(d)))} → <b>${esc(this._whatLabel(d.ident.line))}</b>${d.area_name ? ` · ${esc(d.area_name)}` : ""}</small></span><button class="link" data-act="idkeep" data-id="${esc(d.id)}">Keep</button><button class="btn" data-act="idaccept" data-id="${esc(d.id)}">Accept</button></div>`).join("");
+    return wrap(`<h2>Identification improvements</h2><p class="fhelp">Device Floorplan now recognises what these devices are. Each keeps its current type until you accept; position, look and parts are kept.</p>
+      <div class="idlist">${rows || `<p>Nothing to review.</p>`}</div>
+      <div class="acts"><button class="btn" data-act="closedlg">Close</button>${list.length > 1 ? `<button class="btn primary" data-act="idacceptall">Accept all ${list.length}</button>` : ""}</div>`, 560);
   },
 
   _spotRoom(id) {
@@ -5506,7 +5612,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const menu = s.partsMenu === d.id && nPlaced ? `<div class="pmenu"><button class="link danger" data-act="partsoff">Take all parts off the plan…</button></div>` : "";
       return `<p class="fhelp">Place each part where it acts. ${this._tip("split")}</p>${rows}${more}<div class="pfoot">${foot.join("")}</div>${menu}`;
     };
-    return this._isec("parts", { title: "Device parts", sum, icon: "mdi:source-branch", cls: "parts", body });
+    return this._isec("parts", { title: "Device parts", sum, icon: "mdi:source-branch", cls: "prtsec", body });
   },
 
   _controlledByHtml(d) {
@@ -7108,6 +7214,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         <div class="acts" style="justify-content:flex-end"><button class="btn" data-act="dlgx">${esc(dlg.no || "Cancel")}</button><button class="btn ${dlg.safe ? "primary" : "danger"}" data-act="${esc(dlg.act)}" data-id="${esc(dlg.id || "")}"${dlg.q ? ` data-q="${dlg.q}"` : ""} data-ok="1">${esc(dlg.ok)}</button></div>`, 440);
     }
     if (dlg.type === "ai") return this._aiHtml(dlg);
+    if (dlg.type === "ident") return this._identReviewHtml(wrap);
     if (dlg.type === "delete") {
       const n = p ? Object.keys(p.positions || {}).length : 0;
       const what = p && p.kind === "floor" ? "floor" : "plan";
@@ -7908,6 +8015,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (act === "what") {
       this.s.whatOpen = null;
       const key = t.dataset.key;
+      if (t.value === "ident:accept") {
+        this._identSet([key], "accept");
+        return;
+      }
       const [cat, sub] = (t.value || ":").split(":");
       const appl = cat === "appliances" && sub && APPL_KINDS[sub] ? sub : null;
       const kind = sub && !appl ? sub : cat && !appl ? "other" : null;
@@ -9366,6 +9477,29 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.toolsOpen = !s.toolsOpen;
         if (!s.toolsOpen) s.pop = null;
         lsSet("tools", s.toolsOpen);
+        this._render();
+        break;
+      case "idwhy":
+        s.idWhy = s.idWhy === id ? null : id;
+        this._render();
+        break;
+      case "idaccept":
+      case "idkeep":
+        await this._identSet([id], act === "idaccept" ? "accept" : "keep");
+        if (s.dialog && s.dialog.type === "ident" && !this._identList().length) s.dialog = null;
+        this._render();
+        break;
+      case "idacceptall":
+        s.dialog = null;
+        await this._identSet(this._identList().map((d) => d.id), "accept");
+        break;
+      case "idreview":
+        s.listMenu = false;
+        s.dialog = { type: "ident" };
+        this._render();
+        break;
+      case "iddismiss":
+        lsSet("iddis", this._identList().map((d) => `${d.id}:${d.ident.line}`));
         this._render();
         break;
       case "twinsep":

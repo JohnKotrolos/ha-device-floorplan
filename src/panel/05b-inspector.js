@@ -68,6 +68,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!d) return "other:";
     const appl = this._applType(d.id);
     if (appl) return `appliances:${appl}`;
+    // 0.15.4: what device identification found, unless the device keeps the category an older version gave it
+    if (d.ident && !d.pinned && !d.loose && !d.split && d.ident.line) return d.ident.line;
     if (PRINTER_INTS.includes(d.integration)) return "appliances:printer";
     const cat = d.category_auto || d.group || "other";
     const ents = d.loose || d.split ? [d.entity_id] : (d.entities || []).map((e) => e.entity_id);
@@ -88,6 +90,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       case "sensors": return dcs.has("temperature") || dcs.has("humidity") ? pick("temp") : pick("");
       case "moving": return d.integration === "mobile_app" ? pick("phone") : doms.has("lock") && doms.has("device_tracker") ? pick("car") : pick("");
       case "network": return pick("router");
+      case "buttons": return pick("remote");
       case "garden": return doms.has("valve") ? pick("valve") : d.integration === "plant" ? pick("plant") : pick("");
       default: return pick("");
     }
@@ -118,7 +121,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const pos = this.work && this.work.positions[optKey];
     if (!cur && pos && AS_CAT[pos.as] && !this._applType(optKey)) cur = this._whatCur({ category: AS_CAT[pos.as] }, det); // set by the older "Acts as"
     const groups = WHAT.map(([h, opts]) => `<optgroup label="${esc(h)}">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</optgroup>`).join("");
-    return `<label class="iwhat"><span>What is it? ${this._tip("what")}</span><select data-act="what" data-key="${esc(optKey)}"><option value="" ${cur ? "" : "selected"}>Detected: ${esc(this._whatLabel(det))}</option>${groups}</select></label>`;
+    // 0.15.4: a device set up before keeps its type ("current"); a better detection is one more line to pick
+    const first = d && d.ident_improve
+      ? `<option value="" ${cur ? "" : "selected"}>${esc(this._whatLabel(det))} (current)</option><option value="ident:accept">Detected: ${esc(this._whatLabel(d.ident.line))}</option>`
+      : `<option value="" ${cur ? "" : "selected"}>Detected: ${esc(this._whatLabel(det))}</option>`;
+    return `<label class="iwhat"><span>What is it? ${this._tip("what")}</span><select data-act="what" data-key="${esc(optKey)}">${first}${groups}</select></label>`;
   },
 
   // ------------------------------------------------------------------ section summaries

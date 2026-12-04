@@ -342,6 +342,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this.s.whatOpen = null; // 0.15.2: back to the compact chip
       // 0.15 #8: one "What is it?" line = a category (+ appliance type or kind). Empty = back to what was detected.
       const key = t.dataset.key;
+      if (t.value === "ident:accept") {
+        this._identSet([key], "accept");
+        return;
+      }
       const [cat, sub] = (t.value || ":").split(":");
       const appl = cat === "appliances" && sub && APPL_KINDS[sub] ? sub : null;
       const kind = sub && !appl ? sub : cat && !appl ? "other" : null; // "other" = the heading's "Other …" line

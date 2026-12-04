@@ -316,6 +316,7 @@ def ws_main_entity(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
         vol.Optional("twin"): vol.Any(None, vol.In(("own",))),  # 0.15.2: "Separate them"
         vol.Optional("category"): vol.Any(None, cv.string),
         vol.Optional("kind"): vol.Any(None, vol.Match(r"^[a-z_]{1,20}$")),  # 0.15 #8: "What is it?" sub-choice
+        vol.Optional("ident"): vol.Any("accept", vol.Match(r"^keep:[a-z_]{1,20}:[a-z_]{0,20}$")),  # 0.15.4
         vol.Optional("appliance"): vol.Any(None, vol.In(("washer", "dryer", "dishwasher", "oven", "fridge", "coffee", "air_purifier", "dehumidifier", "printer", "vacuum", "mower", "other"))),  # 0.13.9.18: appliance type
     }
 )
@@ -323,7 +324,7 @@ def ws_main_entity(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
 def ws_device_opts(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     if (data := _data(hass, connection, msg)) is None:
         return
-    changes = {k: msg[k] for k in ("only_main", "part", "twin", "category", "appliance", "kind") if k in msg}
+    changes = {k: msg[k] for k in ("only_main", "part", "twin", "category", "appliance", "kind", "ident") if k in msg}
     data.set_device_opts(msg["device_id"], changes)
     connection.send_result(msg["id"], {"device_opts": data.device_opts})
 

@@ -24,6 +24,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         <div class="acts" style="justify-content:flex-end"><button class="btn" data-act="dlgx">${esc(dlg.no || "Cancel")}</button><button class="btn ${dlg.safe ? "primary" : "danger"}" data-act="${esc(dlg.act)}" data-id="${esc(dlg.id || "")}"${dlg.q ? ` data-q="${dlg.q}"` : ""} data-ok="1">${esc(dlg.ok)}</button></div>`, 440);
     }
     if (dlg.type === "ai") return this._aiHtml(dlg);
+    if (dlg.type === "ident") return this._identReviewHtml(wrap);
     if (dlg.type === "delete") {
       const n = p ? Object.keys(p.positions || {}).length : 0;
       const what = p && p.kind === "floor" ? "floor" : "plan";

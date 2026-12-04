@@ -19,6 +19,7 @@ from homeassistant.helpers import (
 )
 
 from .const import DOMAIN
+from .identify import classify, device_facts, entity_facts, switch_as_x_sources
 from .robots import PACE, due_rooms
 from .shapes import area_m2, flat_shape, union_area_m2
 from .store import FloorplanData
@@ -635,6 +636,80 @@ def _category(entities: list[er.RegistryEntry], integrations: list[str], group: 
     return group if group in CATEGORIES else "other"
 
 
+
+# ---------------------------------------------------------------- 0.15.4 device identification (SPEC-DEVICE-IDENTIFICATION)
+def identify_device(
+    hass: HomeAssistant, ent_reg: er.EntityRegistry, device: Any, integrations: list[str], children: int,
+    conns: list[str], net_client: bool, area_names: set[str], sax: set[str],
+) -> dict[str, Any]:
+    """What the device physically is: {category, kind, confidence, reasons, line}. Reads all its entities (disabled
+    ones too); never the user's names, rooms or choices, so renaming or moving it changes nothing."""
+    ents = er.async_entries_for_device(ent_reg, device.id, include_disabled_entities=True)
+    facts = []
+    for e in ents:
+        st = None if (e.device_class or e.original_device_class) else hass.states.get(e.entity_id)
+        facts.append(entity_facts(e, st.attributes.get("device_class") if st is not None else None))
+    flags = {
+        "conns": conns, "net_client": net_client, "room_device": is_room_device(device, conns, area_names),
+        "names": [e.original_name or "" for e in ents],
+    }
+    return classify(device_facts(device), facts, integrations[0] if integrations else None, children, sax, flags)
+
+
+def auto_category(data: FloorplanData, device_id: str, ident: dict[str, Any] | None) -> tuple[str, bool]:
+    """The automatic category: the pinned one (what an older version showed, kept until the user accepts the new
+    detection) or the detection. And whether it is pinned."""
+    was = data.device_opts.get(device_id, {}).get("category_was")
+    if was:
+        return was, True
+    return (ident or {}).get("category") or "other", False
+
+
+def ident_improves(data: FloorplanData, device_id: str, ident: dict[str, Any] | None) -> bool:
+    """A pinned device whose detection is another category: offered as an improvement, unless the user chose its type
+    or kept the old one for this very detection."""
+    opts = data.device_opts.get(device_id, {})
+    if not ident or not opts.get("category_was") or opts.get("category") or opts.get("kind") or opts.get("appliance"):
+        return False
+    return ident["category"] != opts["category_was"] and opts.get("ident_kept") != ident["line"]
+
+
+def pin_categories(hass: HomeAssistant, data: FloorplanData) -> int:
+    """0.15.4 migration, once: every device already set up (placed, skipped, bonded, with options or a main entity)
+    keeps the category it had (pinned as category_was), so the upgrade changes nothing. New devices are detected."""
+    if data.ident_pinned:
+        return 0
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    entries = active_devices(dev_reg)
+    configured: set[str] = set(data.skipped) | set(data.device_opts) | set(data.main_entity)
+    for plan in data.plans.values():
+        configured |= set(plan.get("positions") or {})
+        for members in (plan.get("bonds") or {}).values():
+            configured |= set(members or [])
+    children: dict[str, int] = {}
+    for device in entries.values():
+        if device.via_device_id:
+            children[device.via_device_id] = children.get(device.via_device_id, 0) + 1
+    n = 0
+    for dev_id in configured:
+        device = entries.get(dev_id)
+        if device is None or data.device_opts.get(dev_id, {}).get("category_was"):
+            continue
+        try:
+            entities = [e for e in er.async_entries_for_device(ent_reg, dev_id) if e.disabled_by is None]
+            integrations = _integrations(hass, device)
+            cat = _category(entities, integrations, _group(entities, integrations), children.get(dev_id, 0))
+        except Exception:
+            _LOGGER.debug("Could not pin the category of %s", dev_id, exc_info=True)
+            continue
+        data.device_opts.setdefault(dev_id, {})["category_was"] = cat
+        n += 1
+    data.ident_pinned = True
+    data.touch()
+    return n
+
+
 def _entity_rank(ent: er.RegistryEntry) -> tuple[int, int, str]:
     """Which entity leads a device: HA's main entity, then by domain and kind."""
     dc = ent.device_class or ent.original_device_class
@@ -743,6 +818,7 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             children[device.via_device_id] = children.get(device.via_device_id, 0) + 1
 
     area_names = room_names(area_reg)
+    sax = switch_as_x_sources(hass)
     out: dict[str, dict[str, Any]] = {}
     for device in entries.values():
         if device.id in merged_into or device.id in part_of:
@@ -752,11 +828,17 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             integrations = _integrations(hass, device)
             conns, virtual = _connections(device, integrations, {e.domain for e in entities})
             group = _group(entities, integrations)
-            category = _category(entities, integrations, group, children.get(device.id, 0))
         except Exception:
             _LOGGER.debug("Could not classify device %s", device.id, exc_info=True)
             entities, integrations, conns, virtual, group = [], [], [], False, "other"
-            category = "other"
+        doms = {e.domain for e in entities}
+        net_client = "device_tracker" in doms and doms <= NET_CLIENT_DOMAINS
+        try:
+            ident = identify_device(hass, ent_reg, device, integrations, children.get(device.id, 0), conns, net_client, area_names, sax)
+        except Exception:
+            _LOGGER.debug("Could not identify device %s", device.id, exc_info=True)
+            ident = None
+        category, pinned = auto_category(data, device.id, ident)
         if not virtual and is_room_device(device, conns, area_names):
             virtual = True  # 0.14.9.7: a software room device (e.g. Sextant), not hardware
         area = area_reg.async_get_area(device.area_id) if device.area_id else None
@@ -794,9 +876,7 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         unavailable = bool(live) and all(s.state in (STATE_UNAVAILABLE, STATE_UNKNOWN) for s in live)
         all_hidden = bool(entities) and all(e.hidden_by is not None for e in entities)
         # 0.14.9.6: a phone / laptop / TV seen by a router (FRITZ!, UniFi, Omada, ASUSWRT, Nmap…): its only
-        # entities are a presence tracker and the router's controls for it (internet access, wake-on-LAN).
-        doms = {e.domain for e in entities}
-        net_client = "device_tracker" in doms and doms <= NET_CLIENT_DOMAINS
+        # entities are a presence tracker and the router's controls for it (internet access, wake-on-LAN): net_client.
         battery = next(
             (
                 e.entity_id
@@ -821,6 +901,10 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             "group": group,
             "category": opts.get("category") or category,
             "category_auto": category,
+            # 0.15.4: what it is (detected), whether an older version's category is kept, and whether that's worth changing
+            **({"ident": ident} if ident else {}),
+            **({"pinned": True} if pinned else {}),
+            **({"ident_improve": True} if ident_improves(data, device.id, ident) else {}),
             "ieee": device_ieee(device),
             "mac": device_mac(device),
             "zha_group": is_zha_group(device, integrations),
@@ -1040,6 +1124,7 @@ def build_plan_payload(
     ent_reg = er.async_get(hass)
     entries = active_devices(dev_reg)
     part_of = find_parts(hass, data, entries, set())
+    ident_ctx: tuple[set[str], set[str], dict[str, int]] | None = None  # 0.15.4: made once, when a device needs it
     parts_by_root: dict[str, list[str]] = {}
     for child, root in part_of.items():
         parts_by_root.setdefault(root, []).append(child)
@@ -1168,7 +1253,23 @@ def build_plan_payload(
         try:
             # 0.12.3: the category (the user's choice wins); the card uses it for rules such as
             # "a moving thing's doors are no openings of the house".
-            item["category"] = data.device_opts.get(device.id, {}).get("category") or _category(entities, integrations, group)
+            if ident_ctx is None:
+                kids: dict[str, int] = {}
+                for dv in entries.values():
+                    if dv.via_device_id:
+                        kids[dv.via_device_id] = kids.get(dv.via_device_id, 0) + 1
+                ident_ctx = (room_names(area_reg), switch_as_x_sources(hass), kids)
+            doms = {e.domain for e in entities}
+            ident = identify_device(hass, ent_reg, device, integrations, ident_ctx[2].get(device.id, 0), conns,
+                                    "device_tracker" in doms and doms <= NET_CLIENT_DOMAINS, ident_ctx[0], ident_ctx[1])
+            dopts = data.device_opts.get(device.id, {})
+            auto, pinned = auto_category(data, device.id, ident)
+            item["category"] = dopts.get("category") or auto
+            # 0.15.4: the "What is it?" line that sets the card's icon: the user's choice, else a detection in force
+            if dopts.get("category") and (dopts.get("kind") or dopts.get("appliance")):
+                item["what"] = f"{dopts['category']}:{'' if dopts.get('kind') == 'other' else dopts.get('kind') or dopts.get('appliance')}"
+            elif not dopts.get("category") and not pinned:
+                item["what"] = ident["line"]
             if data.device_opts.get(device.id, {}).get("appliance"):
                 item["appliance"] = data.device_opts[device.id]["appliance"]  # 0.13.9.18
             if data.device_opts.get(device.id, {}).get("kind"):

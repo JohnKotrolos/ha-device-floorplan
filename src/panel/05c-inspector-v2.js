@@ -25,8 +25,84 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const cur = this._whatCur(this.deviceOpts[optKey], this._whatDetected(d));
     const v = cur || this._whatDetected(d);
     const known = !!cur || !/^other:|:$/.test(v);
-    if (!known || this.s.whatOpen === optKey) return { chip: "", row: this._whatHtml(d, optKey) };
-    return { chip: `<button class="whatchip" data-act="whatopen" data-id="${esc(optKey)}" title="What is it? Change it">${esc(this._whatLabel(v))}<ha-icon class="wpen" icon="mdi:pencil-outline" aria-hidden="true"></ha-icon></button>`, row: "" };
+    if (!known || this.s.whatOpen === optKey) return { chip: "", row: this._whatHtml(d, optKey) + this._identHtml(d, !cur) };
+    // 0.15.4: a blue dot when a better detection waits; "Why?" for what was detected
+    const dot = d && d.ident_improve ? `<span class="iddot" aria-label="A better type was detected"></span>` : "";
+    return { chip: `<button class="whatchip" data-act="whatopen" data-id="${esc(optKey)}" title="What is it? Change it">${dot}${esc(this._whatLabel(v))}<ha-icon class="wpen" icon="mdi:pencil-outline" aria-hidden="true"></ha-icon></button>`, row: this._identHtml(d, !cur) };
+  },
+
+  // ------------------------------------------------------------------ 0.15.4 device identification (SPEC §6)
+  /** Under the header: "Detected: Control panel · Why? · Accept" for a device that keeps an older type; for a device
+   *  shown as detected only the Why? panel when opened. */
+  _identHtml(d, auto) {
+    if (!d || !d.ident || d.split || d.loose) return "";
+    const s = this.s;
+    const why = s.idWhy === d.id;
+    let line = "";
+    if (d.ident_improve) {
+      line = `<div class="idline"><span class="iddot" aria-hidden="true"></span><span>Detected: <b>${esc(this._whatLabel(d.ident.line))}</b></span> · <button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${why}">Why?</button><span style="flex:1"></span><button class="link" data-act="idkeep" data-id="${esc(d.id)}" title="Keep ${esc(this._whatLabel(this._whatDetected(d)))}; this detection is not offered again">Keep</button><button class="link" data-act="idaccept" data-id="${esc(d.id)}">Accept</button></div>`;
+    } else if (auto && !d.pinned) {
+      line = `<div class="idline quiet"><button class="link" data-act="idwhy" data-id="${esc(d.id)}" aria-expanded="${why}">Why ${esc(this._whatLabel(d.ident.line))}?</button></div>`;
+    } else return "";
+    return line + (why ? this._identWhyHtml(d) : "");
+  },
+
+  _identWhyHtml(d) {
+    const id = d.ident;
+    const conf = { high: ["High", "ok"], medium: ["Medium", "warn"], ambiguous: ["Ambiguous", "off"] }[id.confidence] || ["", "off"];
+    const effects = d.ident_improve ? this._identEffects(d) : [];
+    return `<div class="idwhy"><div class="idwh"><b>${esc(id.kind)}</b><span class="idconf ${conf[1]}">${conf[0]} confidence</span></div>
+      ${(id.reasons || []).map((r) => `<div class="idr"><ha-icon icon="mdi:check" aria-hidden="true"></ha-icon>${esc(r)}</div>`).join("")}
+      ${effects.length ? `<div class="idfx">${effects.map(esc).join(" · ")}</div>` : ""}
+      <div class="idft"><ha-icon icon="mdi:shield-check-outline" aria-hidden="true"></ha-icon>${d.ident_improve ? "Position, look and parts are kept." : "Not right? Pick what it is above."}</div></div>`;
+  },
+
+  /** What accepting changes besides the words (only what the user would notice). */
+  _identEffects(d) {
+    const was = d.category_auto, to = d.ident.category;
+    const out = [];
+    if (to === "lights" && was !== "lights") out.push("Joins the Lights overlay");
+    if (was === "lights" && to !== "lights") out.push("Leaves the Lights overlay");
+    if (to === "moving" && was !== "moving") out.push("Its doors stop counting as house openings");
+    if (to === "appliances" && was !== "appliances") out.push("Shown as an appliance");
+    const ent = this.mainEntity[d.id] || d.main_entity;
+    if (dfWhatIcon(d.ident.line, ent) !== dfWhatIcon(this._whatDetected(d), ent)) out.push("New icon");
+    return out;
+  },
+
+  /** Accept ("accept") or keep the older type for this detection ("keep"), for one or more devices. */
+  async _identSet(ids, how) {
+    for (const id of ids) {
+      const d = this.byId.get(id);
+      if (!d || !d.ident) continue;
+      await this._ws("devices/options", { device_id: id, ident: how === "accept" ? "accept" : `keep:${d.ident.line}` }).catch((err) => this._saveError(err));
+    }
+    await this._reloadDevices();
+    if (how === "accept") this._toast(ids.length > 1 ? `${ids.length} devices updated` : "Updated: position, look and parts are kept", false);
+    this._render();
+  },
+
+  /** The devices whose detection is better than the type they keep. */
+  _identList() {
+    return this.devices.filter((d) => d.ident_improve && !d.loose && !this.skipped.has(d.id));
+  },
+
+  /** Explorer: one line on top while an improvement is not dismissed. */
+  _identBarHtml() {
+    const list = this._identList();
+    if (!list.length) return "";
+    const dis = new Set(lsGet("iddis", []));
+    if (list.every((d) => dis.has(`${d.id}:${d.ident.line}`))) return "";
+    return `<div class="idbar"><button class="newbar" data-act="idreview"><ha-icon class="idico" icon="mdi:line-scan" aria-hidden="true"></ha-icon><span class="nb"><b>${list.length} identification improvement${list.length > 1 ? "s" : ""}</b><small>Your setup is unchanged</small></span><span class="nbgo">Review ›</span></button><button class="small" data-act="iddismiss" title="Dismiss (still under More)" aria-label="Dismiss">${SVG.close}</button></div>`;
+  },
+
+  /** Review: each device "Switch / plug → Control panel", Accept / Keep; Accept all. */
+  _identReviewHtml(wrap) {
+    const list = this._identList();
+    const rows = list.map((d) => `<div class="idrow"><span class="idn"><b>${esc(d.name)}</b><small>${esc(this._whatLabel(this._whatDetected(d)))} → <b>${esc(this._whatLabel(d.ident.line))}</b>${d.area_name ? ` · ${esc(d.area_name)}` : ""}</small></span><button class="link" data-act="idkeep" data-id="${esc(d.id)}">Keep</button><button class="btn" data-act="idaccept" data-id="${esc(d.id)}">Accept</button></div>`).join("");
+    return wrap(`<h2>Identification improvements</h2><p class="fhelp">Device Floorplan now recognises what these devices are. Each keeps its current type until you accept; position, look and parts are kept.</p>
+      <div class="idlist">${rows || `<p>Nothing to review.</p>`}</div>
+      <div class="acts"><button class="btn" data-act="closedlg">Close</button>${list.length > 1 ? `<button class="btn primary" data-act="idacceptall">Accept all ${list.length}</button>` : ""}</div>`, 560);
   },
 
   // ------------------------------------------------------------------ rooms

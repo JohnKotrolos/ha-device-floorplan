@@ -476,8 +476,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!d.split && !d.loose && this._whatDetected) {
       const det = this._whatDetected(d);
       const v = this._whatCur(this.deviceOpts[d.id], det) || det;
-      const wi = WHAT_ICON[v];
-      if (wi && !wi[1].includes(String(ent || "").split(".")[0])) return `<ha-icon icon="${wi[0]}"></ha-icon>`;
+      const wi = dfWhatIcon(v, ent);
+      if (wi) return `<ha-icon icon="${wi}"></ha-icon>`;
     }
     if (ent && customElements.get("ha-state-icon")) return `<ha-state-icon data-ent="${esc(ent)}" data-fallback="${fb}"></ha-state-icon>`;
     return `<ha-icon icon="${fb}"></ha-icon>`;

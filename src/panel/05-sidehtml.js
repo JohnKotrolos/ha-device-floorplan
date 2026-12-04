@@ -178,6 +178,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const menu = s.listMenu ? `<div class="lmenu" role="menu">
         ${filtering && unplacedShown.length ? `<button role="menuitem" data-act="skipall">${SVG.skip}Skip the ${unplacedShown.length} shown not on the plan</button>` : ""}
         <button role="menuitem" data-act="whatplan"><ha-icon icon="mdi:tune-variant"></ha-icon>What goes on your plan…</button>
+        ${this._identList().length ? `<button role="menuitem" data-act="idreview"><ha-icon icon="mdi:line-scan"></ha-icon>Identification improvements<span class="vn">${this._identList().length}</span></button>` : ""}
         ${s.optsHidden ? `<button role="menuitem" data-act="optsshow"><ha-icon icon="mdi:flash"></ha-icon>Show overlay points</button>` : ""}</div>` : "";
     const newBar = newCount && !s.newOnly ? `<button class="newbar" data-act="shownew"><span class="newdot" aria-hidden="true"></span><span class="nb"><b>${newCount} new device${newCount > 1 ? "s" : ""}</b><small>Since your last visit</small></span><span class="nbgo">Review ›</span></button>` : "";
     const grp = `<label class="gby">Group by <select data-act="groupby"><option value="room" ${s.groupBy === "room" ? "selected" : ""}>Room</option><option value="type" ${s.groupBy === "type" ? "selected" : ""}>Type</option><option value="conn" ${s.groupBy === "conn" ? "selected" : ""}>Connection</option></select></label>${plan.kind === "floor" && plan.floor_id ? `<label class="afl"><input type="checkbox" data-act="allfloors" ${s.allFloors ? "checked" : ""}> All floors</label>` : ""}`;
@@ -204,7 +205,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // 0.15 #7: Skipped (with the devices of hidden rooms) is a shortcut to its view, shown in the All view.
     const skippedDevs = searching || s.status.length || s.roomOnly ? [] : scoped.filter((d) => ["skipped", "hiddenroom"].includes(statuses.get(d.id)) && (!d.loose || d.physical));
     return `<aside class="side" aria-label="Device Explorer" data-droptext="Drop to remove from plan">
-      <div class="stick">${head}${hidChips}${newBar}${ov.need}${controls}</div>
+      <div class="stick">${head}${hidChips}${newBar}${this._identBarHtml()}${ov.need}${controls}</div>
       <div class="list">${this._listHtml(shown, statuses)}${this._doneCard || skippedDevs.length || ov.group ? `<div class="scuts">${this._doneCard || ""}${this._skippedGroupHtml(skippedDevs)}${ov.group}</div>` : ""}</div></aside>`;
   },
 

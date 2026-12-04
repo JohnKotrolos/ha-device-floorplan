@@ -25,7 +25,7 @@ If a device lands in the wrong category, open it in the Floorplan Editor and pic
 | Sensors | temperature, humidity, air quality, light level | readings with history |
 | Energy | inverters, home batteries, EV chargers, energy meters | details |
 | Water & garden | valves, irrigation, soil and plant sensors | details |
-| Buttons & remotes, Network & repeaters, Computers & servers, Helpers, Other | | details |
+| Controls (wall switches, remotes, control panels), Network & repeaters, Computers & servers, Helpers, Other | | details |
 
 You can change the tap and the long press of any device per overlay in the card's **Edit markers**, and the default per kind in the card settings.
 

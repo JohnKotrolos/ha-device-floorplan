@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.15.4 · Device identification
+
+### 🔎 What a device is, not what its first entity is
+
+Device Floorplan now looks at everything a device can do (its lights, relays, outlets, buttons, sensors, display; disabled entities too) and decides what the physical device is. An NSPanel with two relays, buttons and a display is a **Control panel** (it was a Switch / plug because its first entity is a relay).
+
+- New types in **What is it?**: Control panel, Remote / button, Wall switch, Power strip, Relay module, Doorbell, Hub / gateway, Bluetooth proxy, Software service, Room presence (software), each with its own icon on the Floorplan and the card.
+- Better found: cars (tracker + doors + range or mileage), water leak sensors (Safety, not Motion), Synology cameras, Proxmox and Glances computers, Home Assistant's own services (Helpers), room devices such as Sextant's.
+- **Why?** next to the type shows the reasons and how sure it is (High, Medium, Ambiguous).
+- Renaming a device or its entities, moving it to another room or adding a diagnostic sensor never changes what it is.
+- "Buttons & remotes" is now **Controls** (wall switches, remotes, control panels).
+
+### 🛡 Your setup is unchanged
+
+- Every device you had already set up (placed, skipped, bonded, with a choice of its own) **keeps its type** after the update. New devices get the new detection.
+- Where the detection is better, the Device Explorer shows **N identification improvements · Review** (dismiss it with ✕; it stays under ⋯ More) and the Device Inspector shows "Detected: Control panel · Why? · Keep · Accept". **Accept** (or Accept all) changes only the type and the icon; position, look, parts, bonds and dashboards are kept. **Keep** stops offering that detection.
+- Your own choice in **What is it?** always wins and is never offered a change.
+
+### Fixes
+
+- Device parts: the list in the Device Inspector was centred and squeezed (an older style rule).
+
 ## 0.15.3 · Device parts, a clearer Device Inspector, curved rooms
 
 ### ⑂ Device parts (new)

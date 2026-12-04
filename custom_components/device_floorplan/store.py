@@ -73,7 +73,9 @@ class FloorplanData:
       "skipped": {"<device_id>": true},       # not wanted on any plan
       "seen": ["<device_id>", ...],           # known to the planner
       "main_entity": {"<device_id>": "<entity_id>"},   # any entity ("Other entity…")
-      "device_opts": {"<device_id>": {"only_main"?: true, "part"?: "own"|"part", "category"?: str}},
+      "device_opts": {"<device_id>": {"only_main"?: true, "part"?: "own"|"part", "category"?: str,
+                                      "category_was"?: str, "ident_kept"?: "<category>:<sub>"}},   # 0.15.4
+      "ident_pinned": bool,
       "setup_done": bool,
     }
     """
@@ -94,6 +96,8 @@ class FloorplanData:
         self.ai_share = False
         # 0.15 Property: {name, location, site_plan, main_plan, option, done}; None = no property (every install today).
         self.property: dict[str, Any] | None = None
+        # 0.15.4: the categories of devices set up before device identification are pinned (once).
+        self.ident_pinned = False
         self._closed = False
         self._image_locks: dict[str, asyncio.Lock] = {}
         self.images_path = Path(hass.config.path(IMAGES_DIR))
@@ -111,6 +115,7 @@ class FloorplanData:
         self.card_state = data.get("card_state", {})
         self.ai_share = bool(data.get("ai_share", False))
         self.property = data.get("property") or None
+        self.ident_pinned = bool(data.get("ident_pinned", False))
         # 0.14.9.42: HA's restarts {stop, start, started} (ms), the last 20; last_stop
         # is the end of the run that is going on now (written at stop, used by the next start).
         self.restarts = [r for r in data.get("restarts", []) if isinstance(r, dict)][-20:]
@@ -205,6 +210,7 @@ class FloorplanData:
             "card_state": self.card_state,
             "ai_share": self.ai_share,
             "restarts": getattr(self, "restarts", []),
+            **({"ident_pinned": True} if self.ident_pinned else {}),
             **({"last_stop": self.last_stop} if getattr(self, "last_stop", None) else {}),
             **({"property": self.property} if self.property else {}),
         }
@@ -1556,6 +1562,15 @@ class FloorplanData:
                 opts["kind"] = kind
             else:
                 opts.pop("kind", None)
+        if "ident" in changes:
+            # 0.15.4: an improvement of the detection: "accept" lets the detection decide (the older category is no
+            # longer pinned); "keep:<line>" keeps the older one and stops offering this very detection.
+            v = changes["ident"]
+            if v == "accept":
+                opts.pop("category_was", None)
+                opts.pop("ident_kept", None)
+            elif isinstance(v, str) and v.startswith("keep:"):
+                opts["ident_kept"] = v[5:45]
         if "twin" in changes:  # 0.15.2: "Separate them" (a twin found by its MAC stays its own device)
             if changes["twin"] == "own":
                 opts["twin"] = "own"

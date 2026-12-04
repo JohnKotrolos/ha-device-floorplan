@@ -1275,6 +1275,30 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         lsSet("tools", s.toolsOpen);
         this._render();
         break;
+      // 0.15.4 device identification
+      case "idwhy":
+        s.idWhy = s.idWhy === id ? null : id;
+        this._render();
+        break;
+      case "idaccept":
+      case "idkeep":
+        await this._identSet([id], act === "idaccept" ? "accept" : "keep");
+        if (s.dialog && s.dialog.type === "ident" && !this._identList().length) s.dialog = null;
+        this._render();
+        break;
+      case "idacceptall":
+        s.dialog = null;
+        await this._identSet(this._identList().map((d) => d.id), "accept");
+        break;
+      case "idreview":
+        s.listMenu = false;
+        s.dialog = { type: "ident" };
+        this._render();
+        break;
+      case "iddismiss":
+        lsSet("iddis", this._identList().map((d) => `${d.id}:${d.ident.line}`));
+        this._render();
+        break;
       // 0.15.2 twins
       case "twinsep":
       case "twinjoin": {

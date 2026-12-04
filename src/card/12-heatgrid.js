@@ -343,8 +343,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const mark = s.conn === "matter" ? this._matterMark() : `<ha-icon icon="${cesc(s.icon)}"></ha-icon>`;
       return `<button class="${cls}" style="left:${s.x}%;top:${s.y}%;--dfc-fill:${r.color};--dfc-ring:${s.ring || "transparent"}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name}: ${s.conns.map((c) => CONNS[c].label).join(", ")}`)}"><span class="ic">${mark}</span>${s.value ? `<span class="val">${cesc(s.value)}</span>` : ""}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}</span></button>`;
     }
-    const icon = s.icon
-      ? `<ha-icon icon="${cesc(s.icon)}"></ha-icon>`
+    // 0.15.4: a device's type ("What is it?" / detected) gives its icon when the leading entity isn't that kind of thing
+    const wic = !s.icon && s.item && s.item.what && !s.item.bond ? dfWhatIcon(s.item.what, s.eid) : null;
+    const icon = s.icon || wic
+      ? `<ha-icon icon="${cesc(s.icon || wic)}"></ha-icon>`
       : s.eid && this._hass.states[s.eid]
         ? `<ha-state-icon data-ent="${cesc(s.eid)}"></ha-state-icon>`
         : `<ha-icon icon="mdi:help-circle-outline"></ha-icon>`;
