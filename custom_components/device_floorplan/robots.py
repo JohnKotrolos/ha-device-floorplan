@@ -179,7 +179,10 @@ def svg_map(txt: str) -> dict[str, Any] | None:
         m = re.search(_USE.format(i), txt)
         if not m:
             return None
-        g = lambda k: float((re.search(rf'\s{k}="(-?[\d.e]+)"', m.group(0)) or [None, 0])[1])  # noqa: E731
+        def g(k: str) -> float:
+            v = re.search(rf'\s{k}="(-?[\d.e]+)"', m.group(0))
+            return float(v.group(1)) if v else 0.0
+
         return [g("x"), g("y")]
 
     pos = use("d")
@@ -369,7 +372,7 @@ class RobotWatcher:
             ent = comp.get_entity(eid) if comp else None
             raw = await ent.async_image() if ent else None
             parsed = svg_map(raw.decode("utf-8", "ignore")) if raw else None
-        except Exception:  # noqa: BLE001
+        except Exception:
             _LOGGER.debug("Could not read the map picture %s", eid, exc_info=True)
             parsed = None
         finally:

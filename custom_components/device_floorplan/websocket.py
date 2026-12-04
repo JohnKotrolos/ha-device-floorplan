@@ -136,7 +136,7 @@ async def ws_sextant(hass: HomeAssistant, connection, msg: dict[str, Any]) -> No
 async def ws_sextant_sync(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     """Send to Sextant: read, or keep / clear, the layout backup and what was last sent per plan."""
     if "backup" in msg or "sent" in msg:
-        await sync_set(hass, msg["backup"] if "backup" in msg else ..., msg.get("sent"))
+        await sync_set(hass, msg.get("backup", ...), msg.get("sent"))
     connection.send_result(msg["id"], await sync_get(hass))
 
 @websocket_api.websocket_command({vol.Required("type"): "device_floorplan/devices"})

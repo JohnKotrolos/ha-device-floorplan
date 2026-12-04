@@ -47,7 +47,7 @@ def load(name: str):
 def editor_lines() -> tuple[set[str], set[str], dict[str, str]]:
     """The Editor's categories, 'What is it?' lines and line icons (validation against the real UI tables)."""
     head = (ROOT / "src" / "panel" / "00-head.js").read_text(encoding="utf-8")
-    cats = set(re.findall(r"^  (\w+): \[\"[^\"]+\", \"mdi:", head.split("const GROUPS = {")[1].split("};")[0], re.M))
+    cats = set(re.findall(r"^  (\w+): \[\"[^\"]+\", \"mdi:", head.split("const GROUPS = {")[1].split("};")[0], re.MULTILINE))
     what = head.split("const WHAT = [")[1].split("];")[0]
     lines = set(re.findall(r'\["([a-z_]+:[a-z_]*)", "', what))
     icons = dict(re.findall(r'"([a-z_]+:[a-z_]*)": \["(mdi:[a-z0-9-]+)"', (ROOT / "src" / "shared" / "what-icon.js").read_text(encoding="utf-8")))
@@ -194,7 +194,7 @@ def main() -> int:
         for t in prof.get("translation_keys", []):
             tkeys[t] = kid
     dkb = {
-        "version": DKB_VERSION, "built": dt.date.today().isoformat(),
+        "version": DKB_VERSION, "built": dt.datetime.now(dt.timezone.utc).date().isoformat(),
         "sources": {"ha": ha.get("_source"), "zigbee": zig.get("_source"), "matter": ident["standard_names"].get("_source")},
         "kinds": {kid: {f: k[f] for f in ("label", "category", "family", "spec", "line") } | ({"carrier": True} if k.get("carrier") else {}) | ({"nature": k["nature"]} if k.get("nature") else {}) | ({"host": True} if k.get("host") else {}) | ({"mount": k["mount"]} if k.get("mount") else {}) for kid, k in kinds.items()},
         "alias": alias, "patterns": [{"regex": p["regex"], "fields": p["fields"]} for p in ident["type_patterns"]],

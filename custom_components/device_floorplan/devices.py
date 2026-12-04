@@ -756,7 +756,7 @@ def _automations_using(hass: HomeAssistant, device_id: str, entity_ids: list[str
         found |= set(automation.automations_with_device(hass, device_id))
         for eid in entity_ids:
             found |= set(automation.automations_with_entity(hass, eid))
-    except Exception:  # noqa: BLE001 - automations not loaded (yet): no evidence from them
+    except Exception:
         _LOGGER.debug("Could not read the automations of %s", device_id, exc_info=True)
     return found
 
@@ -1180,7 +1180,7 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
 def _safe_suggestions(hass: HomeAssistant, data: FloorplanData, devices: list[dict[str, Any]]) -> list[dict[str, Any]]:
     try:
         return appliance_suggestions(hass, data, devices)
-    except Exception:  # noqa: BLE001 - suggestions are optional: never break the device list
+    except Exception:
         _LOGGER.debug("Could not work out appliance suggestions", exc_info=True)
         return []
 
