@@ -131,8 +131,7 @@
    "control_panel": 1.0
   },
   "tablet": {
-   "control_panel": 0.6,
-   "phone": 0.6
+   "tablet": 1.0
   },
   "kiosk": {
    "control_panel": 1.0
@@ -718,7 +717,7 @@
    "phone": 1.0
   },
   "ipad": {
-   "phone": 1.0
+   "tablet": 1.0
   },
   "pixel": {
    "phone": 0.5
@@ -905,6 +904,24 @@
   },
   "smart speaker": {
    "speaker": 1.0
+  },
+  "pad": {
+   "tablet": 1.0
+  },
+  "tab": {
+   "tablet": 1.0
+  },
+  "kindle": {
+   "tablet": 1.0
+  },
+  "fire hd": {
+   "tablet": 1.0
+  },
+  "galaxy tab": {
+   "tablet": 1.0
+  },
+  "wallpanel": {
+   "control_panel": 1.0
   }
  }
 }

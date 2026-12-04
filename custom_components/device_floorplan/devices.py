@@ -647,6 +647,11 @@ def _category(entities: list[er.RegistryEntry], integrations: list[str], group: 
 _IDENT_CACHE: dict[str, tuple[tuple, dict[str, Any]]] = {}
 
 
+def forget_identity(device_id: str) -> None:
+    """0.15.5 "Identify again": the next device list works this device out from scratch."""
+    _IDENT_CACHE.pop(device_id, None)
+
+
 def _integration_type(hass: HomeAssistant, domain: str | None) -> str | None:
     """The integration's own type from its manifest (device / hub / service / helper), when it's loaded."""
     if not domain:

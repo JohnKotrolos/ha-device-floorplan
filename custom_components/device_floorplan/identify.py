@@ -186,6 +186,9 @@ def _classify(dev: dict, ents: list[dict], integration: str, children: int, sax_
     inputs = has("support", "input")
     if relays and inputs and has("support", "display"):
         return out("buttons", "Control panel", "high", f"{_count(relays, 'output')} switching other things", "Buttons", "A display")
+    if has("support", "display") and "camera" in pk:
+        # 0.15.5: a screen device (display settings and a camera): the camera is a side feature, not its job
+        return out("moving", "Tablet", "medium", "A screen with a camera")
     if "camera" in pk:
         return out("cameras", "Camera", "high", "A camera")
     # 0.15.5: outputs for two or more different jobs (lights and covers…) make it a controller, not one of its jobs
@@ -509,11 +512,14 @@ def identify(dev: dict, ents: list[dict], integration: str | None, children: int
     for k, n in votes.items():
         if len(opers) >= 3 and n * 2 >= len(opers):
             add("entity icons", "T2", k, f"{n} of its {len(opers)} entities carry the {k.replace('_', ' ')} icon")
-    for e in opers:
+    tk_hits: dict[str, list[str]] = {}
+    for e in ents:  # settings and diagnostics say what a device *is*, even if they don't do its job
         k = _DKB.tkeys.get(e.get("translation_key") or "")
-        if k and ("tkey", k) not in seen:
-            seen.add(("tkey", k))
-            add("entity keys", "T3", k, f"It has a '{e['translation_key']}' entity")
+        if k:
+            tk_hits.setdefault(k, []).append(e["translation_key"])
+    for k, keys in tk_hits.items():
+        add("entity keys", "T2" if len(keys) >= 3 else "T3", k, f"Its entities include {', '.join(sorted(set(keys))[:4])}", 70 if len(keys) >= 3 else 35)
+    for e in opers:
         for f in ("translation_key", "original_name"):
             for k2, x, ph in match(e.get(f) or "", cut_relations=True):
                 if (f, k2) not in seen:
@@ -575,6 +581,12 @@ def _decide(ev: list[dict], st: dict, ents: list[dict], flags: dict) -> dict[str
     conf = "high" if strong and not conflict and top >= 80 else "medium" if top >= 50 or strong else "ambiguous"
     # a plug / relay switches power for something else: its own name says what it stands for on the plan
     represents = None
+    if _DKB.kinds.get(kind, {}).get("host"):
+        # hardware that runs a role (a tablet running a kiosk app is a wall panel): the integration says the role
+        role = [e for e in ev if e["src"] == "integration" and cat_of(e["kind"]) != cat]
+        if role:
+            represents = role[0]
+            support = [*support, represents]
     if _DKB.kinds.get(kind, {}).get("carrier"):
         named = [e for e in ev if e["src"] == "device name" and _DKB.spec(e["kind"]) >= 2 and not _DKB.kinds[e["kind"]].get("carrier")
                  and cat_of(e["kind"]) not in ("network", "computers", "helpers", "moving")]

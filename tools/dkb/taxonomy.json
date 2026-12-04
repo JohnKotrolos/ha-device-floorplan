@@ -1,5 +1,5 @@
 {
-  "_about": "Device Knowledge Base: kinds of devices. spec 3 = precise kind, 2 = family, 1 = generic, 0 = unknown. nature: physical / virtual / service. carrier: switches or powers something else. line: the Floorplan Editor's 'What is it?' line. aliases: names the capability rules (identify.py) use for the same kind.",
+  "_about": "Device Knowledge Base: kinds of devices. host: hardware that runs a role set by its software (a tablet running a kiosk is a wall panel). spec 3 = precise kind, 2 = family, 1 = generic, 0 = unknown. nature: physical / virtual / service. carrier: switches or powers something else. line: the Floorplan Editor's 'What is it?' line. aliases: names the capability rules (identify.py) use for the same kind.",
   "kinds": {
     "light":              {"label": "Light", "category": "lights", "family": "lighting", "spec": 2, "line": "lights:light", "aliases": ["Light"]},
     "wall_switch":        {"label": "Wall switch", "category": "lights", "family": "lighting", "spec": 3, "line": "lights:wall_switch", "aliases": ["Wall switch"]},
@@ -57,6 +57,7 @@
     "home_battery":       {"label": "Home battery", "category": "energy", "family": "energy", "spec": 3, "line": "energy:battery", "aliases": []},
     "ev_charger":         {"label": "EV charger", "category": "energy", "family": "energy", "spec": 3, "line": "energy:", "aliases": []},
     "energy_device":      {"label": "Energy device", "category": "energy", "family": "energy", "spec": 2, "line": "energy:", "aliases": ["Energy device"]},
+    "tablet":             {"label": "Tablet", "category": "moving", "family": "personal", "spec": 3, "host": true, "line": "moving:phone", "aliases": ["Tablet"]},
     "phone":              {"label": "Phone / watch / tablet", "category": "moving", "family": "personal", "spec": 3, "line": "moving:phone", "aliases": ["Phone / watch"]},
     "car":                {"label": "Car", "category": "moving", "family": "vehicles", "spec": 3, "line": "moving:car", "aliases": ["Car"]},
     "tracker":            {"label": "Tracker / tag", "category": "moving", "family": "personal", "spec": 2, "line": "moving:", "aliases": ["Tracker"]},

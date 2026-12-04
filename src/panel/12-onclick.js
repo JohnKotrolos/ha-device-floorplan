@@ -1290,6 +1290,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.dialog = null;
         await this._identSet(this._identList().map((d) => d.id), "accept");
         break;
+      case "idagain": {
+        await this._ws("devices/options", { device_id: id, ident: "again" }).catch((err) => this._saveError(err));
+        await this._reloadDevices();
+        const nd = this.byId.get(id);
+        s.idWhy = id;
+        this._toast(nd && nd.ident ? `Identified again: ${nd.ident.label}${nd.ident_improve ? " · a better type is offered above" : ""}` : "Identified again", false);
+        this._render();
+        break;
+      }
       case "idreview":
         s.listMenu = false;
         s.dialog = { type: "ident" };

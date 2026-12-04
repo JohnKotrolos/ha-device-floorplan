@@ -5330,6 +5330,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         advSum.push("Kept apart");
       }
       if (about) adv.push(`<div class="irow"><span class="rowl">Device</span><span class="ivr">${esc(about)}</span></div>`);
+      if (d.ident && !d.split && !d.loose) adv.push(`<div class="irow"><span class="rowl">Identified as <b>${esc(d.ident.label || "")}</b> <span class="ivr">(${esc(d.ident.confidence || "")})</span></span><button class="btn" data-act="idagain" data-id="${esc(d.id)}" title="Work out again what this device is, from everything Home Assistant knows now. Nothing changes without your OK.">Identify again</button></div>`);
       if (st !== "skipped") {
         adv.push(`<span class="acts"><button class="btn" data-act="skipone">Skip this device</button>${this._tip("skip")}</span>`);
         if (d.integration) {
@@ -9509,6 +9510,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.dialog = null;
         await this._identSet(this._identList().map((d) => d.id), "accept");
         break;
+      case "idagain": {
+        await this._ws("devices/options", { device_id: id, ident: "again" }).catch((err) => this._saveError(err));
+        await this._reloadDevices();
+        const nd = this.byId.get(id);
+        s.idWhy = id;
+        this._toast(nd && nd.ident ? `Identified again: ${nd.ident.label}${nd.ident_improve ? " · a better type is offered above" : ""}` : "Identified again", false);
+        this._render();
+        break;
+      }
       case "idreview":
         s.listMenu = false;
         s.dialog = { type: "ident" };

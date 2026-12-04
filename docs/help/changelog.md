@@ -10,6 +10,8 @@ Device Floorplan now uses every clue Home Assistant has about a device and weigh
 - New types in **What is it?**: Control panel, Controller (a device that switches lights *and* covers), Remote / button, Wall switch, Power strip, Relay module, Doorbell, Hub / gateway, Bluetooth proxy, Network client, 3D printer accessory, Software service, Room presence (software), each with its own icon on the Floorplan and the card.
 - **Why?** next to the type shows the evidence ("Its model declares 'WASHER'", "Known Zigbee model 'lumi.switch.l2aeu1'"), how sure it is (High, Medium, Ambiguous) and what else it looks like.
 - A router's view of a device (FRITZ! "Tracked device") is a **Network client**; Home Assistant's services, apps and integrations are **Software services**; Proxmox containers and disks are **Computers**.
+- A tablet running a kiosk app (Fully Kiosk) is a **Control panel (hardware: Tablet)**: its camera is a side feature, not what it is. Settings and diagnostics count as clues to what a device is (screen brightness, kiosk mode), never to what it does.
+- **Identify again** in the Device Inspector's Advanced works the device out again from everything Home Assistant knows now; nothing changes without your OK.
 - "Buttons & remotes" is now **Controls** (wall switches, remotes, control panels, controllers).
 - Worked out once and remembered: only a device that changes in Home Assistant is looked at again, so opening the Floorplan Editor or a dashboard costs nothing extra.
 

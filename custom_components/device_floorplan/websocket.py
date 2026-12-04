@@ -316,7 +316,7 @@ def ws_main_entity(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
         vol.Optional("merge"): vol.Any(None, vol.In(("off",))),  # 0.15.5 (was "twin"): "Separate"
         vol.Optional("category"): vol.Any(None, cv.string),
         vol.Optional("kind"): vol.Any(None, vol.Match(r"^[a-z_]{1,20}$")),  # 0.15 #8: "What is it?" sub-choice
-        vol.Optional("ident"): vol.Any("accept", vol.Match(r"^keep:[a-z_]{1,20}:[a-z_]{0,20}$")),  # 0.15.4
+        vol.Optional("ident"): vol.Any("accept", "again", vol.Match(r"^keep:[a-z_]{1,20}:[a-z_]{0,20}$")),  # 0.15.4; "again" 0.15.5
         vol.Optional("appliance"): vol.Any(None, vol.In(("washer", "dryer", "dishwasher", "oven", "fridge", "coffee", "air_purifier", "dehumidifier", "printer", "vacuum", "mower", "other"))),  # 0.13.9.18: appliance type
     }
 )
@@ -325,6 +325,11 @@ def ws_device_opts(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
     if (data := _data(hass, connection, msg)) is None:
         return
     changes = {k: msg[k] for k in ("only_main", "part", "merge", "category", "appliance", "kind", "ident") if k in msg}
+    if changes.get("ident") == "again":
+        # 0.15.5 "Identify again": forget what was worked out (and a "Keep" for it); the next device list redoes it
+        from .devices import forget_identity
+
+        forget_identity(msg["device_id"])
     data.set_device_opts(msg["device_id"], changes)
     connection.send_result(msg["id"], {"device_opts": data.device_opts})
 

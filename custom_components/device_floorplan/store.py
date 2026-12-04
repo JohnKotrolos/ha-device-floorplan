@@ -1578,6 +1578,8 @@ class FloorplanData:
                 opts.pop("ident_kept", None)
             elif isinstance(v, str) and v.startswith("keep:"):
                 opts["ident_kept"] = v[5:45]
+            elif v == "again":
+                opts.pop("ident_kept", None)
         if "merge" in changes:  # 0.15.5 (was "twin"): "Separate": a device found by its MAC stays its own device
             if changes["merge"] == "off":
                 opts["merge"] = "off"

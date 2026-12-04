@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "tools" / "dkb"
 OUT = ROOT / "custom_components" / "device_floorplan" / "dkb.json"
-DKB_VERSION = "1.0"
+DKB_VERSION = "1.1"
 LANGS = ["en", "de", "fr", "es", "it", "el", "nl", "pl", "pt", "sv", "cs", "zh"]
 HA_LANG = {"zh": "zh-Hans"}
 UNVALIDATED = 0.5  # drafted words count half until a native speaker confirms them
@@ -196,7 +196,7 @@ def main() -> int:
     dkb = {
         "version": DKB_VERSION, "built": dt.date.today().isoformat(),
         "sources": {"ha": ha.get("_source"), "zigbee": zig.get("_source"), "matter": ident["standard_names"].get("_source")},
-        "kinds": {kid: {f: k[f] for f in ("label", "category", "family", "spec", "line") } | ({"carrier": True} if k.get("carrier") else {}) | ({"nature": k["nature"]} if k.get("nature") else {}) for kid, k in kinds.items()},
+        "kinds": {kid: {f: k[f] for f in ("label", "category", "family", "spec", "line") } | ({"carrier": True} if k.get("carrier") else {}) | ({"nature": k["nature"]} if k.get("nature") else {}) | ({"host": True} if k.get("host") else {}) for kid, k in kinds.items()},
         "alias": alias, "patterns": [{"regex": p["regex"], "fields": p["fields"]} for p in ident["type_patterns"]],
         "relation_words": ident["relation_words"], "view_words": ident.get("view_words", []), "hints": hints["hints"], "computer_integrations": hints["computer_integrations"],
         "icons": icons, "translation_keys": tkeys, "words": words, "zigbee": zig["models"],
