@@ -1,7 +1,7 @@
-// Device Floorplan 0.15.2: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.3: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
 
 const WS = "device_floorplan";
-const VERSION = "0.15.2";
+const VERSION = "0.15.3";
 
 function kelvinRgb(k) {
   const t = Math.max(1000, Math.min(12000, k)) / 100;
@@ -600,13 +600,22 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .insp .whatchip { margin-left:6px; padding:1px 8px; border-radius:999px; border:1px solid var(--df-div); background: var(--df-hover); color: var(--df-sec); font:inherit; font-size:11.5px; cursor:pointer; vertical-align:middle; }
 .insp .nm + .whatchip, .insp .nmin + .whatchip { margin-top:4px; }
 .insp .ilabel { margin:10px 2px 2px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); }
-.insp .isec.parts { border-left:3px solid var(--df-parts); }
 .insp .isec.parts .isi ha-icon { color: var(--df-parts); }
-.insp .prt { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 0; border-bottom:1px solid var(--df-div); }
-.insp .prt .pico { --mdc-icon-size:18px; color: var(--df-parts); }
-.insp .prt .pnm { flex:1; min-width:120px; font-size:13px; }
-.insp .prt .ren { opacity:.6; }
-.insp .prt .pacts { display:flex; gap:4px; margin-left:auto; }
+.insp .prt { display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--df-div); }
+.insp .prt .pico { --mdc-icon-size:18px; color: var(--df-parts); flex:none; }
+.insp .prt .pmain { flex:1; min-width:0; display:flex; flex-direction:column; }
+.insp .prt .pnm { font-size:13px; font-weight:500; display:flex; align-items:center; gap:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.insp .prt .pmain small { font-size:12px; color: var(--df-sec); }
+.insp .ren { --mdc-icon-size:15px; color: var(--primary-color); padding:0 2px !important; min-height:0; }
+.insp .prt .pok { --mdc-icon-size:16px; color: var(--success-color, #43a047); flex:none; }
+.insp .prt .pdot { width:9px; height:9px; border-radius:50%; background: var(--warning-color, #ffa000); flex:none; margin:0 3px; }
+.insp .prt .link { font-size:12.5px; }
+.insp .pmore { font-size:12.5px; margin-top:4px; }
+.insp .pfoot { display:flex; align-items:center; gap:8px; margin-top:8px; }
+.insp .pfoot .link { display:inline-flex; align-items:center; gap:4px; --mdc-icon-size:16px; font-size:12.5px; }
+.insp .pfoot .link:not(.on)[data-act="partsconn"] { color: var(--df-sec); }
+.insp .pmenu { display:flex; justify-content:flex-end; margin-top:4px; }
+.insp .whatchip .wpen { --mdc-icon-size:14px; color: var(--primary-color); margin-left:4px; vertical-align:-2px; }
 .insp .cby { border:1px solid var(--df-div); border-left:3px solid var(--df-parts); border-radius:10px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; }
 .insp .cbyh { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); }
 .insp .cbyr { display:flex; align-items:center; gap:8px; }
@@ -2180,6 +2189,7 @@ class DeviceFloorplanPanel extends HTMLElement {
     this.work = plan ? { positions: clone(plan.positions) || {}, anchors: clone(plan.anchors) || {}, refs: clone(plan.refs) || [], hidden_rooms: clone(plan.hidden_rooms) || [], bonds: clone(plan.bonds) || {}, bond_meta: clone(plan.bond_meta) || {}, phantoms: clone(plan.phantoms) || {}, shapes: clone(plan.shapes) || {} } : null;
     this._undo = [];
     this._redo = [];
+    if (this._adoptTwinPos) this._adoptTwinPos();
     Object.assign(this.s, { sel: null, memberView: null, stack: null, itip: null, placing: null, placingRoom: null, fan: null, m1: null, m2: null, mh: null, ask: false, z: 1, g: 1, tx: 0, ty: 0, refSel: null, menu: null, layersOpen: false, imgFailed: null });
     if (!this.s.dialog) this.s.form = null;
     if (plan) {
@@ -3650,7 +3660,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const q = this.work.positions[m];
       if (q) parts.push(`<line x1="${phSel.x * 10}" y1="${phSel.y * 10}" x2="${q.x * 10}" y2="${q.y * 10}" stroke="var(--primary-text-color)" stroke-width="1.4" stroke-dasharray="4 4" opacity=".7" vector-effect="non-scaling-stroke"/>`);
     }
-    const ctrl = sel && this.s.sel ? sel.of || this.s.sel : this.s.partsConn;
+    const ctrl0 = sel && this.s.sel ? sel.of || this.s.sel : null;
+    const ctrl = ctrl0 && !(this.s.partsHide || {})[ctrl0] ? ctrl0 : null;
     if (ctrl && this.work.positions[ctrl]) {
       const dp = this.work.positions[ctrl];
       const one = sel && sel.of ? this.s.sel : null;
@@ -4442,7 +4453,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const head = `<div class="sidehead">
         <div class="shrow"><span class="shico"><ha-icon icon="mdi:view-grid-outline"></ha-icon></span><h2>Rooms ${scope}</h2>${this._tip("rooms", mates.length ? ["Rooms", `${TIP_TEXT.rooms[1]} Rooms already on ${mates.map((p) => p.name).join(", ")} are marked; drag one here too if it is on both.`] : null)}</div>
         <div class="prog"><span class="${left ? "rem" : "ok"}">${left ? `${left} to place` : "✓ All placed"}</span><span class="cnt2">${allRooms.length} room${allRooms.length === 1 ? "" : "s"}</span></div>${glue}${lvl}
-        <label class="incsw roomdevsw"><ha-icon icon="mdi:map-marker-outline"></ha-icon><span class="ist"><b>Show devices</b><small>Markers and placement counts</small></span><input type="checkbox" role="switch" data-act="roomdev" ${devOn ? "checked" : ""}><span class="swt" aria-hidden="true"></span></label></div>`;
+        <label class="incsw roomdevsw" title="Devices show faded here, so the rooms stay in front and markers can't be moved by mistake. Place devices in step 3."><ha-icon icon="mdi:map-marker-outline"></ha-icon><span class="ist"><b>Show devices</b><small>Markers and placement counts</small></span><input type="checkbox" role="switch" data-act="roomdev" ${devOn ? "checked" : ""}><span class="swt" aria-hidden="true"></span></label></div>`;
     const list = sorted.map(roomRow).join("")
       + (hidden.length ? grp("rooms:hidden", "mdi:eye-off-outline", "Hidden rooms", `${hidden.length} · not on this plan`, () => hidden.map(hiddenRow).join("")) : "")
       + (empty.length ? grp("rooms:empty", "mdi:view-grid-outline", "Empty rooms", `${empty.length} · no devices assigned yet`, () => empty.slice().sort((a, b) => a.name.localeCompare(b.name)).map(roomRow).join("")) : "");
@@ -5156,13 +5167,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const onPlan = st === "placed" || st === "approx";
     const pos = onPlan ? this.work.positions[d.id] : null;
     const kind = d.split ? "split" : d.loose ? "loose" : "device";
-    const conns = (d.conns || []).map((c) => `<span class="ichip" style="color:${(CONN[c] || CONN.other).color};background:color-mix(in srgb, ${(CONN[c] || CONN.other).color} 14%, transparent)">${(CONN[c] || CONN.other).label}</span>`).join("");
+    const seenBy = (d.merged_info || []).filter((m) => m.router && m.integration).map((m) => this._intName(m.integration));
+    const conns = (d.conns || []).map((c) => `<span class="ichip" ${c === "network" && seenBy.length ? `title="Seen by ${esc([...new Set(seenBy)].join(", "))}"` : ""} style="color:${(CONN[c] || CONN.other).color};background:color-mix(in srgb, ${(CONN[c] || CONN.other).color} 14%, transparent)">${(CONN[c] || CONN.other).label}</span>`).join("");
     const stChip = { placed: ["✓ Confirmed", "ok"], approx: ["◌ Approximate", "ap"], unplaced: ["Not on the plan yet", "tp"], hiddenroom: ["Its room is hidden on this plan", ""], skipped: ["Skipped · nothing changes in HA", ""], elsewhere: [`${this._plan() && this._plan().site ? "In House ·" : "On"} ${(this._otherFloorPlan(d) || {}).name || "another floor"}`, "el"] }[st] || ["", ""];
     const bnd0 = this._bondOf(d.id);
     const phIn = Object.values((this.work && this.work.phantoms) || {}).filter((ph) => (ph.members || []).includes(d.id));
     const roomId = onPlan ? (kind === "device" || d.physical ? d.area_id || this._spotRoom(d.id) : this._spotRoom(d.id)) : null;
     let chips = (roomId ? this._roomChip(roomId, d.id) : "") + (st === "placed" ? this._stat("ok", "Confirmed") : st === "approx" ? `<span class="ichipw">${this._stat("warn", "Approximate")}${this._tip("approx")}</span>` : this._ichip(stChip[0], stChip[1])) + conns;
-    if (kind === "device" && (d.manufacturer || d.model)) chips += `<span class="ibrand">${esc([d.manufacturer, d.model].filter(Boolean).join(" · "))}</span>`;
+    const about = this._aboutLine(kind === "split" ? this.byId.get(d.of) || d : d);
     if (phIn.length && onPlan) chips += `<span class="ichipw"><span class="ichip">Part of phantom ${phIn.map((ph) => esc(ph.name || "Phantom")).join(", ")}</span>${this._tip("phantom")}</span>`;
 
     const zmem = kind === "device" ? this._zhaGroupsOf(d) : null;
@@ -5176,17 +5188,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     else if (st === "unplaced" || st === "hiddenroom") primary.push(`<button class="btn primary" data-act="placeit">${d.loose ? "Add to plan" : "Place on plan"}</button>`);
     if (st === "elsewhere") primary.push(`<button class="btn primary" data-act="movehere">Move to this floor</button>`);
     if (st === "skipped") primary.push(`<button class="btn outline" data-act="unskip">Add to plan</button>`);
-    const quick = [`<button class="btn" data-act="info" data-id="${esc(d.id)}">${SVG.info}More info</button>`];
-    if (kind === "device") quick.push(`<button class="btn" data-act="devpage">Device page${SVG.ext}</button>`);
+    const mainEnt = this.mainEntity[d.id] || d.main_entity || d.entity_id;
+    const mainName = (mainEnt && this._hass && this._hass.states[mainEnt] && this._hass.states[mainEnt].attributes.friendly_name) || d.name;
+    const quick = [`<button class="btn" data-act="info" data-id="${esc(d.id)}" title="Home Assistant's More info for ${esc(mainName)}: controls and history">${SVG.info}More info</button>`];
+    if (kind === "device") quick.push(`<button class="btn" data-act="devpage" title="Open this device in Home Assistant's settings">Device page${SVG.ext}</button>`);
     const ofPlan = kind === "split" && !(this.work && this.work.positions[d.of]) ? this.plans.find((p) => p.id !== this.s.planId && p.positions && p.positions[d.of]) : null;
     if (kind === "split") quick.push(ofPlan ? `<button class="btn" data-act="plan" data-id="${esc(ofPlan.id)}">Open ${esc(ofPlan.name)}</button>` : `<button class="btn" data-act="selid" data-id="${esc(d.of)}">Go to ${esc((this.byId.get(d.of) || {}).name || "device")}</button>`);
-    if (onPlan) quick.push(`<button class="btn" data-act="locate" data-id="${esc(d.id)}">${SVG.locate}Locate</button>`);
+    if (onPlan) quick.push(`<button class="btn" data-act="locate" data-id="${esc(d.id)}" title="Show it on the plan">${SVG.locate}Locate</button>`);
     if (zmem && !zAll && onPlan) quick.push(`<button class="btn" data-act="zhabond">Bond them as one marker</button>`);
     const bnd = this._bondOf(d.id);
     const back = bnd && onPlan ? `<button class="link back" data-act="bondback">‹ Back to bond “${esc(this._bondName(bnd))}”</button>` : "";
     const dev = kind === "split" ? this.byId.get(d.of) : null;
     const sub = kind === "split" && !ofPlan ? esc([dev ? dev.name : "", this._partIndex(d)].filter(Boolean).join(" · ")) : kind === "split" ? `${esc(d.entity_id)} · ${ofPlan ? `split from ${esc(dev ? dev.name : "a device")} · on ${esc(ofPlan.name)}` : `part of ${esc(dev ? dev.name : "a device")}`} ${this._tip("splitpart")}` : kind === "loose" ? `${esc(d.entity_id)} · entity without a device ${this._tip("loose")}` : onPlan ? "" : esc([d.area_name || "No area", d.manufacturer, d.model].filter(Boolean).join(" · "));
-    const name = d.parts && d.parts.length && onPlan ? `<input class="nmin" id="devlabel" value="${esc(this._pl(d))}" placeholder="${esc(d.name)}" aria-label="Name on the plan" maxlength="60">` : `<div class="nm">${esc(d.name)}</div>`;
+    const name = d.parts && d.parts.length && onPlan ? `<input class="nmin" id="devlabel" value="${esc(this._pl(d))}" placeholder="${esc(d.name)}" aria-label="Name on the plan" maxlength="60" ${about ? `title="${esc(about)}"` : ""}>` : `<div class="nm" ${about ? `title="${esc(about)}"` : ""}>${esc(d.name)}</div>`;
     let conn = "";
     if (kind === "device") {
       const kids = this.devices.filter((x) => !x.loose && x.via === d.id);
@@ -5207,7 +5221,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const wc = kind === "device" || (kind === "loose" && d.physical) ? this._whatCompact(d, d.id) : { chip: "", row: "" };
     const ctx = [this._ctxLine(d)];
     if (d.parts && d.parts.length) ctx.push(`<button class="link" style="padding:0" data-act="isec" data-key="adv">${d.parts.length + 1} linked devices · 1 marker on the plan</button>`);
-    if (d.merged && d.merged.length) ctx.push(`<span title="${esc(d.merged.join(", "))}">Same device as ${esc(d.merged.join(", "))} (twin)</span>`);
+    const realTwins = (d.merged_info || []).filter((m) => m.real);
+    if (realTwins.length) ctx.push(`<span title="${esc(realTwins.map((m) => m.name).join(", "))}">Also via ${esc([...new Set(realTwins.map((m) => (m.integration ? this._intName(m.integration) : m.name)))].join(", "))} · twin</span>${this._tip("twin")}`);
     for (const o of d.twin_of || []) {
       const od = this.byId.get(o);
       if (od) ctx.push(`<span>Twin of ${esc(od.name)} · same physical device ${this._tip("twin")}</span> <button class="link" style="padding:0" data-act="twinkeep" data-id="${esc(o)}">Keep one marker</button>`);
@@ -5267,10 +5282,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         adv.push(`<div class="irow"><span class="rowl">Includes its twin (same MAC) ${this._tip("twin")}</span><button class="btn" data-act="twinsep" data-id="${esc(t)}">Separate them</button></div>`);
         advSum.push("Twin");
       }
-      if (d.twin_override === "own") {
-        adv.push(`<div class="irow"><span class="rowl">Separated from its twin ${this._tip("twin")}</span><button class="btn" data-act="twinjoin" data-id="${esc(d.id)}">Treat as twins again</button></div>`);
+      for (const o of d.twin_separated || []) {
+        const od = this.byId.get(o);
+        adv.push(`<div class="irow"><span class="rowl">Separated from its twin <b>${esc(od ? od.name : o)}</b> ${this._tip("twin")}</span><button class="btn" data-act="twinjoin" data-id="${esc(o)}">Treat as twins again</button></div>`);
         advSum.push("Separated twin");
       }
+      if (about) adv.push(`<div class="irow"><span class="rowl">Device</span><span class="ivr">${esc(about)}</span></div>`);
       if (st !== "skipped") {
         adv.push(`<span class="acts"><button class="btn" data-act="skipone">Skip this device</button>${this._tip("skip")}</span>`);
         if (d.integration) {
@@ -5315,7 +5332,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const v = cur || this._whatDetected(d);
     const known = !!cur || !/^other:|:$/.test(v);
     if (!known || this.s.whatOpen === optKey) return { chip: "", row: this._whatHtml(d, optKey) };
-    return { chip: `<button class="whatchip" data-act="whatopen" data-id="${esc(optKey)}" title="What is it? Change it">${esc(this._whatLabel(v))} <span aria-hidden="true">✎</span></button>`, row: "" };
+    return { chip: `<button class="whatchip" data-act="whatopen" data-id="${esc(optKey)}" title="What is it? Change it">${esc(this._whatLabel(v))}<ha-icon class="wpen" icon="mdi:pencil-outline" aria-hidden="true"></ha-icon></button>`, row: "" };
   },
 
   _spotRoom(id) {
@@ -5407,8 +5424,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (e && e.area_id && this.work.anchors[e.area_id]) return e.area_id;
     const nm = ` ${String(name || "").toLowerCase()} `;
     const rooms = [...(this.areaById ? this.areaById.values() : [])].filter((a) => this.work.anchors[a.area_id || a.id]).sort((x, y) => String(y.name).length - String(x.name).length);
-    const hit = rooms.find((a) => a.name && nm.includes(` ${String(a.name).toLowerCase()} `));
-    return hit ? hit.area_id || hit.id : null;
+    const idOf = (a) => a.area_id || a.id;
+    const aliases = (a) => ((this._hass && this._hass.areas && this._hass.areas[idOf(a)] && this._hass.areas[idOf(a)].aliases) || a.aliases || []).map((x) => String(x).toLowerCase());
+    const hit = rooms.find((a) => [String(a.name || "").toLowerCase(), ...aliases(a)].some((n) => n && nm.includes(` ${n} `)));
+    if (hit) return idOf(hit);
+    const TYPE = new Set(["light", "lights", "lamp", "lamps", "ceiling", "shutter", "shutters", "spots", "spot", "pendant", "switch", "relay", "blind", "blinds", "cover", "socket", "plug", "outlet", "fan", "valve", "wall", "room", "strip", "led", "main", "door", "window"]);
+    const words = nm.split(/[^a-z0-9\u00c0-\u024f\u0370-\u03ff]+/).filter((w) => w.length >= 4 && !TYPE.has(w));
+    for (const w of words) {
+      const m = rooms.filter((a) => String(a.name || "").toLowerCase().split(/[^a-z0-9\u00c0-\u024f\u0370-\u03ff]+/).includes(w));
+      if (m.length === 1) return idOf(m[0]);
+    }
+    return null;
   },
 
   _placeAllParts(d) {
@@ -5440,34 +5466,45 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     this._toast(msg.join(" "));
   },
 
+  _aboutLine(d) {
+    if (!d || (!d.model && !d.manufacturer)) return "";
+    const what = d.model && d.manufacturer ? `${d.model} by ${d.manufacturer}` : d.model || d.manufacturer;
+    return d.sw_version ? `${what} · firmware ${d.sw_version}` : what;
+  },
+
   _partsSecHtml(d) {
     const parts = this._partsOf(d);
     if (!parts) return "";
     const s = this.s;
     const spots = new Set(this._splitSpots(d.id));
     const nPlaced = parts.filter((e) => spots.has(`entity:${e.entity_id}`)).length;
-    const sum = nPlaced ? `${parts.length} parts · ${nPlaced} placed` : `${parts.length} controllable parts`;
+    const sum = `${nPlaced} of ${parts.length} placed`;
     const body = () => {
-      const rows = parts.map((e) => {
+      const all = s.partsAll === d.id;
+      const shown = all ? parts : parts.slice(0, 8);
+      const rows = shown.map((e) => {
         const key = `entity:${e.entity_id}`;
         const placed = spots.has(key);
         const placing = s.placingBox === `${d.id}|${e.entity_id}`;
         const pos = placed && this.work.positions[key];
         const room = placed ? this._spotRoom(key) : null;
         const ico = e.domain === "light" ? "mdi:lightbulb-outline" : e.domain === "cover" ? "mdi:window-shutter" : e.domain === "fan" ? "mdi:fan" : e.domain === "valve" ? "mdi:valve" : "mdi:toggle-switch-outline";
-        const status = placed ? (pos && pos.approx ? this._stat("warn", "Approximate") : this._stat("ok", "Placed")) : this._stat("tp", "Not placed");
-        const acts = placed
-          ? `<button class="small" data-act="locate" data-id="${esc(key)}" title="Show on plan" aria-label="Show on plan">${SVG.locate}</button><button class="small" data-act="selid" data-id="${esc(key)}" title="Open this part" aria-label="Open this part">›</button>`
-          : placing ? `<span style="font-size:12px">Click on the plan…</span><button class="link" data-act="boxcancel">Cancel</button>`
-            : `<button class="link" data-act="splitplace" data-id="${esc(e.entity_id)}">Place where it acts</button>`;
-        return `<div class="prt"><ha-icon class="pico" icon="${ico}"></ha-icon><span class="pnm" title="${esc(e.entity_id)}">${esc(this._partName(e))}<button class="small ren" data-act="entset" data-id="${esc(e.entity_id)}" title="Rename in Home Assistant (entity settings)" aria-label="Rename">✎</button></span>${room ? this._roomChip(room, key) : ""}${status}<span class="pacts">${acts}</span></div>`;
+        const where = placed ? esc(this._roomName(room) || "On the plan") : placing ? "Click on the plan…" : "Not placed";
+        const st = !placed ? "" : pos && pos.approx ? `<span class="pdot" title="Approximate: drag it to its exact spot"></span>` : `<ha-icon class="pok" icon="mdi:check-circle-outline" title="Placed"></ha-icon>`;
+        const end = placed ? `<button class="small" data-act="selid" data-id="${esc(key)}" title="Open this part" aria-label="Open this part">›</button>`
+          : placing ? `<button class="link" data-act="boxcancel">Cancel</button>` : `<button class="link" data-act="splitplace" data-id="${esc(e.entity_id)}">Place</button>`;
+        return `<div class="prt"><ha-icon class="pico" icon="${ico}"></ha-icon><span class="pmain"><span class="pnm" title="${esc(e.entity_id)}">${esc(this._partName(e))}<button class="small ren" data-act="entset" data-id="${esc(e.entity_id)}" title="Rename in Home Assistant (entity settings)" aria-label="Rename"><ha-icon icon="mdi:pencil-outline"></ha-icon></button></span><small>${where}</small></span>${st}${end}</div>`;
       }).join("");
+      const more = parts.length > 8 ? `<button class="link pmore" data-act="partsall2" data-id="${esc(d.id)}">${all ? "Show fewer" : `Show all ${parts.length}`}</button>` : "";
       const left = parts.length - nPlaced;
-      const acts = [];
-      if (left) acts.push(`<button class="btn primary" data-act="partsall">Place all in their rooms</button>`);
-      if (nPlaced) acts.push(`<button class="btn ${s.partsConn === d.id ? "on" : ""}" data-act="partsconn" aria-pressed="${s.partsConn === d.id}">Show connections</button>`);
-      if (nPlaced) acts.push(`<button class="link danger" data-act="partsoff">Take all parts off the plan…</button>`);
-      return `<p class="fhelp">Place each part where it acts; the controller stays where it is. ${this._tip("split")}</p>${rows}<div class="acts">${acts.join("")}</div>`;
+      const hidden = !!(s.partsHide || {})[d.id];
+      const foot = [];
+      if (left) foot.push(`<button class="link" data-act="partsall" title="Place the parts that aren't on the plan near the room each one acts in (approximate)"><ha-icon icon="mdi:map-marker-outline"></ha-icon>Auto-place</button>`);
+      foot.push(`<span style="flex:1"></span>`);
+      if (nPlaced) foot.push(`<button class="link ${hidden ? "" : "on"}" data-act="partsconn" data-id="${esc(d.id)}" aria-pressed="${!hidden}" title="${hidden ? "Show" : "Hide"} the lines to the parts"><ha-icon icon="mdi:source-branch"></ha-icon>Connections</button>`);
+      if (nPlaced) foot.push(`<button class="small" data-act="partsmenu" data-id="${esc(d.id)}" title="More" aria-label="More" aria-expanded="${s.partsMenu === d.id}">⋯</button>`);
+      const menu = s.partsMenu === d.id && nPlaced ? `<div class="pmenu"><button class="link danger" data-act="partsoff">Take all parts off the plan…</button></div>` : "";
+      return `<p class="fhelp">Place each part where it acts. ${this._tip("split")}</p>${rows}${more}<div class="pfoot">${foot.join("")}</div>${menu}`;
     };
     return this._isec("parts", { title: "Device parts", sum, icon: "mdi:source-branch", cls: "parts", body });
   },
@@ -5479,7 +5516,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const room = this.work.positions[dev.id] ? this._spotRoom(dev.id) : dev.area_id;
     return `<div class="cby"><div class="cbyh">Controlled by</div><div class="cbyr"><span class="ico">${this._iconHtml(dev)}</span><span class="cbyn"><b>${esc(dev.name)}</b><small>${esc([this._roomName(room), `${parts.length} parts`].filter(Boolean).join(" · "))}</small></span>
       ${this.work.positions[dev.id] ? `<button class="small" data-act="locate" data-id="${esc(dev.id)}" title="Show on plan" aria-label="Show on plan">${SVG.locate}</button>` : ""}<button class="small" data-act="selid" data-id="${esc(dev.id)}" title="Open the controller" aria-label="Open the controller">›</button></div>
-      <button class="link" data-act="partsconn" data-id="${esc(dev.id)}">${this.s.partsConn === dev.id ? "Hide" : "Show"} connection to controller</button></div>`;
+      <button class="link" data-act="partsconn" data-id="${esc(dev.id)}">${(this.s.partsHide || {})[dev.id] ? "Show" : "Hide"} connection to controller</button></div>`;
   },
 
   _partIndex(d) {
@@ -9332,16 +9369,27 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       case "twinsep":
-      case "twinjoin":
-        await this._ws("devices/options", { device_id: id, twin: act === "twinsep" ? "own" : null }).catch((err) => this._saveError(err));
+      case "twinjoin": {
+        const ids = act === "twinjoin" ? [id, s.sel].filter(Boolean) : [id];
+        for (const x of ids) await this._ws("devices/options", { device_id: x, twin: act === "twinsep" ? "own" : null }).catch((err) => this._saveError(err));
         await this._reloadDevices();
-        this._toast(act === "twinsep" ? "Separated: it stays its own device" : "Treated as twins again: one marker", false);
+        if (act === "twinsep") this._toast("Separated: it stays its own device", { act: "twinjoin", id });
+        else this._toast("Treated as twins again: one marker", false);
         this._render();
         break;
+      }
       case "twinkeep": {
         const other = id;
+        const keep = s.sel;
         if (!this.work.positions[other]) break;
-        this._change(() => delete this.work.positions[other]);
+        const weak = (x) => !x || x.net_client || !x.entity_count;
+        const kd = this.byId.get(keep), od = this.byId.get(other);
+        this._change(() => {
+          if (keep && this.work.positions[keep] && weak(kd) && !weak(od)) {
+            this.work.positions[other] = this.work.positions[keep];
+            delete this.work.positions[keep];
+          } else delete this.work.positions[other];
+        });
         clearTimeout(this._saveT);
         await this._flushSave();
         await this._reloadDevices();
@@ -9837,10 +9885,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
       case "partsconn": {
         const dev = id || s.sel;
-        s.partsConn = s.partsConn === dev ? null : dev;
+        s.partsHide = { ...(s.partsHide || {}), [dev]: !(s.partsHide || {})[dev] };
         this._render();
         break;
       }
+      case "partsall2":
+        s.partsAll = s.partsAll === id ? null : id;
+        this._render();
+        break;
+      case "partsmenu":
+        s.partsMenu = s.partsMenu === id ? null : id;
+        this._render();
+        break;
       case "partsoff": {
         const d = this.byId.get(s.sel);
         if (!d) break;
@@ -9851,7 +9907,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           const it = this.byId.get(k);
           if (it && it.split) { this.byId.delete(k); this.devices = this.devices.filter((x) => x !== it); }
         }
-        if (s.partsConn === d.id) s.partsConn = null;
+        s.partsMenu = null;
         this._toast(`${keys.length} parts taken off the plan · Undo brings them back`);
         this._render();
         break;
@@ -10353,6 +10409,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return pos ? { x: pos.x, y: pos.y } : null;
   },
 
+  _adoptTwinPos() {
+    if (!this.work) return;
+    for (const d of this.devices || []) {
+      const from = d.adopt_pos;
+      if (from && this.work.positions[from] && !this.work.positions[d.id]) {
+        this.work.positions[d.id] = this.work.positions[from];
+        delete this.work.positions[from];
+        this._scheduleSave();
+      }
+    }
+  },
+
   async _reloadDevices() {
     try {
       const [st, dv] = await Promise.all([this._ws("state"), this._ws("devices")]);
@@ -10367,6 +10435,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
             this._scheduleSave();
           }
         }
+        this._adoptTwinPos();
       }
     } catch (err) {
       this._saveError(err);

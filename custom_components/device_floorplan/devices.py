@@ -73,9 +73,10 @@ def room_names(area_reg: ar.AreaRegistry) -> set[str]:
 
 def is_room_device(device: dr.DeviceEntry, conns: list[str], area_names: set[str]) -> bool:
     """0.14.9.7: one device per room made by software (room presence, e.g. Sextant): named exactly like an
-    area, no model and no network or radio link. A real speaker named "Kitchen" has a model and a link."""
-    name = (device.name_by_user or device.name or "").strip().lower()
-    return bool(name) and name in area_names and not device.model and not conns
+    area and no network or radio link. A real speaker named "Kitchen" has a link. 0.15.3: a model no longer
+    disqualifies it (Sextant now sets model "Room"); the integration's own name counts, not the user's rename."""
+    name = (device.name or "").strip().lower()
+    return bool(name) and name in area_names and not conns
 
 
 # 0.14.9.6: what a router makes for each device on the network (besides its presence tracker).
@@ -699,13 +700,30 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             by_mac.setdefault(mac, []).append(device.id)
     twin_merged: set[str] = set()
     twin_pairs: dict[str, list[str]] = {}
+    twin_sep: dict[str, list[str]] = {}
+    twin_adopt: dict[str, str] = {}
+
+    def weak(i: str) -> bool:
+        """0.15.3: an entry that is only another view of a device (a router's client entry, a Bluetooth-only
+        entry: no entities, or only tracker / switch / button) never leads its twin."""
+        doms = {e.domain for e in ents_by_device[i]}
+        return not doms or doms <= NET_CLIENT_DOMAINS
+
     for ids in by_mac.values():
         if len(ids) < 2:
             continue
-        ids.sort(key=lambda i: (i not in placed_anywhere, -len(ents_by_device[i])))
+        ids.sort(key=lambda i: (weak(i), i not in placed_anywhere, -len(ents_by_device[i])))
         parent = ids[0]
         for child in ids[1:]:
             if "own" in (data.device_opts.get(child, {}).get("twin"), data.device_opts.get(parent, {}).get("twin")):
+                twin_sep.setdefault(child, []).append(parent)
+                twin_sep.setdefault(parent, []).append(child)
+                continue
+            if child in placed_anywhere and parent not in placed_anywhere and weak(child) and not weak(parent):
+                # the weak entry was the one on the plan: the real device takes over its marker (the Editor moves it)
+                twin_adopt[parent] = child
+                merged_into[child] = parent
+                twin_merged.add(child)
                 continue
             if child in placed_anywhere:
                 twin_pairs.setdefault(child, []).append(parent)
@@ -793,6 +811,7 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             "name": device.name_by_user or device.name or device.id,
             "manufacturer": device.manufacturer,
             "model": device.model,
+            "sw_version": device.sw_version,
             "area_id": device.area_id,
             "area_name": area.name if area else None,
             "floor_id": getattr(area, "floor_id", None) if area else None,
@@ -829,6 +848,19 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         if parent is None:
             continue
         parent["merged"].append(child.name_by_user or child.name or child_id)
+        # 0.15.3: what the twin adds; only a twin with functions of its own is worth a line in the header
+        try:
+            c_int = _integrations(hass, child)
+        except Exception:  # noqa: BLE001
+            c_int = []
+        c_doms = {e.domain for e in ents_by_device.get(child_id, [])}
+        parent.setdefault("merged_info", []).append({
+            "id": child_id,
+            "name": child.name_by_user or child.name or child_id,
+            "integration": c_int[0] if c_int else None,
+            "real": bool(c_doms) and not c_doms <= NET_CLIENT_DOMAINS,
+            "router": bool(c_doms) and c_doms <= NET_CLIENT_DOMAINS,
+        })
         try:
             conns, _virtual = _connections(child, _integrations(hass, child))
         except Exception:  # noqa: BLE001
@@ -859,6 +891,14 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
     for device in entries.values():
         if device.id in out and data.device_opts.get(device.id, {}).get("twin") == "own":
             out[device.id]["twin_override"] = "own"
+            out[device.id]["net_client"] = False  # 0.15.3: separated on purpose: never hidden as a router's client
+    # 0.15.3: both of a separated pair say so (and offer "Treat as twins again")
+    for dev_id, others in twin_sep.items():
+        if dev_id in out:
+            out[dev_id]["twin_separated"] = [o for o in others if o in out]
+    for lead, child in twin_adopt.items():
+        if lead in out:
+            out[lead]["adopt_pos"] = child
     # Devices that could be parts but were set to "show as its own device" keep a hint.
     for device in entries.values():
         if device.id in out and data.device_opts.get(device.id, {}).get("part") == "own":

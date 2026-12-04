@@ -26,7 +26,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const v = cur || this._whatDetected(d);
     const known = !!cur || !/^other:|:$/.test(v);
     if (!known || this.s.whatOpen === optKey) return { chip: "", row: this._whatHtml(d, optKey) };
-    return { chip: `<button class="whatchip" data-act="whatopen" data-id="${esc(optKey)}" title="What is it? Change it">${esc(this._whatLabel(v))} <span aria-hidden="true">✎</span></button>`, row: "" };
+    return { chip: `<button class="whatchip" data-act="whatopen" data-id="${esc(optKey)}" title="What is it? Change it">${esc(this._whatLabel(v))}<ha-icon class="wpen" icon="mdi:pencil-outline" aria-hidden="true"></ha-icon></button>`, row: "" };
   },
 
   // ------------------------------------------------------------------ rooms
@@ -128,8 +128,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (e && e.area_id && this.work.anchors[e.area_id]) return e.area_id;
     const nm = ` ${String(name || "").toLowerCase()} `;
     const rooms = [...(this.areaById ? this.areaById.values() : [])].filter((a) => this.work.anchors[a.area_id || a.id]).sort((x, y) => String(y.name).length - String(x.name).length);
-    const hit = rooms.find((a) => a.name && nm.includes(` ${String(a.name).toLowerCase()} `));
-    return hit ? hit.area_id || hit.id : null;
+    const idOf = (a) => a.area_id || a.id;
+    const aliases = (a) => ((this._hass && this._hass.areas && this._hass.areas[idOf(a)] && this._hass.areas[idOf(a)].aliases) || a.aliases || []).map((x) => String(x).toLowerCase());
+    // 1. the whole room name or one of HA's area aliases in the part's name ("Kitchen spots", alias "Living")
+    const hit = rooms.find((a) => [String(a.name || "").toLowerCase(), ...aliases(a)].some((n) => n && nm.includes(` ${n} `)));
+    if (hit) return idOf(hit);
+    // 2. 0.15.3: one significant word of the part's name that is a word of exactly one room on this plan
+    //    ("Living shutter" → Living Room); type words don't count; two rooms share it → no guess
+    const TYPE = new Set(["light", "lights", "lamp", "lamps", "ceiling", "shutter", "shutters", "spots", "spot", "pendant", "switch", "relay", "blind", "blinds", "cover", "socket", "plug", "outlet", "fan", "valve", "wall", "room", "strip", "led", "main", "door", "window"]);
+    const words = nm.split(/[^a-z0-9\u00c0-\u024f\u0370-\u03ff]+/).filter((w) => w.length >= 4 && !TYPE.has(w));
+    for (const w of words) {
+      const m = rooms.filter((a) => String(a.name || "").toLowerCase().split(/[^a-z0-9\u00c0-\u024f\u0370-\u03ff]+/).includes(w));
+      if (m.length === 1) return idOf(m[0]);
+    }
+    return null;
   },
 
   /** "Place all in their rooms": each not-yet-placed part near its room's pin, approximate (only this device). */
@@ -162,35 +174,47 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     this._toast(msg.join(" "));
   },
 
-  /** The Device parts section (a controller). */
+  /** 0.15.3: "NSPanel-Easy by edwardtfn · firmware 2026.10.7" (Home Assistant's own wording). */
+  _aboutLine(d) {
+    if (!d || (!d.model && !d.manufacturer)) return "";
+    const what = d.model && d.manufacturer ? `${d.model} by ${d.manufacturer}` : d.model || d.manufacturer;
+    return d.sw_version ? `${what} · firmware ${d.sw_version}` : what;
+  },
+
+  /** The Device parts section (a controller). 0.15.3: a list of child devices, not a form (FEEDBACK-0.15.2 #5). */
   _partsSecHtml(d) {
     const parts = this._partsOf(d);
     if (!parts) return "";
     const s = this.s;
     const spots = new Set(this._splitSpots(d.id));
     const nPlaced = parts.filter((e) => spots.has(`entity:${e.entity_id}`)).length;
-    const sum = nPlaced ? `${parts.length} parts · ${nPlaced} placed` : `${parts.length} controllable parts`;
+    const sum = `${nPlaced} of ${parts.length} placed`;
     const body = () => {
-      const rows = parts.map((e) => {
+      const all = s.partsAll === d.id;
+      const shown = all ? parts : parts.slice(0, 8);
+      const rows = shown.map((e) => {
         const key = `entity:${e.entity_id}`;
         const placed = spots.has(key);
         const placing = s.placingBox === `${d.id}|${e.entity_id}`;
         const pos = placed && this.work.positions[key];
         const room = placed ? this._spotRoom(key) : null;
         const ico = e.domain === "light" ? "mdi:lightbulb-outline" : e.domain === "cover" ? "mdi:window-shutter" : e.domain === "fan" ? "mdi:fan" : e.domain === "valve" ? "mdi:valve" : "mdi:toggle-switch-outline";
-        const status = placed ? (pos && pos.approx ? this._stat("warn", "Approximate") : this._stat("ok", "Placed")) : this._stat("tp", "Not placed");
-        const acts = placed
-          ? `<button class="small" data-act="locate" data-id="${esc(key)}" title="Show on plan" aria-label="Show on plan">${SVG.locate}</button><button class="small" data-act="selid" data-id="${esc(key)}" title="Open this part" aria-label="Open this part">›</button>`
-          : placing ? `<span style="font-size:12px">Click on the plan…</span><button class="link" data-act="boxcancel">Cancel</button>`
-            : `<button class="link" data-act="splitplace" data-id="${esc(e.entity_id)}">Place where it acts</button>`;
-        return `<div class="prt"><ha-icon class="pico" icon="${ico}"></ha-icon><span class="pnm" title="${esc(e.entity_id)}">${esc(this._partName(e))}<button class="small ren" data-act="entset" data-id="${esc(e.entity_id)}" title="Rename in Home Assistant (entity settings)" aria-label="Rename">✎</button></span>${room ? this._roomChip(room, key) : ""}${status}<span class="pacts">${acts}</span></div>`;
+        const where = placed ? esc(this._roomName(room) || "On the plan") : placing ? "Click on the plan…" : "Not placed";
+        const st = !placed ? "" : pos && pos.approx ? `<span class="pdot" title="Approximate: drag it to its exact spot"></span>` : `<ha-icon class="pok" icon="mdi:check-circle-outline" title="Placed"></ha-icon>`;
+        const end = placed ? `<button class="small" data-act="selid" data-id="${esc(key)}" title="Open this part" aria-label="Open this part">›</button>`
+          : placing ? `<button class="link" data-act="boxcancel">Cancel</button>` : `<button class="link" data-act="splitplace" data-id="${esc(e.entity_id)}">Place</button>`;
+        return `<div class="prt"><ha-icon class="pico" icon="${ico}"></ha-icon><span class="pmain"><span class="pnm" title="${esc(e.entity_id)}">${esc(this._partName(e))}<button class="small ren" data-act="entset" data-id="${esc(e.entity_id)}" title="Rename in Home Assistant (entity settings)" aria-label="Rename"><ha-icon icon="mdi:pencil-outline"></ha-icon></button></span><small>${where}</small></span>${st}${end}</div>`;
       }).join("");
+      const more = parts.length > 8 ? `<button class="link pmore" data-act="partsall2" data-id="${esc(d.id)}">${all ? "Show fewer" : `Show all ${parts.length}`}</button>` : "";
       const left = parts.length - nPlaced;
-      const acts = [];
-      if (left) acts.push(`<button class="btn primary" data-act="partsall">Place all in their rooms</button>`);
-      if (nPlaced) acts.push(`<button class="btn ${s.partsConn === d.id ? "on" : ""}" data-act="partsconn" aria-pressed="${s.partsConn === d.id}">Show connections</button>`);
-      if (nPlaced) acts.push(`<button class="link danger" data-act="partsoff">Take all parts off the plan…</button>`);
-      return `<p class="fhelp">Place each part where it acts; the controller stays where it is. ${this._tip("split")}</p>${rows}<div class="acts">${acts.join("")}</div>`;
+      const hidden = !!(s.partsHide || {})[d.id];
+      const foot = [];
+      if (left) foot.push(`<button class="link" data-act="partsall" title="Place the parts that aren't on the plan near the room each one acts in (approximate)"><ha-icon icon="mdi:map-marker-outline"></ha-icon>Auto-place</button>`);
+      foot.push(`<span style="flex:1"></span>`);
+      if (nPlaced) foot.push(`<button class="link ${hidden ? "" : "on"}" data-act="partsconn" data-id="${esc(d.id)}" aria-pressed="${!hidden}" title="${hidden ? "Show" : "Hide"} the lines to the parts"><ha-icon icon="mdi:source-branch"></ha-icon>Connections</button>`);
+      if (nPlaced) foot.push(`<button class="small" data-act="partsmenu" data-id="${esc(d.id)}" title="More" aria-label="More" aria-expanded="${s.partsMenu === d.id}">⋯</button>`);
+      const menu = s.partsMenu === d.id && nPlaced ? `<div class="pmenu"><button class="link danger" data-act="partsoff">Take all parts off the plan…</button></div>` : "";
+      return `<p class="fhelp">Place each part where it acts. ${this._tip("split")}</p>${rows}${more}<div class="pfoot">${foot.join("")}</div>${menu}`;
     };
     return this._isec("parts", { title: "Device parts", sum, icon: "mdi:source-branch", cls: "parts", body });
   },
@@ -203,7 +227,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const room = this.work.positions[dev.id] ? this._spotRoom(dev.id) : dev.area_id;
     return `<div class="cby"><div class="cbyh">Controlled by</div><div class="cbyr"><span class="ico">${this._iconHtml(dev)}</span><span class="cbyn"><b>${esc(dev.name)}</b><small>${esc([this._roomName(room), `${parts.length} parts`].filter(Boolean).join(" · "))}</small></span>
       ${this.work.positions[dev.id] ? `<button class="small" data-act="locate" data-id="${esc(dev.id)}" title="Show on plan" aria-label="Show on plan">${SVG.locate}</button>` : ""}<button class="small" data-act="selid" data-id="${esc(dev.id)}" title="Open the controller" aria-label="Open the controller">›</button></div>
-      <button class="link" data-act="partsconn" data-id="${esc(dev.id)}">${this.s.partsConn === dev.id ? "Hide" : "Show"} connection to controller</button></div>`;
+      <button class="link" data-act="partsconn" data-id="${esc(dev.id)}">${(this.s.partsHide || {})[dev.id] ? "Show" : "Hide"} connection to controller</button></div>`;
   },
 
   /** "Part 2 of 2" for a placed part. */

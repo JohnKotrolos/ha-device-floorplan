@@ -1,20 +1,22 @@
 # Changelog
 
-## 0.15.2 · Device parts, a clearer Device Inspector, curved rooms
+## 0.15.3 · Device parts, a clearer Device Inspector, curved rooms
 
 ### ⑂ Device parts (new)
 
 One device whose switches or covers act in different places (a 2-channel relay, a KNX actuator, a Node-RED device with lights and covers) now shows its parts right at the top of the Device Inspector.
 
 - **Device parts** appears for a device with two or more controllable parts (lights, switches, covers, fans, valves; never its LED or child-lock settings), unless "What is it?" says it's a camera, robot, climate, media or appliance.
-- **Place all in their rooms** puts each part near its room in one tap (by its Home Assistant area, else the room named in its name). **Place where it acts** places one part exactly.
-- **Show connections** draws the controller and its parts on the plan with **slate dashed lines**; a part has its own **Controlled by** card. Placed parts also list in the Explorer under the room they act in (counted once, with their device).
+- Parts read like a short list of child devices: name (rename with the pencil), the room it's placed in, ✓ placed or an amber dot when approximate, **Place** when it isn't on the plan yet; a tap opens the part.
+- **Auto-place** puts each part near its room in one tap: by its Home Assistant area, else the room named in its name, one of the area's **aliases**, or a word that only one room on the plan has ("Living shutter" → Living Room).
+- Selecting the controller or a part draws **slate dashed lines** between them; **Connections** hides or shows them. A part has its own **Controlled by** card. Placed parts also list in the Explorer under the room they act in (counted once, with their device).
 - The old "Split: it controls something elsewhere" is still in Advanced as **Place a part elsewhere**, for devices that aren't detected.
 - Thanks **@bramjongen** (Discussion #28) for the Node-RED case and the idea.
 
 ### 🪪 Device Inspector header
 
-- **Room chip** (its colour and icon; a tap shows the room on the plan), **status**, **connection** and brand in one row.
+- **Room chip** (its colour and icon; a tap shows the room on the plan), **status** and **connection** in one row. Model, maker and firmware show when you hover over the name ("NSPanel-Easy by edwardtfn · firmware 2026.10.7") and in Advanced.
+- **More info**, **Device page** and **Locate** say on hover what they open.
 - **"What is it?"** is a small chip when it's known; the full row only when it's a guess.
 - **One context line** from Home Assistant: "Docked · 87 %", "Cooling · 23 °C", "On · 28 W", "Clear · 4 min ago".
 - Counts instead of long name lists ("53 devices connect through it ⓘ"), and "2 linked devices · 1 marker on the plan" for bonds.
@@ -23,7 +25,8 @@ One device whose switches or covers act in different places (a 2-channel relay, 
 
 ### 🔁 Twin devices
 
-- **Same MAC, same device:** two devices with the same MAC address in Home Assistant are merged into one marker, and every overlay gets the values it needs from either side (battery → Health, sensors → Live). **Separate them** if it's wrong.
+- **Same MAC, same device:** two devices with the same MAC address in Home Assistant are merged into one marker, and every overlay gets the values it needs from either side (battery → Health, sensors → Live). The real device always leads: a router's or Bluetooth's entry for it never takes over. Only a twin with functions of its own gets a line ("Also via UPnP · twin"); a router's view of it shows on the Wi-Fi chip ("Seen by FRITZ!Box").
+- **Separate them** if it's wrong (Undo right away); both sides then offer **Treat as twins again**.
 - Already placed both? The Inspector says **Twin of …** with **Keep one marker**, and a dotted grey line joins them.
 - Drop a device onto another one: **Same device (twin)** is the first choice, next to Bond them and Keep separate. A twin is offline only when both sides are.
 
@@ -35,6 +38,7 @@ One device whose switches or covers act in different places (a 2-channel relay, 
 ### 🤖 Robots and appliances
 
 - **The robot's picture follows the robot** while it cleans, turned with its heading (it used to stay at the dock), and a robot away from the dock (cleaning, returning, paused, error) counts as On, so **On: Hidden** keeps the picture hidden for the whole run. Thanks **@jan-tdy** (#3).
+- The robot's **trail runs under its picture**, and the room's glow tints the picture like the furniture in the plan.
 - **Robot trail with older TapoVac-ADV versions:** the pixel path is converted through the calibration points (TapoVac-ADV 7.13+ sends `path_mm`; thanks @jan-tdy).
 - **Appliance running time survives a Home Assistant restart** (it used to start again at 2 min), and long times read "3 h 53 min" / "3:53".
 - Machine glow: **Something else** on a robot removes the section instead of leaving it as "Off".
@@ -45,6 +49,8 @@ One device whose switches or covers act in different places (a 2-channel relay, 
 - **The update message says what to do:** "Reload this page" when Home Assistant already runs the new version, "Restart Home Assistant" when it doesn't yet.
 - **Card editor:** tapping any marker on the plan (camera windows and robots too) opens its settings on the side and scrolls to them.
 - Clearer tooltips for Preview on the plan, Tint and Outline inset. New guide page: **Twin devices**.
+- **Mark rooms:** the room-shape buttons wrap on a narrow panel; "Show devices" says on hover why the markers are faded.
+- **Room devices** (Sextant) are recognised again now that Sextant sets a model ("Room").
 
 ## 0.15.1 · Fixes for the property
 

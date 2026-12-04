@@ -200,7 +200,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 
   /** 0.10: the cleaning path (a layer, always blue) and the dock of each robot; the dock is green while charging. */
-  _robotHtml() {
+  // 0.15.3: part "path" = the trail, drawn under the device pictures (a robot's picture covers its own trail);
+  // otherwise the docks, drawn with the markers.
+  _robotHtml(part) {
     if (!(this._rb || []).length || this._overlay === "health") return "";
     const path = this._layerOn(this._overlay, "rpath", true);
     let svg = "";
@@ -221,7 +223,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
         html += `<div class="rdock ${chg ? "chg" : ""}" style="left:${p.x.toFixed(3)}%;top:${p.y.toFixed(3)}%"><ha-icon icon="mdi:home-lightning-bolt-outline"></ha-icon>${warn}</div>`;
       }
     }
-    return `${svg ? `<svg class="rpath" viewBox="0 0 100 100" preserveAspectRatio="none">${svg}</svg>` : ""}${html}`;
+    if (part === "path") return svg ? `<svg class="rpath" viewBox="0 0 100 100" preserveAspectRatio="none">${svg}</svg>` : "";
+    return html;
   },
 
   _robotMarker(s) {

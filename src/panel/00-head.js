@@ -5,7 +5,7 @@
  */
 
 const WS = "device_floorplan";
-const VERSION = "0.15.2";
+const VERSION = "0.15.3";
 
 /** Colour temperature (K) → rgb (Tanner Helland approximation), for light colours (#112). */
 function kelvinRgb(k) {
@@ -631,13 +631,22 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .insp .whatchip { margin-left:6px; padding:1px 8px; border-radius:999px; border:1px solid var(--df-div); background: var(--df-hover); color: var(--df-sec); font:inherit; font-size:11.5px; cursor:pointer; vertical-align:middle; }
 .insp .nm + .whatchip, .insp .nmin + .whatchip { margin-top:4px; }
 .insp .ilabel { margin:10px 2px 2px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); }
-.insp .isec.parts { border-left:3px solid var(--df-parts); }
 .insp .isec.parts .isi ha-icon { color: var(--df-parts); }
-.insp .prt { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 0; border-bottom:1px solid var(--df-div); }
-.insp .prt .pico { --mdc-icon-size:18px; color: var(--df-parts); }
-.insp .prt .pnm { flex:1; min-width:120px; font-size:13px; }
-.insp .prt .ren { opacity:.6; }
-.insp .prt .pacts { display:flex; gap:4px; margin-left:auto; }
+.insp .prt { display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--df-div); }
+.insp .prt .pico { --mdc-icon-size:18px; color: var(--df-parts); flex:none; }
+.insp .prt .pmain { flex:1; min-width:0; display:flex; flex-direction:column; }
+.insp .prt .pnm { font-size:13px; font-weight:500; display:flex; align-items:center; gap:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.insp .prt .pmain small { font-size:12px; color: var(--df-sec); }
+.insp .ren { --mdc-icon-size:15px; color: var(--primary-color); padding:0 2px !important; min-height:0; }
+.insp .prt .pok { --mdc-icon-size:16px; color: var(--success-color, #43a047); flex:none; }
+.insp .prt .pdot { width:9px; height:9px; border-radius:50%; background: var(--warning-color, #ffa000); flex:none; margin:0 3px; }
+.insp .prt .link { font-size:12.5px; }
+.insp .pmore { font-size:12.5px; margin-top:4px; }
+.insp .pfoot { display:flex; align-items:center; gap:8px; margin-top:8px; }
+.insp .pfoot .link { display:inline-flex; align-items:center; gap:4px; --mdc-icon-size:16px; font-size:12.5px; }
+.insp .pfoot .link:not(.on)[data-act="partsconn"] { color: var(--df-sec); }
+.insp .pmenu { display:flex; justify-content:flex-end; margin-top:4px; }
+.insp .whatchip .wpen { --mdc-icon-size:14px; color: var(--primary-color); margin-left:4px; vertical-align:-2px; }
 .insp .cby { border:1px solid var(--df-div); border-left:3px solid var(--df-parts); border-radius:10px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; }
 .insp .cbyh { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); }
 .insp .cbyr { display:flex; align-items:center; gap:8px; }

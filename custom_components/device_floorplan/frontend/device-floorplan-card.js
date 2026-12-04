@@ -1,6 +1,6 @@
-// Device Floorplan 0.15.2: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.3: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
 
-const CARD_VERSION = "0.15.2";
+const CARD_VERSION = "0.15.3";
 const RELEASE_TIP = { v: "0.15", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
 const TIP_KEY = "device_floorplan_release_tip";
 const PANEL_PATH = "/device-floorplan";
@@ -3979,7 +3979,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<svg class="fresh" viewBox="0 0 100 100" preserveAspectRatio="none" style="opacity:${this._cleanOp() / 100}">${polys}</svg>`;
   },
 
-  _robotHtml() {
+  _robotHtml(part) {
     if (!(this._rb || []).length || this._overlay === "health") return "";
     const path = this._layerOn(this._overlay, "rpath", true);
     let svg = "";
@@ -4000,7 +4000,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
         html += `<div class="rdock ${chg ? "chg" : ""}" style="left:${p.x.toFixed(3)}%;top:${p.y.toFixed(3)}%"><ha-icon icon="mdi:home-lightning-bolt-outline"></ha-icon>${warn}</div>`;
       }
     }
-    return `${svg ? `<svg class="rpath" viewBox="0 0 100 100" preserveAspectRatio="none">${svg}</svg>` : ""}${html}`;
+    if (part === "path") return svg ? `<svg class="rpath" viewBox="0 0 100 100" preserveAspectRatio="none">${svg}</svg>` : "";
+    return html;
   },
 
   _robotMarker(s) {
@@ -6469,7 +6470,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     setShadow(this, `${style}<ha-card class="ov-${cesc(ov || "")} dock-${pos} ${floatCls} ${dockShown && btn.rail ? "srail" : ""} ${this._narrow ? "narrow" : ""} ${c.tools === "side" ? "tsd" : ""}" style="--dfc-size:${Math.round((Number(look.size) || 34) * scale)}px;${chipVars}${roomVars}">
       <div class="main">${title}${admin}
         <div class="wrap ${names}"><div class="fr ${fr.crop ? "crop" : ""} ${this._zoomOn() ? "zoomable" : ""} ${this._zoomStyle() ? "zd" : ""}" style="--fratio:${fr.ratio}"><div class="box ${boxCls}" style="--ratio:${ratio};${fr.style};${this._zoomStyle()}">
-          ${this._img ? `<img class="plan" src="${cesc(this._img)}" alt="${cesc(a.plan_name || "")}" draggable="false">` : ""}${this._houseHtml(a)}
+          ${this._img ? `<img class="plan" src="${cesc(this._img)}" alt="${cesc(a.plan_name || "")}" draggable="false">` : ""}${this._houseHtml(a)}${this._robotHtml("path")}
           ${this._tapLayer(pulseH, airH)}${this._picHtml(a)}${this._heat ? `<canvas class="heat"></canvas>` : ""}${this._nightHtml(a)}${pulseH}${this._xmasHtml(a)}${this._picHtml(a, "hl")}${this._focusHtml(a)}${this._touchHtml(a)}${this._tvHtml(a)}${airH}${this._barsHtml(a)}${this._applHtml(a)}
           ${this._roomsHtml(a)}
           ${this._freshHtml(a)}${this._eFillHtml(a)}${this._eFlowHtml(a)}${this._robotHtml()}<svg class="lines"></svg>${this._winHtml()}

@@ -126,7 +126,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // Split device (#91): dashed lines from the device to the spots where its entities act.
     // 0.15.2 Device parts: slate dashed links with a light halo (they read on photo plans). The controller selected:
     // all its links strong; a part selected: only its own link strong, the others faint. "Show connections" too.
-    const ctrl = sel && this.s.sel ? sel.of || this.s.sel : this.s.partsConn;
+    const ctrl0 = sel && this.s.sel ? sel.of || this.s.sel : null;
+    const ctrl = ctrl0 && !(this.s.partsHide || {})[ctrl0] ? ctrl0 : null; // 0.15.3: "Connections" hides them
     if (ctrl && this.work.positions[ctrl]) {
       const dp = this.work.positions[ctrl];
       const one = sel && sel.of ? this.s.sel : null;

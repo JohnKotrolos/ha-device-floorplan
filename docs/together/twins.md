@@ -29,7 +29,9 @@ Routers like FRITZ!Box, UniFi or ASUSWRT list every Wi-Fi device as a network cl
 
 Some twins have entities of their own (a battery, sensors): the same device seen through a second integration. When two devices have **the same MAC address** in Home Assistant, Device Floorplan merges them too: one marker, and each overlay takes what it needs from either side (the battery for Health, the sensors for Live). A twin is offline only when both sides are.
 
-- Wrong guess? Open the device → **Advanced → Separate them**. It stays separate (**Treat as twins again** undoes it).
+- The real device always leads: a router's or Bluetooth's entry for it (only a tracker, an internet switch or nothing at all) never takes over, and if that entry was the one on the plan, the real device takes over its marker.
+- Only a twin with functions of its own gets a line in the Device Inspector ("Also via UPnP · twin"); a router's view of the device shows on the Wi-Fi chip ("Seen by FRITZ!Box").
+- Wrong guess? Open the device → **Advanced → Separate them** (Undo right away). It stays separate; both devices then show **Treat as twins again**.
 - Placed both already? The Device Inspector says **Twin of …** with **Keep one marker**, and a dotted grey line joins them while you select either.
 - Found one that Device Floorplan doesn't recognise? Drag one onto the other and choose **Same device (twin)**.
 - A router's own entry for the device (FRITZ!, UniFi…) is never merged: it stays skipped, and is only read for the access point.

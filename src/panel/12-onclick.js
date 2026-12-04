@@ -1277,17 +1277,30 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         break;
       // 0.15.2 twins
       case "twinsep":
-      case "twinjoin":
-        await this._ws("devices/options", { device_id: id, twin: act === "twinsep" ? "own" : null }).catch((err) => this._saveError(err));
+      case "twinjoin": {
+        // 0.15.3: joining clears the choice on both (it may sit on either); separating offers Undo right away
+        const ids = act === "twinjoin" ? [id, s.sel].filter(Boolean) : [id];
+        for (const x of ids) await this._ws("devices/options", { device_id: x, twin: act === "twinsep" ? "own" : null }).catch((err) => this._saveError(err));
         await this._reloadDevices();
-        this._toast(act === "twinsep" ? "Separated: it stays its own device" : "Treated as twins again: one marker", false);
+        if (act === "twinsep") this._toast("Separated: it stays its own device", { act: "twinjoin", id });
+        else this._toast("Treated as twins again: one marker", false);
         this._render();
         break;
+      }
       case "twinkeep": {
         // Keep the selected one's marker; the other one leaves the plan and becomes part of it (same MAC).
         const other = id;
+        const keep = s.sel;
         if (!this.work.positions[other]) break;
-        this._change(() => delete this.work.positions[other]);
+        // 0.15.3: the real device keeps its identity; a router / Bluetooth entry only gives its position
+        const weak = (x) => !x || x.net_client || !x.entity_count;
+        const kd = this.byId.get(keep), od = this.byId.get(other);
+        this._change(() => {
+          if (keep && this.work.positions[keep] && weak(kd) && !weak(od)) {
+            this.work.positions[other] = this.work.positions[keep];
+            delete this.work.positions[keep];
+          } else delete this.work.positions[other];
+        });
         clearTimeout(this._saveT);
         await this._flushSave(); // saved first, so the device list sees one placed twin and merges the other
         await this._reloadDevices();
@@ -1795,11 +1808,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         break;
       }
       case "partsconn": {
+        // 0.15.3: the lines show while the controller or a part is selected; this hides / shows them (per controller)
         const dev = id || s.sel;
-        s.partsConn = s.partsConn === dev ? null : dev;
+        s.partsHide = { ...(s.partsHide || {}), [dev]: !(s.partsHide || {})[dev] };
         this._render();
         break;
       }
+      case "partsall2":
+        s.partsAll = s.partsAll === id ? null : id;
+        this._render();
+        break;
+      case "partsmenu":
+        s.partsMenu = s.partsMenu === id ? null : id;
+        this._render();
+        break;
       case "partsoff": {
         const d = this.byId.get(s.sel);
         if (!d) break;
@@ -1810,7 +1832,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           const it = this.byId.get(k);
           if (it && it.split) { this.byId.delete(k); this.devices = this.devices.filter((x) => x !== it); }
         }
-        if (s.partsConn === d.id) s.partsConn = null;
+        s.partsMenu = null;
         this._toast(`${keys.length} parts taken off the plan · Undo brings them back`);
         this._render();
         break;
