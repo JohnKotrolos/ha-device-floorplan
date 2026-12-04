@@ -5,7 +5,7 @@
  */
 
 const WS = "device_floorplan";
-const VERSION = "0.15.8";
+const VERSION = "0.15.9";
 
 /** Colour temperature (K) → rgb (Tanner Helland approximation), for light colours (#112). */
 function kelvinRgb(k) {
@@ -664,11 +664,25 @@ button.newbar[data-act="shownew"], .newbar.idbanner { position:relative; padding
 .insp .idrow2.insp2 { border-bottom:0; padding:2px 0; }
 .insp .idres { display:flex; align-items:center; gap:4px; font-size:12.5px; color: var(--df-sec); }
 .insp .idres svg { width:14px; height:14px; color: var(--df-ok); }
-.insp .idline .idgo { display:inline-flex; align-items:center; gap:4px; font-size:12.5px; }
+.insp button.newbar.insb { width:100%; margin:6px 0 2px; }
+.insp .idblock.flash { animation: idflash 1.4s ease-out; border-radius:8px; }
+@keyframes idflash { 0%, 40% { background: color-mix(in srgb, var(--df-primary) 18%, transparent); } 100% { background: transparent; } }
+/* 0.15.9: the review row in the narrow Inspector: change + pill, chips, then the actions on their own line */
+.insp .idrow2.insp2 .idn { display:flex; flex-direction:column; gap:4px; }
+.insp .idrow2.insp2 .idt { display:contents; }
+.insp .idrow2.insp2 .idnm { order:1; }
+.insp .idrow2.insp2 > .idn > small { order:0; }
+.insp .idrow2.insp2 .idchips { order:2; }
+.insp .idrow2.insp2 .idacts { order:3; margin-left:0; }
+.insp .idrow2.insp2 .idwhy2 { order:4; }
 .idwhy2 .idr.alt ha-icon { color: var(--df-sec); }
 .insp .onwall { display:inline-flex; align-items:center; gap:4px; color: var(--df-ok); font-size:12.5px; }
 .insp .onwall svg { width:14px; height:14px; }
 .idex { display:flex; flex-direction:column; gap:4px; margin-top:10px; padding-top:8px; border-top:1px solid var(--df-div); }
+.ipop .idex b { display:inline; margin:0; font-size:inherit; }
+.ipop .idex .idexh { font-weight:600; font-size:13px; }
+.idexic { align-items:flex-start; }
+.idexic > span:nth-child(2) { margin-top:2px; }
 .idex .idrow2 { border-bottom:0; padding:6px 0; }
 .idexic > span:not(:nth-child(2)) { display:flex; flex-direction:column; align-items:center; }
 .idexic small { font-size:10px; color: var(--df-sec); }

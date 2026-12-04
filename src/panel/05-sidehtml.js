@@ -202,7 +202,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       : `<span>${lk("placed", "ok", `${done} placed`)}</span>`;
     const head = `<div class="sidehead">
         <div class="shrow"><span class="shico"><ha-icon icon="mdi:map-marker-outline"></ha-icon></span><h2>Device Explorer</h2>${this._tip("place")}<span style="flex:1"></span>
-          <span class="lmwrap"><button class="small" data-act="listmenu" aria-label="More" aria-expanded="${!!s.listMenu}" title="More">⋯</button>${menu}</span>
+          <span class="lmwrap"><button class="small" data-act="listmenu" aria-label="Device Explorer menu" aria-expanded="${!!s.listMenu}" title="Device Explorer menu">⋯</button>${menu}</span>
           <button class="small" data-act="sidehide" title="Hide the side panel" aria-label="Hide the side panel">${SVG.panel}</button>
           <button class="small tgl ${s.toolsOpen ? "on" : ""}" data-act="tools" title="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-label="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-pressed="${s.toolsOpen}"><ha-icon icon="mdi:tune-variant"></ha-icon></button></div>
         ${total ? `<div class="prog" title="${total} included devices${s.allFloors ? "" : " on this floor"} · skipped devices and other floors are not counted">${progTxt}<span class="rem">${left ? lk("unplaced", "rem", `${left} to place`) : "all placed"}</span></div><div class="pbar" role="progressbar" aria-valuenow="${Math.round(pc(done))}" aria-valuemin="0" aria-valuemax="100"><i class="pok" style="width:${pc(done - apx)}%"></i>${apx ? `<i class="pap" style="width:${pc(apx)}%"></i>` : ""}</div>` : ""}

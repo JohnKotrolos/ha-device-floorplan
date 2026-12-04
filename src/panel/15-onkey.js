@@ -26,7 +26,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (this._gesture && this._gesture.snap) {
         this._restore(this._gesture.snap);
         this._gesture = null;
-      } else if (s.menu) s.menu = null;
+      } else if (s.itip) s.itip = null; // 0.15.9: the top layer (an info pop-up) closes first
+      else if (s.menu) s.menu = null;
       else if (s.layersOpen) s.layersOpen = false;
       else if (s.refSel !== null && s.refSel !== undefined) s.refSel = null;
       else if (s.dialog && s.dialog.stMenu) s.dialog.stMenu = null; // The row menu first

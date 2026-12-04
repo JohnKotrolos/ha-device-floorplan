@@ -1,6 +1,12 @@
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   async _onClick(e) {
+    // 0.15.9: the top layer closes first: with an info pop-up open, a click outside it only closes the pop-up
+    if (this.s.itip && !(e.target.closest && e.target.closest(".ipop, .itip"))) {
+      this.s.itip = null;
+      this._render();
+      return;
+    }
     // 0.14.9.12: a dialog opened from a menu remembers it; Cancel, ×, Esc and the backdrop go back to that menu.
     // 0.14.9.14 (#10): every way out of it goes back to that menu, Save included; a dialog that opens the next one
     // passes the way back on. Not when the action goes somewhere on purpose.
@@ -1400,7 +1406,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         // 0.15.8: "1 suggestion ›" at the top: Advanced → Identification
         this._setOpen(["adv"], true);
         this._render();
-        requestAnimationFrame(() => requestAnimationFrame(() => { const b = this.shadowRoot.querySelector(".idblock"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); }));
+        requestAnimationFrame(() => requestAnimationFrame(() => { const b = this.shadowRoot.querySelector(".idblock"); if (!b) return; if (b.scrollIntoView) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 1400); }));
         break;
       case "idreview":
         s.listMenu = false;

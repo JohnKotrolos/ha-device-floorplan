@@ -2,6 +2,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   // ------------------------------------------------------------- pointer
   _onDown(e) {
+    // 0.15.9: with an info pop-up open, pressing outside it does nothing else (the click then closes it)
+    if (this.s.itip && !(e.target.closest && e.target.closest(".ipop, .itip"))) return;
     const grip = e.target.closest && e.target.closest("[data-shgrip]");
     if (grip) {
       const box = grip.closest(".shbox");

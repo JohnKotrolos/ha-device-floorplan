@@ -1,6 +1,6 @@
-// Device Floorplan 0.15.8: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.9: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
 
-const CARD_VERSION = "0.15.8";
+const CARD_VERSION = "0.15.9";
 const RELEASE_TIP = { v: "0.15", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
 const TIP_KEY = "device_floorplan_release_tip";
 const PANEL_PATH = "/device-floorplan";
@@ -13953,19 +13953,17 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   _roomGroups(r) {
     const gfold = lsGet("dfm_gfold") || {};
     return DFM_GROUPS.map((g) => {
-      const S = this._hass.states;
-      const cams = g !== "security" ? [] : r.items.filter((x) => x.g !== "security" && !x.ents.some((e) => ["vacuum", "lawn_mower"].includes(domainOf(e)))).map((x) => {
-        const cam = x.ents.find((e) => domainOf(e) === "camera" && live(S[e]) && !dfcHidden(e));
-        return cam ? { ...x, lead: cam, st: S[cam], g: "security", open: [], alertOpen: [], alarm: [], warn: [], battery: null, power: null, attention: 0, on: false } : null;
-      }).filter(Boolean);
-      const list = [...r.items.filter((x) => x.g === g), ...cams].sort((a, b) => b.attention - a.attention || Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
-      if (!list.length) return "";
+      const camOf = (x) => !x.ents.some((e) => ["vacuum", "lawn_mower"].includes(domainOf(e))) && x.ents.find((e) => domainOf(e) === "camera" && live(this._hass.states[e]) && !dfcHidden(e));
+      const cams = g !== "security" ? [] : r.items.map((x) => ({ x, cam: camOf(x) })).filter((c) => c.cam);
+      const list = r.items.filter((x) => x.g === g && !(g === "security" && domainOf(x.lead) === "camera" && camOf(x))).sort((a, b) => b.attention - a.attention || Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
+      const tiles = cams.length ? `<div class="hs rcams">${cams.map((c) => this._camTile(null, c)).join("")}</div>` : "";
+      if (!list.length && !tiles) return "";
       const sum = g === "lights" ? "" : this._sum(DFM_GOV[g] === "live" ? "live" : DFM_GOV[g], list) || "";
       const tg = g === "lights" ? list.filter((x) => x.st && DFM_TOGGLE.has(domainOf(x.lead)) && !x.offline) : [];
       const onN = tg.filter((x) => x.on).length;
       const master = tg.length ? `<button class="rmaster ${onN ? "on" : ""}" data-a="rmaster" data-v="${cesc(tg.map((x) => x.lead).join(","))}" data-on="${onN ? 1 : 0}">${onN}/${tg.length}<i></i></button>` : "";
       const fo = !!gfold[g];
-      return `<section class="rcard gcard ${fo ? "folded" : ""}"><div class="rch" data-a="gfold" data-v="${g}"><span class="rtile gi g-${g}"><ha-icon icon="${DFM_GICON[g]}"></ha-icon></span><b>${dfmGroupLabel(g)}</b><span class="gs">${cesc(sum)}</span>${master}<span class="go"><ha-icon icon="mdi:chevron-${fo ? "right" : "down"}"></ha-icon></span></div>${fo ? "" : list.map((x) => this._row(x)).join("")}</section>`;
+      return `<section class="rcard gcard ${fo ? "folded" : ""}"><div class="rch" data-a="gfold" data-v="${g}"><span class="rtile gi g-${g}"><ha-icon icon="${DFM_GICON[g]}"></ha-icon></span><b>${dfmGroupLabel(g)}</b><span class="gs">${cesc(sum)}</span>${master}<span class="go"><ha-icon icon="mdi:chevron-${fo ? "right" : "down"}"></ha-icon></span></div>${fo ? "" : tiles + list.map((x) => this._row(x)).join("")}</section>`;
     }).join("");
   },
 
@@ -15075,6 +15073,7 @@ section.folded { margin-bottom: 0; }
 .g-media { color: #7e57c2; background: color-mix(in srgb, #7e57c2 15%, transparent) !important; }
 .g-other { color: var(--dfm-sub); background: color-mix(in srgb, var(--dfm-sub) 12%, transparent) !important; }
 .hs { display:flex; gap:10px; overflow-x:auto; padding: 2px 2px 6px; scrollbar-width:none; }
+.rcard .rcams { padding: 8px 12px 4px; } /* 0.15.9: the room's cameras as picture tiles */
 .rt, .pt, .cam, .ot { flex:none; width: 132px; padding: 12px; border-radius: 16px; background: var(--dfm-card); box-shadow: 0 1px 4px rgba(0,0,0,.07); display:flex; flex-direction:column; gap:4px; box-sizing: border-box; }
 /* #56 / #57: room tiles: icon, overlay badges (top right), name, values */
 .rt { position: relative; width: 150px; min-height: 150px; justify-content: flex-end; }

@@ -37,7 +37,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _identHtml(d) {
     // 0.15.8: at the top only "1 suggestion ›" (to Advanced → Identification); everything else lives there
     if (!d || !d.ident || d.split || d.loose || !d.ident_improve) return "";
-    return `<div class="idline"><button class="link idgo" data-act="idgoadv" data-id="${esc(d.id)}"><span class="iddot" aria-hidden="true"></span>1 suggestion ›</button></div>`;
+    // 0.15.9: the Device Explorer's banner, reused: what is suggested, until it's accepted or kept
+    const was = this._whatDetected(d), to = this._identWhat(d);
+    const conf = { high: "High", medium: "Medium" }[d.ident.confidence] || "";
+    return `<button class="newbar insb" data-act="idgoadv" data-id="${esc(d.id)}"><span class="newdot" aria-hidden="true"></span><span class="nb"><b>Suggested type: ${esc(this._whatLabel(to))}</b><small>${esc(this._whatLabel(was))} → ${esc(this._whatLabel(to))}${conf ? ` · ${conf}` : ""}</small></span><span class="nbgo">Review ›</span></button>`;
   },
 
   /** 0.15.8: Advanced → Identification: what it is now, the suggestion (the review's own row), Run again + its result. */
@@ -141,7 +144,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const n = (k, one, many) => (k ? `${k} ${k > 1 ? many : one}` : "");
     const t = all.filter((x) => x.d).length, b = all.filter((x) => x.a && x.a.type === "bond").length, k = all.filter((x) => x.a && x.a.type === "kind").length;
     const sub = [n(t, "type change", "type changes"), n(b, "possible bond", "possible bonds"), n(k, "appliance look", "appliance looks")].filter(Boolean).join(" · ");
-    return `<div class="newbar idbanner"><button class="idmain" data-act="idreview"><ha-icon class="idico" icon="mdi:line-scan" aria-hidden="true"></ha-icon><span class="nb"><b>${all.length} device suggestion${all.length > 1 ? "s" : ""}</b><small>${esc(sub)}</small></span><span class="nbgo">Review ›</span></button><button class="small idx" data-act="iddismiss" title="Dismiss (still under More)" aria-label="Dismiss">${SVG.close}</button></div>`;
+    return `<div class="newbar idbanner"><button class="idmain" data-act="idreview"><ha-icon class="idico" icon="mdi:line-scan" aria-hidden="true"></ha-icon><span class="nb"><b>${all.length} device suggestion${all.length > 1 ? "s" : ""}</b><small>${esc(sub)}</small></span><span class="nbgo">Review ›</span></button><button class="small idx" data-act="iddismiss" title="Dismiss · it stays in the ⋯ menu next to Device Explorer" aria-label="Dismiss · it stays in the ⋯ menu next to Device Explorer">${SVG.close}</button></div>`;
   },
 
   _identDisKey(x) {
@@ -171,7 +174,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** 0.15.8: "How to read a suggestion", under the Device suggestions info: a real row (same look), YI Dome. */
   _identExampleHtml() {
     const was = this._identIcon("computers:", "computers"), now = this._identIcon("cameras:camera", "cameras");
-    return `<span class="idex"><b>How to read a suggestion</b>
+    return `<span class="idex"><span class="idexh">How to read a suggestion</span>
       <span class="idrow2"><span class="idicons idexic" aria-hidden="true"><span><ha-icon icon="${was}"></ha-icon><small>Before</small></span><span>›</span><span><ha-icon class="to" icon="${now}"></ha-icon><small>Now</small></span></span>
       <span class="idn"><span class="idt"><span class="idnm"><b>YI Dome</b>${this._confPill("high")}</span><span class="idacts"><span class="link">Why ▾</span></span></span><small>Computer / server → <b>Camera</b></small></span></span>
       <span class="idexl">Left: what Device Floorplan identified before. Right: what it identifies now.</span>
@@ -193,8 +196,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       : this._identActs(k, open, "idkeep", d.id, "Keep current", `Keep ${this._whatLabel(was)}; this suggestion is not offered again`);
     return `<div class="idrow2${insp ? " insp2" : ""}">${insp ? "" : `<label class="idck"><input type="checkbox" data-act="idsel" data-id="${esc(k)}"${sel[k] ? " checked" : ""} aria-label="Select ${esc(d.name)}"></label>`}
       <span class="idicons" aria-hidden="true"><ha-icon icon="${this._identIcon(was, d.category_auto)}"></ha-icon><span>›</span><ha-icon class="to" icon="${this._identIcon(to, id.category)}"></ha-icon></span>
-      <span class="idn"><span class="idt"><span class="idnm">${insp ? "" : `<b>${esc(d.name)}</b>`}${this._confPill(id.confidence)}</span>${acts}</span>
-        <small>${esc(l1)} → <b>${esc(l2)}</b>${two}${d.area_name ? ` · ${esc(d.area_name)}` : ""}</small>
+      <span class="idn"><span class="idt">${insp ? "" : `<span class="idnm"><b>${esc(d.name)}</b>${this._confPill(id.confidence)}</span>`}${acts}</span>
+        <small>${esc(l1)} → <b>${esc(l2)}</b>${two}${!insp && d.area_name ? ` · ${esc(d.area_name)}` : ""}${insp ? ` ${this._confPill(id.confidence)}` : ""}</small>
         ${fx.length ? `<span class="idchips">${fx.map((f) => `<span class="idchip${/^Leaves/.test(f) ? " amber" : ""}">${esc(f)}</span>`).join("")}</span>` : ""}
         ${open ? this._identWhyShort(id.reasons || [], open === "all") : ""}</span></div>`;
   },

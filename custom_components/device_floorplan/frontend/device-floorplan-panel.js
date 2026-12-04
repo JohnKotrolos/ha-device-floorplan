@@ -1,7 +1,7 @@
-// Device Floorplan 0.15.8: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.9: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
 
 const WS = "device_floorplan";
-const VERSION = "0.15.8";
+const VERSION = "0.15.9";
 
 function kelvinRgb(k) {
   const t = Math.max(1000, Math.min(12000, k)) / 100;
@@ -635,11 +635,25 @@ button.newbar[data-act="shownew"], .newbar.idbanner { position:relative; padding
 .insp .idrow2.insp2 { border-bottom:0; padding:2px 0; }
 .insp .idres { display:flex; align-items:center; gap:4px; font-size:12.5px; color: var(--df-sec); }
 .insp .idres svg { width:14px; height:14px; color: var(--df-ok); }
-.insp .idline .idgo { display:inline-flex; align-items:center; gap:4px; font-size:12.5px; }
+.insp button.newbar.insb { width:100%; margin:6px 0 2px; }
+.insp .idblock.flash { animation: idflash 1.4s ease-out; border-radius:8px; }
+@keyframes idflash { 0%, 40% { background: color-mix(in srgb, var(--df-primary) 18%, transparent); } 100% { background: transparent; } }
+/* 0.15.9: the review row in the narrow Inspector: change + pill, chips, then the actions on their own line */
+.insp .idrow2.insp2 .idn { display:flex; flex-direction:column; gap:4px; }
+.insp .idrow2.insp2 .idt { display:contents; }
+.insp .idrow2.insp2 .idnm { order:1; }
+.insp .idrow2.insp2 > .idn > small { order:0; }
+.insp .idrow2.insp2 .idchips { order:2; }
+.insp .idrow2.insp2 .idacts { order:3; margin-left:0; }
+.insp .idrow2.insp2 .idwhy2 { order:4; }
 .idwhy2 .idr.alt ha-icon { color: var(--df-sec); }
 .insp .onwall { display:inline-flex; align-items:center; gap:4px; color: var(--df-ok); font-size:12.5px; }
 .insp .onwall svg { width:14px; height:14px; }
 .idex { display:flex; flex-direction:column; gap:4px; margin-top:10px; padding-top:8px; border-top:1px solid var(--df-div); }
+.ipop .idex b { display:inline; margin:0; font-size:inherit; }
+.ipop .idex .idexh { font-weight:600; font-size:13px; }
+.idexic { align-items:flex-start; }
+.idexic > span:nth-child(2) { margin-top:2px; }
 .idex .idrow2 { border-bottom:0; padding:6px 0; }
 .idexic > span:not(:nth-child(2)) { display:flex; flex-direction:column; align-items:center; }
 .idexic small { font-size:10px; color: var(--df-sec); }
@@ -4647,7 +4661,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       : `<span>${lk("placed", "ok", `${done} placed`)}</span>`;
     const head = `<div class="sidehead">
         <div class="shrow"><span class="shico"><ha-icon icon="mdi:map-marker-outline"></ha-icon></span><h2>Device Explorer</h2>${this._tip("place")}<span style="flex:1"></span>
-          <span class="lmwrap"><button class="small" data-act="listmenu" aria-label="More" aria-expanded="${!!s.listMenu}" title="More">⋯</button>${menu}</span>
+          <span class="lmwrap"><button class="small" data-act="listmenu" aria-label="Device Explorer menu" aria-expanded="${!!s.listMenu}" title="Device Explorer menu">⋯</button>${menu}</span>
           <button class="small" data-act="sidehide" title="Hide the side panel" aria-label="Hide the side panel">${SVG.panel}</button>
           <button class="small tgl ${s.toolsOpen ? "on" : ""}" data-act="tools" title="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-label="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-pressed="${s.toolsOpen}"><ha-icon icon="mdi:tune-variant"></ha-icon></button></div>
         ${total ? `<div class="prog" title="${total} included devices${s.allFloors ? "" : " on this floor"} · skipped devices and other floors are not counted">${progTxt}<span class="rem">${left ? lk("unplaced", "rem", `${left} to place`) : "all placed"}</span></div><div class="pbar" role="progressbar" aria-valuenow="${Math.round(pc(done))}" aria-valuemin="0" aria-valuemax="100"><i class="pok" style="width:${pc(done - apx)}%"></i>${apx ? `<i class="pap" style="width:${pc(apx)}%"></i>` : ""}</div>` : ""}
@@ -5482,7 +5496,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _identHtml(d) {
     if (!d || !d.ident || d.split || d.loose || !d.ident_improve) return "";
-    return `<div class="idline"><button class="link idgo" data-act="idgoadv" data-id="${esc(d.id)}"><span class="iddot" aria-hidden="true"></span>1 suggestion ›</button></div>`;
+    const was = this._whatDetected(d), to = this._identWhat(d);
+    const conf = { high: "High", medium: "Medium" }[d.ident.confidence] || "";
+    return `<button class="newbar insb" data-act="idgoadv" data-id="${esc(d.id)}"><span class="newdot" aria-hidden="true"></span><span class="nb"><b>Suggested type: ${esc(this._whatLabel(to))}</b><small>${esc(this._whatLabel(was))} → ${esc(this._whatLabel(to))}${conf ? ` · ${conf}` : ""}</small></span><span class="nbgo">Review ›</span></button>`;
   },
 
   _identBlockHtml(d) {
@@ -5570,7 +5586,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const n = (k, one, many) => (k ? `${k} ${k > 1 ? many : one}` : "");
     const t = all.filter((x) => x.d).length, b = all.filter((x) => x.a && x.a.type === "bond").length, k = all.filter((x) => x.a && x.a.type === "kind").length;
     const sub = [n(t, "type change", "type changes"), n(b, "possible bond", "possible bonds"), n(k, "appliance look", "appliance looks")].filter(Boolean).join(" · ");
-    return `<div class="newbar idbanner"><button class="idmain" data-act="idreview"><ha-icon class="idico" icon="mdi:line-scan" aria-hidden="true"></ha-icon><span class="nb"><b>${all.length} device suggestion${all.length > 1 ? "s" : ""}</b><small>${esc(sub)}</small></span><span class="nbgo">Review ›</span></button><button class="small idx" data-act="iddismiss" title="Dismiss (still under More)" aria-label="Dismiss">${SVG.close}</button></div>`;
+    return `<div class="newbar idbanner"><button class="idmain" data-act="idreview"><ha-icon class="idico" icon="mdi:line-scan" aria-hidden="true"></ha-icon><span class="nb"><b>${all.length} device suggestion${all.length > 1 ? "s" : ""}</b><small>${esc(sub)}</small></span><span class="nbgo">Review ›</span></button><button class="small idx" data-act="iddismiss" title="Dismiss · it stays in the ⋯ menu next to Device Explorer" aria-label="Dismiss · it stays in the ⋯ menu next to Device Explorer">${SVG.close}</button></div>`;
   },
 
   _identDisKey(x) {
@@ -5597,7 +5613,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _identExampleHtml() {
     const was = this._identIcon("computers:", "computers"), now = this._identIcon("cameras:camera", "cameras");
-    return `<span class="idex"><b>How to read a suggestion</b>
+    return `<span class="idex"><span class="idexh">How to read a suggestion</span>
       <span class="idrow2"><span class="idicons idexic" aria-hidden="true"><span><ha-icon icon="${was}"></ha-icon><small>Before</small></span><span>›</span><span><ha-icon class="to" icon="${now}"></ha-icon><small>Now</small></span></span>
       <span class="idn"><span class="idt"><span class="idnm"><b>YI Dome</b>${this._confPill("high")}</span><span class="idacts"><span class="link">Why ▾</span></span></span><small>Computer / server → <b>Camera</b></small></span></span>
       <span class="idexl">Left: what Device Floorplan identified before. Right: what it identifies now.</span>
@@ -5617,8 +5633,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       : this._identActs(k, open, "idkeep", d.id, "Keep current", `Keep ${this._whatLabel(was)}; this suggestion is not offered again`);
     return `<div class="idrow2${insp ? " insp2" : ""}">${insp ? "" : `<label class="idck"><input type="checkbox" data-act="idsel" data-id="${esc(k)}"${sel[k] ? " checked" : ""} aria-label="Select ${esc(d.name)}"></label>`}
       <span class="idicons" aria-hidden="true"><ha-icon icon="${this._identIcon(was, d.category_auto)}"></ha-icon><span>›</span><ha-icon class="to" icon="${this._identIcon(to, id.category)}"></ha-icon></span>
-      <span class="idn"><span class="idt"><span class="idnm">${insp ? "" : `<b>${esc(d.name)}</b>`}${this._confPill(id.confidence)}</span>${acts}</span>
-        <small>${esc(l1)} → <b>${esc(l2)}</b>${two}${d.area_name ? ` · ${esc(d.area_name)}` : ""}</small>
+      <span class="idn"><span class="idt">${insp ? "" : `<span class="idnm"><b>${esc(d.name)}</b>${this._confPill(id.confidence)}</span>`}${acts}</span>
+        <small>${esc(l1)} → <b>${esc(l2)}</b>${two}${!insp && d.area_name ? ` · ${esc(d.area_name)}` : ""}${insp ? ` ${this._confPill(id.confidence)}` : ""}</small>
         ${fx.length ? `<span class="idchips">${fx.map((f) => `<span class="idchip${/^Leaves/.test(f) ? " amber" : ""}">${esc(f)}</span>`).join("")}</span>` : ""}
         ${open ? this._identWhyShort(id.reasons || [], open === "all") : ""}</span></div>`;
   },
@@ -8570,6 +8586,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   async _onClick(e) {
+    if (this.s.itip && !(e.target.closest && e.target.closest(".ipop, .itip"))) {
+      this.s.itip = null;
+      this._render();
+      return;
+    }
     const from = this.s.menu && e.target.closest(".menu") ? this.s.menu : null;
     const before = this.s.dialog;
     const el = e.target.closest && e.target.closest("[data-act]");
@@ -9922,7 +9943,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       case "idgoadv":
         this._setOpen(["adv"], true);
         this._render();
-        requestAnimationFrame(() => requestAnimationFrame(() => { const b = this.shadowRoot.querySelector(".idblock"); if (b && b.scrollIntoView) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); }));
+        requestAnimationFrame(() => requestAnimationFrame(() => { const b = this.shadowRoot.querySelector(".idblock"); if (!b) return; if (b.scrollIntoView) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 1400); }));
         break;
       case "idreview":
         s.listMenu = false;
@@ -11323,6 +11344,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   _onDown(e) {
+    if (this.s.itip && !(e.target.closest && e.target.closest(".ipop, .itip"))) return;
     const grip = e.target.closest && e.target.closest("[data-shgrip]");
     if (grip) {
       const box = grip.closest(".shbox");
@@ -12161,7 +12183,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (this._gesture && this._gesture.snap) {
         this._restore(this._gesture.snap);
         this._gesture = null;
-      } else if (s.menu) s.menu = null;
+      } else if (s.itip) s.itip = null;
+      else if (s.menu) s.menu = null;
       else if (s.layersOpen) s.layersOpen = false;
       else if (s.refSel !== null && s.refSel !== undefined) s.refSel = null;
       else if (s.dialog && s.dialog.stMenu) s.dialog.stMenu = null;

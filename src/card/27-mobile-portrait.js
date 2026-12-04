@@ -750,21 +750,19 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   _roomGroups(r) {
     const gfold = lsGet("dfm_gfold") || {};
     return DFM_GROUPS.map((g) => {
-      // 0.15.8: Security lists every live camera of the room, whatever its device's type (a tablet stays in Other,
-      // its camera shows here), like HA's area pages; read from the camera entity, not from the plan's overlay.
-      const S = this._hass.states;
-      const cams = g !== "security" ? [] : r.items.filter((x) => x.g !== "security" && !x.ents.some((e) => ["vacuum", "lawn_mower"].includes(domainOf(e)))).map((x) => {
-        const cam = x.ents.find((e) => domainOf(e) === "camera" && live(S[e]) && !dfcHidden(e));
-        return cam ? { ...x, lead: cam, st: S[cam], g: "security", open: [], alertOpen: [], alarm: [], warn: [], battery: null, power: null, attention: 0, on: false } : null;
-      }).filter(Boolean);
-      const list = [...r.items.filter((x) => x.g === g), ...cams].sort((a, b) => b.attention - a.attention || Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
-      if (!list.length) return "";
+      // 0.15.8 / 0.15.9: Security shows every live camera of the room, whatever its device's type (a tablet stays in
+      // Other, its camera shows here), as the same picture tiles as the Cameras section; read from the camera entity.
+      const camOf = (x) => !x.ents.some((e) => ["vacuum", "lawn_mower"].includes(domainOf(e))) && x.ents.find((e) => domainOf(e) === "camera" && live(this._hass.states[e]) && !dfcHidden(e));
+      const cams = g !== "security" ? [] : r.items.map((x) => ({ x, cam: camOf(x) })).filter((c) => c.cam);
+      const list = r.items.filter((x) => x.g === g && !(g === "security" && domainOf(x.lead) === "camera" && camOf(x))).sort((a, b) => b.attention - a.attention || Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
+      const tiles = cams.length ? `<div class="hs rcams">${cams.map((c) => this._camTile(null, c)).join("")}</div>` : "";
+      if (!list.length && !tiles) return "";
       const sum = g === "lights" ? "" : this._sum(DFM_GOV[g] === "live" ? "live" : DFM_GOV[g], list) || "";
       const tg = g === "lights" ? list.filter((x) => x.st && DFM_TOGGLE.has(domainOf(x.lead)) && !x.offline) : [];
       const onN = tg.filter((x) => x.on).length;
       const master = tg.length ? `<button class="rmaster ${onN ? "on" : ""}" data-a="rmaster" data-v="${cesc(tg.map((x) => x.lead).join(","))}" data-on="${onN ? 1 : 0}">${onN}/${tg.length}<i></i></button>` : "";
       const fo = !!gfold[g];
-      return `<section class="rcard gcard ${fo ? "folded" : ""}"><div class="rch" data-a="gfold" data-v="${g}"><span class="rtile gi g-${g}"><ha-icon icon="${DFM_GICON[g]}"></ha-icon></span><b>${dfmGroupLabel(g)}</b><span class="gs">${cesc(sum)}</span>${master}<span class="go"><ha-icon icon="mdi:chevron-${fo ? "right" : "down"}"></ha-icon></span></div>${fo ? "" : list.map((x) => this._row(x)).join("")}</section>`;
+      return `<section class="rcard gcard ${fo ? "folded" : ""}"><div class="rch" data-a="gfold" data-v="${g}"><span class="rtile gi g-${g}"><ha-icon icon="${DFM_GICON[g]}"></ha-icon></span><b>${dfmGroupLabel(g)}</b><span class="gs">${cesc(sum)}</span>${master}<span class="go"><ha-icon icon="mdi:chevron-${fo ? "right" : "down"}"></ha-icon></span></div>${fo ? "" : tiles + list.map((x) => this._row(x)).join("")}</section>`;
     }).join("");
   },
 
