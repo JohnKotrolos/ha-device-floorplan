@@ -76,6 +76,7 @@ class FloorplanData:
       "device_opts": {"<device_id>": {"only_main"?: true, "part"?: "own"|"part", "category"?: str,
                                       "category_was"?: str, "ident_kept"?: "<category>:<sub>"}},   # 0.15.4
       "ident_pinned": bool,
+      "together_no": ["<key>", ...],   # 0.15.6: appliance suggestions answered "Not together" (sorted ids joined by "|")
       "setup_done": bool,
     }
     """
@@ -98,6 +99,8 @@ class FloorplanData:
         self.property: dict[str, Any] | None = None
         # 0.15.4: the categories of devices set up before device identification are pinned (once).
         self.ident_pinned = False
+        # 0.15.6: appliance suggestions (bond / "Show as …") the user answered "Not together" / "Keep current".
+        self.together_no: set[str] = set()
         self._closed = False
         self._image_locks: dict[str, asyncio.Lock] = {}
         self.images_path = Path(hass.config.path(IMAGES_DIR))
@@ -120,6 +123,7 @@ class FloorplanData:
         self.ai_share = bool(data.get("ai_share", False))
         self.property = data.get("property") or None
         self.ident_pinned = bool(data.get("ident_pinned", False))
+        self.together_no = {str(k)[:400] for k in data.get("together_no", []) if isinstance(k, str)}
         # 0.14.9.42: HA's restarts {stop, start, started} (ms), the last 20; last_stop
         # is the end of the run that is going on now (written at stop, used by the next start).
         self.restarts = [r for r in data.get("restarts", []) if isinstance(r, dict)][-20:]
@@ -218,6 +222,7 @@ class FloorplanData:
             "ai_share": self.ai_share,
             "restarts": getattr(self, "restarts", []),
             **({"ident_pinned": True} if self.ident_pinned else {}),
+            **({"together_no": sorted(self.together_no)} if self.together_no else {}),
             **({"last_stop": self.last_stop} if getattr(self, "last_stop", None) else {}),
             **({"property": self.property} if self.property else {}),
         }
@@ -1543,6 +1548,16 @@ class FloorplanData:
         self._all_plans_changed()
 
     @callback
+    def set_together(self, key: str, no: bool) -> None:
+        """0.15.6: an appliance suggestion answered "Not together" (no) or brought back (Undo)."""
+        key = str(key)[:400]
+        if no:
+            self.together_no.add(key)
+        else:
+            self.together_no.discard(key)
+        self._save()
+
+    @callback
     def set_device_opts(self, device_id: str, changes: dict[str, Any]) -> None:
         opts = dict(self.device_opts.get(device_id, {}))
         if "only_main" in changes:
@@ -1574,8 +1589,13 @@ class FloorplanData:
             # longer pinned); "keep:<line>" keeps the older one and stops offering this very detection.
             v = changes["ident"]
             if v == "accept":
+                if opts.get("category_was"):
+                    opts["ident_was"] = opts["category_was"]  # 0.15.6: kept so "Undo" can bring the older type back
                 opts.pop("category_was", None)
                 opts.pop("ident_kept", None)
+            elif v == "undo":
+                if opts.get("ident_was"):
+                    opts["category_was"] = opts.pop("ident_was")
             elif isinstance(v, str) and v.startswith("keep:"):
                 opts["ident_kept"] = v[5:45]
             elif v == "again":

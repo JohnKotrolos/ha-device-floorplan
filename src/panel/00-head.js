@@ -5,7 +5,7 @@
  */
 
 const WS = "device_floorplan";
-const VERSION = "0.15.5";
+const VERSION = "0.15.6";
 
 /** Colour temperature (K) → rgb (Tanner Helland approximation), for light colours (#112). */
 function kelvinRgb(k) {
@@ -650,6 +650,44 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .idbar button.newbar { flex:1; width:auto; }
 .idbar .idico { --mdc-icon-size:18px; }
 .idlist { display:flex; flex-direction:column; max-height:55vh; overflow:auto; }
+/* 0.15.6 review device identification (two sections) */
+.idhead { display:flex; align-items:flex-start; gap:10px; --mdc-icon-size:22px; }
+.idhead > ha-icon { color: var(--df-primary); margin-top:2px; }
+.idhead > span { flex:1; min-width:0; display:flex; flex-direction:column; }
+.idhead h2 { margin:0; }
+.idhead small { color: var(--df-sec); font-size:12.5px; }
+.idfils { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 4px; }
+.idfil { border:1px solid var(--df-div); background: var(--df-card); color: var(--primary-text-color); border-radius:999px; padding:3px 10px; font-size:12.5px; cursor:pointer; }
+.idfil.on { background: color-mix(in srgb, var(--df-primary) 14%, var(--df-card)); border-color: var(--df-primary); color: var(--df-primary); }
+.idsec { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); margin:12px 0 2px; font-weight:600; }
+.idsech { margin:0 0 4px; }
+.idgh { font-size:12.5px; font-weight:600; margin:8px 0 0; color: var(--primary-text-color); }
+.idgh span { color: var(--df-sec); font-weight:400; }
+.idrow2 { display:flex; align-items:flex-start; gap:10px; padding:9px 0; border-bottom:1px solid var(--df-div); }
+.idrow2 .idck { padding-top:2px; }
+.idrow2 .idck input { width:18px; height:18px; accent-color: var(--df-primary); cursor:pointer; }
+.idicons { display:flex; align-items:center; gap:3px; color: var(--df-sec); --mdc-icon-size:18px; padding-top:1px; }
+.idicons .to { color: var(--df-primary); }
+.idrow2 .idn { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.idrow2 .idt { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.idrow2 small { color: var(--df-sec); font-size:12.5px; }
+.idrow2 small b { color: var(--primary-text-color); font-weight:600; }
+.idchips, .idmems { display:flex; flex-wrap:wrap; gap:5px; }
+.idchip { font-size:11.5px; padding:1px 8px; border-radius:999px; background: var(--df-hover); color: var(--df-sec); }
+.idchip.amber { color: var(--df-warn); background: color-mix(in srgb, var(--df-warn) 12%, var(--df-card)); }
+.idmem { display:inline-flex; align-items:center; gap:4px; font-size:12.5px; padding:2px 8px; border:1px solid var(--df-div); border-radius:8px; --mdc-icon-size:15px; }
+.idmem ha-icon { color: var(--df-sec); }
+.idacts { display:flex; gap:12px; }
+.idacts .link { padding:0; font-size:12.5px; }
+.idwhy2 { display:flex; flex-direction:column; gap:3px; padding:6px 8px; border-radius:8px; background: var(--df-hover); font-size:12.5px; }
+.idwhy2 .idr { display:flex; align-items:center; gap:6px; --mdc-icon-size:14px; }
+.idwhy2 .idr ha-icon { color: var(--df-ok); flex:none; }
+.idwhy2 .link { align-self:flex-start; padding:0; font-size:12px; }
+.idconfirm { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:10px; padding:10px 12px; border-radius:10px; border:1px solid var(--df-primary); background: color-mix(in srgb, var(--df-primary) 8%, var(--df-card)); font-size:13px; }
+.idconfirm > span:not(.idcfa) { color: var(--df-sec); flex:1 1 220px; }
+.idcfa { display:flex; gap:8px; margin-left:auto; }
+.idfoot { align-items:center; }
+.idfoot .idn2 { color: var(--df-sec); font-size:12.5px; }
 .idrow { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--df-div); }
 .idrow .idn { flex:1; min-width:0; display:flex; flex-direction:column; }
 .idrow .idn small { color: var(--df-sec); font-size:12px; }

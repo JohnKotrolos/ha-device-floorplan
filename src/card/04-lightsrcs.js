@@ -474,6 +474,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     };
     for (const [id, d] of Object.entries(a.devices || {})) {
       if (d.category === "moving") continue; // 0.12.3: a car's doors are no openings of the house
+      if (d.bond && ((a.bonds || {})[d.bond] || {}).category === "appliances") continue; // 0.15.6: an appliance's door (dryer bond) is part of it
       const ents = d.entities || [];
       const eid = ents.find((e) => domainOf(e) === "cover" && hass.states[e]) || ents.find((e) => openKind(e, hass.states[e]) === "contact");
       if (eid) add(id, d, eid);

@@ -1,6 +1,6 @@
-// Device Floorplan 0.15.5: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.15.6: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
 
-const CARD_VERSION = "0.15.5";
+const CARD_VERSION = "0.15.6";
 const RELEASE_TIP = { v: "0.15", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
 const TIP_KEY = "device_floorplan_release_tip";
 const PANEL_PATH = "/device-floorplan";
@@ -3106,6 +3106,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     };
     for (const [id, d] of Object.entries(a.devices || {})) {
       if (d.category === "moving") continue;
+      if (d.bond && ((a.bonds || {})[d.bond] || {}).category === "appliances") continue;
       const ents = d.entities || [];
       const eid = ents.find((e) => domainOf(e) === "cover" && hass.states[e]) || ents.find((e) => openKind(e, hass.states[e]) === "contact");
       if (eid) add(id, d, eid);

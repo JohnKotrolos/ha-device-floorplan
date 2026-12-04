@@ -535,7 +535,7 @@ def identify(dev: dict, ents: list[dict], integration: str | None, children: int
             if ("un", k) not in seen:
                 seen.add(("un", k))
                 add("user names", "T4", k, f"An entity you named '{e.get('name')}'", 10 * x)
-    return _decide(ev, st, ents, flags)
+    return _decide(ev, st, ents, {**flags, "dev_names": (dev.get("name_by_user") or "", dev.get("name") or "")})
 
 
 def _decide(ev: list[dict], st: dict, ents: list[dict], flags: dict) -> dict[str, Any]:
@@ -587,13 +587,11 @@ def _decide(ev: list[dict], st: dict, ents: list[dict], flags: dict) -> dict[str
         if role:
             represents = role[0]
             support = [*support, represents]
+    # 0.15.6 (SPEC-APPLIANCE-BONDS): a plug / relay stays what it is; the appliance its name points to is only noted
+    # (stands_for), for the "Show as a dishwasher?" and appliance-bond suggestions.
+    stands_for = None
     if _DKB.kinds.get(kind, {}).get("carrier"):
-        named = [e for e in ev if e["src"] == "device name" and _DKB.spec(e["kind"]) >= 2 and not _DKB.kinds[e["kind"]].get("carrier")
-                 and cat_of(e["kind"]) not in ("network", "computers", "helpers", "moving")]
-        if named:
-            r = max(named, key=lambda e: (_DKB.spec(e["kind"]), e["w"]))
-            represents, conf = r, "medium"
-            support = [*support, r]
+        stands_for = appliance_in_name(*flags.get("dev_names", ()))
     reasons = [s["why"] for s in support[:4]]
     if conflict:
         alt = max((e for e in ev if cat_of(e["kind"]) == second[0]), key=lambda e: e["w"])
@@ -602,9 +600,28 @@ def _decide(ev: list[dict], st: dict, ents: list[dict], flags: dict) -> dict[str
     if represents:
         p["hardware"] = _DKB.kinds[kind]["label"]
         p["represents"] = _DKB.kinds[represents["kind"]]["label"]
+    if stands_for:
+        p["stands_for"] = stands_for
     p["nature"] = "network_view" if flags.get("net_client") else "service" if virtual and p["category"] == "helpers" else _DKB.kinds.get(kind, {}).get("nature", "physical")
     p["sources"] = sorted({s["src"] for s in support})
     return p
+
+
+def appliance_in_name(*names: str) -> dict[str, str] | None:
+    """The appliance a name points to ("Dishwasher Plug" → dishwasher): {kind, label, appliance}; the appliance is
+    the Editor's Appliance kind (the line after "appliances:"). Only precise appliances (never "Appliance")."""
+    for name in names:
+        hits = [(k, x) for k, x, ph in match(name or "") if _DKB.cat(k) == "appliances" and _DKB.spec(k) >= 3]
+        if hits:
+            k = max(hits, key=lambda t: (_DKB.spec(t[0]), t[1]))[0]
+            line = _DKB.kinds[k]["line"]
+            return {"kind": k, "label": _DKB.kinds[k]["label"], "appliance": line.split(":", 1)[1]}
+    return None
+
+
+def appliance_label(appliance: str) -> str:
+    """The Device Knowledge Base's name of an Appliance kind ("washer" → "Washing machine")."""
+    return next((k["label"] for k in _DKB.kinds.values() if k.get("line") == f"appliances:{appliance}"), appliance.replace("_", " ").capitalize())
 
 
 def _profile(kind: str, conf: str, reasons: list[str], ents: list[dict]) -> dict[str, Any]:

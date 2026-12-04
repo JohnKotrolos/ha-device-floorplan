@@ -709,7 +709,102 @@ def ident_improves(data: FloorplanData, device_id: str, ident: dict[str, Any] | 
         return False
     if ident.get("nature", "physical") != "physical" or ident.get("confidence") == "ambiguous" or ident.get("line", ":").endswith(":"):
         return False  # 0.15.5: only real devices, with enough evidence and a precise type (never software, router entries or "Other …")
+    if ident.get("stands_for") and opts["category_was"] == "appliances":
+        return False  # 0.15.6: a plug shown as its appliance stays so (no step back); "Show as …" covers it
     return ident["category"] != opts["category_was"] and opts.get("ident_kept") != ident["line"]
+
+
+# ---------------------------------------------------------------- 0.15.6 appliance suggestions (SPEC-APPLIANCE-BONDS)
+APPLIANCES = ("washer", "dryer", "dishwasher", "oven", "fridge", "coffee", "air_purifier", "dehumidifier", "printer", "vacuum", "mower")
+_MEMBER_CATS = {"plugs_switches", "contacts", "appliances", "energy", "motion", "sensors"}
+_METERING = {"power", "energy", "current"}
+
+
+def _automations_using(hass: HomeAssistant, device_id: str, entity_ids: list[str]) -> set[str]:
+    """The automations that use a device or one of its entities (HA's own helpers; cheap, asked for candidates only)."""
+    try:
+        from homeassistant.components import automation
+    except ImportError:  # pragma: no cover
+        return set()
+    found: set[str] = set()
+    try:
+        found |= set(automation.automations_with_device(hass, device_id))
+        for eid in entity_ids:
+            found |= set(automation.automations_with_entity(hass, eid))
+    except Exception:  # noqa: BLE001 - automations not loaded (yet): no evidence from them
+        _LOGGER.debug("Could not read the automations of %s", device_id, exc_info=True)
+    return found
+
+
+def _common_name(names: list[str]) -> str:
+    """The words the names start with ("Bosch Dryer" + "Bosch Dryer Door" → "Bosch Dryer")."""
+    words = [n.split() for n in names if n]
+    out: list[str] = []
+    for col in zip(*words):
+        if len({w.lower() for w in col}) != 1:
+            break
+        out.append(col[0])
+    return " ".join(out)
+
+
+def appliance_suggestions(hass: HomeAssistant, data: FloorplanData, devices: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Devices that together are one appliance (a plug and a door sensor named after the dryer, in the same room) are
+    suggested as an appliance bond; a plug alone named after an appliance, with metering or used by an automation, is
+    suggested "Show as a dishwasher?" (its Appliance kind). Each device keeps what it is."""
+    from .identify import appliance_in_name, appliance_label
+
+    ent_reg = er.async_get(hass)
+    bonded = {m for p in data.plans.values() for ms in (p.get("bonds") or {}).values() for m in ms or []}
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for d in devices:
+        ident = d.get("ident") or {}
+        if d.get("virtual") or d.get("net_client") or d["id"] in bonded or ident.get("category") not in _MEMBER_CATS:
+            continue
+        own = ident.get("line", "").split(":", 1)[1] if ident.get("category") == "appliances" else None
+        sf = ident.get("stands_for") or appliance_in_name(d["name"])
+        kind = own if own in APPLIANCES else (sf or {}).get("appliance")
+        if kind not in APPLIANCES or not d.get("area_id"):
+            continue
+        d["_appl"] = {"own": own in APPLIANCES, "carrier": ident.get("category") == "plugs_switches", "label": ident.get("label")}
+        groups.setdefault((d["area_id"], kind), []).append(d)
+    out: list[dict[str, Any]] = []
+    for (area, kind), members in groups.items():
+        members.sort(key=lambda d: (not d["_appl"]["own"], not d["_appl"]["carrier"], d["name"].lower()))
+        lead = members[0]
+        if not (lead["_appl"]["own"] or lead["_appl"]["carrier"]):
+            continue  # a door sensor alone is not an appliance
+        ids = [d["id"] for d in members]
+        key = "|".join(sorted(ids)) + ("" if len(ids) > 1 else ":kind")
+        if key in data.together_no:
+            continue
+        autos = {d["id"]: _automations_using(hass, d["id"], [e.entity_id for e in er.async_entries_for_device(ent_reg, d["id"])]) for d in members}
+        label = appliance_label(kind)
+        why = []
+        if len(members) > 1:
+            shared = set.intersection(*autos.values())
+            name = lead["name"] if lead["_appl"]["own"] else (_common_name([d["name"] for d in members]) or label)
+            why.append("Names point to the same appliance" if _common_name([d["name"] for d in members]) else f"Each name says {label.lower()}")
+            why.append(f"All in {lead.get('area_name') or 'the same room'}")
+            if shared:
+                why.append(f"Used together in {len(shared)} automation{'s' if len(shared) > 1 else ''}")
+            out.append({"key": key, "type": "bond", "appliance": kind, "label": label, "name": name, "members": ids,
+                        "confidence": "high" if shared else "medium", "why": why})
+            continue
+        if lead["_appl"]["own"] or (data.device_opts.get(lead["id"], {}).get("appliance")):
+            continue  # the appliance itself, or already shown as one
+        metering = any((e.device_class or e.original_device_class) in _METERING for e in er.async_entries_for_device(ent_reg, lead["id"]) if e.domain == "sensor")
+        if not (metering or autos[lead["id"]]):
+            continue  # a name alone is not enough
+        why = [f"Its name says {label.lower()}"]
+        if metering:
+            why.append("It measures power, so DF can show when the machine runs")
+        if autos[lead["id"]]:
+            why.append(f"Used in {len(autos[lead['id']])} automation{'s' if len(autos[lead['id']]) > 1 else ''}")
+        out.append({"key": key, "type": "kind", "appliance": kind, "label": label, "name": lead["name"], "members": ids,
+                    "confidence": "high" if metering and autos[lead["id"]] else "medium", "why": why})
+    for d in devices:
+        d.pop("_appl", None)
+    return out
 
 
 def pin_categories(hass: HomeAssistant, data: FloorplanData) -> int:
@@ -1050,7 +1145,16 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         "merged_into": merged_into,
         "part_of": part_of,
         "loose": loose_entities(hass),
+        "appliance_suggestions": _safe_suggestions(hass, data, devices),
     }
+
+
+def _safe_suggestions(hass: HomeAssistant, data: FloorplanData, devices: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    try:
+        return appliance_suggestions(hass, data, devices)
+    except Exception:  # noqa: BLE001 - suggestions are optional: never break the device list
+        _LOGGER.debug("Could not work out appliance suggestions", exc_info=True)
+        return []
 
 
 def _loose_category(domain: str, device_class: str | None) -> str:

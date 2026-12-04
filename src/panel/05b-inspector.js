@@ -388,7 +388,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
       if (about) adv.push(`<div class="irow"><span class="rowl">Device</span><span class="ivr">${esc(about)}</span></div>`);
       // 0.15.5: run device identification again for this device (after a change in Home Assistant, or to see it fresh)
-      if (d.ident && !d.split && !d.loose) adv.push(`<div class="irow"><span class="rowl">Identified as <b>${esc(d.ident.label || "")}</b> <span class="ivr">(${esc(d.ident.confidence || "")})</span></span><button class="btn" data-act="idagain" data-id="${esc(d.id)}" title="Work out again what this device is, from everything Home Assistant knows now. Nothing changes without your OK.">Identify again</button></div>`);
+      if (d.ident && !d.split && !d.loose) adv.push(`<div class="irow"><span class="rowl">Identified as <b>${esc(d.ident.label || "")}</b> <span class="ivr">(${esc(d.ident.confidence || "")})</span></span><button class="btn" data-act="idagain" data-id="${esc(d.id)}" title="Work out again what this device is, from everything Home Assistant knows now. Nothing changes without your OK.">Run identification again</button></div>`);
       if (st !== "skipped") {
         adv.push(`<span class="acts"><button class="btn" data-act="skipone">Skip this device</button>${this._tip("skip")}</span>`);
         if (d.integration) {

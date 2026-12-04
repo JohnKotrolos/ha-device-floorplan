@@ -1,24 +1,40 @@
 # Changelog
 
-## 0.15.5 · Device identification, device parts, a clearer Device Inspector, curved rooms
+## 0.15.6 · Automatic Device Identification, appliance bonds, device parts, a clearer Device Inspector, curved rooms
 
-### 🔎 What a device is, not what its first entity is
+### 🔎 Automatic Device Identification
 
-Device Floorplan now uses every clue Home Assistant has about a device and weighs them by how reliable they are: a type the integration states (the LG washer's model says DEVICE_WASHER), the maker's model ("YI 1080p Home Camera", "NSPanel-Easy"), what its entities can do, the icons and names its integration gives them, and, weighed lowest, the names you gave it. An NSPanel with two relays, buttons and a display is a **Control panel** (it was a Switch / plug because its first entity is a relay); a plug named "Bosch Dryer" stands for the dryer on the plan and is still known as a plug.
+**Less time sorting devices. More time setting up your floorplan.**
+
+Device Floorplan uses the information already in Home Assistant to recognise what your devices are and group them by what they do. A control panel with buttons and relays appears under Controls. A doorbell appears under Security. That makes it easier to find the device you want and place it where it belongs.
+
+For devices you've already set up, review the suggestions in the Device Explorer and apply the ones you want. Your placements, custom appearance and device parts are kept.
+
+Device Floorplan now uses every clue Home Assistant has about a device and weighs them by how reliable they are: a type the integration states (the LG washer's model says DEVICE_WASHER), the maker's model ("YI 1080p Home Camera", "NSPanel-Easy"), what its entities can do, the icons and names its integration gives them, and, weighed lowest, the names you gave it. An NSPanel with two relays, buttons and a display is a **Control panel** (it was a Switch / plug because its first entity is a relay); a plug is always a **Smart plug**, even when it is named after the dryer it powers (the dryer comes with an appliance suggestion, below).
 
 - **Device Knowledge Base:** what DF knows about devices now lives in one file shipped with it: 69 kinds of device, words in 12 languages (English, German, French, Spanish, Italian, Greek, Dutch, Polish, Portuguese, Swedish, Czech, Chinese), the standard Matter device types, Home Assistant's own names for device classes, and about 3,000 Zigbee models (from Zigbee2MQTT's device list) recognised by their model ID. It works fully offline and is updated with DF.
 - New types in **What is it?**: Control panel, Controller (a device that switches lights *and* covers), Remote / button, Wall switch, Power strip, Relay module, Doorbell, Hub / gateway, Bluetooth proxy, Network client, 3D printer accessory, Software service, Room presence (software), each with its own icon on the Floorplan and the card.
 - **Why?** next to the type shows the evidence ("Its model declares 'WASHER'", "Known Zigbee model 'lumi.switch.l2aeu1'"), how sure it is (High, Medium, Ambiguous) and what else it looks like.
 - A router's view of a device (FRITZ! "Tracked device") is a **Network client**; Home Assistant's services, apps and integrations are **Software services**; Proxmox containers and disks are **Computers**.
 - A tablet running a kiosk app (Fully Kiosk) is a **Control panel (hardware: Tablet)**: its camera is a side feature, not what it is. Settings and diagnostics count as clues to what a device is (screen brightness, kiosk mode), never to what it does.
-- **Identify again** in the Device Inspector's Advanced works the device out again from everything Home Assistant knows now; nothing changes without your OK.
+- **Run identification again** in the Device Inspector's Advanced works the device out again from everything Home Assistant knows now; nothing changes without your OK.
 - "Buttons & remotes" is now **Controls** (wall switches, remotes, control panels, controllers).
 - Worked out once and remembered: only a device that changes in Home Assistant is looked at again, so opening the Floorplan Editor or a dashboard costs nothing extra.
 
 ### 🛡 Your setup is unchanged
 
 - Every device you had already set up (placed, skipped, bonded, with a choice of its own) **keeps its type** after the update. New devices get the new detection.
-- Where the detection is better for a **real device**, the Device Explorer shows **N identification improvements · Review** (each row says what changes for you: where it's listed, the Lights overlay, an appliance's running state, the phone section, the icon; dismiss it with ✕, it stays under ⋯ More) and the Device Inspector shows "Detected: Control panel · Why? · Keep · Accept". **Accept** (or Accept all) changes only the type and the icon; position, look, parts, bonds and dashboards are kept. **Keep** stops offering that detection. Software and router entries are never offered, and nothing is offered that is vaguer than what you have.
+- Where the detection is better for a **real device**, the Device Explorer shows **N identification suggestions · Your setup stays as it is · Review** (dismiss it with ✕; it stays under ⋯ More) and the Device Inspector shows "Detected: Control panel · Why? · Keep · Accept".
+- **Review device identification** lists the suggestions in two sections, **What your devices are** and **Devices that work together**, with filters (All, Category changes, Type refinements, High confidence). Each row shows the old and new icon, old → new type, the room, how sure DF is, and chips for what changes for you (where it's listed, the Lights overlay in amber when it leaves it, the phone section, the icon). **Why ▾** shows the main clue, with details on demand. High-confidence rows start ticked; **Accept N selected** asks once, saying what will change, then applies. **Undo** in the message brings everything back. **Keep current** stops offering that suggestion. Software and router entries are never offered, and nothing is offered that is vaguer than what you have.
+
+### 🔗 Devices that work together (appliance bonds)
+
+A dryer in Home Assistant is often a smart plug plus a door sensor, both named after it. Each device keeps what it is (Smart plug, Door / window contact); DF suggests **bonding them as the appliance**: "Bosch Dryer · Dryer", one marker that shows the machine's state.
+
+- Suggested when the devices' names point to the same appliance and they are in the same room; when an automation uses them together it is **High** confidence.
+- A plug alone named after an appliance, that measures power or is used by an automation, gets **Show as a dishwasher?**: it stays a plug and looks and acts like the dishwasher on the plan.
+- The door sensor of a bonded appliance is the appliance's door, so it doesn't count as an open door of the house.
+- **Not together** (or **Keep as a plug**) stops the suggestion.
 - Your own choice in **What is it?** always wins and is never offered a change.
 
 ### Fixes

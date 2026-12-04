@@ -67,6 +67,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_seen,
         ws_main_entity,
         ws_device_opts,
+        ws_device_together,
         ws_setup_complete,
         ws_setup_reset,
         ws_overlay_subscribe,
@@ -316,7 +317,7 @@ def ws_main_entity(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
         vol.Optional("merge"): vol.Any(None, vol.In(("off",))),  # 0.15.5 (was "twin"): "Separate"
         vol.Optional("category"): vol.Any(None, cv.string),
         vol.Optional("kind"): vol.Any(None, vol.Match(r"^[a-z_]{1,20}$")),  # 0.15 #8: "What is it?" sub-choice
-        vol.Optional("ident"): vol.Any("accept", "again", vol.Match(r"^keep:[a-z_]{1,20}:[a-z_]{0,20}$")),  # 0.15.4; "again" 0.15.5
+        vol.Optional("ident"): vol.Any("accept", "again", "undo", vol.Match(r"^keep:[a-z_]{1,20}:[a-z_]{0,20}$")),  # 0.15.4; "again" 0.15.5
         vol.Optional("appliance"): vol.Any(None, vol.In(("washer", "dryer", "dishwasher", "oven", "fridge", "coffee", "air_purifier", "dehumidifier", "printer", "vacuum", "mower", "other"))),  # 0.13.9.18: appliance type
     }
 )
@@ -332,6 +333,23 @@ def ws_device_opts(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
         forget_identity(msg["device_id"])
     data.set_device_opts(msg["device_id"], changes)
     connection.send_result(msg["id"], {"device_opts": data.device_opts})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "device_floorplan/devices/together",
+        vol.Required("key"): vol.All(cv.string, vol.Length(max=400)),
+        vol.Required("no"): cv.boolean,
+    }
+)
+@callback
+def ws_device_together(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """0.15.6: "Not together" / "Keep current" for an appliance suggestion (no=True), Undo (no=False)."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    data.set_together(msg["key"], msg["no"])
+    connection.send_result(msg["id"], {"together_no": sorted(data.together_no)})
 
 
 @websocket_api.require_admin

@@ -1283,12 +1283,70 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       case "idaccept":
       case "idkeep":
         await this._identSet([id], act === "idaccept" ? "accept" : "keep");
-        if (s.dialog && s.dialog.type === "ident" && !this._identList().length) s.dialog = null;
+        if (s.dialog && s.dialog.type === "ident" && !this._identAll().length) s.dialog = null;
         this._render();
         break;
-      case "idacceptall":
-        s.dialog = null;
-        await this._identSet(this._identList().map((d) => d.id), "accept");
+      // 0.15.6 review dialog (SPEC-IDENTIFICATION-UI-AND-NAMES, SPEC-APPLIANCE-BONDS)
+      case "idsel":
+        if (s.dialog && s.dialog.type === "ident") {
+          const sel = this._identSel(s.dialog);
+          sel[id] = !sel[id];
+          s.dialog.confirm = false;
+          this._render();
+        }
+        break;
+      case "idfilter":
+        if (s.dialog) {
+          s.dialog.filter = id;
+          this._render();
+        }
+        break;
+      case "idwhy2":
+        if (s.dialog) {
+          s.dialog.why = s.dialog.why === id ? null : id;
+          s.dialog.whyAll = false;
+          this._render();
+        }
+        break;
+      case "idwhyall":
+        if (s.dialog) {
+          s.dialog.whyAll = true;
+          this._render();
+        }
+        break;
+      case "idnot":
+        await this._ws("devices/together", { key: id, no: true }).catch((err) => this._saveError(err));
+        this.applSugg = (this.applSugg || []).filter((a) => a.key !== id);
+        if (s.dialog && s.dialog.type === "ident" && !this._identAll().length) s.dialog = null;
+        this._render();
+        break;
+      case "idselall":
+        if (s.dialog) {
+          const sel = this._identSel(s.dialog);
+          for (const x of this._identAll()) sel[x.k] = true;
+          s.dialog.confirm = true;
+          this._render();
+        }
+        break;
+      case "idask":
+        if (s.dialog) {
+          s.dialog.confirm = true;
+          this._render();
+        }
+        break;
+      case "idcancel":
+        if (s.dialog) {
+          s.dialog.confirm = false;
+          this._render();
+        }
+        break;
+      case "idconfirm":
+        await this._identApplySel();
+        break;
+      case "idundo":
+        s.toast = null;
+        this._renderToast();
+        await this._identUndo();
         break;
       case "idagain": {
         await this._ws("devices/options", { device_id: id, ident: "again" }).catch((err) => this._saveError(err));
@@ -1305,7 +1363,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       case "iddismiss":
-        lsSet("iddis", this._identList().map((d) => `${d.id}:${d.ident.line}`));
+        lsSet("iddis", this._identAll().map((x) => this._identDisKey(x)));
         this._render();
         break;
       // 0.15.2 same device (one physical device, several entries in Home Assistant)

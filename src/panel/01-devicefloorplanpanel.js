@@ -220,6 +220,7 @@ class DeviceFloorplanPanel extends HTMLElement {
   }
 
   _applyDevices(dv) {
+    this.applSugg = dv.appliance_suggestions || []; // 0.15.6 SPEC-APPLIANCE-BONDS
     this.areas = dv.areas;
     this.areaById = new Map(this.areas.map((a) => [a.area_id, a]));
     // Entities without a device (helpers, YAML templates): listed only when placed or
