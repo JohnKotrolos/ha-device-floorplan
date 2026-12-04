@@ -1092,7 +1092,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       case "setupall":
       case "setupnone": {
         const k = el.dataset.key;
-        s.setup[k] = act === "setupall" ? WHAT.map(([h]) => h) : [];
+        s.setup[k] = act === "setupall" ? [...((this._setupOpts || {})[k] || [])] : [];
         this._render();
         break;
       }
@@ -1281,12 +1281,26 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       case "idaccept":
-      case "idkeep":
-        await this._identSet([id], act === "idaccept" ? "accept" : "keep");
-        if (s.dialog && s.dialog.type === "ident" && !this._identAll().length) s.dialog = null;
+        await this._identSet([id], "accept");
         this._render();
         break;
-      // 0.15.6 review dialog (SPEC-IDENTIFICATION-UI-AND-NAMES, SPEC-APPLIANCE-BONDS)
+      case "idkeep": {
+        // 0.15.7: Keep current dismisses the suggestion (its tick cleared); the toast offers Undo
+        await this._identSet([id], "keep");
+        if (s.dialog && s.dialog.sel) delete s.dialog.sel[`d:${id}`];
+        if (s.dialog && s.dialog.type === "ident" && !this._identAll().length) s.dialog = null;
+        const kd = this.byId.get(id);
+        this._toast(`${kd ? kd.name : "Device"}: kept as it is`, { act: "idkeepundo", id });
+        this._render();
+        break;
+      }
+      case "idkeepundo":
+        s.toast = null;
+        await this._ws("devices/options", { device_id: id, ident: "again" }).catch((err) => this._saveError(err));
+        await this._reloadDevices();
+        this._render();
+        break;
+      // 0.15.6 / 0.15.7 review dialog (SPEC-IDENTIFICATION-UI-AND-NAMES, SPEC-APPLIANCE-BONDS)
       case "idsel":
         if (s.dialog && s.dialog.type === "ident") {
           const sel = this._identSel(s.dialog);
@@ -1295,9 +1309,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           this._render();
         }
         break;
-      case "idfilter":
-        if (s.dialog) {
-          s.dialog.filter = id;
+      case "idsecall":
+      case "idsecnone":
+        if (s.dialog && s.dialog.type === "ident") {
+          const sel = this._identSel(s.dialog);
+          for (const x of this._identAll()) if (x.k.startsWith(`${id}:`)) sel[x.k] = act === "idsecall";
+          s.dialog.confirm = false;
           this._render();
         }
         break;
@@ -1314,13 +1331,23 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           this._render();
         }
         break;
-      case "idnot":
+      case "idnot": {
         await this._ws("devices/together", { key: id, no: true }).catch((err) => this._saveError(err));
+        const gone = (this.applSugg || []).find((a) => a.key === id);
         this.applSugg = (this.applSugg || []).filter((a) => a.key !== id);
+        if (s.dialog && s.dialog.sel) delete s.dialog.sel[`a:${id}`];
         if (s.dialog && s.dialog.type === "ident" && !this._identAll().length) s.dialog = null;
+        this._toast(`${gone ? gone.name : "Suggestion"}: not suggested again`, { act: "idnotundo", id });
         this._render();
         break;
-      case "idselall":
+      }
+      case "idnotundo":
+        s.toast = null;
+        await this._ws("devices/together", { key: id, no: false }).catch((err) => this._saveError(err));
+        await this._reloadDevices();
+        this._render();
+        break;
+      case "idaskall":
         if (s.dialog) {
           const sel = this._identSel(s.dialog);
           for (const x of this._identAll()) sel[x.k] = true;
@@ -1964,7 +1991,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const b = this._bondOf(id);
         const d = this.byId.get(id);
         if (!el.dataset.ok) {
-          s.dialog = { type: "confirm", act: "bout", id, title: `Take ${d ? d.name : "this device"} out?`, text: "It gets its own marker at the same spot. The other devices stay bonded.", ok: "Take out" };
+          s.dialog = { type: "confirm", act: "bout", id, title: `Remove ${d ? d.name : "this device"} from the bond?`, text: `It gets its own marker at the same spot. The other ${b ? b[1].length - 1 : ""} devices stay bonded.`.replace("  ", " "), ok: "Remove from bond" };
           this._render();
           break;
         }

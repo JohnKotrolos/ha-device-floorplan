@@ -358,6 +358,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const groups = WHAT.map(([h]) => h).filter((h) => nHead.has(h));
     const ints = [...new Set(physical.map((d) => d.integration).filter(Boolean))].map((i) => [i, physical.filter((d) => d.integration === i).length]).sort((x, y) => y[1] - x[1] || this._intName(x[0]).localeCompare(this._intName(y[0])));
     if (!f.ints) f.ints = ints.map(([i]) => i);
+    this._setupOpts = { groups: WHAT.map(([h]) => h), conns, ints: ints.map(([i]) => i) }; // 0.15.7: Select all / Clear per list
     const keepSet = new Set(devs.filter((d) => this._setupKeep(d, f)).map((d) => d.id));
     // What Apply does (later): skip more; with "restore", skipped devices that match again come back.
     const placed = again ? this._placedAnywhere() : null;
@@ -389,14 +390,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const inner = `<div class="inchd"><span class="asi big"><ha-icon icon="mdi:filter-outline"></ha-icon></span><span class="ast"><h2>Device inclusion</h2><small>Choose which devices are included in your floorplan workspace.</small></span>${this._tip("inclusion")}</div>
       <div class="incsec">${secHead("mdi:shape-outline", "Device categories", `<span class="incn">${f.groups.filter((g) => groups.includes(g)).length} of ${groups.length} selected</span><button class="link" data-act="setupall" data-key="groups">Select all</button><button class="link" data-act="setupnone" data-key="groups">Clear</button>`)}
         <div class="incgrid">${groups.map(tile).join("")}</div></div>
-      <div class="incsec">${secHead("mdi:access-point-network", "Connection types", `<span class="incn">${f.conns.filter((c) => conns.includes(c)).length} selected</span>`)}<div class="incchips">${conns.map(cchip).join("")}</div></div>
+      <div class="incsec">${secHead("mdi:access-point-network", "Connection types", `<span class="incn">${f.conns.filter((c) => conns.includes(c)).length} of ${conns.length} selected</span><button class="link" data-act="setupall" data-key="conns">Select all</button><button class="link" data-act="setupnone" data-key="conns">Clear</button>`)}<div class="incchips">${conns.map(cchip).join("")}</div></div>
       <div class="incsec">${secHead("mdi:filter-remove-outline", "Automatic exclusions", "", this._tip("autoskip", ["Automatic exclusions", "Devices that rarely belong on a plan start as skipped. Nothing changes in Home Assistant, and any of them can be restored later."]))}
         ${sw("skipVirtual", "Virtual & software devices", "Browser sessions, cloud services and helpers")}
         ${sw("skipClients", "Phones, laptops & network clients", "Seen by your router, not installed in a room")}
         ${sw("skipNoArea", "Devices without an area", "No Home Assistant area assigned")}
         ${sw("skipUnavailable", "Unavailable devices", "Devices that are currently unavailable")}
         ${sw("skipHidden", "Hidden devices", "All associated entities are hidden in HA")}</div>
-      ${ints.length ? `<div class="incsec"><button class="inch tog" data-act="setupints" aria-expanded="${intsOpen}"><ha-icon icon="mdi:puzzle-outline"></ha-icon><h3>Integrations</h3><span style="flex:1"></span><span class="incn">${f.ints.filter((i) => ints.some(([x]) => x === i)).length} of ${ints.length}</span>${SVG.down}</button>
+      ${ints.length ? `<div class="incsec"><div class="inch"><button class="inch tog intog" data-act="setupints" aria-expanded="${intsOpen}"><ha-icon icon="mdi:puzzle-outline"></ha-icon><h3>Integrations</h3></button><span class="incn">${f.ints.filter((i) => ints.some(([x]) => x === i)).length} of ${ints.length} selected</span><button class="link" data-act="setupall" data-key="ints">Select all</button><button class="link" data-act="setupnone" data-key="ints">Clear</button><button class="small inchev" data-act="setupints" aria-expanded="${intsOpen}" aria-label="${intsOpen ? "Hide" : "Show"} integrations">${SVG.down}</button></div>
         ${intsOpen ? `<div class="incchips">${ints.map(ichip).join("")}</div>` : ""}</div>` : ""}
       <div class="incsec">${secHead("mdi:counter", "Your device selection", `<span class="incn">${devs.length} devices</span>`)}
         <div class="incsum" aria-live="polite"><div class="inct ok"><ha-icon icon="mdi:check-circle-outline"></ha-icon><b>${included}</b><small>Included devices</small></div><div class="inct"><ha-icon icon="mdi:eye-off-outline"></ha-icon><b>${skippedAfter}</b><small>Skipped devices</small></div></div>

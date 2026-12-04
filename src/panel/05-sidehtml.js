@@ -178,7 +178,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const menu = s.listMenu ? `<div class="lmenu" role="menu">
         ${filtering && unplacedShown.length ? `<button role="menuitem" data-act="skipall">${SVG.skip}Skip the ${unplacedShown.length} shown not on the plan</button>` : ""}
         <button role="menuitem" data-act="whatplan"><ha-icon icon="mdi:tune-variant"></ha-icon>What goes on your plan…</button>
-        ${this._identAll().length ? `<button role="menuitem" data-act="idreview"><ha-icon icon="mdi:line-scan"></ha-icon>Identification suggestions<span class="vn">${this._identAll().length}</span></button>` : ""}
+        ${this._identAll().length ? `<button role="menuitem" data-act="idreview"><ha-icon icon="mdi:line-scan"></ha-icon>Device suggestions<span class="vn">${this._identAll().length}</span></button>` : ""}
         ${s.optsHidden ? `<button role="menuitem" data-act="optsshow"><ha-icon icon="mdi:flash"></ha-icon>Show overlay points</button>` : ""}</div>` : "";
     const newBar = newCount && !s.newOnly ? `<button class="newbar" data-act="shownew"><span class="newdot" aria-hidden="true"></span><span class="nb"><b>${newCount} new device${newCount > 1 ? "s" : ""}</b><small>Since your last visit</small></span><span class="nbgo">Review ›</span></button>` : "";
     const grp = `<label class="gby">Group by <select data-act="groupby"><option value="room" ${s.groupBy === "room" ? "selected" : ""}>Room</option><option value="type" ${s.groupBy === "type" ? "selected" : ""}>Type</option><option value="conn" ${s.groupBy === "conn" ? "selected" : ""}>Connection</option></select></label>${plan.kind === "floor" && plan.floor_id ? `<label class="afl"><input type="checkbox" data-act="allfloors" ${s.allFloors ? "checked" : ""}> All floors</label>` : ""}`;
@@ -312,7 +312,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const all = opts.map((o) => o[0]).join("|");
     return `<div class="pop fmenu" role="menu" data-all="${esc(all)}"><div class="fmh"><ha-icon icon="${icon}"></ha-icon><b>${title}</b></div>
       ${key === "type" ? `<input class="search" id="ftq" type="search" placeholder="Find type…" value="${esc(s.ftq || "")}" aria-label="Find type">` : ""}
-      <div class="fsel"><button class="link" data-act="popall">Select all</button><button class="link" data-act="popnone">Clear</button></div>
+      <div class="fsel"><span class="incn">${opts.filter((o) => isOn(o[0])).length} of ${opts.length} selected</span><span style="flex:1"></span><button class="link" data-act="popall">Select all</button><button class="link" data-act="popnone">Clear</button></div>
       <div class="fopts">${rows || `<p class="fnone">Nothing to choose.</p>`}</div>
       <button class="btn primary fdone" data-act="closepop">Done</button></div>`;
   },

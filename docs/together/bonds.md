@@ -37,7 +37,7 @@ Not both, or the same lamp appears several times.
 
 ## The bond in the Device Inspector
 
-Click a bonded marker and the [Device Inspector](/using/devices#the-device-inspector) shows the bond: rename it (*Dining lights*), **Bonded devices** with each member and its state (✕ takes one out; it stays on the same spot as its own device), the **Primary device** a tap opens, and the usual sections (Position, On the plan it shows, Light on the plan, Picture on the Mobile card). **Unbond all** and **Remove bond from plan** sit at the bottom. Click a member to open its own details (*‹ Back to bond*).
+Click a bonded marker and the [Device Inspector](/using/devices#the-device-inspector) shows the bond: rename it (*Dining lights*), **Bonded devices** with each member and its state (with three or more, ✕ takes one out; it stays on the same spot as its own device; two devices are split with Unbond), the **Primary device** a tap opens, and the usual sections (Position, On the plan it shows, Light on the plan, Picture on the Mobile card). **Unbond…** and **Remove from plan…** sit at the bottom. Click a member to open its own details (*‹ Back to bond*).
 
 ![A bond in the Device Inspector](/screens/bond-card.webp){.shot}
 

@@ -153,9 +153,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const tabsL = (this.shadowRoot.querySelector(".tabs") || {}).scrollLeft || 0; // 0.15: the plan tabs scroll sideways
     // 0.14.9.10: dialogs, full pages and pop-overs keep their scroll across a redraw (a tick no longer jumps up).
     const KEEP = ".modal, .modal .dialog, .welcome, .welcome .dialog, .menu.appset, .menu.flmenu, .layerpop, .mkhelp";
-    const keep = [...this.shadowRoot.querySelectorAll(KEEP)].map((e) => e.scrollTop);
+    // 0.15.7: every scrolled element inside them too (a list that scrolls on its own, like the review's), found
+    // again by its place in the page, so a new scroll area never needs adding here.
+    const path = (e) => { const p = []; for (let x = e; x && x !== this._app; x = x.parentElement) p.unshift([...x.parentElement.children].indexOf(x)); return p.join("/"); };
+    const keep = new Map();
+    for (const r of this.shadowRoot.querySelectorAll(KEEP)) for (const e of [r, ...r.querySelectorAll("*")]) if (e.scrollTop) keep.set(path(e), [e.className, e.scrollTop]);
     this._app.innerHTML = this._html();
-    if (keep.some((v) => v)) [...this.shadowRoot.querySelectorAll(KEEP)].forEach((e, i) => { if (keep[i]) e.scrollTop = keep[i]; });
+    if (keep.size) for (const r of this.shadowRoot.querySelectorAll(KEEP)) for (const e of [r, ...r.querySelectorAll("*")]) { const k = keep.get(path(e)); if (k && k[0] === e.className) e.scrollTop = k[1]; }
     this._fitHeader();
     const tabsEl = this.shadowRoot.querySelector(".tabs");
     if (tabsEl) {

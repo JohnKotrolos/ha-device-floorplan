@@ -5,7 +5,7 @@
  */
 
 const WS = "device_floorplan";
-const VERSION = "0.15.6";
+const VERSION = "0.15.7";
 
 /** Colour temperature (K) → rgb (Tanner Helland approximation), for light colours (#112). */
 function kelvinRgb(k) {
@@ -174,6 +174,7 @@ const TIP_TEXT = {
   hl: ["Highlight", "An extra effect on top of the On look, e.g. a glow or a spin while it's running.", ""],
   mobile: ["Picture on the Mobile card", "Used on the device tiles of the Mobile dashboard/card. Your floorplan always shows the plan picture or the icon.", ""],
   bond: ["Bond", "Several devices shown as one marker. A tap opens the tap target; each device keeps working on its own in Home Assistant.", "bonds"],
+  devsugg: ["Device suggestions", "Device Identification reads what Home Assistant already knows about your devices and works out what each one really is, so setting up your real devices in Device Floorplan is easier. Nothing changes until you accept.\n\nIt also corrects the older detection, which went by a device's leading entity. A tablet whose leading entity was its camera was listed under Cameras, and an NSPanel whose leading entity was a relay was listed under Switches & plugs. Now the tablet is a Control panel, and so is the NSPanel, with its relays, buttons and display.\n\nDevices that together make up one appliance can become a bond. A dryer in Home Assistant is often a smart plug (power use, running state through your automations) and a door sensor. Bonded, they show as one device on your floorplan: the Dryer. Each part can still have its own marker for the Network and Health overlays, set in the Device Inspector.", ""],
   samedevice: ["Same device", "One physical device that Home Assistant lists twice, found by its MAC address (an ESP32's Wi-Fi device and its Bluetooth side, a camera also seen by the router). It shows as one marker and every overlay gets the values it needs from either entry. Separate it if it's wrong.", ""],
   split: ["Split", "For a device that controls something elsewhere (e.g. a relay switching a light in another room). The light gets its own marker where it shines; the device stays where it is.", "split"],
   dashsrc: ["Look and settings from", "Copies its overlays, look, rooms and people from one of your Floorplan cards. The plans come from above.", ""],
@@ -646,9 +647,12 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .insp .idr ha-icon { color: var(--df-ok); }
 .insp .idfx { color: var(--df-sec); margin-top:2px; }
 .insp .idft { display:flex; align-items:center; gap:6px; margin-top:4px; color: var(--df-sec); font-size:12px; --mdc-icon-size:14px; }
-.idbar { display:flex; align-items:center; margin: 6px 12px 0 0; }
-.idbar button.newbar { flex:1; width:auto; }
-.idbar .idico { --mdc-icon-size:18px; }
+/* 0.15.7: the suggestions banner: same width as "N new devices", Review aligned, ✕ inside (in the banners' right gutter) */
+.newbar { position:relative; padding-right:34px; }
+.idbanner { margin-top:6px; padding:0 34px 0 0; }
+.idbanner .idmain { flex:1; display:flex; align-items:center; gap:8px; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; padding:8px 0 8px 10px; --mdc-icon-size:20px; }
+.idbanner .idico { color: var(--df-primary); --mdc-icon-size:18px; }
+.idbanner .idx { position:absolute; right:4px; top:50%; transform:translateY(-50%); }
 .idlist { display:flex; flex-direction:column; max-height:55vh; overflow:auto; }
 /* 0.15.6 review device identification (two sections) */
 .idhead { display:flex; align-items:flex-start; gap:10px; --mdc-icon-size:22px; }
@@ -656,6 +660,14 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .idhead > span { flex:1; min-width:0; display:flex; flex-direction:column; }
 .idhead h2 { margin:0; }
 .idhead small { color: var(--df-sec); font-size:12.5px; }
+.idtitle { display:flex; align-items:center; gap:6px; }
+.idsec2 { border-bottom:0; }
+.idsech2 { position:sticky; top:0; background: var(--df-card, var(--card-background-color)); z-index:1; padding:4px 0; }
+.idrow2 .idt { justify-content:space-between; }
+.idrow2 .idnm { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
+.idrow2 .idacts { display:flex; align-items:center; gap:10px; flex:none; margin-left:auto; }
+.idrow2 .idkeepb { padding:3px 10px; font-size:12.5px; min-height:0; height:auto; }
+@media (max-width: 520px) { .idrow2 .idt { display:contents; } .idrow2 .idacts { order:99; margin-left:0; } }
 .idfils { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 4px; }
 .idfil { border:1px solid var(--df-div); background: var(--df-card); color: var(--primary-text-color); border-radius:999px; padding:3px 10px; font-size:12.5px; cursor:pointer; }
 .idfil.on { background: color-mix(in srgb, var(--df-primary) 14%, var(--df-card)); border-color: var(--df-primary); color: var(--df-primary); }
@@ -1673,6 +1685,13 @@ button.lgchip:hover { border-color: var(--df-primary); }
 .inch h3 { margin:0; font-size:15px; font-weight:600; color: var(--primary-text-color); }
 .inch.tog { border:0; background:transparent; padding:0; font: inherit; cursor:pointer; text-align:left; width:100%; }
 .inch.tog svg { width:16px; height:16px; color: var(--df-sec); }
+/* 0.15.7: Integrations header: the title opens / closes; count, Select all, Clear and the chevron sit beside it */
+.inch .intog { flex:1; width:auto; }
+.inch .inchev { color: var(--df-sec); }
+.inch .inchev svg { width:16px; height:16px; }
+.fmenu .fsel { gap:12px; align-items:center; }
+.fmenu .fsel .incn { font-size:12.5px; }
+.ipop .ipb { white-space: pre-line; }
 .incn { font-size:13px; color: var(--df-sec); }
 .inch .link { font-size:13px; }
 .incgrid { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:6px; }

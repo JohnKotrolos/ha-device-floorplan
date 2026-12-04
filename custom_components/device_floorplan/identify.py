@@ -590,7 +590,13 @@ def _decide(ev: list[dict], st: dict, ents: list[dict], flags: dict) -> dict[str
     # 0.15.6 (SPEC-APPLIANCE-BONDS): a plug / relay stays what it is; the appliance its name points to is only noted
     # (stands_for), for the "Show as a dishwasher?" and appliance-bond suggestions.
     stands_for = None
-    if _DKB.kinds.get(kind, {}).get("carrier"):
+    # 0.15.7: a plug / relay that Home Assistant itself shows as a light (xiaomi_miot, switch_as_x, a Shelly set to
+    # "light") has the lighting role: listed as a Light, the hardware kept (the same pattern as a tablet's role).
+    if _DKB.kinds.get(kind, {}).get("carrier") and "light" in _DKB.kinds and any(
+            _dom(e) == "light" and not e.get("entity_category") for e in ents):
+        represents = {"kind": "light", "why": "Home Assistant shows it as a light", "src": "ha", "w": 80}
+        support = [*support, represents]
+    elif _DKB.kinds.get(kind, {}).get("carrier"):
         stands_for = appliance_in_name(*flags.get("dev_names", ()))
     reasons = [s["why"] for s in support[:4]]
     if conflict:

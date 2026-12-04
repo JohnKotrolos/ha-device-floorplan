@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.15.6 · Automatic Device Identification, appliance bonds, device parts, a clearer Device Inspector, curved rooms
+## 0.15.7 · Automatic Device Identification, appliance bonds, device parts, a clearer Device Inspector, curved rooms
 
 ### 🔎 Automatic Device Identification
 
@@ -24,8 +24,9 @@ Device Floorplan now uses every clue Home Assistant has about a device and weigh
 ### 🛡 Your setup is unchanged
 
 - Every device you had already set up (placed, skipped, bonded, with a choice of its own) **keeps its type** after the update. New devices get the new detection.
-- Where the detection is better for a **real device**, the Device Explorer shows **N identification suggestions · Your setup stays as it is · Review** (dismiss it with ✕; it stays under ⋯ More) and the Device Inspector shows "Detected: Control panel · Why? · Keep · Accept".
-- **Review device identification** lists the suggestions in two sections, **What your devices are** and **Devices that work together**, with filters (All, Category changes, Type refinements, High confidence). Each row shows the old and new icon, old → new type, the room, how sure DF is, and chips for what changes for you (where it's listed, the Lights overlay in amber when it leaves it, the phone section, the icon). **Why ▾** shows the main clue, with details on demand. High-confidence rows start ticked; **Accept N selected** asks once, saying what will change, then applies. **Undo** in the message brings everything back. **Keep current** stops offering that suggestion. Software and router entries are never offered, and nothing is offered that is vaguer than what you have.
+- Where the detection is better for a **real device**, the Device Explorer shows **N device suggestions · Review** with what's inside ("7 type changes · 2 possible bonds"; dismiss it with ✕, it stays under ⋯ More), and the Device Inspector shows "Detected: Control panel · Why? · Keep · Accept".
+- **Review device suggestions** (ⓘ next to the title explains how it works) lists the suggestions in two sections, **What your devices are** and **Devices that work together**, each with "N of M selected · Select all · Clear", as in Device inclusion. Nothing is ticked until you choose. Each row shows the old and new icon, old → new type (or category, when the type's name stays the same), the room, how sure DF is, and what changes for you: where it's listed, the phone section (in amber when it leaves one), machine status for washers, dryers and dishwashers. **Why ▾** shows the main clue, with details on demand. **Accept N selected** asks once, saying what will change, then applies; **Undo** in the message brings everything back. **Keep current** (Not together, Keep as a plug) stops offering that suggestion, with Undo. Software and router entries are never offered, and nothing is offered that is vaguer than what you have.
+- A plug or relay that Home Assistant shows as a **light** (xiaomi_miot, Change device type of a switch, a Shelly set to light) stays a **Light** (hardware: Smart plug).
 
 ### 🔗 Devices that work together (appliance bonds)
 
