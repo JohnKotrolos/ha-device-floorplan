@@ -77,7 +77,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!at && !placed) continue;
       const p = at ? rbApply(cfg.m, at) : { x: placed.x, y: placed.y };
       let head = null;
-      if (at === d.pos && active && d.pos.a != null) {
+      if (at && at === d.pos && active && d.pos.a != null) { // #20: no map (Ecovacs core): pos and dock are null while it cleans
         const r = (d.pos.a * Math.PI) / 180;
         const q = rbApply(cfg.m, { x: d.pos.x + Math.cos(r), y: d.pos.y + Math.sin(r) });
         head = (Math.atan2(q.y - p.y, (q.x - p.x) * ratio) * 180) / Math.PI + 90;
