@@ -29,7 +29,7 @@ One device whose switches or covers act in different places (a 2-channel relay, 
 
 ### 📐 Rooms
 
-- **Curved walls and round rooms:** drag the **+** in the middle of a wall sideways to bend it into an arc (back to the line makes it straight again; a click still adds a corner). **Round** makes an oval room. Glue Rooms never moves a bent wall (it is almost always an outside wall).
+- **Curved walls:** drag the **+** in the middle of a wall sideways to bend it into an arc (back to the line makes it straight again; a click still adds a corner). Glue Rooms never moves a bent wall (it is almost always an outside wall).
 - **Room sizes in m²** (ft² with US units) on measured plans: in the room list, the shape tool, the card's room popup and the phone's room page, and as `area_m2` / `floor_area_m2` on the plan sensor (where open-plan rooms overlap, that part counts once). A robot's "% cleaned" uses it when the robot doesn't report the room size.
 
 ### 🤖 Robots and appliances

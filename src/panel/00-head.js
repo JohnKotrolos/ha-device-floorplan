@@ -1001,7 +1001,7 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .shchip { display:inline-flex; align-items:center; gap:4px; font-size:12px; padding:3px 8px; border-radius:999px; background: color-mix(in srgb, var(--df-sec) 8%, var(--df-card)); color: var(--primary-text-color); --mdc-icon-size:14px; }
 .shchip ha-icon { color: var(--df-primary); }
 .shbox .aisec { border-top:1px solid var(--df-div); } .shbox .aisech { padding:8px 0; --mdc-icon-size:18px; }
-.shbox .shacts { display:flex; gap:6px; align-items:center; border-top:1px solid var(--df-div); padding:8px 0 2px; position:sticky; bottom:-10px; background: var(--df-card); margin-bottom:-2px; }
+.shbox .shacts { display:flex; flex-wrap:wrap; gap:6px; align-items:center; border-top:1px solid var(--df-div); padding:8px 0 2px; position:sticky; bottom:-10px; background: var(--df-card); margin-bottom:-2px; }
 .shbox .shacts .btn { --mdc-icon-size:16px; padding:6px 10px; }
 /* 0.14.9.15: the shared Room connections guide */
 .cguide { display:flex; flex-direction:column; gap:8px; padding:4px 0 8px; }

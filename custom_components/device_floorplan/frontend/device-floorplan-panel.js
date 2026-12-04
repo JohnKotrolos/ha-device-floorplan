@@ -970,7 +970,7 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .shchip { display:inline-flex; align-items:center; gap:4px; font-size:12px; padding:3px 8px; border-radius:999px; background: color-mix(in srgb, var(--df-sec) 8%, var(--df-card)); color: var(--primary-text-color); --mdc-icon-size:14px; }
 .shchip ha-icon { color: var(--df-primary); }
 .shbox .aisec { border-top:1px solid var(--df-div); } .shbox .aisech { padding:8px 0; --mdc-icon-size:18px; }
-.shbox .shacts { display:flex; gap:6px; align-items:center; border-top:1px solid var(--df-div); padding:8px 0 2px; position:sticky; bottom:-10px; background: var(--df-card); margin-bottom:-2px; }
+.shbox .shacts { display:flex; flex-wrap:wrap; gap:6px; align-items:center; border-top:1px solid var(--df-div); padding:8px 0 2px; position:sticky; bottom:-10px; background: var(--df-card); margin-bottom:-2px; }
 .shbox .shacts .btn { --mdc-icon-size:16px; padding:6px 10px; }
 /* 0.14.9.15: the shared Room connections guide */
 .cguide { display:flex; flex-direction:column; gap:8px; padding:4px 0 8px; }
@@ -4155,7 +4155,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<div class="shbox" id="shbox" style="${where}"><div class="shhd" data-shgrip="1" title="Drag to move this panel"><span class="shgr" aria-hidden="true">⋮⋮</span><span class="asi"><ha-icon icon="mdi:vector-polygon"></ha-icon></span><span class="ast"><b>${esc(a ? a.name : aid)}</b><small>Room shape${this._roomM2(aid) ? ` · <span id="shm2">${this._roomM2(aid)}</span>` : ""}</small></span></div>
       <div class="shgest">${chip("mdi:arrow-all", "Corner", "Drag a corner to move it")}${chip("mdi:arrow-expand-vertical", "Wall", "Drag a wall to move it")}${chip("mdi:plus-circle-outline", "Add", "Click + on a wall to add a corner")}${chip("mdi:vector-curve", "Bend", "Drag + sideways to bend a wall into an arc; drag it back to the line to make it straight")}${chip("mdi:minus-circle-outline", "Double-click", "Double-click a corner to remove it")}${chip("mdi:angle-acute", "Alt = free angle", "Edges snap straight; hold Alt for a free angle")}</div>
       <div class="aisec shconn"><button class="aisech" data-act="shconn" aria-expanded="${open}"><ha-icon icon="mdi:link-variant"></ha-icon><span class="ast"><b>Room connections</b><small>Open spaces, doorways and walls</small></span><span class="${open ? "flip" : ""}" style="display:flex">${SVG.down}</span></button>${open ? this._connGuideHtml(true) : ""}</div>
-      <div class="shacts"><button class="btn" data-act="shround" title="Make it round: an oval inside the room's box (bend or move its walls afterwards)"><ha-icon icon="mdi:circle-outline"></ha-icon>Round</button><button class="btn" data-act="shapereset" title="Back to a rectangle around the room's pin"><ha-icon icon="mdi:restore"></ha-icon>Reset</button><button class="btn danger" data-act="shapedel" title="Remove this room's shape"><ha-icon icon="mdi:trash-can-outline"></ha-icon>Remove</button><span style="flex:1"></span><button class="btn primary" data-act="shapedone">Done</button></div></div>`;
+      <div class="shacts"><button class="btn" data-act="shapereset" title="Back to a rectangle around the room's pin"><ha-icon icon="mdi:restore"></ha-icon>Reset</button><button class="btn danger" data-act="shapedel" title="Remove this room's shape"><ha-icon icon="mdi:trash-can-outline"></ha-icon>Remove</button><span style="flex:1"></span><button class="btn primary" data-act="shapedone">Done</button></div></div>`;
   },
 
   _shapeRect(aid) {
@@ -9366,16 +9366,6 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.shapeEdit = aid;
         if (!(this.work.shapes || {})[aid]) this._change(() => { this.work.shapes = { ...(this.work.shapes || {}), [aid]: this._shapeRect(aid) }; });
         else this._render();
-        break;
-      }
-      case "shround": {
-        const sp = s.shapeEdit && (this.work.shapes || {})[s.shapeEdit];
-        if (!sp) break;
-        const xs = sp.map((q) => q[0]), ys = sp.map((q) => q[1]);
-        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-        const mx = Math.round(((x0 + x1) / 2) * 1000) / 1000, my = Math.round(((y0 + y1) / 2) * 1000) / 1000;
-        const b = -0.4142;
-        this._change(() => (this.work.shapes[s.shapeEdit] = [[mx, y0, 0, b], [x1, my, 0, b], [mx, y1, 0, b], [x0, my, 0, b]]));
         break;
       }
       case "shapereset":

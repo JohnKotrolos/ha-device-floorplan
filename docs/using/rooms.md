@@ -21,7 +21,6 @@ Each pinned room's row has a shape button (*Draw the room's shape*; *Edit the ro
 - press and hold **inside the shape** and drag to move the whole shape;
 - drag an **edge** to move that wall straight out or in; its neighbouring edges stretch or shrink with it;
 - **+** in the middle of an edge: a **click** adds a corner (L-shaped rooms), a **drag sideways bends the wall into an arc** (a bay window, a round corner); drag it back to the line to make it straight again. **Double-click** a corner to remove it;
-- **Round** makes a round or oval room (a tower, a round hall) inside the room's box; bend or move its walls afterwards;
 - **Overlap or gap?** Where two rooms are open to each other (an open-plan kitchen and living room, a corridor, a door), let their shapes **overlap a little**: light flows between them. Where there is a wall, leave a **small gap**: light stops there. All other rooms stay visible in their own colour while you draw, so you see where shapes meet;
 - **Reset** (back to a rectangle around the pin), **Remove**, **Done**.
 

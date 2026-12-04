@@ -1315,17 +1315,6 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         else this._render();
         break;
       }
-      case "shround": {
-        // 0.15.2: a round room / tower: four walls bent outwards (a quarter circle each) through the middles of its box.
-        const sp = s.shapeEdit && (this.work.shapes || {})[s.shapeEdit];
-        if (!sp) break;
-        const xs = sp.map((q) => q[0]), ys = sp.map((q) => q[1]);
-        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-        const mx = Math.round(((x0 + x1) / 2) * 1000) / 1000, my = Math.round(((y0 + y1) / 2) * 1000) / 1000;
-        const b = -0.4142; // tan(22.5°): a quarter circle, bending away from the middle
-        this._change(() => (this.work.shapes[s.shapeEdit] = [[mx, y0, 0, b], [x1, my, 0, b], [mx, y1, 0, b], [x0, my, 0, b]]));
-        break;
-      }
       case "shapereset":
         if (s.shapeEdit) this._change(() => (this.work.shapes[s.shapeEdit] = this._shapeRect(s.shapeEdit)));
         break;
