@@ -20,5 +20,17 @@ a text missing in a language falls back to English. A plural is `{ "one": "…",
 `tools/build.mjs` joins `src/i18n` into each bundle that uses `dfT(`. `node tools/i18n.mjs` checks that every
 `dfT("…")` key is in `en.json` and lists what other languages miss.
 
-To translate: copy `en.json` to `<lang>.json` (the Home Assistant language code), translate the values, keep the
-`{placeholders}`, and send a pull request.
+To start a locale, copy `en.json` to `<lang>.json` (the Home Assistant language code) and translate its values.
+To synchronize an existing locale with the English source, run:
+
+```bash
+node tools/i18n-sync.mjs uk
+node tools/i18n-sync.mjs
+```
+
+Pass a language code such as `uk` to sync one file. Omit it to sync every locale except `en.json`.
+
+The sync script puts keys in the same order as `en.json`, preserves values for existing keys, adds missing keys with
+their English source values, and removes keys that no longer exist in English. Translate any English values it adds.
+It does not rewrite existing translations when English wording or placeholders change. After syncing, run
+`node tools/i18n.mjs` to check key sets, plural forms, value types, and placeholders across all locales.
