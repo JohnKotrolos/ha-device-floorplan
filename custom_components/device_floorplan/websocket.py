@@ -13,7 +13,7 @@ from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN, TEMPLATES_DIR, VERSION
 from .devices import build_plan_payload, list_devices
-from .sextant import backup_get, backup_set, sextant_positions
+from .sextant import sextant_positions, sync_get, sync_set
 from .spatial import WALKABLE, Home
 from .store import IMAGE_KINDS, PLAN_KINDS, FloorplanData
 
@@ -67,6 +67,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_seen,
         ws_main_entity,
         ws_device_opts,
+        ws_device_together,
         ws_setup_complete,
         ws_setup_reset,
         ws_overlay_subscribe,
@@ -80,7 +81,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_property_delete,
         ws_restarts,
         ws_sextant,
-        ws_sextant_backup,
+        ws_sextant_sync,
     ):
         websocket_api.async_register_command(hass, handler)
 
@@ -125,21 +126,18 @@ async def ws_sextant(hass: HomeAssistant, connection, msg: dict[str, Any]) -> No
 
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): "device_floorplan/sextant_backup",
-        vol.Optional("set"): bool,
+        vol.Required("type"): "device_floorplan/sextant_sync",
         vol.Optional("backup"): vol.Any(None, dict),
+        vol.Optional("sent"): {str: vol.Any(None, dict)},
     }
 )
 @websocket_api.require_admin
 @websocket_api.async_response
-async def ws_sextant_backup(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
-    """0.15.0.1 Send to Sextant: read, keep or clear the backup of Sextant's layout taken before the last send."""
-    if msg.get("set"):
-        await backup_set(hass, msg.get("backup"))
-        connection.send_result(msg["id"], {"ok": True})
-        return
-    connection.send_result(msg["id"], {"backup": await backup_get(hass)})
-
+async def ws_sextant_sync(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Send to Sextant: read, or keep / clear, the layout backup and what was last sent per plan."""
+    if "backup" in msg or "sent" in msg:
+        await sync_set(hass, msg.get("backup", ...), msg.get("sent"))
+    connection.send_result(msg["id"], await sync_get(hass))
 
 @websocket_api.websocket_command({vol.Required("type"): "device_floorplan/devices"})
 @callback
@@ -332,8 +330,10 @@ def ws_main_entity(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
         vol.Required("device_id"): cv.string,
         vol.Optional("only_main"): cv.boolean,
         vol.Optional("part"): vol.Any(None, vol.In(("own", "part"))),
+        vol.Optional("merge"): vol.Any(None, vol.In(("off",))),  # 0.15.5 (was "twin"): "Separate"
         vol.Optional("category"): vol.Any(None, cv.string),
         vol.Optional("kind"): vol.Any(None, vol.Match(r"^[a-z_]{1,20}$")),  # 0.15 #8: "What is it?" sub-choice
+        vol.Optional("ident"): vol.Any("accept", "again", "undo", vol.Match(r"^keep:[a-z_]{1,20}:[a-z_]{0,20}$")),  # 0.15.4; "again" 0.15.5
         vol.Optional("appliance"): vol.Any(None, vol.In(("washer", "dryer", "dishwasher", "oven", "fridge", "coffee", "air_purifier", "dehumidifier", "printer", "vacuum", "mower", "other"))),  # 0.13.9.18: appliance type
     }
 )
@@ -341,9 +341,31 @@ def ws_main_entity(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
 def ws_device_opts(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     if (data := _data(hass, connection, msg)) is None:
         return
-    changes = {k: msg[k] for k in ("only_main", "part", "category", "appliance", "kind") if k in msg}
+    changes = {k: msg[k] for k in ("only_main", "part", "merge", "category", "appliance", "kind", "ident") if k in msg}
+    if changes.get("ident") == "again":
+        # 0.15.5 "Identify again": forget what was worked out (and a "Keep" for it); the next device list redoes it
+        from .devices import forget_identity
+
+        forget_identity(msg["device_id"])
     data.set_device_opts(msg["device_id"], changes)
     connection.send_result(msg["id"], {"device_opts": data.device_opts})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "device_floorplan/devices/together",
+        vol.Required("key"): vol.All(cv.string, vol.Length(max=400)),
+        vol.Required("no"): cv.boolean,
+    }
+)
+@callback
+def ws_device_together(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """0.15.6: "Not together" / "Keep current" for an appliance suggestion (no=True), Undo (no=False)."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    data.set_together(msg["key"], msg["no"])
+    connection.send_result(msg["id"], {"together_no": sorted(data.together_no)})
 
 
 @websocket_api.require_admin

@@ -1,0 +1,237 @@
+{
+ "language": "zh",
+ "validated": false,
+ "words": {
+  "灯": {
+   "light": 1.0
+  },
+  "台灯": {
+   "light": 1.0
+  },
+  "吸顶灯": {
+   "light": 1.0
+  },
+  "灯泡": {
+   "light": 1.0
+  },
+  "灯带": {
+   "light": 1.0
+  },
+  "墙壁开关": {
+   "wall_switch": 1.0
+  },
+  "开关": {
+   "wall_switch": 1.0
+  },
+  "插座": {
+   "smart_plug": 1.0
+  },
+  "智能插座": {
+   "smart_plug": 1.0
+  },
+  "插线板": {
+   "power_strip": 1.0
+  },
+  "排插": {
+   "power_strip": 1.0
+  },
+  "继电器": {
+   "relay_module": 1.0
+  },
+  "面板": {
+   "control_panel": 1.0
+  },
+  "中控屏": {
+   "control_panel": 1.0
+  },
+  "遥控器": {
+   "remote": 1.0
+  },
+  "按钮": {
+   "remote": 1.0
+  },
+  "无线开关": {
+   "remote": 1.0
+  },
+  "温控器": {
+   "thermostat": 1.0
+  },
+  "空调": {
+   "air_conditioner": 1.0
+  },
+  "热泵": {
+   "heat_pump": 1.0
+  },
+  "热水器": {
+   "water_heater": 1.0
+  },
+  "风扇": {
+   "fan": 1.0
+  },
+  "空气净化器": {
+   "air_purifier": 1.0
+  },
+  "净化器": {
+   "air_purifier": 1.0
+  },
+  "除湿机": {
+   "dehumidifier": 1.0
+  },
+  "加湿器": {
+   "dehumidifier": 1.0
+  },
+  "洗衣机": {
+   "washing_machine": 1.0
+  },
+  "烘干机": {
+   "dryer": 1.0
+  },
+  "干衣机": {
+   "dryer": 1.0
+  },
+  "洗碗机": {
+   "dishwasher": 1.0
+  },
+  "烤箱": {
+   "oven": 1.0
+  },
+  "灶": {
+   "oven": 1.0
+  },
+  "微波炉": {
+   "oven": 1.0
+  },
+  "冰箱": {
+   "fridge": 1.0
+  },
+  "冰柜": {
+   "fridge": 1.0
+  },
+  "咖啡机": {
+   "coffee_machine": 1.0
+  },
+  "扫地机": {
+   "robot_vacuum": 1.0
+  },
+  "扫地机器人": {
+   "robot_vacuum": 1.0
+  },
+  "割草机": {
+   "robot_mower": 1.0
+  },
+  "电视": {
+   "tv": 1.0
+  },
+  "音箱": {
+   "speaker": 1.0
+  },
+  "音响": {
+   "speaker": 1.0
+  },
+  "摄像头": {
+   "camera": 1.0
+  },
+  "摄像机": {
+   "camera": 1.0
+  },
+  "门铃": {
+   "doorbell": 1.0
+  },
+  "猫眼": {
+   "doorbell": 1.0
+  },
+  "门锁": {
+   "lock": 1.0
+  },
+  "智能锁": {
+   "lock": 1.0
+  },
+  "报警器": {
+   "alarm_panel": 1.0
+  },
+  "警报器": {
+   "siren": 1.0
+  },
+  "烟雾": {
+   "smoke_leak": 1.0
+  },
+  "烟感": {
+   "smoke_leak": 1.0
+  },
+  "水浸": {
+   "smoke_leak": 1.0
+  },
+  "门窗传感器": {
+   "contact_sensor": 1.0
+  },
+  "门磁": {
+   "contact_sensor": 1.0
+  },
+  "车库": {
+   "garage_door": 1.0
+  },
+  "车库门": {
+   "garage_door": 1.0
+  },
+  "窗帘": {
+   "shutter": 1.0
+  },
+  "卷帘": {
+   "shutter": 1.0
+  },
+  "人体传感器": {
+   "motion_sensor": 1.0
+  },
+  "人体感应": {
+   "motion_sensor": 1.0
+  },
+  "温湿度": {
+   "environment_sensor": 1.0
+  },
+  "温度计": {
+   "environment_sensor": 1.0
+  },
+  "花草": {
+   "plant_sensor": 1.0
+  },
+  "阀门": {
+   "valve": 1.0
+  },
+  "电表": {
+   "energy_meter": 1.0
+  },
+  "逆变器": {
+   "solar": 1.0
+  },
+  "光伏": {
+   "solar": 1.0
+  },
+  "充电桩": {
+   "ev_charger": 1.0
+  },
+  "手机": {
+   "phone": 1.0
+  },
+  "手表": {
+   "phone": 1.0
+  },
+  "汽车": {
+   "car": 1.0
+  },
+  "路由器": {
+   "router": 1.0
+  },
+  "网关": {
+   "hub": 1.0
+  },
+  "多模网关": {
+   "hub": 1.0
+  },
+  "电脑": {
+   "computer": 1.0
+  },
+  "服务器": {
+   "computer": 1.0
+  }
+ }
+}

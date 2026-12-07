@@ -153,6 +153,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         migrate_replaced(hass, data)  # 0.6.0, #106
     except Exception:
         _LOGGER.warning("Could not migrate replaced devices", exc_info=True)
+    from .identify import load_dkb
+
+    # 0.15.5: the Device Knowledge Base, read once off the event loop
+    dkb = await hass.async_add_executor_job(load_dkb, str(Path(__file__).parent / "dkb.json"))
+    _LOGGER.debug("Device Knowledge Base %s loaded", dkb)
+    from .devices import pin_categories
+    try:
+        pin_categories(hass, data)  # 0.15.4: devices set up before keep their category until the user accepts
+    except Exception:
+        _LOGGER.warning("Could not keep the device categories", exc_info=True)
     await hass.async_add_executor_job(
         lambda: data.images_path.mkdir(parents=True, exist_ok=True)
     )

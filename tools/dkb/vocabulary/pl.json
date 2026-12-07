@@ -1,0 +1,252 @@
+{
+ "language": "pl",
+ "validated": false,
+ "words": {
+  "światło": {
+   "light": 1.0
+  },
+  "lampa": {
+   "light": 1.0
+  },
+  "żarówka": {
+   "light": 1.0
+  },
+  "oświetlenie": {
+   "light": 1.0
+  },
+  "taśma led": {
+   "light": 1.0
+  },
+  "włącznik ścienny": {
+   "wall_switch": 1.0
+  },
+  "włącznik światła": {
+   "wall_switch": 1.0
+  },
+  "gniazdko": {
+   "smart_plug": 1.0
+  },
+  "wtyczka": {
+   "smart_plug": 1.0
+  },
+  "listwa zasilająca": {
+   "power_strip": 1.0
+  },
+  "przekaźnik": {
+   "relay_module": 1.0
+  },
+  "panel sterowania": {
+   "control_panel": 1.0
+  },
+  "pilot": {
+   "remote": 1.0
+  },
+  "przycisk": {
+   "remote": 1.0
+  },
+  "termostat": {
+   "thermostat": 1.0
+  },
+  "głowica termostatyczna": {
+   "thermostat": 1.0
+  },
+  "klimatyzator": {
+   "air_conditioner": 1.0
+  },
+  "klimatyzacja": {
+   "air_conditioner": 1.0
+  },
+  "pompa ciepła": {
+   "heat_pump": 1.0
+  },
+  "bojler": {
+   "water_heater": 1.0
+  },
+  "podgrzewacz wody": {
+   "water_heater": 1.0
+  },
+  "wentylator": {
+   "fan": 1.0
+  },
+  "oczyszczacz powietrza": {
+   "air_purifier": 1.0
+  },
+  "oczyszczacz": {
+   "air_purifier": 1.0
+  },
+  "osuszacz": {
+   "dehumidifier": 1.0
+  },
+  "nawilżacz": {
+   "dehumidifier": 1.0
+  },
+  "pralka": {
+   "washing_machine": 1.0
+  },
+  "suszarka": {
+   "dryer": 1.0
+  },
+  "zmywarka": {
+   "dishwasher": 1.0
+  },
+  "piekarnik": {
+   "oven": 1.0
+  },
+  "płyta": {
+   "oven": 1.0
+  },
+  "kuchenka": {
+   "oven": 1.0
+  },
+  "mikrofalówka": {
+   "oven": 1.0
+  },
+  "lodówka": {
+   "fridge": 1.0
+  },
+  "zamrażarka": {
+   "fridge": 1.0
+  },
+  "ekspres": {
+   "coffee_machine": 1.0
+  },
+  "ekspres do kawy": {
+   "coffee_machine": 1.0
+  },
+  "odkurzacz": {
+   "robot_vacuum": 1.0
+  },
+  "robot sprzątający": {
+   "robot_vacuum": 1.0
+  },
+  "kosiarka": {
+   "robot_mower": 1.0
+  },
+  "telewizor": {
+   "tv": 1.0
+  },
+  "głośnik": {
+   "speaker": 1.0
+  },
+  "kamera": {
+   "camera": 1.0
+  },
+  "dzwonek": {
+   "doorbell": 1.0
+  },
+  "domofon": {
+   "doorbell": 1.0
+  },
+  "zamek": {
+   "lock": 1.0
+  },
+  "alarm": {
+   "alarm_panel": 1.0
+  },
+  "syrena": {
+   "siren": 1.0
+  },
+  "czujnik dymu": {
+   "smoke_leak": 1.0
+  },
+  "zalanie": {
+   "smoke_leak": 1.0
+  },
+  "wyciek": {
+   "smoke_leak": 1.0
+  },
+  "czujnik drzwi": {
+   "contact_sensor": 1.0
+  },
+  "czujnik okna": {
+   "contact_sensor": 1.0
+  },
+  "kontaktron": {
+   "contact_sensor": 1.0
+  },
+  "garaż": {
+   "garage_door": 1.0
+  },
+  "brama": {
+   "garage_door": 1.0
+  },
+  "roleta": {
+   "shutter": 1.0
+  },
+  "żaluzja": {
+   "shutter": 1.0
+  },
+  "zasłona": {
+   "shutter": 1.0
+  },
+  "markiza": {
+   "shutter": 1.0
+  },
+  "czujnik ruchu": {
+   "motion_sensor": 1.0
+  },
+  "ruch": {
+   "motion_sensor": 1.0
+  },
+  "obecność": {
+   "motion_sensor": 1.0
+  },
+  "termometr": {
+   "environment_sensor": 1.0
+  },
+  "temperatura": {
+   "environment_sensor": 1.0
+  },
+  "wilgotność": {
+   "environment_sensor": 1.0
+  },
+  "roślina": {
+   "plant_sensor": 1.0
+  },
+  "zawór": {
+   "valve": 1.0
+  },
+  "nawadnianie": {
+   "valve": 1.0
+  },
+  "licznik": {
+   "energy_meter": 1.0
+  },
+  "licznik energii": {
+   "energy_meter": 1.0
+  },
+  "falownik": {
+   "solar": 1.0
+  },
+  "fotowoltaika": {
+   "solar": 1.0
+  },
+  "ładowarka": {
+   "ev_charger": 1.0
+  },
+  "stacja ładowania": {
+   "ev_charger": 1.0
+  },
+  "telefon": {
+   "phone": 1.0
+  },
+  "zegarek": {
+   "phone": 1.0
+  },
+  "samochód": {
+   "car": 1.0
+  },
+  "router": {
+   "router": 1.0
+  },
+  "wzmacniacz": {
+   "router": 1.0
+  },
+  "komputer": {
+   "computer": 1.0
+  },
+  "serwer": {
+   "computer": 1.0
+  }
+ }
+}

@@ -54,7 +54,7 @@ export default defineConfig({
           { text: "Overview", link: "/together/" },
           { text: "Bonds", link: "/together/bonds" },
           { text: "Phantom devices", link: "/together/phantoms" },
-          { text: "Split devices", link: "/together/split" },
+          { text: "Device parts", link: "/together/split" },
         ],
       },
       {

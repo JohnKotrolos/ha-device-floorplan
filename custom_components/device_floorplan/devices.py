@@ -19,7 +19,15 @@ from homeassistant.helpers import (
 )
 
 from .const import DOMAIN
+from .identify import (
+    device_facts,
+    dkb_version,
+    entity_facts,
+    identify,
+    switch_as_x_sources,
+)
 from .robots import PACE, due_rooms
+from .shapes import area_m2, flat_shape, union_area_m2
 from .store import FloorplanData
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,6 +66,13 @@ NETWORK_INTEGRATIONS = {
     "moonraker", "upnp", "xiaomi_aqara",
 }
 
+
+def _room_m2(pts: Any, width: float, height: float, scale: dict[str, Any]) -> float | None:
+    """0.15.2: a room's floor area in m² (shape × the plan's measurement); None on a plan that isn't measured."""
+    if not (width and height and scale.get("x") and scale.get("y")):
+        return None
+    return area_m2(pts, {"image_width": width, "image_height": height, "metres_per_px_x": scale["x"], "metres_per_px_y": scale["y"]})
+
 def room_names(area_reg: ar.AreaRegistry) -> set[str]:
     """The names of the areas, lowercased (to spot software room devices)."""
     return {a.name.strip().lower() for a in area_reg.async_list_areas() if a.name}
@@ -65,9 +80,10 @@ def room_names(area_reg: ar.AreaRegistry) -> set[str]:
 
 def is_room_device(device: dr.DeviceEntry, conns: list[str], area_names: set[str]) -> bool:
     """0.14.9.7: one device per room made by software (room presence, e.g. Sextant): named exactly like an
-    area, no model and no network or radio link. A real speaker named "Kitchen" has a model and a link."""
-    name = (device.name_by_user or device.name or "").strip().lower()
-    return bool(name) and name in area_names and not device.model and not conns
+    area and no network or radio link. A real speaker named "Kitchen" has a link. 0.15.3: a model no longer
+    disqualifies it (Sextant now sets model "Room"); the integration's own name counts, not the user's rename."""
+    name = (device.name or "").strip().lower()
+    return bool(name) and name in area_names and not conns
 
 
 # 0.14.9.6: what a router makes for each device on the network (besides its presence tracker).
@@ -626,6 +642,232 @@ def _category(entities: list[er.RegistryEntry], integrations: list[str], group: 
     return group if group in CATEGORIES else "other"
 
 
+
+# ---------------------------------------------------------------- 0.15.4 device identification (SPEC-DEVICE-IDENTIFICATION)
+_IDENT_CACHE: dict[str, tuple[tuple, dict[str, Any]]] = {}
+
+
+def forget_identity(device_id: str) -> None:
+    """0.15.5 "Identify again": the next device list works this device out from scratch."""
+    _IDENT_CACHE.pop(device_id, None)
+
+
+def _integration_type(hass: HomeAssistant, domain: str | None) -> str | None:
+    """The integration's own type from its manifest (device / hub / service / helper), when it's loaded."""
+    if not domain:
+        return None
+    try:
+        from homeassistant.loader import async_get_loaded_integration
+
+        return getattr(async_get_loaded_integration(hass, domain), "integration_type", None)
+    except Exception:  # noqa: BLE001 - not loaded (yet): no evidence from it
+        return None
+
+
+def identify_device(
+    hass: HomeAssistant, ent_reg: er.EntityRegistry, device: Any, integrations: list[str], children: int,
+    conns: list[str], net_client: bool, area_names: set[str], sax: set[str], part_ids: list[str] | None = None,
+) -> dict[str, Any]:
+    """What the device physically is (identify.identify): {kind, label, category, line, confidence, reasons, nature…}.
+    Reads all its entities (disabled ones too). 0.15.5: cached, and worked out again only when the device, one of its
+    entities, its links or the Device Knowledge Base changed (so opening the Editor or the card costs nothing)."""
+    ents = er.async_entries_for_device(ent_reg, device.id, include_disabled_entities=True)
+    # 0.15.8: a device split into child devices (HA 2026.12: each outlet / channel) or with DF parts is identified
+    # with its parts' entities too, so a 2-gang relay whose parent keeps only diagnostics is still a relay.
+    for pid in part_ids or ():
+        ents = [*ents, *er.async_entries_for_device(ent_reg, pid, include_disabled_entities=True)]
+    room = is_room_device(device, conns, area_names)
+    key = (getattr(device, "modified_at", None), device.name_by_user, tuple((e.entity_id, getattr(e, "modified_at", None)) for e in ents),
+           tuple(conns), net_client, room, children, dkb_version(), integrations[0] if integrations else None)
+    hit = _IDENT_CACHE.get(device.id)
+    if hit and hit[0] == key:
+        return hit[1]
+    facts = []
+    for e in ents:
+        st = None if (e.device_class or e.original_device_class) else hass.states.get(e.entity_id)
+        facts.append(entity_facts(e, st.attributes.get("device_class") if st is not None else None))
+    integ = integrations[0] if integrations else None
+    flags = {
+        "conns": conns, "net_client": net_client, "room_device": room,
+        "names": [e.original_name or "" for e in ents], "integration_type": _integration_type(hass, integ),
+    }
+    result = identify(device_facts(device), facts, integ, children, sax, flags)
+    _IDENT_CACHE[device.id] = (key, result)
+    return result
+
+
+_MOUNT = {"floor": 0.0, "desk": 0.8, "wall": 1.5, "high": 2.2}
+
+
+def _mount_of(kind: str | None, dcs: list[str | None]) -> str | None:
+    from .identify import kind_mount
+
+    m = kind_mount(kind)
+    if m == "ceiling" and "moisture" in dcs and not {"smoke", "gas", "carbon_monoxide"} & set(dcs):
+        m = "floor"
+    return m
+
+
+def mount_height(kind: str | None, dcs: list[str | None], plan: dict[str, Any]) -> float | None:
+    """0.15.8: the usual mounting height of a kind (DKB `mount`), in metres; ceiling = the plan's ceiling height.
+    A smoke / leak detector: on the ceiling, but a water-leak sensor (moisture only) on the floor."""
+    m = _mount_of(kind, dcs)
+    if m == "ceiling":
+        return float(plan.get("ceiling") or 2.6)
+    return _MOUNT.get(m) if m else None
+
+
+def auto_category(data: FloorplanData, device_id: str, ident: dict[str, Any] | None) -> tuple[str, bool]:
+    """The automatic category: the pinned one (what an older version showed, kept until the user accepts the new
+    detection) or the detection. And whether it is pinned."""
+    was = data.device_opts.get(device_id, {}).get("category_was")
+    if was:
+        return was, True
+    return (ident or {}).get("category") or "other", False
+
+
+def ident_improves(data: FloorplanData, device_id: str, ident: dict[str, Any] | None) -> bool:
+    """A pinned real device whose detection is another category: offered as an improvement, unless the user chose its
+    type or kept the old one for this very detection."""
+    opts = data.device_opts.get(device_id, {})
+    if not ident or not opts.get("category_was") or opts.get("category") or opts.get("kind") or opts.get("appliance"):
+        return False
+    if ident.get("nature", "physical") != "physical" or ident.get("confidence") == "ambiguous" or ident.get("line", ":").endswith(":"):
+        return False  # 0.15.5: only real devices, with enough evidence and a precise type (never software, router entries or "Other …")
+    if ident.get("stands_for") and opts["category_was"] == "appliances":
+        return False  # 0.15.6: a plug shown as its appliance stays so (no step back); "Show as …" covers it
+    return ident["category"] != opts["category_was"] and opts.get("ident_kept") != ident["line"]
+
+
+# ---------------------------------------------------------------- 0.15.6 appliance suggestions (SPEC-APPLIANCE-BONDS)
+APPLIANCES = ("washer", "dryer", "dishwasher", "oven", "fridge", "coffee", "air_purifier", "dehumidifier", "printer", "vacuum", "mower")
+_MEMBER_CATS = {"plugs_switches", "contacts", "appliances", "energy", "motion", "sensors"}
+_METERING = {"power", "energy", "current"}
+
+
+def _automations_using(hass: HomeAssistant, device_id: str, entity_ids: list[str]) -> set[str]:
+    """The automations that use a device or one of its entities (HA's own helpers; cheap, asked for candidates only)."""
+    try:
+        from homeassistant.components import automation
+    except ImportError:  # pragma: no cover
+        return set()
+    found: set[str] = set()
+    try:
+        found |= set(automation.automations_with_device(hass, device_id))
+        for eid in entity_ids:
+            found |= set(automation.automations_with_entity(hass, eid))
+    except Exception:
+        _LOGGER.debug("Could not read the automations of %s", device_id, exc_info=True)
+    return found
+
+
+def _common_name(names: list[str]) -> str:
+    """The words the names start with ("Bosch Dryer" + "Bosch Dryer Door" → "Bosch Dryer")."""
+    words = [n.split() for n in names if n]
+    out: list[str] = []
+    for col in zip(*words):
+        if len({w.lower() for w in col}) != 1:
+            break
+        out.append(col[0])
+    return " ".join(out)
+
+
+def appliance_suggestions(hass: HomeAssistant, data: FloorplanData, devices: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Devices that together are one appliance (a plug and a door sensor named after the dryer, in the same room) are
+    suggested as an appliance bond; a plug alone named after an appliance, with metering or used by an automation, is
+    suggested "Show as a dishwasher?" (its Appliance kind). Each device keeps what it is."""
+    from .identify import appliance_in_name, appliance_label
+
+    ent_reg = er.async_get(hass)
+    bonded = {m for p in data.plans.values() for ms in (p.get("bonds") or {}).values() for m in ms or []}
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for d in devices:
+        ident = d.get("ident") or {}
+        if d.get("virtual") or d.get("net_client") or d["id"] in bonded or ident.get("category") not in _MEMBER_CATS:
+            continue
+        own = ident.get("line", "").split(":", 1)[1] if ident.get("category") == "appliances" else None
+        sf = ident.get("stands_for") or appliance_in_name(d["name"])
+        kind = own if own in APPLIANCES else (sf or {}).get("appliance")
+        if kind not in APPLIANCES or not d.get("area_id"):
+            continue
+        d["_appl"] = {"own": own in APPLIANCES, "carrier": ident.get("category") == "plugs_switches", "label": ident.get("label")}
+        groups.setdefault((d["area_id"], kind), []).append(d)
+    out: list[dict[str, Any]] = []
+    for (area, kind), members in groups.items():
+        members.sort(key=lambda d: (not d["_appl"]["own"], not d["_appl"]["carrier"], d["name"].lower()))
+        lead = members[0]
+        if not (lead["_appl"]["own"] or lead["_appl"]["carrier"]):
+            continue  # a door sensor alone is not an appliance
+        ids = [d["id"] for d in members]
+        key = "|".join(sorted(ids)) + ("" if len(ids) > 1 else ":kind")
+        if key in data.together_no:
+            continue
+        autos = {d["id"]: _automations_using(hass, d["id"], [e.entity_id for e in er.async_entries_for_device(ent_reg, d["id"])]) for d in members}
+        label = appliance_label(kind)
+        why = []
+        if len(members) > 1:
+            shared = set.intersection(*autos.values())
+            name = lead["name"] if lead["_appl"]["own"] else (_common_name([d["name"] for d in members]) or label)
+            why.append("Names point to the same appliance" if _common_name([d["name"] for d in members]) else f"Each name says {label.lower()}")
+            why.append(f"All in {lead.get('area_name') or 'the same room'}")
+            if shared:
+                why.append(f"Used together in {len(shared)} automation{'s' if len(shared) > 1 else ''}")
+            out.append({"key": key, "type": "bond", "appliance": kind, "label": label, "name": name, "members": ids,
+                        "confidence": "high" if shared else "medium", "why": why})
+            continue
+        if lead["_appl"]["own"] or (data.device_opts.get(lead["id"], {}).get("appliance")):
+            continue  # the appliance itself, or already shown as one
+        metering = any((e.device_class or e.original_device_class) in _METERING for e in er.async_entries_for_device(ent_reg, lead["id"]) if e.domain == "sensor")
+        if not (metering or autos[lead["id"]]):
+            continue  # a name alone is not enough
+        why = [f"Its name says {label.lower()}"]
+        if metering:
+            why.append("It measures power, so DF can show when the machine runs")
+        if autos[lead["id"]]:
+            why.append(f"Used in {len(autos[lead['id']])} automation{'s' if len(autos[lead['id']]) > 1 else ''}")
+        out.append({"key": key, "type": "kind", "appliance": kind, "label": label, "name": lead["name"], "members": ids,
+                    "confidence": "high" if metering and autos[lead["id"]] else "medium", "why": why})
+    for d in devices:
+        d.pop("_appl", None)
+    return out
+
+
+def pin_categories(hass: HomeAssistant, data: FloorplanData) -> int:
+    """0.15.4 migration, once: every device already set up (placed, skipped, bonded, with options or a main entity)
+    keeps the category it had (pinned as category_was), so the upgrade changes nothing. New devices are detected."""
+    if data.ident_pinned:
+        return 0
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    entries = active_devices(dev_reg)
+    configured: set[str] = set(data.skipped) | set(data.device_opts) | set(data.main_entity)
+    for plan in data.plans.values():
+        configured |= set(plan.get("positions") or {})
+        for members in (plan.get("bonds") or {}).values():
+            configured |= set(members or [])
+    children: dict[str, int] = {}
+    for device in entries.values():
+        if device.via_device_id:
+            children[device.via_device_id] = children.get(device.via_device_id, 0) + 1
+    n = 0
+    for dev_id in configured:
+        device = entries.get(dev_id)
+        if device is None or data.device_opts.get(dev_id, {}).get("category_was"):
+            continue
+        try:
+            entities = [e for e in er.async_entries_for_device(ent_reg, dev_id) if e.disabled_by is None]
+            integrations = _integrations(hass, device)
+            cat = _category(entities, integrations, _group(entities, integrations), children.get(dev_id, 0))
+        except Exception:
+            _LOGGER.debug("Could not pin the category of %s", dev_id, exc_info=True)
+            continue
+        data.device_opts.setdefault(dev_id, {})["category_was"] = cat
+        n += 1
+    data.ident_pinned = True
+    data.touch()
+    return n
+
+
 def _entity_rank(ent: er.RegistryEntry) -> tuple[int, int, str]:
     """Which entity leads a device: HA's main entity, then by domain and kind."""
     dc = ent.device_class or ent.original_device_class
@@ -654,7 +896,7 @@ def _entity_rank(ent: er.RegistryEntry) -> tuple[int, int, str]:
 
 @callback
 def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
-    """All physical devices (Bluetooth twins merged into their parent), areas, floors."""
+    """All physical devices (Bluetooth sides merged into their device), areas, floors."""
     dev_reg = dr.async_get(hass)
     ent_reg = er.async_get(hass)
     area_reg = ar.async_get(hass)
@@ -674,6 +916,54 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         parent = device.via_device_id
         if parent and parent in entries and not ents_by_device[device.id]:
             merged_into[device.id] = parent
+    # 0.15.2 same device: two devices with the same MAC are one physical device listed twice (ESPHome Wi-Fi
+    # and its Bluetooth side, the same device through a second integration). The one with fewer entities is merged into
+    # the other, its entities included, so every overlay gets its values. Not when both are already placed (then
+    # the Editor says "Placed twice" and offers "Keep one marker"), not when the user chose "Separate",
+    # and never a router's network-client entry (it has its own rule: skipped, read for the access point).
+    placed_anywhere = {k for p in data.plans.values() for k in (p.get("positions") or {})}
+    by_mac: dict[str, list[str]] = {}
+    for device in entries.values():
+        if device.id in merged_into:
+            continue
+        doms = {e.domain for e in ents_by_device[device.id]}
+        if "device_tracker" in doms and doms <= NET_CLIENT_DOMAINS:
+            continue
+        if (mac := device_mac(device)) is not None:
+            by_mac.setdefault(mac, []).append(device.id)
+    mac_merged: set[str] = set()
+    placed_twice: dict[str, list[str]] = {}
+    kept_apart: dict[str, list[str]] = {}
+    adopt: dict[str, str] = {}
+
+    def weak(i: str) -> bool:
+        """0.15.3: an entry that is only another view of a device (a router's client entry, a Bluetooth-only
+        entry: no entities, or only tracker / switch / button) never leads the real device."""
+        doms = {e.domain for e in ents_by_device[i]}
+        return not doms or doms <= NET_CLIENT_DOMAINS
+
+    for ids in by_mac.values():
+        if len(ids) < 2:
+            continue
+        ids.sort(key=lambda i: (weak(i), i not in placed_anywhere, -len(ents_by_device[i])))
+        parent = ids[0]
+        for child in ids[1:]:
+            if "off" in (data.device_opts.get(child, {}).get("merge"), data.device_opts.get(parent, {}).get("merge")):
+                kept_apart.setdefault(child, []).append(parent)
+                kept_apart.setdefault(parent, []).append(child)
+                continue
+            if child in placed_anywhere and parent not in placed_anywhere and weak(child) and not weak(parent):
+                # the weak entry was the one on the plan: the real device takes over its marker (the Editor moves it)
+                adopt[parent] = child
+                merged_into[child] = parent
+                mac_merged.add(child)
+                continue
+            if child in placed_anywhere:
+                placed_twice.setdefault(child, []).append(parent)
+                placed_twice.setdefault(parent, []).append(child)
+                continue
+            merged_into[child] = parent
+            mac_merged.add(child)
     # Parts of one physical thing (printer + AMS, NAS + drives): one row, one marker.
     part_of = find_parts(hass, data, entries, set(merged_into))
     for child, root in list(merged_into.items()):
@@ -686,6 +976,7 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             children[device.via_device_id] = children.get(device.via_device_id, 0) + 1
 
     area_names = room_names(area_reg)
+    sax = switch_as_x_sources(hass)
     out: dict[str, dict[str, Any]] = {}
     for device in entries.values():
         if device.id in merged_into or device.id in part_of:
@@ -695,11 +986,18 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             integrations = _integrations(hass, device)
             conns, virtual = _connections(device, integrations, {e.domain for e in entities})
             group = _group(entities, integrations)
-            category = _category(entities, integrations, group, children.get(device.id, 0))
         except Exception:
             _LOGGER.debug("Could not classify device %s", device.id, exc_info=True)
             entities, integrations, conns, virtual, group = [], [], [], False, "other"
-            category = "other"
+        doms = {e.domain for e in entities}
+        net_client = "device_tracker" in doms and doms <= NET_CLIENT_DOMAINS
+        try:
+            ident = identify_device(hass, ent_reg, device, integrations, children.get(device.id, 0), conns, net_client, area_names, sax,
+                                    [c for c, r in part_of.items() if r == device.id])
+        except Exception:
+            _LOGGER.debug("Could not identify device %s", device.id, exc_info=True)
+            ident = None
+        category, pinned = auto_category(data, device.id, ident)
         if not virtual and is_room_device(device, conns, area_names):
             virtual = True  # 0.14.9.7: a software room device (e.g. Sextant), not hardware
         area = area_reg.async_get_area(device.area_id) if device.area_id else None
@@ -737,9 +1035,7 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         unavailable = bool(live) and all(s.state in (STATE_UNAVAILABLE, STATE_UNKNOWN) for s in live)
         all_hidden = bool(entities) and all(e.hidden_by is not None for e in entities)
         # 0.14.9.6: a phone / laptop / TV seen by a router (FRITZ!, UniFi, Omada, ASUSWRT, Nmap…): its only
-        # entities are a presence tracker and the router's controls for it (internet access, wake-on-LAN).
-        doms = {e.domain for e in entities}
-        net_client = "device_tracker" in doms and doms <= NET_CLIENT_DOMAINS
+        # entities are a presence tracker and the router's controls for it (internet access, wake-on-LAN): net_client.
         battery = next(
             (
                 e.entity_id
@@ -754,6 +1050,7 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             "name": device.name_by_user or device.name or device.id,
             "manufacturer": device.manufacturer,
             "model": device.model,
+            "sw_version": device.sw_version,
             "area_id": device.area_id,
             "area_name": area.name if area else None,
             "floor_id": getattr(area, "floor_id", None) if area else None,
@@ -763,10 +1060,14 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
             "group": group,
             "category": opts.get("category") or category,
             "category_auto": category,
+            # 0.15.4: what it is (detected), whether an older version's category is kept, and whether that's worth changing
+            **({"ident": ident} if ident else {}),
+            **({"pinned": True} if pinned else {}),
+            **({"ident_improve": True} if not virtual and ident_improves(data, device.id, ident) else {}),
+            # 0.15.8: where this kind is usually mounted (the Editor shows the automatic height while none is set)
+            **({"mount": m} if ident and ident.get("nature", "physical") == "physical" and ident.get("category") == (opts.get("category") or category) and (m := _mount_of(ident.get("kind"), [e.device_class or e.original_device_class for e in entities])) else {}),
             "ieee": device_ieee(device),
             "mac": device_mac(device),
-            # 0.15.0.1: every MAC (network and Bluetooth), so Send to Sextant finds a Bluetooth proxy by its address.
-            "macs": sorted({str(v).lower() for t, v in _pairs(device.connections) if t in (dr.CONNECTION_NETWORK_MAC, dr.CONNECTION_BLUETOOTH)}),
             "zha_group": is_zha_group(device, integrations),
             "main_entity": main,
             "entities": candidates,
@@ -792,6 +1093,19 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         if parent is None:
             continue
         parent["merged"].append(child.name_by_user or child.name or child_id)
+        # 0.15.3: what the other entry adds (Advanced: "Also in Home Assistant as"; a router's view: "Seen by")
+        try:
+            c_int = _integrations(hass, child)
+        except Exception:  # noqa: BLE001
+            c_int = []
+        c_doms = {e.domain for e in ents_by_device.get(child_id, [])}
+        parent.setdefault("merged_info", []).append({
+            "id": child_id,
+            "name": child.name_by_user or child.name or child_id,
+            "integration": c_int[0] if c_int else None,
+            "real": bool(c_doms) and not c_doms <= NET_CLIENT_DOMAINS,
+            "router": bool(c_doms) and c_doms <= NET_CLIENT_DOMAINS,
+        })
         try:
             conns, _virtual = _connections(child, _integrations(hass, child))
         except Exception:  # noqa: BLE001
@@ -805,6 +1119,30 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         if len(parent["conns"]) > 1 and "other" in parent["conns"]:
             parent["conns"].remove("other")
 
+    # 0.15.2 same device: the merged entry's entities come along (battery → Health, its sensors → Live); entries placed
+    # twice and entries kept apart ("Separate") are marked for the Editor.
+    for child in mac_merged:
+        parent = out.get(merged_into.get(child, ""))
+        if parent is None:
+            continue
+        parent.setdefault("also_as", []).append(child)
+        have = {e["entity_id"] for e in parent["entities"]}
+        for e in sorted(ents_by_device.get(child, []), key=_entity_rank):
+            if e.entity_category is None and e.hidden_by is None and e.entity_id not in have:
+                parent["entities"].append({"entity_id": e.entity_id, "name": e.name or e.original_name or e.entity_id, "domain": e.domain, "dc": e.device_class or e.original_device_class})
+    for dev_id, others in placed_twice.items():
+        if dev_id in out:
+            out[dev_id]["placed_twice_with"] = [o for o in others if o in out]
+    # 0.15.3: both of a pair kept apart say so (and offer "Treat as the same device"); a device kept apart on purpose
+    # is never hidden as a router's client
+    for dev_id, others in kept_apart.items():
+        if dev_id in out:
+            out[dev_id]["kept_apart_from"] = [o for o in others if o in out]
+            if data.device_opts.get(dev_id, {}).get("merge") == "off":
+                out[dev_id]["net_client"] = False
+    for lead, child in adopt.items():
+        if lead in out:
+            out[lead]["adopt_pos"] = child
     # Devices that could be parts but were set to "show as its own device" keep a hint.
     for device in entries.values():
         if device.id in out and data.device_opts.get(device.id, {}).get("part") == "own":
@@ -835,7 +1173,16 @@ def list_devices(hass: HomeAssistant, data: FloorplanData) -> dict[str, Any]:
         "merged_into": merged_into,
         "part_of": part_of,
         "loose": loose_entities(hass),
+        "appliance_suggestions": _safe_suggestions(hass, data, devices),
     }
+
+
+def _safe_suggestions(hass: HomeAssistant, data: FloorplanData, devices: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    try:
+        return appliance_suggestions(hass, data, devices)
+    except Exception:
+        _LOGGER.debug("Could not work out appliance suggestions", exc_info=True)
+        return []
 
 
 def _loose_category(domain: str, device_class: str | None) -> str:
@@ -946,6 +1293,7 @@ def build_plan_payload(
     ent_reg = er.async_get(hass)
     entries = active_devices(dev_reg)
     part_of = find_parts(hass, data, entries, set())
+    ident_ctx: tuple[set[str], set[str], dict[str, int]] | None = None  # 0.15.4: made once, when a device needs it
     parts_by_root: dict[str, list[str]] = {}
     for child, root in part_of.items():
         parts_by_root.setdefault(root, []).append(child)
@@ -1074,11 +1422,34 @@ def build_plan_payload(
         try:
             # 0.12.3: the category (the user's choice wins); the card uses it for rules such as
             # "a moving thing's doors are no openings of the house".
-            item["category"] = data.device_opts.get(device.id, {}).get("category") or _category(entities, integrations, group)
+            if ident_ctx is None:
+                kids: dict[str, int] = {}
+                for dv in entries.values():
+                    if dv.via_device_id:
+                        kids[dv.via_device_id] = kids.get(dv.via_device_id, 0) + 1
+                ident_ctx = (room_names(area_reg), switch_as_x_sources(hass), kids)
+            doms = {e.domain for e in entities}
+            ident = identify_device(hass, ent_reg, device, integrations, ident_ctx[2].get(device.id, 0), conns,
+                                    "device_tracker" in doms and doms <= NET_CLIENT_DOMAINS, ident_ctx[0], ident_ctx[1],
+                                    [c for c, r in part_of.items() if r == device.id])
+            dopts = data.device_opts.get(device.id, {})
+            auto, pinned = auto_category(data, device.id, ident)
+            item["category"] = dopts.get("category") or auto
+            # 0.15.4: the "What is it?" line that sets the card's icon: the user's choice, else a detection in force
+            if dopts.get("category") and (dopts.get("kind") or dopts.get("appliance")):
+                item["what"] = f"{dopts['category']}:{'' if dopts.get('kind') == 'other' else dopts.get('kind') or dopts.get('appliance')}"
+            elif not dopts.get("category") and not pinned:
+                item["what"] = ident["line"]
             if data.device_opts.get(device.id, {}).get("appliance"):
                 item["appliance"] = data.device_opts[device.id]["appliance"]  # 0.13.9.18
             if data.device_opts.get(device.id, {}).get("kind"):
                 item["kind"] = data.device_opts[device.id]["kind"]  # 0.15 #8
+            # 0.15.8: a mounting height from the kind (Device Knowledge Base) while the user set none, so Sextant and AI
+            # assistants get a 3D position at once. Only when the type shown is the detected one; "Not set" (h_off) wins.
+            if "h" not in item and not pos.get("h_off") and ident.get("category") == item["category"] and ident.get("nature", "physical") == "physical":
+                h = mount_height(ident.get("kind"), [e.device_class or e.original_device_class for e in entities], plan)
+                if h is not None:
+                    item["h"], item["h_auto"] = h, True
         except Exception:
             _LOGGER.debug("Could not categorise %s", device.id, exc_info=True)
         if pos.get("pic"):
@@ -1152,7 +1523,9 @@ def build_plan_payload(
             if pt is None or not (0 <= pt[0] <= 100 and 0 <= pt[1] <= 100):
                 continue
             anchors[aid] = {**apos, "x": pt[0], "y": pt[1]}
-            if (shape := (cont.get("shapes") or {}).get(aid)) and all(q := [data.site_to_plan(plan, p[0], p[1]) for p in shape]):
+            # 0.15.2: a curved room comes along as its short straight pieces (the site plan's own proportions).
+            cr = (cont.get("width") or 1) / (cont.get("height") or 1)
+            if (shape := (cont.get("shapes") or {}).get(aid)) and all(q := [data.site_to_plan(plan, p[0], p[1]) for p in flat_shape(shape, cr)]):
                 shapes[aid] = [[round(a, 3), round(b, 3)] for a, b in q]
     for area_id, pos in anchors.items():
         if area_id.startswith("__energy_"):
@@ -1168,7 +1541,10 @@ def build_plan_payload(
             # People (#67): a room sensor may report the name, the id or an alias.
             **({"aliases": sorted(area.aliases)} if area and getattr(area, "aliases", None) else {}),
             "x": pos["x"], "y": pos["y"], "px": px, "py": py,
-            **({"shape": shapes[area_id]} if shapes.get(area_id) else {}),
+            # 0.15.2: curved sides are sent as short straight pieces, so every card and automation keeps working.
+            **({"shape": flat_shape(shapes[area_id], (width / height) if width and height else 1.0)} if shapes.get(area_id) else {}),
+            # 0.15.2: the room's floor area from its shape, on measured plans only.
+            **({"area_m2": m2} if shapes.get(area_id) and (m2 := _room_m2(shapes[area_id], width, height, scale)) is not None else {}),
         }
 
     # Bonds (#40): members share one position; the card shows one marker per bond.
@@ -1204,6 +1580,7 @@ def build_plan_payload(
             **({"show": meta["show"]} if meta.get("show") else {}),
             **({"lights": meta["lights"]} if meta.get("lights") == "lamp" else {}),  # 0.12.6: one light per lamp
             **({"primary": primary} if primary else {}),
+            **({"same_device": True} if meta.get("same_device") else {}),  # 0.15.2: one physical device placed twice, merged by the user
             "members": placed,
             "names": [(devices.get(m) or entities_out.get(m[7:]))["name"] for m in placed],
             "entities": mains,
@@ -1247,6 +1624,12 @@ def build_plan_payload(
         hits.sort(key=lambda k: ("router" in devices[k], len(devices[k]["name"])))
         if hits:
             aps[node] = hits[0]
+    # 0.15.2: the floor's room area: the visible rooms with a shape, each spot counted once (open-plan overlaps).
+    floor_m2 = (
+        union_area_m2([shapes[k] for k in areas if shapes.get(k)], width, height, scale.get("x"), scale.get("y")) or 0
+        if any(isinstance(v.get("area_m2"), (int, float)) for v in areas.values())
+        else 0
+    )
     real_w = round(width * scale["x"], 2) if scale["x"] and width else None
     real_h = round(height * scale["y"], 2) if scale["y"] and height else None
     return {
@@ -1267,6 +1650,7 @@ def build_plan_payload(
         "metres_per_px_y": round(scale["y"], 6) if scale["y"] else None,
         "real_width_m": real_w,
         "real_height_m": real_h,
+        "floor_area_m2": (round(floor_m2, 1) if floor_m2 < 10 else round(floor_m2)) if floor_m2 else None,
         "approx_count": sum(1 for d in devices.values() if d["approx"]),
         "devices": devices,
         "entities": entities_out,

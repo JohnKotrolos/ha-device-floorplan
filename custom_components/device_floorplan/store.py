@@ -34,6 +34,7 @@ from .const import (
     STORAGE_VERSION,
     WWW_IMAGE_EXT,
 )
+from .shapes import flat_shape
 
 PLAN_KINDS = ("floor", "view")
 IMAGE_KINDS = ("top", "angled")
@@ -72,7 +73,10 @@ class FloorplanData:
       "skipped": {"<device_id>": true},       # not wanted on any plan
       "seen": ["<device_id>", ...],           # known to the planner
       "main_entity": {"<device_id>": "<entity_id>"},   # any entity ("Other entity…")
-      "device_opts": {"<device_id>": {"only_main"?: true, "part"?: "own"|"part", "category"?: str}},
+      "device_opts": {"<device_id>": {"only_main"?: true, "part"?: "own"|"part", "category"?: str,
+                                      "category_was"?: str, "ident_kept"?: "<category>:<sub>"}},   # 0.15.4
+      "ident_pinned": bool,
+      "together_no": ["<key>", ...],   # 0.15.6: appliance suggestions answered "Not together" (sorted ids joined by "|")
       "setup_done": bool,
     }
     """
@@ -93,6 +97,10 @@ class FloorplanData:
         self.ai_share = False
         # 0.15 Property: {name, location, site_plan, main_plan, option, done}; None = no property (every install today).
         self.property: dict[str, Any] | None = None
+        # 0.15.4: the categories of devices set up before device identification are pinned (once).
+        self.ident_pinned = False
+        # 0.15.6: appliance suggestions (bond / "Show as …") the user answered "Not together" / "Keep current".
+        self.together_no: set[str] = set()
         self._closed = False
         self._image_locks: dict[str, asyncio.Lock] = {}
         self.images_path = Path(hass.config.path(IMAGES_DIR))
@@ -106,10 +114,16 @@ class FloorplanData:
         self.seen = set(data.get("seen", []))
         self.main_entity = data.get("main_entity", {})
         self.device_opts = data.get("device_opts", {})
+        # 0.15.5: "twin" became "same device" before any release; test setups saved with 0.15.2–0.15.4 are converted
+        for o in self.device_opts.values():
+            if o.pop("twin", None) == "own":
+                o["merge"] = "off"
         self.setup_done = bool(data.get("setup_done", False))
         self.card_state = data.get("card_state", {})
         self.ai_share = bool(data.get("ai_share", False))
         self.property = data.get("property") or None
+        self.ident_pinned = bool(data.get("ident_pinned", False))
+        self.together_no = {str(k)[:400] for k in data.get("together_no", []) if isinstance(k, str)}
         # 0.14.9.42: HA's restarts {stop, start, started} (ms), the last 20; last_stop
         # is the end of the run that is going on now (written at stop, used by the next start).
         self.restarts = [r for r in data.get("restarts", []) if isinstance(r, dict)][-20:]
@@ -165,6 +179,9 @@ class FloorplanData:
         plan.setdefault("sort", 0)
         plan.setdefault("bonds", {})
         plan.setdefault("bond_meta", {})
+        for m in plan["bond_meta"].values():  # 0.15.5: a test setup's "twin" bond is now "same_device"
+            if isinstance(m, dict) and m.pop("twin", None):
+                m["same_device"] = "1"
         plan.setdefault("phantoms", {})
         plan.setdefault("shapes", {})
 
@@ -204,6 +221,8 @@ class FloorplanData:
             "card_state": self.card_state,
             "ai_share": self.ai_share,
             "restarts": getattr(self, "restarts", []),
+            **({"ident_pinned": True} if self.ident_pinned else {}),
+            **({"together_no": sorted(self.together_no)} if self.together_no else {}),
             **({"last_stop": self.last_stop} if getattr(self, "last_stop", None) else {}),
             **({"property": self.property} if self.property else {}),
         }
@@ -497,6 +516,7 @@ class FloorplanData:
 
     @staticmethod
     def _inside(x: float, y: float, poly: list[list[float]]) -> bool:
+        poly = flat_shape(poly)  # 0.15.2: curved sides (close enough without the plan's ratio, for counting)
         inside = False
         j = len(poly) - 1
         for i in range(len(poly)):
@@ -803,6 +823,10 @@ class FloorplanData:
             if p.get("cut_from"):
                 p["own"] = True
                 p.pop("frame_ref", None)
+            else:
+                # 0.15.1: "outside the house" only means something within a property; without one
+                # there is no way to undo it, so the floor goes back to the house (Align works again).
+                p.pop("own", None)
             p.pop("site", None)
             p.pop("on_site", None)
             p.pop("cut_from", None)
@@ -1152,10 +1176,15 @@ class FloorplanData:
                 if not isinstance(pts, list) or len(pts) < 3:
                     continue
                 # A third value 1 = the edge from this corner to the next is open (no wall): light passes.
-                shapes[str(aid)] = [
-                    [round(min(100.0, max(0.0, float(p[0]))), 3), round(min(100.0, max(0.0, float(p[1]))), 3)] + ([1] if len(p) > 2 and p[2] else [])
-                    for p in pts[:40]
-                ]
+                # 0.15.2: a fourth value = that side's bulge (a curved wall, -1..1; shapes.py).
+                def _pt(p: list) -> list:
+                    xy = [round(min(100.0, max(0.0, float(p[0]))), 3), round(min(100.0, max(0.0, float(p[1]))), 3)]
+                    bulge = round(max(-1.0, min(1.0, float(p[3]))), 3) if len(p) > 3 and p[3] else 0
+                    if bulge:
+                        return [*xy, 1 if p[2] else 0, bulge]
+                    return xy + ([1] if len(p) > 2 and p[2] else [])
+
+                shapes[str(aid)] = [_pt(p) for p in pts[:40]]
             plan["shapes"] = shapes
         if "site" in changes:
             # 0.15 Property: the site plan, a view of the whole property (one for now).
@@ -1251,7 +1280,7 @@ class FloorplanData:
             for k, v in (changes["bond_meta"] or {}).items():
                 if str(k) not in plan.get("bonds", {}) or not isinstance(v, dict):
                     continue
-                m = {kk: str(vv)[:80] for kk, vv in v.items() if kk in ("name", "icon", "tap", "show", "lights", "primary") and vv}
+                m = {kk: str(vv)[:80] for kk, vv in v.items() if kk in ("name", "icon", "tap", "show", "lights", "primary", "same_device") and vv}
                 if m:
                     meta[str(k)] = m
             plan["bond_meta"] = meta
@@ -1519,6 +1548,16 @@ class FloorplanData:
         self._all_plans_changed()
 
     @callback
+    def set_together(self, key: str, no: bool) -> None:
+        """0.15.6: an appliance suggestion answered "Not together" (no) or brought back (Undo)."""
+        key = str(key)[:400]
+        if no:
+            self.together_no.add(key)
+        else:
+            self.together_no.discard(key)
+        self._save()
+
+    @callback
     def set_device_opts(self, device_id: str, changes: dict[str, Any]) -> None:
         opts = dict(self.device_opts.get(device_id, {}))
         if "only_main" in changes:
@@ -1545,6 +1584,27 @@ class FloorplanData:
                 opts["kind"] = kind
             else:
                 opts.pop("kind", None)
+        if "ident" in changes:
+            # 0.15.4: an improvement of the detection: "accept" lets the detection decide (the older category is no
+            # longer pinned); "keep:<line>" keeps the older one and stops offering this very detection.
+            v = changes["ident"]
+            if v == "accept":
+                if opts.get("category_was"):
+                    opts["ident_was"] = opts["category_was"]  # 0.15.6: kept so "Undo" can bring the older type back
+                opts.pop("category_was", None)
+                opts.pop("ident_kept", None)
+            elif v == "undo":
+                if opts.get("ident_was"):
+                    opts["category_was"] = opts.pop("ident_was")
+            elif isinstance(v, str) and v.startswith("keep:"):
+                opts["ident_kept"] = v[5:45]
+            elif v == "again":
+                opts.pop("ident_kept", None)
+        if "merge" in changes:  # 0.15.5 (was "twin"): "Separate": a device found by its MAC stays its own device
+            if changes["merge"] == "off":
+                opts["merge"] = "off"
+            else:
+                opts.pop("merge", None)
         if "part" in changes:
             if changes["part"] in ("own", "part"):
                 opts["part"] = changes["part"]
@@ -1747,6 +1807,8 @@ def _clean_pos(pos: dict[str, Any]) -> dict[str, Any]:
         entry["approx"] = True
     if isinstance(pos.get("h"), (int, float)) and not isinstance(pos.get("h"), bool):
         entry["h"] = round(min(10.0, max(0.0, float(pos["h"]))), 2)  # 0.13.9.8: mounting height (m)
+    elif pos.get("h_off") is True:
+        entry["h_off"] = True  # 0.15.8: "Not set" chosen: no automatic height from the device's kind
     if pos.get("z"):
         entry["z"] = int(pos["z"])
     if isinstance(pos.get("label"), str) and pos["label"].strip():

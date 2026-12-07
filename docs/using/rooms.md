@@ -20,7 +20,7 @@ Each pinned room's row has a shape button (*Draw the room's shape*; *Edit the ro
 - drag the **corners** onto the room's inner edges; edges snap straight when they're close to horizontal or vertical (hold **Alt** for a free angle);
 - press and hold **inside the shape** and drag to move the whole shape;
 - drag an **edge** to move that wall straight out or in; its neighbouring edges stretch or shrink with it;
-- **+** in the middle of an edge adds a corner (L-shaped rooms), **double-click** a corner to remove it;
+- **+** in the middle of an edge: a **click** adds a corner (L-shaped rooms), a **drag sideways bends the wall into an arc** (a bay window, a round corner); drag it back to the line to make it straight again. **Double-click** a corner to remove it;
 - **Overlap or gap?** Where two rooms are open to each other (an open-plan kitchen and living room, a corridor, a door), let their shapes **overlap a little**: light flows between them. Where there is a wall, leave a **small gap**: light stops there. All other rooms stay visible in their own colour while you draw, so you see where shapes meet;
 - **Reset** (back to a rectangle around the pin), **Remove**, **Done**.
 
@@ -30,7 +30,9 @@ Draw shapes **roughly**: no need to fit them exactly against each other. Where t
 
 While Room shapes overlap, step 2 isn't finished: the top bar shows **Glue Rooms · 3 overlaps** and *Place devices* waits. Press it: overlapping Rooms meet on one line, so they are properly connected. An edge that the overlap covers completely (a corridor against a long wall) moves onto the other Room's edge; the long edge stays where it is. When both edges are covered, they meet in the middle. **Gaps are never touched**: they stay walls. The right column lists what changes, pair by pair.
 
-Check the shapes on the plan, then **Looks good** or **Undo** (top bar). Glued Rooms still count as open to each other (light and the Comfort heatmap pass between them).
+Check the shapes on the plan, then **Looks good** or **Undo** (top bar). Glued Rooms still count as open to each other (light and the Comfort heatmap pass between them). A bent wall is never moved by gluing (it is almost always an outside wall).
+
+**Room sizes:** once the floor is measured, each room with a shape shows its size (m², or ft² with US units) in the room list and the shape tool, on the card's room popup and the phone's room page. The plan sensor has `area_m2` for each room and `floor_area_m2` for the floor (where rooms overlap in an open plan, that part counts once), for automations and assistants.
 
 The shape is see-through while you draw. After **Done** the room shows its outline in its own colour, and its row a ✓. A light now stays inside its room and the rooms that overlap with it: the glow no longer shines through walls into the next room or outside the home. Rooms without a shape work as before; *Done, place devices →* never waits for shapes.
 

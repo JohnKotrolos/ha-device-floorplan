@@ -874,7 +874,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const lead = `<p class="fhelp allead">Building alignment places <b>${hn}</b> on <b>${esc(name(d.site))}</b>: where it stands and which way it faces. <b>${esc(name(d.main))}</b>, the main floor, is the reference. Floors lined up to ${esc(name(d.main))} follow it.</p>`;
     return `${lead}<div class="proprow"><span>Drag <b>${esc(name(d.main))}</b> onto the house on <b>${esc(name(d.site))}</b>, then turn it until the outer walls match.</span></div>
       <div class="${split ? "alsplit" : ""}"><div class="alleft">
-      <div class="frstage alstage" id="sitestage" style="--ar:${ar}">
+      <div class="frstage alstage" id="sitestage" style="--ar:${ar};--sh:clamp(200px, calc(100vh - 500px), 45vh)">
         <img class="alref" src="${esc(this._imgSrc(site) || "")}" alt="" style="left:0;top:0;width:100%;height:100%" draggable="false">
         <div class="alimgw" data-siteimg="1" style="${pos}"><img class="alimg" src="${esc(this._imgSrc(main) || "")}" alt="" draggable="false">${handles}</div>
       </div>
@@ -915,7 +915,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<p class="prolead">Each room belongs to one floorplan of the property. Where a room is marked on both, choose its floorplan: the room and the devices in it go there when you finish.</p>
       <div class="pasum"><span><b>${areas.length}</b> HA areas</span><span class="ok"><b>${nOk}</b> on one floorplan</span>${dup.length ? `<span class="warn"><b>${dup.length}</b> on two</span>` : ""}</div>
       <div class="pacards">${cards}</div>
-      ${dup.length ? `<h3 class="proph">${WARN}Rooms on two floorplans</h3><div class="paconf">${conflicts}</div>` : `<div class="propinfo">${this._stat("ok", "Every room has one floorplan")}</div>`}`;
+      ${dup.length ? `<h3 class="proph">${WARN}Rooms on two floorplans</h3><div class="paconf">${conflicts}</div>` : `<div class="propinfo">${this._stat("ok", "Every room has one floorplan")}</div>`}
+      <p class="fhelp">To move a room to another floorplan, delete it from the floorplan it is on and draw it on the other one, later in the Floorplan Editor.</p>`;
   },
 
   // -------------------------------------------------------------- the structure editor

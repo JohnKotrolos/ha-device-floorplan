@@ -1,0 +1,270 @@
+{
+ "language": "es",
+ "validated": false,
+ "words": {
+  "luz": {
+   "light": 1.0
+  },
+  "lámpara": {
+   "light": 1.0
+  },
+  "bombilla": {
+   "light": 1.0
+  },
+  "foco": {
+   "light": 1.0
+  },
+  "tira led": {
+   "light": 1.0
+  },
+  "interruptor de pared": {
+   "wall_switch": 1.0
+  },
+  "interruptor": {
+   "wall_switch": 1.0
+  },
+  "enchufe": {
+   "smart_plug": 1.0
+  },
+  "enchufe inteligente": {
+   "smart_plug": 1.0
+  },
+  "regleta": {
+   "power_strip": 1.0
+  },
+  "relé": {
+   "relay_module": 1.0
+  },
+  "panel de control": {
+   "control_panel": 1.0
+  },
+  "pantalla": {
+   "control_panel": 1.0
+  },
+  "mando": {
+   "remote": 1.0
+  },
+  "control remoto": {
+   "remote": 1.0
+  },
+  "botón": {
+   "remote": 1.0
+  },
+  "termostato": {
+   "thermostat": 1.0
+  },
+  "aire acondicionado": {
+   "air_conditioner": 1.0
+  },
+  "climatizador": {
+   "air_conditioner": 1.0
+  },
+  "bomba de calor": {
+   "heat_pump": 1.0
+  },
+  "calentador": {
+   "water_heater": 1.0
+  },
+  "termo": {
+   "water_heater": 1.0
+  },
+  "ventilador": {
+   "fan": 1.0
+  },
+  "purificador": {
+   "air_purifier": 1.0
+  },
+  "purificador de aire": {
+   "air_purifier": 1.0
+  },
+  "deshumidificador": {
+   "dehumidifier": 1.0
+  },
+  "humidificador": {
+   "dehumidifier": 1.0
+  },
+  "lavadora": {
+   "washing_machine": 1.0
+  },
+  "secadora": {
+   "dryer": 1.0
+  },
+  "lavavajillas": {
+   "dishwasher": 1.0
+  },
+  "lavaplatos": {
+   "dishwasher": 1.0
+  },
+  "horno": {
+   "oven": 1.0
+  },
+  "vitrocerámica": {
+   "oven": 1.0
+  },
+  "microondas": {
+   "oven": 1.0
+  },
+  "nevera": {
+   "fridge": 1.0
+  },
+  "frigorífico": {
+   "fridge": 1.0
+  },
+  "congelador": {
+   "fridge": 1.0
+  },
+  "cafetera": {
+   "coffee_machine": 1.0
+  },
+  "aspiradora": {
+   "robot_vacuum": 1.0
+  },
+  "robot aspirador": {
+   "robot_vacuum": 1.0
+  },
+  "cortacésped": {
+   "robot_mower": 1.0
+  },
+  "televisor": {
+   "tv": 1.0
+  },
+  "televisión": {
+   "tv": 1.0
+  },
+  "tele": {
+   "tv": 1.0
+  },
+  "altavoz": {
+   "speaker": 1.0
+  },
+  "cámara": {
+   "camera": 1.0
+  },
+  "timbre": {
+   "doorbell": 1.0
+  },
+  "portero": {
+   "doorbell": 1.0
+  },
+  "cerradura": {
+   "lock": 1.0
+  },
+  "alarma": {
+   "alarm_panel": 1.0
+  },
+  "sirena": {
+   "siren": 1.0
+  },
+  "detector de humo": {
+   "smoke_leak": 1.0
+  },
+  "fuga": {
+   "smoke_leak": 1.0
+  },
+  "humo": {
+   "smoke_leak": 1.0
+  },
+  "sensor de puerta": {
+   "contact_sensor": 1.0
+  },
+  "sensor de ventana": {
+   "contact_sensor": 1.0
+  },
+  "garaje": {
+   "garage_door": 1.0
+  },
+  "puerta de garaje": {
+   "garage_door": 1.0
+  },
+  "portón": {
+   "garage_door": 1.0
+  },
+  "persiana": {
+   "shutter": 1.0
+  },
+  "estor": {
+   "shutter": 1.0
+  },
+  "cortina": {
+   "shutter": 1.0
+  },
+  "toldo": {
+   "shutter": 1.0
+  },
+  "movimiento": {
+   "motion_sensor": 1.0
+  },
+  "sensor de movimiento": {
+   "motion_sensor": 1.0
+  },
+  "presencia": {
+   "motion_sensor": 1.0
+  },
+  "termómetro": {
+   "environment_sensor": 1.0
+  },
+  "temperatura": {
+   "environment_sensor": 1.0
+  },
+  "humedad": {
+   "environment_sensor": 1.0
+  },
+  "planta": {
+   "plant_sensor": 1.0
+  },
+  "válvula": {
+   "valve": 1.0
+  },
+  "riego": {
+   "valve": 1.0
+  },
+  "contador": {
+   "energy_meter": 1.0
+  },
+  "medidor": {
+   "energy_meter": 1.0
+  },
+  "inversor": {
+   "solar": 1.0
+  },
+  "fotovoltaica": {
+   "solar": 1.0
+  },
+  "solar": {
+   "solar": 1.0
+  },
+  "cargador": {
+   "ev_charger": 1.0
+  },
+  "punto de carga": {
+   "ev_charger": 1.0
+  },
+  "teléfono": {
+   "phone": 1.0
+  },
+  "móvil": {
+   "phone": 1.0
+  },
+  "reloj": {
+   "phone": 1.0
+  },
+  "coche": {
+   "car": 1.0
+  },
+  "vehículo": {
+   "car": 1.0
+  },
+  "router": {
+   "router": 1.0
+  },
+  "repetidor": {
+   "router": 1.0
+  },
+  "ordenador": {
+   "computer": 1.0
+  },
+  "servidor": {
+   "computer": 1.0
+  }
+ }
+}

@@ -15,6 +15,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (this._hovRoom) out.add(this._hovRoom);
       return out;
     }
+    // 0.15.2: the Inspector's room chip, and an open Position & placement, show the device's room.
+    if (s.tool === "place" && s.sel && this.work) {
+      if (s.inspRoom && s.inspRoom.sel === s.sel) out.add(s.inspRoom.aid);
+      if (this.work.positions[s.sel] && this._isOpen("pos")) {
+        const r = this._spotRoom(s.sel);
+        if (r) out.add(r);
+      }
+    }
     if (s.tool !== "place" || s.groupBy !== "room") return out;
     for (const [k, v] of Object.entries(s.collapsed || {})) if (k.startsWith("room:") && v === false) out.add(k.slice(5));
     if (s.roomOnly) out.add(s.roomOnly);
@@ -52,7 +60,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const hl = this._hlRooms();
       for (const [aid, sp0] of Object.entries(this.work.shapes || {})) {
         const c = this._roomCol(aid);
-        const pts = sp0.map((p) => `${p[0] * 10},${p[1] * 10}`).join(" ");
+        const pts = (dfFlatShape(sp0, this._ratio()) || []).map((p) => `${p[0] * 10},${p[1] * 10}`).join(" ");
         out += hl.has(aid)
           ? `<polygon points="${pts}" fill="${c}" fill-opacity=".25" stroke="${c}" stroke-opacity=".95" stroke-width="3" vector-effect="non-scaling-stroke"/>`
           : `<polygon points="${pts}" fill="${c}" fill-opacity=".08" stroke="${c}" stroke-opacity=".85" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`;
@@ -83,7 +91,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const c = this._roomCol(aid);
         const on = hl.has(aid);
         const fo = !hl.size ? ".38" : on ? ".55" : ".14";
-        parts.push(`<polygon points="${sp0.map((p) => `${p[0] * 10},${p[1] * 10}`).join(" ")}" fill="${c}" fill-opacity="${fo}" stroke="${c}" stroke-width="${on ? 3 : 1.5}" vector-effect="non-scaling-stroke"/>`);
+        parts.push(`<polygon points="${(dfFlatShape(sp0, this._ratio()) || []).map((p) => `${p[0] * 10},${p[1] * 10}`).join(" ")}" fill="${c}" fill-opacity="${fo}" stroke="${c}" stroke-width="${on ? 3 : 1.5}" vector-effect="non-scaling-stroke"/>`);
       }
     }
     // 0.8.2: overlaps that gluing will join (orange strips), and where Rooms meet right after gluing (green).
@@ -96,11 +104,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     if (this.work && this.s.shapeEdit && (this.work.shapes || {})[this.s.shapeEdit]) {
       const sp = this.work.shapes[this.s.shapeEdit];
-      const pts = sp.map((p) => `${p[0] * 10},${p[1] * 10}`).join(" ");
+      const R = this._ratio();
+      const pts = (dfFlatShape(sp, R) || []).map((p) => `${p[0] * 10},${p[1] * 10}`).join(" ");
       parts.push(`<polygon points="${pts}" fill="rgba(255,255,255,.28)" stroke="none"/>`);
       sp.forEach((p, i) => {
         const q = sp[(i + 1) % sp.length];
-        parts.push(`<line x1="${p[0] * 10}" y1="${p[1] * 10}" x2="${q[0] * 10}" y2="${q[1] * 10}" stroke="#b3261e" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
+        // 0.15.2: a bent side is drawn as its arc.
+        const side = [[p[0], p[1]], ...(Number(p[3]) ? dfArcPts([p[0], p[1] / R], [q[0], q[1] / R], Number(p[3])).map((v) => [v[0], v[1] * R]) : []), [q[0], q[1]]];
+        parts.push(`<polyline points="${side.map((v) => `${v[0] * 10},${v[1] * 10}`).join(" ")}" fill="none" stroke="#b3261e" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
         // 0.9: grab the edge itself and drag it: it moves straight out / in, its neighbours stretch.
         parts.push(`<line class="she" data-she="${i}" style="cursor:${Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]) ? "ns-resize" : "ew-resize"}" x1="${p[0] * 10}" y1="${p[1] * 10}" x2="${q[0] * 10}" y2="${q[1] * 10}" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke"><title>Drag to move this wall</title></line>`);
       });
@@ -113,14 +124,30 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (q) parts.push(`<line x1="${phSel.x * 10}" y1="${phSel.y * 10}" x2="${q.x * 10}" y2="${q.y * 10}" stroke="var(--primary-text-color)" stroke-width="1.4" stroke-dasharray="4 4" opacity=".7" vector-effect="non-scaling-stroke"/>`);
     }
     // Split device (#91): dashed lines from the device to the spots where its entities act.
-    if (sel && this.s.sel) {
-      const devId = sel.of || this.s.sel;
-      const dp = this.work.positions[devId];
-      if (dp) for (const k of this._splitSpots(devId)) {
+    // 0.15.2 Device parts: slate dashed links with a light halo (they read on photo plans). The controller selected:
+    // all its links strong; a part selected: only its own link strong, the others faint. "Show connections" too.
+    const ctrl0 = sel && this.s.sel ? sel.of || this.s.sel : null;
+    const ctrl = ctrl0 && !(this.s.partsHide || {})[ctrl0] ? ctrl0 : null; // 0.15.3: "Connections" hides them
+    if (ctrl && this.work.positions[ctrl]) {
+      const dp = this.work.positions[ctrl];
+      const one = sel && sel.of ? this.s.sel : null;
+      for (const k of this._splitSpots(ctrl)) {
         const q = this.work.positions[k];
-        parts.push(`<line x1="${dp.x * 10}" y1="${dp.y * 10}" x2="${q.x * 10}" y2="${q.y * 10}" stroke="var(--df-primary)" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>`);
+        const strong = !one || one === k;
+        const xy = `x1="${dp.x * 10}" y1="${dp.y * 10}" x2="${q.x * 10}" y2="${q.y * 10}"`;
+        parts.push(`<line ${xy} stroke="#fff" stroke-opacity="${strong ? 0.7 : 0.3}" stroke-width="${strong ? 4.5 : 3.5}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`);
+        parts.push(`<line ${xy} stroke="var(--df-parts)" stroke-opacity="${strong ? 1 : 0.4}" stroke-width="${strong ? 2.2 : 1.5}" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`);
       }
     }
+    // 0.15.2 the same device placed twice: a dotted grey line between them while either is selected.
+    const selD = this.s.sel && this.byId.get(this.s.sel);
+    if (sel && selD) for (const o of selD.placed_twice_with || []) {
+      const q = this.work.positions[o];
+      if (q) parts.push(`<line x1="${sel.x * 10}" y1="${sel.y * 10}" x2="${q.x * 10}" y2="${q.y * 10}" stroke="#9e9e9e" stroke-width="2.2" stroke-dasharray="0.1 5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`);
+    }
+    // Bond members placed apart (SPEC-APPLIANCE-BONDS §4): a dashed line to each, while the bond is selected.
+    const selB = this.s.sel && this._bondOf(this.s.sel);
+    if (sel && selB) for (const m of selB[1]) { const q = m !== this.s.sel && this.work.positions[m]; if (q && q.box) parts.push(`<line x1="${sel.x * 10}" y1="${sel.y * 10}" x2="${q.box.x * 10}" y2="${q.box.y * 10}" stroke="var(--df-primary)" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>`); }
     if (sel && sel.box) parts.push(`<line x1="${sel.x * 10}" y1="${sel.y * 10}" x2="${sel.box.x * 10}" y2="${sel.box.y * 10}" stroke="var(--df-primary)" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>`);
     if (this._fanLines) for (const l of this._fanLines) parts.push(`<line x1="${l[0] * 10}" y1="${l[1] * 10}" x2="${l[2] * 10}" y2="${l[3] * 10}" stroke="var(--df-primary)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`);
     return parts.join("");
@@ -200,7 +227,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       pts.forEach((p, i) => {
         parts.push(`<span class="shc" data-shc="${i}" data-x="${p[0]}" data-y="${p[1]}" title="Drag to move this corner · double-click to remove it"></span>`);
         const q = pts[(i + 1) % pts.length];
-        parts.push(`<span class="shp" data-shp="${i}" data-x="${(p[0] + q[0]) / 2}" data-y="${(p[1] + q[1]) / 2}" title="Add a corner here">+</span>`);
+        const m = dfSideMid(p, q, this._ratio());
+        parts.push(`<span class="shp ${Number(p[3]) ? "bent" : ""}" data-shp="${i}" data-x="${m[0]}" data-y="${m[1]}" title="Click: add a corner here · drag sideways: bend this wall (back to the line: straight)">+</span>`);
 
       });
     }
@@ -273,7 +301,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       for (const [id, pos] of Object.entries(this.work.positions)) {
         const d = this.byId.get(id);
         if (!pos.box || !d || this.skipped.has(id)) continue;
-        parts.push(`<button class="bx ${fade} ${s.sel === id ? "sel" : ""}" data-box="${esc(id)}" data-x="${pos.box.x}" data-y="${pos.box.y}" aria-label="${esc(`Split device: box of ${d.name}`)}" ${fade ? 'tabindex="-1"' : ""}><span class="tip">${esc(`${d.name} · box / radio`)}</span></button>`);
+        parts.push(`<button class="bx ${fade} ${s.sel === id ? "sel" : ""}" data-box="${esc(id)}" data-x="${pos.box.x}" data-y="${pos.box.y}" aria-label="${esc(this._bondOf(id) ? `${d.name}: placed apart from its bond` : `Split device: box of ${d.name}`)}" ${fade ? 'tabindex="-1"' : ""}><span class="tip">${esc(this._bondOf(id) ? `${d.name} · placed apart (Network, Health)` : `${d.name} · box / radio`)}</span></button>`);
       }
       // Light shape handles (#74) for the selected light.
       if (s.sel && this.work.positions[s.sel] && !fade && this._isLight(s.sel)) parts.push(this._shapeHandles(this._shape(s.sel)));
@@ -651,8 +679,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const where = this.s.shapeBox ? `left:${this.s.shapeBox.x}px;top:${this.s.shapeBox.y}px` : anc && anc.x < 50 ? "right:12px;top:60px" : "left:12px;top:12px";
     const open = this.s.shConn ?? lsGet("shConn", null) ?? !lsGet("shConnSeen", false);
     const chip = (icon, t, tip) => `<span class="shchip" title="${tip}"><ha-icon icon="${icon}"></ha-icon>${t}</span>`;
-    return `<div class="shbox" id="shbox" style="${where}"><div class="shhd" data-shgrip="1" title="Drag to move this panel"><span class="shgr" aria-hidden="true">⋮⋮</span><span class="asi"><ha-icon icon="mdi:vector-polygon"></ha-icon></span><span class="ast"><b>${esc(a ? a.name : aid)}</b><small>Room shape</small></span></div>
-      <div class="shgest">${chip("mdi:arrow-all", "Corner", "Drag a corner to move it")}${chip("mdi:arrow-expand-vertical", "Wall", "Drag a wall to move it")}${chip("mdi:plus-circle-outline", "Add", "Click + on a wall to add a corner")}${chip("mdi:minus-circle-outline", "Double-click", "Double-click a corner to remove it")}${chip("mdi:angle-acute", "Alt = free angle", "Edges snap straight; hold Alt for a free angle")}</div>
+    return `<div class="shbox" id="shbox" style="${where}"><div class="shhd" data-shgrip="1" title="Drag to move this panel"><span class="shgr" aria-hidden="true">⋮⋮</span><span class="asi"><ha-icon icon="mdi:vector-polygon"></ha-icon></span><span class="ast"><b>${esc(a ? a.name : aid)}</b><small>Room shape${this._roomM2(aid) ? ` · <span id="shm2">${this._roomM2(aid)}</span>` : ""}</small></span></div>
+      <div class="shgest">${chip("mdi:arrow-all", "Corner", "Drag a corner to move it")}${chip("mdi:arrow-expand-vertical", "Wall", "Drag a wall to move it")}${chip("mdi:plus-circle-outline", "Add", "Click + on a wall to add a corner")}${chip("mdi:vector-curve", "Bend", "Drag + sideways to bend a wall into an arc; drag it back to the line to make it straight")}${chip("mdi:minus-circle-outline", "Double-click", "Double-click a corner to remove it")}${chip("mdi:angle-acute", "Alt = free angle", "Edges snap straight; hold Alt for a free angle")}</div>
       <div class="aisec shconn"><button class="aisech" data-act="shconn" aria-expanded="${open}"><ha-icon icon="mdi:link-variant"></ha-icon><span class="ast"><b>Room connections</b><small>Open spaces, doorways and walls</small></span><span class="${open ? "flip" : ""}" style="display:flex">${SVG.down}</span></button>${open ? this._connGuideHtml(true) : ""}</div>
       <div class="shacts"><button class="btn" data-act="shapereset" title="Back to a rectangle around the room's pin"><ha-icon icon="mdi:restore"></ha-icon>Reset</button><button class="btn danger" data-act="shapedel" title="Remove this room's shape"><ha-icon icon="mdi:trash-can-outline"></ha-icon>Remove</button><span style="flex:1"></span><button class="btn primary" data-act="shapedone">Done</button></div></div>`;
   },

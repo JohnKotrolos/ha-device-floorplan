@@ -5,7 +5,7 @@
  */
 
 const WS = "device_floorplan";
-const VERSION = "0.15.0.1";
+const VERSION = "0.15.2";
 
 /** Colour temperature (K) → rgb (Tanner Helland approximation), for light colours (#112). */
 function kelvinRgb(k) {
@@ -62,7 +62,7 @@ const GROUPS = {
   sensors: ["Sensors", "mdi:thermometer"],
   energy: ["Energy", "mdi:lightning-bolt"],
   garden: ["Water & garden", "mdi:sprinkler-variant"],
-  buttons: ["Buttons & remotes", "mdi:gesture-tap-button"],
+  buttons: ["Controls", "mdi:gesture-tap-button"],
   network: ["Network & repeaters", "mdi:router-wireless"],
   computers: ["Computers & servers", "mdi:server"],
   helpers: ["Helpers & entities", "mdi:tune-variant"],
@@ -132,19 +132,20 @@ async function tracePic(url) {
  *  20 categories stay reachable. Line value: "category:sub" (sub = appliance type or kind, may be empty). */
 const WHAT = [
   ["Lights", [["lights:light", "Light"], ["lights:", "Other light"]]],
-  ["Power", [["plugs_switches:plug", "Switch / plug"], ["plugs_switches:", "Other power"]]],
+  ["Power", [["plugs_switches:plug", "Switch / plug"], ["plugs_switches:strip", "Power strip"], ["plugs_switches:relay", "Relay module"], ["plugs_switches:", "Other power"]]],
   ["Climate", [["climate:ac", "AC / heater"], ["climate:fan", "Fan"], ["appliances:air_purifier", "Air purifier"], ["appliances:dehumidifier", "Dehumidifier"], ["climate:", "Other climate"]]],
   ["Doors & windows", [["contacts:door", "Door"], ["contacts:window", "Window"], ["covers:shutter", "Shutter / blind"], ["contacts:garage", "Garage door"], ["security:lock", "Lock"], ["contacts:", "Other door / window"]]],
   ["Sensors", [["motion:motion", "Motion / presence"], ["sensors:temp", "Temperature / humidity"], ["sensors:", "Other sensor"]]],
-  ["Safety & security", [["security:alarm", "Alarm"], ["safety:smoke", "Smoke / leak"], ["cameras:camera", "Camera"], ["security:", "Other safety / security"]]],
+  ["Safety & security", [["security:alarm", "Alarm"], ["safety:smoke", "Smoke / leak"], ["cameras:camera", "Camera"], ["security:doorbell", "Doorbell"], ["security:", "Other safety / security"]]],
   ["Household appliances", [["appliances:washer", "Washing machine"], ["appliances:dryer", "Dryer"], ["appliances:dishwasher", "Dishwasher"], ["appliances:oven", "Oven"], ["appliances:fridge", "Fridge"], ["appliances:coffee", "Coffee machine"], ["appliances:other", "Other appliance"]]],
-  ["Machines & robots", [["appliances:printer", "3D printer"], ["appliances:vacuum", "Robot vacuum"], ["appliances:mower", "Robot lawn mower"], ["appliances:", "Other machine"]]],
+  ["Machines & robots", [["appliances:printer", "3D printer"], ["appliances:printer_part", "3D printer accessory"], ["appliances:vacuum", "Robot vacuum"], ["appliances:mower", "Robot lawn mower"], ["appliances:", "Other machine"]]],
   ["Media", [["media:tv", "TV / screen"], ["media:speaker", "Speaker"], ["media:", "Other media"]]],
-  ["Network", [["network:router", "Router / repeater"], ["computers:", "Computer / server"], ["network:", "Other network"]]],
+  ["Network", [["network:router", "Router / repeater"], ["network:hub", "Hub / gateway"], ["network:bt_proxy", "Bluetooth proxy"], ["network:client", "Network client"], ["computers:", "Computer / server"], ["network:", "Other network"]]],
   ["Energy", [["energy:meter", "Meter"], ["energy:solar", "Solar"], ["energy:battery", "Battery"], ["energy:", "Other energy"]]],
   ["People & cars", [["moving:phone", "Phone / watch"], ["moving:car", "Car"], ["moving:", "Other (people & cars)"]]],
   ["Water & garden", [["garden:valve", "Irrigation / valve"], ["garden:plant", "Plant sensor"], ["garden:", "Other garden"]]],
-  ["Other", [["buttons:", "Button / remote"], ["helpers:", "Helper / entity"], ["other:", "Something else"]]],
+  ["Controls", [["buttons:controller", "Controller"], ["buttons:panel", "Control panel"], ["buttons:remote", "Remote / button"], ["lights:wall_switch", "Wall switch"], ["buttons:", "Other control"]]],
+  ["Other", [["helpers:service", "Software service"], ["helpers:room", "Room presence (software)"], ["helpers:", "Helper / entity"], ["other:", "Something else"]]],
 ];
 const WHAT_LABEL = Object.fromEntries(WHAT.flatMap(([, o]) => o));
 /** 0.14.9.6: one icon per "What is it?" heading (Type filter, Group by Type). */
@@ -152,24 +153,7 @@ const WHAT_HEAD_ICON = {
   Lights: "mdi:lightbulb-outline", Power: "mdi:power-socket-eu", Climate: "mdi:thermostat", "Doors & windows": "mdi:door",
   Sensors: "mdi:motion-sensor", "Safety & security": "mdi:shield-home-outline", "Household appliances": "mdi:washing-machine",
   "Machines & robots": "mdi:robot-vacuum", Media: "mdi:television", Network: "mdi:router-wireless", Energy: "mdi:lightning-bolt-outline",
-  "People & cars": "mdi:account-outline", "Water & garden": "mdi:sprinkler-variant", Other: "mdi:dots-horizontal-circle-outline",
-};
-/** 0.15: the icon of a "What is it?" line, and the entity kinds whose own Home Assistant icon fits it (those keep
- *  HA's icon, which follows the state). Lines not listed ("Other …") keep HA's icon. */
-const WHAT_ICON = {
-  "lights:light": ["mdi:lightbulb", ["light"]], "plugs_switches:plug": ["mdi:power-socket-eu", ["switch", "light"]],
-  "climate:ac": ["mdi:air-conditioner", ["climate"]], "climate:fan": ["mdi:fan", ["fan"]],
-  "appliances:air_purifier": ["mdi:air-purifier", ["fan"]], "appliances:dehumidifier": ["mdi:air-humidifier", ["humidifier"]],
-  "contacts:door": ["mdi:door", ["binary_sensor", "cover"]], "contacts:window": ["mdi:window-closed-variant", ["binary_sensor", "cover"]],
-  "covers:shutter": ["mdi:window-shutter", ["cover"]], "contacts:garage": ["mdi:garage", ["cover", "binary_sensor"]], "security:lock": ["mdi:lock", ["lock"]],
-  "motion:motion": ["mdi:motion-sensor", ["binary_sensor"]], "sensors:temp": ["mdi:thermometer", ["sensor"]],
-  "security:alarm": ["mdi:shield-home", ["alarm_control_panel"]], "safety:smoke": ["mdi:smoke-detector-variant", ["binary_sensor"]], "cameras:camera": ["mdi:cctv", ["camera"]],
-  "appliances:washer": ["mdi:washing-machine", []], "appliances:dryer": ["mdi:tumble-dryer", []], "appliances:dishwasher": ["mdi:dishwasher", []],
-  "appliances:oven": ["mdi:stove", []], "appliances:fridge": ["mdi:fridge-outline", []], "appliances:coffee": ["mdi:coffee-maker-outline", []],
-  "appliances:printer": ["mdi:printer-3d", []], "appliances:vacuum": ["mdi:robot-vacuum", ["vacuum"]], "appliances:mower": ["mdi:robot-mower", ["lawn_mower"]],
-  "media:tv": ["mdi:television", ["media_player"]], "media:speaker": ["mdi:speaker", ["media_player"]], "network:router": ["mdi:router-wireless", []],
-  "energy:meter": ["mdi:meter-electric", ["sensor"]], "energy:solar": ["mdi:solar-power", ["sensor"]], "energy:battery": ["mdi:home-battery", ["sensor"]],
-  "moving:phone": ["mdi:cellphone", []], "moving:car": ["mdi:car", []], "garden:valve": ["mdi:valve", ["valve", "switch"]], "garden:plant": ["mdi:flower", ["plant", "sensor"]],
+  "People & cars": "mdi:account-outline", "Water & garden": "mdi:sprinkler-variant", Controls: "mdi:light-switch", Other: "mdi:dots-horizontal-circle-outline",
 };
 const PRINTER_INTS = ["bambu_lab", "octoprint", "prusalink", "moonraker", "creality"];
 /** 0.15 step 1: the ⓘ texts (TIPS-STEP1.md, 29 Nov). [title, text, docs page or ""]. */
@@ -182,14 +166,16 @@ const TIP_TEXT = {
   front: ["Bring to front / Send to back", "Several devices share this spot and not all of them have a mounting height. Choose which one is on top and gets the click. Give them all a height and the order follows the height.", ""],
   show: ["On the plan it shows", "An icon, a picture or a touch area all do the same job: they are the spot you tap on the card to control this device (tap, long press and the rest work the same). Pick the one that looks best on your plan.", ""],
   size: ["Size", "Relative to the width of the plan.", ""],
-  tint: ["Tint", "Colours the picture with the chosen colour. Select a bright colour/white picture of your device for better results.", ""],
+  tint: ["Tint", "Colours the picture with the chosen colour. Works best with a bright or white picture of your device.", ""],
   light: ["Light type", "The glow drawn on the card when the light is on, in the light's colour. None draws no glow.", ""],
   lamps: ["One light for the whole bond / per lamp", "One glow for the whole group, or a separate glow at each lamp.", ""],
-  looks: ["Looks", "How the picture looks in each state on the card. The preview buttons only change this editor, never the device.", ""],
-  inset: ["Outline inset", "Moves the outline inwards, in % of the picture.", ""],
+  looks: ["Preview on the plan", "Try how the picture looks when the device is On, Off or Unavailable. It only changes this preview: the device itself is not switched. What the card shows in each state is set under \"How it looks on the card\".", ""],
+  inset: ["Outline inset", "Pulls the outline inwards, in % of the picture, so it follows the device instead of the picture's edge. Used by the Outline and Dotted outline looks and by the Sparkle highlight.", ""],
   hl: ["Highlight", "An extra effect on top of the On look, e.g. a glow or a spin while it's running.", ""],
   mobile: ["Picture on the Mobile card", "Used on the device tiles of the Mobile dashboard/card. Your floorplan always shows the plan picture or the icon.", ""],
   bond: ["Bond", "Several devices shown as one marker. A tap opens the tap target; each device keeps working on its own in Home Assistant.", "bonds"],
+  devsugg: ["Device suggestions", "Device Identification reads what HA already knows about your devices and works out what each one really is, so setting up your real devices in Device Floorplan is easier. Nothing changes until you accept.\n\nIt also corrects the older detection, which relied on a device's leading entity. A tablet whose leading entity was its camera was listed under Cameras, and an NSPanel whose leading entity was a relay was listed under Switches & plugs. Now the tablet is a Control panel, and so is the NSPanel, with its relays, buttons and display.\n\nAutomatic bond suggestions. Devices that together make up one appliance can become a bond. A dryer in HA is often a smart plug (power use, running state through your automations) and a door sensor. Bonded, they show as one device on your floorplan: the Dryer. Each part can still have its own marker for the Network and Health overlays, set in the Device Inspector.", ""],
+  samedevice: ["Same device", "One physical device that Home Assistant lists twice, found by its MAC address (an ESP32's Wi-Fi device and its Bluetooth side, a camera also seen by the router). It shows as one marker and every overlay gets the values it needs from either entry. Separate it if it's wrong.", ""],
   split: ["Split", "For a device that controls something elsewhere (e.g. a relay switching a light in another room). The light gets its own marker where it shines; the device stays where it is.", "split"],
   dashsrc: ["Look and settings from", "Copies its overlays, look, rooms and people from one of your Floorplan cards. The plans come from above.", ""],
   skip: ["Skip", "Leaves it off the plan. Nothing changes in Home Assistant; Restore brings it back.", ""],
@@ -221,6 +207,7 @@ const STATUSES = [
 /** 0.10.2: readable text for any error HA hands back ({code, message}, a number, a string). */
 // 0.15: a command the running integration doesn't know = HA not restarted after an update.
 const RESTART_MSG = "Device Floorplan was updated. Restart Home Assistant to finish the update.";
+const RELOAD_MSG = "Device Floorplan was updated. Reload this page to finish the update.";
 const errText = (e) => (e && e.code === "unknown_command" ? RESTART_MSG : null) || (e && (e.message || e.code)) || (typeof e === "string" || typeof e === "number" ? String(e) : "Connection to Home Assistant was lost.");
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -367,7 +354,9 @@ const STYLE = `
   --df-ok-tint: color-mix(in srgb, var(--df-ok) 12%, var(--df-card));
   --df-hover: color-mix(in srgb, var(--primary-text-color) 5%, transparent);
   /* 0.15 #4: ONE colour per device status, everywhere (markers, legend, Explorer, Inspector). Amber = attention. */
-  --st-todo: var(--df-primary); --st-ok: var(--df-ok); --st-ap: var(--df-warn); --st-else: #64748b; --st-skip: var(--df-sec); }
+  --st-todo: var(--df-primary); --st-ok: var(--df-ok); --st-ap: var(--df-warn); --st-else: #64748b; --st-skip: var(--df-sec);
+  /* 0.15.2: Device parts = slate (#607d8b; lighter on dark themes), never the room palette, the bond blue or red. */
+  --df-parts: color-mix(in srgb, #607d8b 78%, var(--primary-text-color)); }
 * { box-sizing: border-box; }
 button { font: inherit; color: inherit; }
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -618,6 +607,141 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .insp .iico { width:40px; height:40px; border-radius:10px; background: color-mix(in srgb, var(--df-sec) 12%, transparent); display:flex; align-items:center; justify-content:center; flex:none; --mdc-icon-size:22px; }
 .insp .ihd .nm { font-size:16px; font-weight:600; }
 .insp .ichips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+/* 0.15.2 Inspector header v2 */
+.insp .roomchip { display:inline-flex; align-items:center; gap:5px; padding:2px 9px 2px 6px; border-radius:999px; border:1px solid color-mix(in srgb, var(--rc) 55%, var(--df-div)); background: color-mix(in srgb, var(--rc) 14%, var(--df-card)); color: var(--primary-text-color); font:inherit; font-size:12px; cursor:pointer; }
+.insp .roomchip ha-icon { --mdc-icon-size:15px; color: var(--rc); }
+.insp .roomchip.on { box-shadow: 0 0 0 2px var(--rc); }
+.insp .ibrand { font-size:12px; color: var(--df-sec); }
+.insp .ictx { flex-basis:100%; font-size:12.5px; color: var(--df-sec); }
+.insp .whatchip { margin-left:6px; padding:1px 8px; border-radius:999px; border:1px solid var(--df-div); background: var(--df-hover); color: var(--df-sec); font:inherit; font-size:11.5px; cursor:pointer; vertical-align:middle; }
+.insp .nm + .whatchip, .insp .nmin + .whatchip { margin-top:4px; }
+.insp .ilabel { margin:10px 2px 2px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); }
+.insp .isec.prtsec .isi ha-icon { color: var(--df-parts); }
+.insp .prt { display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--df-div); }
+.insp .prt .pico { --mdc-icon-size:18px; color: var(--df-parts); flex:none; }
+.insp .prt .pmain { flex:1; min-width:0; display:flex; flex-direction:column; }
+.insp .prt .pnm { font-size:13px; font-weight:500; display:flex; align-items:center; gap:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.insp .prt .pmain small { font-size:12px; color: var(--df-sec); }
+.insp .ren { --mdc-icon-size:15px; color: var(--primary-color); padding:0 2px !important; min-height:0; }
+.insp .prt .pok { --mdc-icon-size:16px; color: var(--success-color, #43a047); flex:none; }
+.insp .prt .pdot { width:9px; height:9px; border-radius:50%; background: var(--warning-color, #ffa000); flex:none; margin:0 3px; }
+.insp .prt .link { font-size:12.5px; }
+.insp .pmore { font-size:12.5px; margin-top:4px; }
+.insp .pfoot { display:flex; align-items:center; gap:8px; margin-top:8px; }
+.insp .pfoot .link { display:inline-flex; align-items:center; gap:4px; --mdc-icon-size:16px; font-size:12.5px; }
+.insp .pfoot .link:not(.on)[data-act="partsconn"] { color: var(--df-sec); }
+.insp .pmenu { display:flex; justify-content:flex-end; margin-top:4px; }
+/* 0.15.4 device identification */
+.insp .iddot, .idline .iddot { display:inline-block; width:7px; height:7px; border-radius:50%; background: var(--df-primary); margin-right:5px; vertical-align:1px; flex:none; }
+.insp .idline { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:6px; font-size:12.5px; color: var(--df-sec); }
+.insp .idline b { color: var(--primary-text-color); font-weight:600; }
+.insp .idline .link { font-size:12.5px; padding:0 2px; }
+.insp .idline.quiet { margin-top:2px; }
+.insp .idwhy { margin-top:6px; padding:8px 10px; border:1px solid var(--df-div); border-radius:10px; background: var(--df-card); font-size:12.5px; display:flex; flex-direction:column; gap:3px; }
+.insp .idwh { display:flex; align-items:center; gap:8px; margin-bottom:2px; }
+.idconf { font-size:11px; padding:1px 7px; border-radius:999px; }
+.idconf.ok { color: var(--df-ok); background: var(--df-ok-tint); }
+.idconf.warn { color: var(--df-warn); background: color-mix(in srgb, var(--df-warn) 12%, var(--df-card)); }
+.idconf.off { color: var(--df-sec); background: var(--df-hover); }
+.insp .idr { display:flex; align-items:center; gap:6px; --mdc-icon-size:14px; }
+.insp .idr ha-icon { color: var(--df-ok); }
+.insp .idfx { color: var(--df-sec); margin-top:2px; }
+.insp .idft { display:flex; align-items:center; gap:6px; margin-top:4px; color: var(--df-sec); font-size:12px; --mdc-icon-size:14px; }
+/* 0.15.7: the suggestions banner: same width as "N new devices", Review aligned, ✕ inside (in the banners' right gutter) */
+/* (doubled class names: an older .newbar rule further down has the same weight) */
+button.newbar[data-act="shownew"], .newbar.idbanner { position:relative; padding:8px 34px 8px 10px; }
+.newbar.idbanner { margin-top:6px; }
+.newbar.idbanner .idmain { flex:1; display:flex; align-items:center; gap:8px; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; padding:0; --mdc-icon-size:20px; }
+.newbar.idbanner .idico { color: var(--df-primary); --mdc-icon-size:18px; width:20px; flex:none; display:flex; justify-content:center; }
+.newbar.idbanner .idx { position:absolute; right:6px; top:50%; transform:translateY(-50%); }
+.ipop.long { width:420px; max-width:90vw; }
+/* 0.15.8: Advanced → Identification (the review's row reused) */
+.insp .idblock { display:flex; flex-direction:column; gap:6px; padding:8px 0; border-top:1px solid var(--df-div); }
+.insp .idbh { font-weight:600; }
+.insp .idnow { display:flex; align-items:baseline; gap:8px; font-size:13px; }
+.insp .idnow > span, .insp .idsugh { color: var(--df-sec); font-size:12.5px; min-width:64px; }
+.insp .idnow small { color: var(--df-sec); }
+.insp .idrow2.insp2 { border-bottom:0; padding:2px 0; }
+.insp .idres { display:flex; align-items:center; gap:4px; font-size:12.5px; color: var(--df-sec); }
+.insp .idres svg { width:14px; height:14px; color: var(--df-ok); }
+.insp button.newbar.insb { width:100%; margin:6px 0 2px; }
+.insp .idblock.flash { animation: idflash 1.4s ease-out; border-radius:8px; }
+@keyframes idflash { 0%, 40% { background: color-mix(in srgb, var(--df-primary) 18%, transparent); } 100% { background: transparent; } }
+/* 0.15.9: the review row in the narrow Inspector: change + pill, chips, then the actions on their own line */
+.insp .idrow2.insp2 .idn { display:flex; flex-direction:column; gap:4px; }
+.insp .idrow2.insp2 .idt { display:contents; }
+.insp .idrow2.insp2 .idnm { order:1; }
+.insp .idrow2.insp2 > .idn > small { order:0; }
+.insp .idrow2.insp2 .idchips { order:2; }
+.insp .idrow2.insp2 .idacts { order:3; margin-left:0; }
+.insp .idrow2.insp2 .idwhy2 { order:4; }
+.idwhy2 .idr.alt ha-icon { color: var(--df-sec); }
+.insp .onwall { display:inline-flex; align-items:center; gap:4px; color: var(--df-ok); font-size:12.5px; }
+.insp .onwall svg { width:14px; height:14px; }
+.idex { display:flex; flex-direction:column; gap:4px; margin-top:10px; padding-top:8px; border-top:1px solid var(--df-div); }
+.ipop .idex b { display:inline; margin:0; font-size:inherit; }
+.ipop .idex .idexh { font-weight:600; font-size:13px; }
+.idex .idrow2 { border-bottom:0; padding:6px 0; }
+.idexrow { display:block; opacity:.7; pointer-events:none; } /* the real review row, as an example: greyed, inert */
+.idexl { font-size:12.5px; color: var(--df-sec); }
+.idlist { display:flex; flex-direction:column; max-height:55vh; overflow:auto; }
+/* 0.15.6 review device identification (two sections) */
+.idhead { display:flex; align-items:flex-start; gap:10px; --mdc-icon-size:22px; }
+.idhead > ha-icon { color: var(--df-primary); margin-top:2px; }
+.idhead > span { flex:1; min-width:0; display:flex; flex-direction:column; }
+.idhead h2 { margin:0; }
+.idhead small { color: var(--df-sec); font-size:12.5px; }
+.idtitle { display:flex; align-items:center; gap:6px; }
+.idsec2 { border-bottom:0; }
+.idsech2 { position:sticky; top:0; background: var(--df-card, var(--card-background-color)); z-index:1; padding:4px 0; }
+.idrow2 .idt { justify-content:space-between; }
+.idrow2 .idnm { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
+.idrow2 .idacts { display:flex; align-items:center; gap:10px; flex:none; margin-left:auto; }
+.idrow2 .idkeepb { padding:3px 10px; font-size:12.5px; min-height:0; height:auto; }
+@media (max-width: 520px) { .idrow2 .idt { display:contents; } .idrow2 .idacts { order:99; margin-left:0; } }
+.idfils { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 4px; }
+.idfil { border:1px solid var(--df-div); background: var(--df-card); color: var(--primary-text-color); border-radius:999px; padding:3px 10px; font-size:12.5px; cursor:pointer; }
+.idfil.on { background: color-mix(in srgb, var(--df-primary) 14%, var(--df-card)); border-color: var(--df-primary); color: var(--df-primary); }
+.idsec { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); margin:12px 0 2px; font-weight:600; }
+.idsech { margin:0 0 4px; }
+.idgh { font-size:12.5px; font-weight:600; margin:8px 0 0; color: var(--primary-text-color); }
+.idgh span { color: var(--df-sec); font-weight:400; }
+.idrow2 { display:flex; align-items:flex-start; gap:10px; padding:9px 0; border-bottom:1px solid var(--df-div); }
+.idrow2 .idck { padding-top:2px; }
+.idrow2 .idck input { width:18px; height:18px; accent-color: var(--df-primary); cursor:pointer; }
+.idicons { display:flex; align-items:center; gap:3px; color: var(--df-sec); --mdc-icon-size:18px; padding-top:1px; }
+.idicons .to { color: var(--df-primary); }
+.idrow2 .idn { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.idrow2 .idt { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.idrow2 small { color: var(--df-sec); font-size:12.5px; }
+.idrow2 small b { color: var(--primary-text-color); font-weight:600; }
+.idchips, .idmems { display:flex; flex-wrap:wrap; gap:5px; }
+.idchip { font-size:11.5px; padding:1px 8px; border-radius:999px; background: var(--df-hover); color: var(--df-sec); }
+.idchip.amber { color: var(--df-warn); background: color-mix(in srgb, var(--df-warn) 12%, var(--df-card)); }
+.idmem { display:inline-flex; align-items:center; gap:4px; font-size:12.5px; padding:2px 8px; border:1px solid var(--df-div); border-radius:8px; --mdc-icon-size:15px; }
+.idmem ha-icon { color: var(--df-sec); }
+.idacts { display:flex; gap:12px; }
+.idacts .link { padding:0; font-size:12.5px; }
+.idwhy2 { display:flex; flex-direction:column; gap:3px; padding:6px 8px; border-radius:8px; background: var(--df-hover); font-size:12.5px; }
+.idwhy2 .idr { display:flex; align-items:center; gap:6px; --mdc-icon-size:14px; }
+.idwhy2 .idr ha-icon { color: var(--df-ok); flex:none; }
+.idwhy2 .link { align-self:flex-start; padding:0; font-size:12px; }
+.idconfirm { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:10px; padding:10px 12px; border-radius:10px; border:1px solid var(--df-primary); background: color-mix(in srgb, var(--df-primary) 8%, var(--df-card)); font-size:13px; }
+.idconfirm > span:not(.idcfa) { color: var(--df-sec); flex:1 1 220px; }
+.idcfa { display:flex; gap:8px; margin-left:auto; }
+.idfoot { align-items:center; }
+.idfoot .idn2 { color: var(--df-sec); font-size:12.5px; }
+.idrow { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--df-div); }
+.idrow .idn { flex:1; min-width:0; display:flex; flex-direction:column; }
+.idrow .idn small { color: var(--df-sec); font-size:12px; }
+.idrow .idn small.idfx { color: var(--df-primary); }
+.insp .whatchip .wpen { --mdc-icon-size:14px; color: var(--primary-color); margin-left:4px; vertical-align:-2px; }
+.insp .cby { border:1px solid var(--df-div); border-left:3px solid var(--df-parts); border-radius:10px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; }
+.insp .cbyh { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color: var(--df-sec); }
+.insp .cbyr { display:flex; align-items:center; gap:8px; }
+.insp .cbyn { flex:1; min-width:0; display:flex; flex-direction:column; }
+.insp .cbyn small { color: var(--df-sec); }
+.insp .cby .link { align-self:flex-start; padding:0; }
 .insp .ichip { font-size:11.5px; padding:2px 8px; border-radius:999px; background: color-mix(in srgb, var(--df-sec) 12%, transparent); color: var(--df-sec); white-space:nowrap; }
 .insp .ichipw { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
 .insp .ichip.ok { background: color-mix(in srgb, var(--df-ok, #43a047) 16%, transparent); color: var(--df-ok, #2e7d32); }
@@ -729,6 +853,7 @@ header h1 .logo { width:28px; height:28px; }
 .details .bcount { background: var(--df-ok); color:#fff; border-radius:9px; font-size:11px; font-weight:600; padding:1px 7px; }
 .details .bcount.ph { background: var(--primary-text-color); color: var(--df-card); }
 .details .mems { display:flex; flex-direction:column; gap:2px; }
+.details .aprow { font-size:13px; padding:2px 0; } /* bond member placed apart (Network, Health) */
 .details .mem { display:flex; align-items:center; gap:8px; padding:4px 2px; border-radius:8px; }
 .details .mem .cring { width:22px; height:22px; border-radius:50%; border:2px solid var(--c1); display:flex; align-items:center; justify-content:center; --mdc-icon-size:13px; flex:none; background: var(--df-card); }
 .details .mem .link { padding:0; text-align:left; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -893,7 +1018,7 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .zoom span { min-width:44px; text-align:center; color: var(--primary-text-color); }
 .side { flex: 0 0 360px; min-width: 0; min-height:0; background: var(--df-card); border:1px solid var(--df-div); border-radius:12px; display:flex; flex-direction:column; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; }
 .lmwrap.nomenu { width:34px; flex:none; } /* keeps the row's columns in line without a ⋮ */
-.restartbar { margin:0 16px 8px; padding:8px 12px; border:1px solid var(--df-div); border-radius:10px; background: var(--df-card); }
+.restartbar { margin:0 16px 8px; padding:8px 12px; border:1px solid var(--df-div); border-radius:10px; background: var(--df-card); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .sidehead { padding:12px 14px 4px; display:flex; flex-direction:column; gap:2px; }
 .sidehead h2 { margin:0; font-size:16px; font-weight:500; display:flex; align-items:baseline; gap:8px; }
 .sidehead p { margin:0; font-size:12px; color: var(--df-sec); line-height:1.4; }
@@ -963,6 +1088,7 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .shc { position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; background:#fff; border:2.5px solid #b3261e; cursor:grab; pointer-events:auto; touch-action:none; z-index:6; box-shadow:0 1px 3px rgba(0,0,0,.35); }
 .shp { position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%; background: rgba(179,38,30,.85); color:#fff; font-size:13px; line-height:16px; text-align:center; cursor:copy; pointer-events:auto; touch-action:none; z-index:5; opacity:.75; }
 .shp:hover { opacity:1; }
+.shp.bent { background: var(--df-primary); } /* 0.15.2: a bent wall's handle sits on its arc */
 .she { position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; border-radius:5px; background:#b3261e; color:#fff; font-size:10px; line-height:18px; text-align:center; cursor:pointer; pointer-events:auto; z-index:5; opacity:.85; }
 .she.open { background:#2e7d32; }
 .shbox { position:absolute; z-index:20; width:290px; max-height:calc(100% - 72px); overflow:auto; background: var(--df-card); border:1px solid var(--df-div); border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,.25); padding:10px 12px; font-size:13px; display:flex; flex-direction:column; gap:8px; }
@@ -974,7 +1100,7 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .shchip { display:inline-flex; align-items:center; gap:4px; font-size:12px; padding:3px 8px; border-radius:999px; background: color-mix(in srgb, var(--df-sec) 8%, var(--df-card)); color: var(--primary-text-color); --mdc-icon-size:14px; }
 .shchip ha-icon { color: var(--df-primary); }
 .shbox .aisec { border-top:1px solid var(--df-div); } .shbox .aisech { padding:8px 0; --mdc-icon-size:18px; }
-.shbox .shacts { display:flex; gap:6px; align-items:center; border-top:1px solid var(--df-div); padding:8px 0 2px; position:sticky; bottom:-10px; background: var(--df-card); margin-bottom:-2px; }
+.shbox .shacts { display:flex; flex-wrap:wrap; gap:6px; align-items:center; border-top:1px solid var(--df-div); padding:8px 0 2px; position:sticky; bottom:-10px; background: var(--df-card); margin-bottom:-2px; }
 .shbox .shacts .btn { --mdc-icon-size:16px; padding:6px 10px; }
 /* 0.14.9.15: the shared Room connections guide */
 .cguide { display:flex; flex-direction:column; gap:8px; padding:4px 0 8px; }
@@ -1161,7 +1287,7 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .stadd { display:flex; gap:8px; flex-wrap:wrap; padding-top:8px; }
 .stadd .btn, .stnewb { display:inline-flex; align-items:center; gap:6px; --mdc-icon-size:16px; }
 .stnewb { width:100%; justify-content:center; margin-top:12px; }
-.stform { display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:12px; background: var(--primary-background-color); margin-top:4px; }
+.stform { display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:12px; background: var(--df-hover); border:1px solid var(--df-div); margin-top:4px; }
 .stfacts { display:flex; justify-content:flex-end; gap:8px; }
 .asrow.asinfo { cursor:default; }
 .asrow.asinfo .asi, .asrow.asinfo b { color: var(--df-primary); }
@@ -1591,6 +1717,13 @@ button.lgchip:hover { border-color: var(--df-primary); }
 .inch h3 { margin:0; font-size:15px; font-weight:600; color: var(--primary-text-color); }
 .inch.tog { border:0; background:transparent; padding:0; font: inherit; cursor:pointer; text-align:left; width:100%; }
 .inch.tog svg { width:16px; height:16px; color: var(--df-sec); }
+/* 0.15.7: Integrations header: the title opens / closes; count, Select all, Clear and the chevron sit beside it */
+.inch .intog { flex:1; width:auto; }
+.inch .inchev { color: var(--df-sec); }
+.inch .inchev svg { width:16px; height:16px; }
+.fmenu .fsel { gap:12px; align-items:center; }
+.fmenu .fsel .incn { font-size:12.5px; }
+.ipop .ipb { white-space: pre-line; }
 .incn { font-size:13px; color: var(--df-sec); }
 .inch .link { font-size:13px; }
 .incgrid { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:6px; }
@@ -1736,6 +1869,7 @@ function glueShapes(shapes, ratio, tol = 4) {
   for (const k of ids) S[k] = shapes[k].map((p) => [p[0], p[1] / ratio, ...p.slice(2)]); // keeps an open-edge flag
   const area = (P) => P.reduce((a, p, i) => a + p[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * p[1], 0) / 2;
   const edge = (P, i) => {
+    if (Number(P[i][3])) return null; // 0.15.2: a bent wall (usually an outside wall) is never glued or glued to
     const A = P[i];
     const B = P[(i + 1) % P.length];
     const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
@@ -1823,7 +1957,8 @@ function glueShapes(shapes, ratio, tol = 4) {
 }
 
 /** Is a point inside a polygon ([[x, y], …], % of the plan)? */
-function ptInPoly(x, y, poly) {
+function ptInPoly(x, y, poly, ratio = 1) {
+  poly = dfFlatShape(poly, ratio) || []; // 0.15.2: curved sides count as their arc
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, yi] = poly[i];

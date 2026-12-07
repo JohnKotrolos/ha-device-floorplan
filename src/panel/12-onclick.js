@@ -1,6 +1,12 @@
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   async _onClick(e) {
+    // 0.15.9: the top layer closes first: with an info pop-up open, a click outside it only closes the pop-up
+    if (this.s.itip && !(e.target.closest && e.target.closest(".ipop, .itip"))) {
+      this.s.itip = null;
+      this._render();
+      return;
+    }
     // 0.14.9.12: a dialog opened from a menu remembers it; Cancel, ×, Esc and the backdrop go back to that menu.
     // 0.14.9.14 (#10): every way out of it goes back to that menu, Save included; a dialog that opens the next one
     // passes the way back on. Not when the action goes somewhere on purpose.
@@ -37,6 +43,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this.s.rmenu = null;
       if (inert) return this._render();
     }
+    // 0.15.8: an editor opened in place (the "What is it?" row, a Why panel) closes on a click outside it
+    if ((this.s.whatOpen || this.s.idWhy) && !e.target.closest(".iwhat, .idline, .idwhy, .idblock, [data-act='whatopen'], [data-act='idwhy']")) {
+      this.s.whatOpen = null;
+      this.s.idWhy = null;
+      if (inert) return this._render();
+    }
     if (this.s.layersOpen && !e.target.closest(".layerctl")) {
       this.s.layersOpen = false;
       if (inert) return this._render();
@@ -56,6 +68,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     switch (act) {
       case "menu":
         this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }));
+        break;
+      case "pagereload":
+        location.reload();
         break;
       case "reload":
         this._reload();
@@ -707,15 +722,6 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       }
-      case "sextantdlg":
-        await this._sxOpen();
-        break;
-      case "sxsend":
-        await this._sxSend();
-        break;
-      case "sxundo":
-        await this._sxUndo();
-        break;
       case "robotdlg":
         s.menu = null;
         if (this._plan()) {
@@ -985,6 +991,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       }
+      case "sxsend": // Send to Sextant (hidden dialog, opened only by _sxOpen())
+        await this._sxSend();
+        break;
+      case "sxundo":
+        await this._sxUndo();
+        break;
       case "closedlg":
         this._closeDialog();
         break;
@@ -1098,7 +1110,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       case "setupall":
       case "setupnone": {
         const k = el.dataset.key;
-        s.setup[k] = act === "setupall" ? WHAT.map(([h]) => h) : [];
+        s.setup[k] = act === "setupall" ? [...((this._setupOpts || {})[k] || [])] : [];
         this._render();
         break;
       }
@@ -1281,6 +1293,169 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         lsSet("tools", s.toolsOpen);
         this._render();
         break;
+      // 0.15.4 device identification
+      case "idwhy":
+        s.idWhy = s.idWhy === id ? null : id;
+        this._render();
+        break;
+      case "idaccept":
+        await this._identSet([id], "accept");
+        this._render();
+        break;
+      case "idkeep": {
+        // 0.15.7: Keep current dismisses the suggestion (its tick cleared); the toast offers Undo
+        await this._identSet([id], "keep");
+        if (s.dialog && s.dialog.sel) delete s.dialog.sel[`d:${id}`];
+        if (s.dialog && s.dialog.type === "ident" && !this._identAll().length) s.dialog = null;
+        const kd = this.byId.get(id);
+        this._toast(`${kd ? kd.name : "Device"}: kept as it is`, { act: "idkeepundo", id });
+        this._render();
+        break;
+      }
+      case "idkeepundo":
+        s.toast = null;
+        await this._ws("devices/options", { device_id: id, ident: "again" }).catch((err) => this._saveError(err));
+        await this._reloadDevices();
+        this._render();
+        break;
+      // 0.15.6 / 0.15.7 review dialog (SPEC-IDENTIFICATION-UI-AND-NAMES, SPEC-APPLIANCE-BONDS)
+      case "idsel":
+        if (s.dialog && s.dialog.type === "ident") {
+          const sel = this._identSel(s.dialog);
+          sel[id] = !sel[id];
+          s.dialog.confirm = false;
+          this._render();
+        }
+        break;
+      case "idsecall":
+      case "idsecnone":
+        if (s.dialog && s.dialog.type === "ident") {
+          const sel = this._identSel(s.dialog);
+          for (const x of this._identAll()) if (x.k.startsWith(`${id}:`)) sel[x.k] = act === "idsecall";
+          s.dialog.confirm = false;
+          this._render();
+        }
+        break;
+      case "idwhy2":
+        if (s.dialog) {
+          s.dialog.why = s.dialog.why === id ? null : id;
+          s.dialog.whyAll = false;
+          this._render();
+        }
+        break;
+      case "idwhyall":
+        if (s.dialog) {
+          s.dialog.whyAll = true;
+          this._render();
+        }
+        break;
+      case "idnot": {
+        await this._ws("devices/together", { key: id, no: true }).catch((err) => this._saveError(err));
+        const gone = (this.applSugg || []).find((a) => a.key === id);
+        this.applSugg = (this.applSugg || []).filter((a) => a.key !== id);
+        if (s.dialog && s.dialog.sel) delete s.dialog.sel[`a:${id}`];
+        if (s.dialog && s.dialog.type === "ident" && !this._identAll().length) s.dialog = null;
+        this._toast(`${gone ? gone.name : "Suggestion"}: not suggested again`, { act: "idnotundo", id });
+        this._render();
+        break;
+      }
+      case "idnotundo":
+        s.toast = null;
+        await this._ws("devices/together", { key: id, no: false }).catch((err) => this._saveError(err));
+        await this._reloadDevices();
+        this._render();
+        break;
+      case "idaskall":
+        if (s.dialog) {
+          const sel = this._identSel(s.dialog);
+          for (const x of this._identAll()) sel[x.k] = true;
+          s.dialog.confirm = true;
+          this._render();
+        }
+        break;
+      case "idask":
+        if (s.dialog) {
+          s.dialog.confirm = true;
+          this._render();
+        }
+        break;
+      case "idcancel":
+        if (s.dialog) {
+          s.dialog.confirm = false;
+          this._render();
+        }
+        break;
+      case "idconfirm":
+        await this._identApplySel();
+        break;
+      case "idundo":
+        s.toast = null;
+        this._renderToast();
+        await this._identUndo();
+        break;
+      case "idagain": {
+        // 0.15.8: the result shows right under the button (Advanced → Identification), nothing opens elsewhere
+        const od = this.byId.get(id);
+        const was = od ? this._whatLabel(od.ident_improve ? this._identWhat(od) : this._whatOf(od)) : "";
+        await this._ws("devices/options", { device_id: id, ident: "again" }).catch((err) => this._saveError(err));
+        await this._reloadDevices();
+        const nd = this.byId.get(id);
+        if (nd && nd.ident) {
+          const now = this._whatLabel(nd.ident_improve ? this._identWhat(nd) : this._whatOf(nd));
+          s.idRun = { id, now, was, same: now === was, conf: { high: "High", medium: "Medium", ambiguous: "Ambiguous" }[nd.ident.confidence] || "" };
+        }
+        this._openFor = s.sel; // keep the result (the device didn't change)
+        this._render();
+        break;
+      }
+      case "idgoadv":
+        // 0.15.8: "1 suggestion ›" at the top: Advanced → Identification
+        this._setOpen(["adv"], true);
+        this._render();
+        requestAnimationFrame(() => requestAnimationFrame(() => { const b = this.shadowRoot.querySelector(".idblock"); if (!b) return; if (b.scrollIntoView) b.scrollIntoView({ block: "nearest", behavior: "smooth" }); b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 1400); }));
+        break;
+      case "idreview":
+        s.listMenu = false;
+        s.dialog = { type: "ident" };
+        this._render();
+        break;
+      case "iddismiss":
+        lsSet("iddis", this._identAll().map((x) => this._identDisKey(x)));
+        this._render();
+        break;
+      // 0.15.2 same device (one physical device, several entries in Home Assistant)
+      case "mergeoff":
+      case "mergeon": {
+        // 0.15.3: joining clears the choice on both (it may sit on either); separating offers Undo right away
+        const ids = act === "mergeon" ? [id, s.sel].filter(Boolean) : [id];
+        for (const x of ids) await this._ws("devices/options", { device_id: x, merge: act === "mergeoff" ? "off" : null }).catch((err) => this._saveError(err));
+        await this._reloadDevices();
+        if (act === "mergeoff") this._toast("Separated: it stays its own device", { act: "mergeon", id });
+        else this._toast("Treated as the same device: one marker", false);
+        this._render();
+        break;
+      }
+      case "keepone": {
+        // Keep the selected one's marker; the other one leaves the plan and becomes part of it (same MAC).
+        const other = id;
+        const keep = s.sel;
+        if (!this.work.positions[other]) break;
+        // 0.15.3: the real device keeps its identity; a router / Bluetooth entry only gives its position
+        const weak = (x) => !x || x.net_client || !x.entity_count;
+        const kd = this.byId.get(keep), od = this.byId.get(other);
+        this._change(() => {
+          if (keep && this.work.positions[keep] && weak(kd) && !weak(od)) {
+            this.work.positions[other] = this.work.positions[keep];
+            delete this.work.positions[keep];
+          } else delete this.work.positions[other];
+        });
+        clearTimeout(this._saveT);
+        await this._flushSave(); // saved first, so the device list sees one placed entry and merges the other
+        await this._reloadDevices();
+        this._toast("One marker: the other entry is now part of it · Undo brings the second marker back", false);
+        this._render();
+        break;
+      }
       case "partown":
       case "partauto":
         await this._ws("devices/options", { device_id: id, part: act === "partown" ? "own" : null }).catch((err) => this._saveError(err));
@@ -1432,8 +1607,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._toast("Shown with the device again: it is at the device's spot");
         break;
       }
-      case "boxadd":
-        s.placingBox = s.sel;
+      case "boxadd": // a split device's box, or (SPEC-APPLIANCE-BONDS §4) a bond member placed apart: data-id
+        s.placingBox = el.dataset.id || s.sel;
         s.placing = null;
         this._render();
         break;
@@ -1442,9 +1617,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       case "boxdel": {
-        const sel = s.sel;
-        this._change(() => delete this.work.positions[sel].box);
-        this._toast("Box / radio spot removed");
+        const id = el.dataset.id || s.sel;
+        this._change(() => delete this.work.positions[id].box);
+        this._toast(this._bondOf(id) ? "Back on the bond's marker" : "Box / radio spot removed");
         break;
       }
       case "skipint": {
@@ -1758,6 +1933,58 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       }
+      // 0.15.2 Inspector header v2 / Device parts
+      case "whatopen":
+        s.whatOpen = s.whatOpen === id ? null : id;
+        this._render();
+        break;
+      case "inroom":
+        s.inspRoom = s.inspRoom && s.inspRoom.sel === s.sel && s.inspRoom.aid === id ? null : { sel: s.sel, aid: id };
+        this._render();
+        break;
+      case "kidsopen":
+        s.kidsOpen = s.kidsOpen === s.sel ? null : s.sel;
+        this._render();
+        break;
+      case "entset":
+        this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id, view: "settings" }, bubbles: true, composed: true }));
+        break;
+      case "partsall": {
+        const d = this.byId.get(s.sel);
+        if (d) this._placeAllParts(d);
+        this._render();
+        break;
+      }
+      case "partsconn": {
+        // 0.15.3: the lines show while the controller or a part is selected; this hides / shows them (per controller)
+        const dev = id || s.sel;
+        s.partsHide = { ...(s.partsHide || {}), [dev]: !(s.partsHide || {})[dev] };
+        this._render();
+        break;
+      }
+      case "partsall2":
+        s.partsAll = s.partsAll === id ? null : id;
+        this._render();
+        break;
+      case "partsmenu":
+        s.partsMenu = s.partsMenu === id ? null : id;
+        this._render();
+        break;
+      case "partsoff": {
+        const d = this.byId.get(s.sel);
+        if (!d) break;
+        const keys = this._splitSpots(d.id);
+        if (!keys.length || !confirm(`Take all ${keys.length} parts of ${d.name} off the plan? The controller stays where it is.`)) break;
+        this._change(() => { for (const k of keys) delete this.work.positions[k]; });
+        for (const k of keys) {
+          const it = this.byId.get(k);
+          if (it && it.split) { this.byId.delete(k); this.devices = this.devices.filter((x) => x !== it); }
+        }
+        s.partsMenu = null;
+        this._toast(`${keys.length} parts taken off the plan · Undo brings them back`);
+        this._render();
+        break;
+      }
       case "desel":
         this._fromRow = s.sel;
         s.sel = null;
@@ -1794,7 +2021,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const b = this._bondOf(id);
         const d = this.byId.get(id);
         if (!el.dataset.ok) {
-          s.dialog = { type: "confirm", act: "bout", id, title: `Take ${d ? d.name : "this device"} out?`, text: "It gets its own marker at the same spot. The other devices stay bonded.", ok: "Take out" };
+          s.dialog = { type: "confirm", act: "bout", id, title: `Remove ${d ? d.name : "this device"} from the bond?`, text: `It gets its own marker at the same spot. The other ${b ? b[1].length - 1 : ""} devices stay bonded.`.replace("  ", " "), ok: "Remove from bond" };
           this._render();
           break;
         }
@@ -1828,6 +2055,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         s.dialog = { type: "bondask", a: s.sel, b: id };
         this._render();
         break;
+      case "bondsame":
       case "bondyes": {
         const dl = s.dialog;
         s.dialog = null;
@@ -1837,11 +2065,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._change(() => {
           for (const m of ids) this._bond(m, target);
         });
+        // 0.15.2: "Same device": a bond marked as one physical device (wording, offline only when all are).
+        const tb = this._bondOf(target);
+        if (act === "bondsame" && tb) this._change(() => { this.work.bond_meta = { ...(this.work.bond_meta || {}), [tb[0]]: { ...((this.work.bond_meta || {})[tb[0]] || {}), same_device: "1" } }; });
         s.sel = this._bondLeader(target);
         s.memberView = null;
         const n = ((this._bondOf(target) || [null, []])[1]).length;
         this._render();
-        this._toast(`Bonded: ${n} together · one device on the card`);
+        this._toast(act === "bondsame" ? "Same device: one marker on the card" : `Bonded: ${n} together · one device on the card`);
         break;
       }
       case "bondno":
@@ -1893,8 +2124,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       case "applas": {
         const pos = this.work.positions[this._bondLeader(s.sel)];
         if (pos) this._change(() => {
-          pos.as = el.dataset.as;
-          if (el.dataset.as === "none_appl" && pos.light && ["drum", "line"].includes(pos.light.type)) delete pos.light;
+          const off = el.dataset.as === "none_appl";
+          if (off && pos.light && ["drum", "line"].includes(pos.light.type)) delete pos.light;
+          // 0.15.2: on a device that isn't a washer / dryer / dishwasher (a robot…), "Something else" only removes
+          // the machine glow; nothing is stored, so the section disappears instead of staying as "Off".
+          // What the device is by itself (its name and readings), not by an earlier choice or a drawn drum.
+          const keep = { as: pos.as, light: pos.light };
+          delete pos.as;
+          delete pos.light;
+          const natural = this._applType(s.sel);
+          if (keep.as !== undefined) pos.as = keep.as;
+          if (keep.light !== undefined) pos.light = keep.light;
+          if (off && !["washer", "dryer", "dishwasher"].includes(natural)) {
+            if (["washer", "dryer", "dishwasher", "none_appl"].includes(pos.as)) delete pos.as;
+          } else pos.as = el.dataset.as;
         });
         break;
       }

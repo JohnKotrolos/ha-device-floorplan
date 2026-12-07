@@ -265,8 +265,22 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const svg = this.shadowRoot.querySelector("svg.lines");
     if (svg) {
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-      svg.innerHTML = this._eFlowSvg(box, W, H, svg.getCurrentTime ? svg.getCurrentTime() : 0) + this._linkLines(W, H) + lines + this._placeWins(box, W, H);
+      svg.innerHTML = this._eFlowSvg(box, W, H, svg.getCurrentTime ? svg.getCurrentTime() : 0) + this._linkLines(W, H) + this._apartLines(W, H) + lines + this._placeWins(box, W, H);
     }
+  },
+
+  /** A bond member placed apart: a dashed line from its own marker to the bond's (Network, Health). */
+  _apartLines(W, H) {
+    if (!this._specs || !["network", "health"].includes(this._overlay)) return "";
+    const specs = [...this._specs.values()];
+    let out = "";
+    for (const s of specs) {
+      if (!s.item || !s.item.apartOf) continue;
+      const b = specs.find((x) => x.item && x.item.id === s.item.apartOf);
+      if (!b) continue;
+      out += `<line class="hub" x1="${(s.x / 100) * W}" y1="${(s.y / 100) * H}" x2="${(b.x / 100) * W}" y2="${(b.y / 100) * H}"/>`;
+    }
+    return out;
   },
 
   /** Zigbee links (all ZHA neighbours, coloured by LQI) and hub/bridge links (Matter bridges, hubs). */

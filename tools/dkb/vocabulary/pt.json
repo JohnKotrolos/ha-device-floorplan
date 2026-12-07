@@ -1,0 +1,291 @@
+{
+ "language": "pt",
+ "validated": false,
+ "words": {
+  "luz": {
+   "light": 1.0
+  },
+  "lâmpada": {
+   "light": 1.0
+  },
+  "candeeiro": {
+   "light": 1.0
+  },
+  "fita led": {
+   "light": 1.0
+  },
+  "interruptor de parede": {
+   "wall_switch": 1.0
+  },
+  "interruptor": {
+   "wall_switch": 1.0
+  },
+  "tomada": {
+   "smart_plug": 1.0
+  },
+  "tomada inteligente": {
+   "smart_plug": 1.0
+  },
+  "extensão": {
+   "power_strip": 1.0
+  },
+  "régua": {
+   "power_strip": 1.0
+  },
+  "relé": {
+   "relay_module": 1.0
+  },
+  "painel de controlo": {
+   "control_panel": 1.0
+  },
+  "painel": {
+   "control_panel": 1.0
+  },
+  "comando": {
+   "remote": 1.0
+  },
+  "controlo remoto": {
+   "remote": 1.0
+  },
+  "botão": {
+   "remote": 1.0
+  },
+  "termóstato": {
+   "thermostat": 1.0
+  },
+  "termostato": {
+   "thermostat": 1.0
+  },
+  "ar condicionado": {
+   "air_conditioner": 1.0
+  },
+  "bomba de calor": {
+   "heat_pump": 1.0
+  },
+  "esquentador": {
+   "water_heater": 1.0
+  },
+  "termoacumulador": {
+   "water_heater": 1.0
+  },
+  "ventoinha": {
+   "fan": 1.0
+  },
+  "ventilador": {
+   "fan": 1.0
+  },
+  "purificador": {
+   "air_purifier": 1.0
+  },
+  "purificador de ar": {
+   "air_purifier": 1.0
+  },
+  "desumidificador": {
+   "dehumidifier": 1.0
+  },
+  "humidificador": {
+   "dehumidifier": 1.0
+  },
+  "máquina de lavar": {
+   "washing_machine": 1.0
+  },
+  "máquina de lavar roupa": {
+   "washing_machine": 1.0
+  },
+  "lavadora": {
+   "washing_machine": 1.0
+  },
+  "secadora": {
+   "dryer": 1.0
+  },
+  "máquina de secar": {
+   "dryer": 1.0
+  },
+  "máquina de lavar loiça": {
+   "dishwasher": 1.0
+  },
+  "lava-loiça": {
+   "dishwasher": 1.0
+  },
+  "forno": {
+   "oven": 1.0
+  },
+  "placa": {
+   "oven": 1.0
+  },
+  "fogão": {
+   "oven": 1.0
+  },
+  "micro-ondas": {
+   "oven": 1.0
+  },
+  "frigorífico": {
+   "fridge": 1.0
+  },
+  "geladeira": {
+   "fridge": 1.0
+  },
+  "congelador": {
+   "fridge": 1.0
+  },
+  "máquina de café": {
+   "coffee_machine": 1.0
+  },
+  "cafeteira": {
+   "coffee_machine": 1.0
+  },
+  "aspirador": {
+   "robot_vacuum": 1.0
+  },
+  "robô aspirador": {
+   "robot_vacuum": 1.0
+  },
+  "corta-relva": {
+   "robot_mower": 1.0
+  },
+  "cortador de grama": {
+   "robot_mower": 1.0
+  },
+  "televisão": {
+   "tv": 1.0
+  },
+  "televisor": {
+   "tv": 1.0
+  },
+  "coluna": {
+   "speaker": 1.0
+  },
+  "altifalante": {
+   "speaker": 1.0
+  },
+  "câmara": {
+   "camera": 1.0
+  },
+  "câmera": {
+   "camera": 1.0
+  },
+  "campainha": {
+   "doorbell": 1.0
+  },
+  "intercomunicador": {
+   "doorbell": 1.0
+  },
+  "fechadura": {
+   "lock": 1.0
+  },
+  "alarme": {
+   "alarm_panel": 1.0
+  },
+  "sirene": {
+   "siren": 1.0
+  },
+  "detetor de fumo": {
+   "smoke_leak": 1.0
+  },
+  "fuga": {
+   "smoke_leak": 1.0
+  },
+  "inundação": {
+   "smoke_leak": 1.0
+  },
+  "sensor de porta": {
+   "contact_sensor": 1.0
+  },
+  "sensor de janela": {
+   "contact_sensor": 1.0
+  },
+  "garagem": {
+   "garage_door": 1.0
+  },
+  "portão": {
+   "garage_door": 1.0
+  },
+  "estore": {
+   "shutter": 1.0
+  },
+  "persiana": {
+   "shutter": 1.0
+  },
+  "cortina": {
+   "shutter": 1.0
+  },
+  "toldo": {
+   "shutter": 1.0
+  },
+  "movimento": {
+   "motion_sensor": 1.0
+  },
+  "sensor de movimento": {
+   "motion_sensor": 1.0
+  },
+  "presença": {
+   "motion_sensor": 1.0
+  },
+  "termómetro": {
+   "environment_sensor": 1.0
+  },
+  "temperatura": {
+   "environment_sensor": 1.0
+  },
+  "humidade": {
+   "environment_sensor": 1.0
+  },
+  "planta": {
+   "plant_sensor": 1.0
+  },
+  "válvula": {
+   "valve": 1.0
+  },
+  "rega": {
+   "valve": 1.0
+  },
+  "contador": {
+   "energy_meter": 1.0
+  },
+  "medidor": {
+   "energy_meter": 1.0
+  },
+  "inversor": {
+   "solar": 1.0
+  },
+  "fotovoltaico": {
+   "solar": 1.0
+  },
+  "painéis solares": {
+   "solar": 1.0
+  },
+  "carregador": {
+   "ev_charger": 1.0
+  },
+  "posto de carregamento": {
+   "ev_charger": 1.0
+  },
+  "telemóvel": {
+   "phone": 1.0
+  },
+  "telefone": {
+   "phone": 1.0
+  },
+  "relógio": {
+   "phone": 1.0
+  },
+  "carro": {
+   "car": 1.0
+  },
+  "veículo": {
+   "car": 1.0
+  },
+  "router": {
+   "router": 1.0
+  },
+  "repetidor": {
+   "router": 1.0
+  },
+  "computador": {
+   "computer": 1.0
+  },
+  "servidor": {
+   "computer": 1.0
+  }
+ }
+}

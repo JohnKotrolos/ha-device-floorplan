@@ -1,0 +1,927 @@
+{
+ "language": "en",
+ "validated": true,
+ "words": {
+  "light": {
+   "light": 1.0
+  },
+  "lamp": {
+   "light": 1.0
+  },
+  "bulb": {
+   "light": 1.0
+  },
+  "lightstrip": {
+   "light": 1.0
+  },
+  "led strip": {
+   "light": 1.0
+  },
+  "strip light": {
+   "light": 1.0
+  },
+  "stripe": {
+   "light": 1.0
+  },
+  "led": {
+   "light": 1.0
+  },
+  "ceiling light": {
+   "light": 1.0
+  },
+  "pendant": {
+   "light": 1.0
+  },
+  "spotlight": {
+   "light": 1.0
+  },
+  "downlight": {
+   "light": 1.0
+  },
+  "floodlight": {
+   "light": 1.0
+  },
+  "chandelier": {
+   "light": 1.0
+  },
+  "colorc": {
+   "light": 1.0
+  },
+  "wall switch": {
+   "wall_switch": 1.0
+  },
+  "light switch": {
+   "wall_switch": 1.0
+  },
+  "dimmer": {
+   "wall_switch": 1.0,
+   "remote": 0.4
+  },
+  "rocker": {
+   "wall_switch": 1.0
+  },
+  "plug": {
+   "smart_plug": 1.0
+  },
+  "smart plug": {
+   "smart_plug": 1.0
+  },
+  "socket": {
+   "smart_plug": 1.0
+  },
+  "outlet": {
+   "smart_plug": 1.0
+  },
+  "plug-in unit": {
+   "smart_plug": 1.0
+  },
+  "power strip": {
+   "power_strip": 1.0
+  },
+  "powerstrip": {
+   "power_strip": 1.0
+  },
+  "extension": {
+   "power_strip": 0.5
+  },
+  "relay": {
+   "relay_module": 1.0
+  },
+  "1pm": {
+   "relay_module": 1.0
+  },
+  "2pm": {
+   "relay_module": 1.0
+  },
+  "4pm": {
+   "relay_module": 1.0
+  },
+  "plus 1": {
+   "relay_module": 1.0
+  },
+  "plus 2": {
+   "relay_module": 1.0
+  },
+  "dual relay": {
+   "relay_module": 1.0
+  },
+  "switch": {
+   "switch": 1.0
+  },
+  "controller": {
+   "controller": 1.0
+  },
+  "multi controller": {
+   "controller": 1.0
+  },
+  "actuator": {
+   "controller": 0.6
+  },
+  "panel": {
+   "control_panel": 1.0,
+   "solar": 0.4
+  },
+  "nspanel": {
+   "control_panel": 1.0
+  },
+  "wall panel": {
+   "control_panel": 1.0
+  },
+  "touch panel": {
+   "control_panel": 1.0
+  },
+  "tablet": {
+   "tablet": 1.0
+  },
+  "kiosk": {
+   "control_panel": 1.0
+  },
+  "dashboard": {
+   "control_panel": 0.6
+  },
+  "remote": {
+   "remote": 1.0
+  },
+  "button": {
+   "remote": 1.0
+  },
+  "remote switch": {
+   "remote": 1.0
+  },
+  "wireless switch": {
+   "remote": 1.0
+  },
+  "scene switch": {
+   "remote": 1.0
+  },
+  "on off switch": {
+   "remote": 1.0
+  },
+  "on/off switch": {
+   "remote": 1.0
+  },
+  "shortcut button": {
+   "remote": 1.0
+  },
+  "knob": {
+   "remote": 1.0
+  },
+  "cube": {
+   "remote": 1.0
+  },
+  "rm4": {
+   "ir_blaster": 1.0
+  },
+  "rm mini": {
+   "ir_blaster": 1.0
+  },
+  "ir blaster": {
+   "ir_blaster": 1.0
+  },
+  "ir remote": {
+   "ir_blaster": 1.0
+  },
+  "thermostat": {
+   "thermostat": 1.0
+  },
+  "trv": {
+   "thermostat": 1.0
+  },
+  "radiator valve": {
+   "thermostat": 1.0
+  },
+  "thermostatic": {
+   "thermostat": 1.0
+  },
+  "smarther": {
+   "thermostat": 1.0
+  },
+  "radiator": {
+   "thermostat": 0.7
+  },
+  "air conditioner": {
+   "air_conditioner": 1.0
+  },
+  "aircon": {
+   "air_conditioner": 1.0
+  },
+  "air conditioning": {
+   "air_conditioner": 1.0
+  },
+  "ac unit": {
+   "air_conditioner": 1.0
+  },
+  "mini split": {
+   "air_conditioner": 1.0
+  },
+  "heat pump": {
+   "heat_pump": 1.0
+  },
+  "water heater": {
+   "water_heater": 1.0
+  },
+  "boiler": {
+   "water_heater": 0.8
+  },
+  "fan": {
+   "fan": 1.0,
+   "air_purifier": 0.3
+  },
+  "ceiling fan": {
+   "fan": 1.0
+  },
+  "tower fan": {
+   "fan": 1.0
+  },
+  "purifier": {
+   "air_purifier": 1.0
+  },
+  "air purifier": {
+   "air_purifier": 1.0
+  },
+  "airpurifier": {
+   "air_purifier": 1.0
+  },
+  "dehumidifier": {
+   "dehumidifier": 1.0
+  },
+  "humidifier": {
+   "dehumidifier": 1.0
+  },
+  "washer": {
+   "washing_machine": 1.0,
+   "dishwasher": 0.3
+  },
+  "washing machine": {
+   "washing_machine": 1.0
+  },
+  "washingmachine": {
+   "washing_machine": 1.0
+  },
+  "laundry washer": {
+   "washing_machine": 1.0
+  },
+  "laundry": {
+   "washing_machine": 0.6,
+   "dryer": 0.4
+  },
+  "dryer": {
+   "dryer": 1.0
+  },
+  "tumble dryer": {
+   "dryer": 1.0
+  },
+  "tumble": {
+   "dryer": 1.0
+  },
+  "laundry dryer": {
+   "dryer": 1.0
+  },
+  "drier": {
+   "dryer": 1.0
+  },
+  "dishwasher": {
+   "dishwasher": 1.0
+  },
+  "dish washer": {
+   "dishwasher": 1.0
+  },
+  "oven": {
+   "oven": 1.0
+  },
+  "cooktop": {
+   "oven": 1.0
+  },
+  "hob": {
+   "oven": 1.0
+  },
+  "stove": {
+   "oven": 1.0
+  },
+  "microwave": {
+   "oven": 1.0
+  },
+  "hood": {
+   "kitchen_appliance": 1.0
+  },
+  "extractor": {
+   "kitchen_appliance": 1.0
+  },
+  "fridge": {
+   "fridge": 1.0
+  },
+  "refrigerator": {
+   "fridge": 1.0
+  },
+  "freezer": {
+   "fridge": 1.0
+  },
+  "coffee": {
+   "coffee_machine": 1.0
+  },
+  "espresso": {
+   "coffee_machine": 1.0
+  },
+  "coffee machine": {
+   "coffee_machine": 1.0
+  },
+  "kettle": {
+   "kitchen_appliance": 1.0
+  },
+  "vacuum": {
+   "robot_vacuum": 1.0
+  },
+  "robot vacuum": {
+   "robot_vacuum": 1.0
+  },
+  "robovac": {
+   "robot_vacuum": 1.0
+  },
+  "roborock": {
+   "robot_vacuum": 1.0
+  },
+  "roomba": {
+   "robot_vacuum": 1.0
+  },
+  "deebot": {
+   "robot_vacuum": 1.0
+  },
+  "mower": {
+   "robot_mower": 1.0
+  },
+  "lawn mower": {
+   "robot_mower": 1.0
+  },
+  "lawnmower": {
+   "robot_mower": 1.0
+  },
+  "automower": {
+   "robot_mower": 1.0
+  },
+  "3d printer": {
+   "printer_3d": 1.0
+  },
+  "printer 3d": {
+   "printer_3d": 1.0
+  },
+  "ams": {
+   "printer_part": 1.0
+  },
+  "spool": {
+   "printer_part": 1.0
+  },
+  "filament": {
+   "printer_part": 1.0
+  },
+  "external spool": {
+   "printer_part": 1.0
+  },
+  "tv": {
+   "tv": 1.0
+  },
+  "television": {
+   "tv": 1.0
+  },
+  "smart tv": {
+   "tv": 1.0
+  },
+  "webos": {
+   "tv": 1.0
+  },
+  "bravia": {
+   "tv": 1.0
+  },
+  "projector": {
+   "tv": 1.0
+  },
+  "apple tv": {
+   "streaming_box": 1.0
+  },
+  "appletv": {
+   "streaming_box": 1.0
+  },
+  "chromecast": {
+   "streaming_box": 1.0
+  },
+  "fire tv": {
+   "streaming_box": 1.0
+  },
+  "shield": {
+   "streaming_box": 0.6
+  },
+  "stb": {
+   "streaming_box": 1.0
+  },
+  "set top box": {
+   "streaming_box": 1.0
+  },
+  "speaker": {
+   "speaker": 1.0
+  },
+  "soundbar": {
+   "speaker": 1.0
+  },
+  "home speaker": {
+   "speaker": 1.0
+  },
+  "homepod": {
+   "speaker": 1.0
+  },
+  "echo": {
+   "speaker": 0.6
+  },
+  "sonos": {
+   "speaker": 0.6
+  },
+  "receiver": {
+   "speaker": 0.6
+  },
+  "amplifier": {
+   "speaker": 1.0
+  },
+  "camera": {
+   "camera": 1.0
+  },
+  "cam": {
+   "camera": 1.0
+  },
+  "ipcam": {
+   "camera": 1.0
+  },
+  "webcam": {
+   "camera": 1.0
+  },
+  "cctv": {
+   "camera": 1.0
+  },
+  "nvr": {
+   "camera": 0.6
+  },
+  "doorbell": {
+   "doorbell": 1.0
+  },
+  "door bell": {
+   "doorbell": 1.0
+  },
+  "cateye": {
+   "doorbell": 1.0
+  },
+  "intercom": {
+   "doorbell": 1.0
+  },
+  "chime": {
+   "doorbell": 1.0
+  },
+  "lock": {
+   "lock": 1.0
+  },
+  "door lock": {
+   "lock": 1.0
+  },
+  "smart lock": {
+   "lock": 1.0
+  },
+  "deadbolt": {
+   "lock": 1.0
+  },
+  "alarm panel": {
+   "alarm_panel": 1.0
+  },
+  "alarm": {
+   "alarm_panel": 0.7,
+   "smoke_leak": 0.3
+  },
+  "siren": {
+   "siren": 1.0
+  },
+  "smoke": {
+   "smoke_leak": 1.0
+  },
+  "smoke detector": {
+   "smoke_leak": 1.0
+  },
+  "leak": {
+   "smoke_leak": 1.0
+  },
+  "water leak": {
+   "smoke_leak": 1.0
+  },
+  "flood": {
+   "smoke_leak": 1.0
+  },
+  "gas detector": {
+   "smoke_leak": 1.0
+  },
+  "co detector": {
+   "smoke_leak": 1.0
+  },
+  "contact sensor": {
+   "contact_sensor": 1.0
+  },
+  "door sensor": {
+   "contact_sensor": 1.0
+  },
+  "window sensor": {
+   "contact_sensor": 1.0
+  },
+  "door/window sensor": {
+   "contact_sensor": 1.0
+  },
+  "magnet": {
+   "contact_sensor": 1.0
+  },
+  "sensor_magnet": {
+   "contact_sensor": 1.0
+  },
+  "garage": {
+   "garage_door": 1.0
+  },
+  "garage door": {
+   "garage_door": 1.0
+  },
+  "gate": {
+   "garage_door": 1.0
+  },
+  "shutter": {
+   "shutter": 1.0
+  },
+  "blind": {
+   "shutter": 1.0
+  },
+  "blinds": {
+   "shutter": 1.0
+  },
+  "roller shade": {
+   "shutter": 1.0
+  },
+  "shade": {
+   "shutter": 1.0
+  },
+  "curtain": {
+   "shutter": 1.0
+  },
+  "awning": {
+   "shutter": 1.0
+  },
+  "window covering": {
+   "shutter": 1.0
+  },
+  "motion": {
+   "motion_sensor": 1.0
+  },
+  "motion sensor": {
+   "motion_sensor": 1.0
+  },
+  "pir": {
+   "motion_sensor": 1.0
+  },
+  "presence": {
+   "motion_sensor": 1.0
+  },
+  "occupancy": {
+   "motion_sensor": 1.0
+  },
+  "mmwave": {
+   "motion_sensor": 1.0
+  },
+  "sensor_motion": {
+   "motion_sensor": 1.0
+  },
+  "vibration": {
+   "vibration_sensor": 1.0
+  },
+  "temperature": {
+   "environment_sensor": 1.0
+  },
+  "humidity": {
+   "environment_sensor": 1.0
+  },
+  "thermometer": {
+   "environment_sensor": 1.0
+  },
+  "hygrometer": {
+   "environment_sensor": 1.0
+  },
+  "weather station": {
+   "environment_sensor": 1.0
+  },
+  "temperature and humidity sensor": {
+   "environment_sensor": 1.0
+  },
+  "air quality": {
+   "air_quality_sensor": 1.0
+  },
+  "co2": {
+   "air_quality_sensor": 1.0
+  },
+  "pm2.5": {
+   "air_quality_sensor": 1.0
+  },
+  "voc": {
+   "air_quality_sensor": 1.0
+  },
+  "illuminance": {
+   "light_sensor": 1.0
+  },
+  "lux": {
+   "light_sensor": 1.0
+  },
+  "light sensor": {
+   "light_sensor": 1.0
+  },
+  "sensor": {
+   "sensor": 1.0
+  },
+  "plant": {
+   "plant_sensor": 1.0
+  },
+  "soil": {
+   "plant_sensor": 1.0
+  },
+  "soil moisture": {
+   "plant_sensor": 1.0
+  },
+  "flower care": {
+   "plant_sensor": 1.0
+  },
+  "miflora": {
+   "plant_sensor": 1.0
+  },
+  "valve": {
+   "valve": 1.0
+  },
+  "irrigation": {
+   "valve": 1.0
+  },
+  "sprinkler": {
+   "valve": 1.0
+  },
+  "water valve": {
+   "valve": 1.0
+  },
+  "energy meter": {
+   "energy_meter": 1.0
+  },
+  "power meter": {
+   "energy_meter": 1.0
+  },
+  "clamp": {
+   "energy_meter": 1.0
+  },
+  "smart meter": {
+   "energy_meter": 1.0
+  },
+  "energy monitor": {
+   "energy_meter": 1.0
+  },
+  "solar": {
+   "solar": 1.0
+  },
+  "inverter": {
+   "solar": 1.0
+  },
+  "pv": {
+   "solar": 1.0
+  },
+  "photovoltaic": {
+   "solar": 1.0
+  },
+  "home battery": {
+   "home_battery": 1.0
+  },
+  "battery storage": {
+   "home_battery": 1.0
+  },
+  "ev charger": {
+   "ev_charger": 1.0
+  },
+  "wallbox": {
+   "ev_charger": 1.0
+  },
+  "charger": {
+   "ev_charger": 0.5
+  },
+  "charging station": {
+   "ev_charger": 1.0
+  },
+  "iphone": {
+   "phone": 1.0
+  },
+  "phone": {
+   "phone": 1.0
+  },
+  "smartphone": {
+   "phone": 1.0
+  },
+  "watch": {
+   "phone": 1.0
+  },
+  "ipad": {
+   "tablet": 1.0
+  },
+  "pixel": {
+   "phone": 0.5
+  },
+  "galaxy": {
+   "phone": 1.0
+  },
+  "android": {
+   "phone": 0.5
+  },
+  "car": {
+   "car": 1.0
+  },
+  "vehicle": {
+   "car": 1.0
+  },
+  "xdrive": {
+   "car": 1.0
+  },
+  "tag": {
+   "tracker": 0.6
+  },
+  "airtag": {
+   "tracker": 1.0
+  },
+  "tile": {
+   "tracker": 0.6
+  },
+  "beacon": {
+   "tracker": 1.0
+  },
+  "ibeacon": {
+   "tracker": 1.0
+  },
+  "keys": {
+   "tracker": 0.6
+  },
+  "tracker": {
+   "tracker": 1.0
+  },
+  "router": {
+   "router": 1.0
+  },
+  "repeater": {
+   "router": 1.0
+  },
+  "access point": {
+   "router": 1.0
+  },
+  "mesh": {
+   "router": 0.6
+  },
+  "extender": {
+   "router": 1.0
+  },
+  "fritz!box": {
+   "router": 1.0
+  },
+  "fritzbox": {
+   "router": 1.0
+  },
+  "hub": {
+   "hub": 1.0
+  },
+  "gateway": {
+   "hub": 1.0
+  },
+  "bridge": {
+   "hub": 1.0
+  },
+  "coordinator": {
+   "hub": 1.0
+  },
+  "border router": {
+   "hub": 1.0
+  },
+  "bluetooth proxy": {
+   "bt_proxy": 1.0
+  },
+  "ble proxy": {
+   "bt_proxy": 1.0
+  },
+  "bt proxy": {
+   "bt_proxy": 1.0
+  },
+  "btproxy": {
+   "bt_proxy": 1.0
+  },
+  "bt-proxy": {
+   "bt_proxy": 1.0
+  },
+  "server": {
+   "computer": 1.0
+  },
+  "nas": {
+   "computer": 1.0
+  },
+  "proxmox": {
+   "computer": 1.0
+  },
+  "cluster": {
+   "computer": 1.0
+  },
+  "node": {
+   "computer": 0.4
+  },
+  "vm": {
+   "computer": 1.0
+  },
+  "lxc": {
+   "computer": 1.0
+  },
+  "qemu": {
+   "computer": 1.0
+  },
+  "virtual machine": {
+   "computer": 1.0
+  },
+  "container": {
+   "computer": 0.6
+  },
+  "pc": {
+   "computer": 1.0
+  },
+  "laptop": {
+   "computer": 1.0
+  },
+  "macbook": {
+   "computer": 1.0
+  },
+  "ups": {
+   "computer": 1.0
+  },
+  "diskstation": {
+   "computer": 1.0
+  },
+  "nvme": {
+   "disk": 1.0
+  },
+  "ssd": {
+   "disk": 1.0
+  },
+  "hdd": {
+   "disk": 1.0
+  },
+  "disk": {
+   "disk": 1.0
+  },
+  "harddisk": {
+   "disk": 1.0
+  },
+  "plugin": {
+   "software_service": 1.0
+  },
+  "integration": {
+   "software_service": 1.0
+  },
+  "add-on": {
+   "software_service": 1.0
+  },
+  "addon": {
+   "software_service": 1.0
+  },
+  "home assistant app": {
+   "software_service": 1.0
+  },
+  "forecast": {
+   "software_service": 1.0
+  },
+  "tts": {
+   "software_service": 1.0
+  },
+  "geocode": {
+   "software_service": 1.0
+  },
+  "backup": {
+   "software_service": 1.0
+  },
+  "voice assistant": {
+   "speaker": 1.0
+  },
+  "voice preview": {
+   "speaker": 1.0
+  },
+  "smart speaker": {
+   "speaker": 1.0
+  },
+  "pad": {
+   "tablet": 1.0
+  },
+  "tab": {
+   "tablet": 1.0
+  },
+  "kindle": {
+   "tablet": 1.0
+  },
+  "fire hd": {
+   "tablet": 1.0
+  },
+  "galaxy tab": {
+   "tablet": 1.0
+  },
+  "wallpanel": {
+   "control_panel": 1.0
+  }
+ }
+}

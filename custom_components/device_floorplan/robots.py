@@ -6,6 +6,7 @@ room: the position goes through the plan's alignment (m) into the room shapes dr
 
 from __future__ import annotations
 
+import logging
 import re
 from datetime import datetime, timedelta, timezone
 from math import hypot
@@ -25,6 +26,8 @@ from homeassistant.helpers.event import (
 )
 
 from .const import SIGNAL_PLAN_UPDATED
+from .shapes import area_m2, flat_shape
+from .store import FloorplanData
 
 # 0.14.9.30 (#3): keys named in millimetres come first (TapoVac: position_mm, path_mm).
 POS_KEYS = ("vacuum_position", "robot_position", "position_mm", "position")
@@ -39,6 +42,7 @@ PACE = 7  # days between cleanings, unless set per plan or room
 # The robot's "area cleaned in this run" sensor (not its lifetime total).
 AREA_RE = re.compile(r"(clean(ed|ing)?_?area|statistics_area|current_area|area_cleaned)")
 END_STATES = ("docked", "idle", "returning", "charging", "off")
+_LOGGER = logging.getLogger(__name__)
 
 
 def _pt(v: Any) -> tuple[float, float] | None:
@@ -159,6 +163,82 @@ def path_in_robot_units(attrs: dict[str, Any]) -> list[list[tuple[float, float]]
     return [[conv(q) for q in line] for line in lines]
 
 
+_USE = r'<use\b[^>]*href="#{}"[^>]*>'
+_NUM = r"-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?"
+
+
+def svg_map(txt: str) -> dict[str, Any] | None:
+    """#20 Ecovacs (HA core, deebot-client): the map is only an SVG picture. The robot (<use href="#d">), its charger
+    (<use href="#c">) and the run's trace (a path with scale(…)) are separate elements in the picture's own units.
+    Returns map attributes as other integrations give them (vacuum_position, charger, path), or None.
+    Same rule as the card's rbSvgParse()."""
+    if not isinstance(txt, str) or not re.search(r"<svg[\s>]", txt):
+        return None
+
+    def use(i: str) -> list[float] | None:
+        m = re.search(_USE.format(i), txt)
+        if not m:
+            return None
+        def g(k: str) -> float:
+            v = re.search(rf'\s{k}="(-?[\d.e]+)"', m.group(0))
+            return float(v.group(1)) if v else 0.0
+
+        return [g("x"), g("y")]
+
+    pos = use("d")
+    if not pos:
+        return None
+    lines: list[list[list[float]]] = []
+    pm = re.search(r'<path\b[^>]*\sd="([^"]+)"[^>]*\stransform="scale\(([^)]*)\)"', txt)
+    if pm:
+        sc = [float(v) for v in re.findall(_NUM, pm.group(2))] or [1.0]
+        sx, sy = sc[0], sc[1] if len(sc) > 1 else sc[0]
+        toks = re.findall(r"[MmLlHhVvZz]|" + _NUM, pm.group(1))
+        x = y = 0.0
+        cmd = None
+        cur: list[list[float]] | None = None
+        i = 0
+
+        def n() -> float:
+            nonlocal i
+            i += 1
+            return float(toks[i - 1])
+
+        while i < len(toks):
+            if toks[i].isalpha():
+                cmd = toks[i]
+                i += 1
+            if cmd in ("M", "m"):
+                a, b = n(), n()
+                x, y = (a, b) if cmd == "M" else (x + a, y + b)
+                cur = [[x * sx, y * sy]]
+                lines.append(cur)
+                cmd = "L" if cmd == "M" else "l"
+                continue
+            if cmd == "L":
+                x, y = n(), n()
+            elif cmd == "l":
+                x, y = x + n(), y + n()
+            elif cmd == "H":
+                x = n()
+            elif cmd == "h":
+                x += n()
+            elif cmd == "V":
+                y = n()
+            elif cmd == "v":
+                y += n()
+            else:
+                if cmd not in ("Z", "z"):
+                    i += 1
+                continue
+            if cur is not None:
+                cur.append([x * sx, y * sy])
+    out: dict[str, Any] = {"vacuum_position": pos, "path": [ln for ln in lines if len(ln) > 1]}
+    if (dock := use("c")) is not None:
+        out["charger"] = dock
+    return out
+
+
 def _rooms(attrs: dict[str, Any]) -> list[dict[str, Any]]:
     """Rooms of a map attribute as boxes {x0, y0, x1, y1, area?} (robot units; area in m²)."""
     rooms = attrs.get("rooms") or attrs.get("segments")
@@ -225,6 +305,9 @@ class RobotWatcher:
         self._asked: dict[str, list[str]] = {}
         self._due: dict[str, list[str]] = {}
         self._ended: set[str] = set()
+        # #20: SVG map pictures (Ecovacs), read when the picture changes: {image entity: (state, attrs)}.
+        self._svg: dict[str, tuple[str, dict[str, Any]]] = {}
+        self._svg_busy: set[str] = set()
 
     @callback
     def async_start(self) -> None:
@@ -282,6 +365,36 @@ class RobotWatcher:
         for eid in [eids] if isinstance(eids, str) else eids:
             self._asked[eid] = [str(a) for a in areas]
 
+    async def _read_svg(self, eid: str, state: str) -> None:
+        """#20: read an image entity's picture; an SVG map with a robot in it becomes map attributes."""
+        try:
+            comp = self.hass.data.get("image")
+            ent = comp.get_entity(eid) if comp else None
+            raw = await ent.async_image() if ent else None
+            parsed = svg_map(raw.decode("utf-8", "ignore")) if raw else None
+        except Exception:
+            _LOGGER.debug("Could not read the map picture %s", eid, exc_info=True)
+            parsed = None
+        finally:
+            self._svg_busy.discard(eid)
+        self._svg[eid] = (state, parsed or {})
+        if parsed:
+            for plan_id, plan in self.data.plans.items():
+                for vac, r in (plan.get("robots") or {}).items():
+                    if r.get("source") == eid:
+                        self._stamp(plan_id, plan, vac, r)
+
+    def _svg_attrs(self, eid: str | None) -> dict[str, Any]:
+        """The SVG map's attributes for a robot's map source (read again in the background when it changed)."""
+        if not eid or not eid.startswith("image."):
+            return {}
+        st = self.hass.states.get(eid)
+        have = self._svg.get(eid)
+        if st and (not have or have[0] != st.state) and eid not in self._svg_busy:
+            self._svg_busy.add(eid)
+            self.entry.async_create_background_task(self.hass, self._read_svg(eid, st.state), f"device_floorplan robot map {eid}")
+        return have[1] if have else {}
+
     @callback
     def _changed(self, event: Event) -> None:
         eid = event.data["entity_id"]
@@ -319,6 +432,7 @@ class RobotWatcher:
         poly = (plan.get("shapes") or {}).get(area)
         if not path or not poly or len(poly) < 3:
             return None
+        poly = flat_shape(poly, (plan.get("width") or 1) / (plan.get("height") or 1))  # 0.15.2: curved sides
         s = self.data.scale(plan)
         w, h = plan.get("width") or 0, plan.get("height") or 0
         # Metres per plan % when the plan is measured, else robot units taken as mm.
@@ -350,6 +464,8 @@ class RobotWatcher:
             return
         ms = self.hass.states.get(r["source"]) if r.get("source") else None
         attrs = {**vs.attributes, **(ms.attributes if ms else {})}
+        if not any(_pt(attrs.get(k)) for k in POS_KEYS):
+            attrs.update(self._svg_attrs(r.get("source")))  # #20: Ecovacs: position, charger and trace from its SVG map
         if not map_match(r.get("map"), attrs):
             return
         run = self._run.setdefault((plan_id, vac), {"rooms": {}, "visited": set(), "ref": {}, "base": None, "cur": None, "seen": False, "w": None})
@@ -367,7 +483,7 @@ class RobotWatcher:
             x = m[0] * pos[0] + m[1] * pos[1] + m[2]
             y = m[3] * pos[0] + m[4] * pos[1] + m[5]
             hidden = set(plan.get("hidden_rooms") or [])
-            area = next((a for a, poly in (plan.get("shapes") or {}).items() if a not in hidden and len(poly) >= 3 and _inside(x, y, poly)), None)
+            area = next((a for a, poly in (plan.get("shapes") or {}).items() if a not in hidden and len(poly) >= 3 and _inside(x, y, flat_shape(poly, (plan.get("width") or 1) / (plan.get("height") or 1)))), None)
         # Area cleaned since the last update goes to the room the robot was in.
         if total is not None:
             if run["base"] is not None and run["cur"] and total >= run["base"]:
@@ -408,7 +524,14 @@ class RobotWatcher:
         if own:
             return own
         ref = (plan.get("room_area") or {}).get(area) or {}
-        return ref.get("a") if ref.get("a") and ref.get("n", 0) >= 1 else None
+        if ref.get("a") and ref.get("n", 0) >= 1:
+            return ref.get("a")
+        # 0.15.2: else the room's size from its shape on a measured plan.
+        sc = FloorplanData.scale(plan)
+        w, h = plan.get("width") or 0, plan.get("height") or 0
+        if not (sc["x"] and sc["y"] and w and h):
+            return None
+        return area_m2((plan.get("shapes") or {}).get(area), {"image_width": w, "image_height": h, "metres_per_px_x": sc["x"], "metres_per_px_y": sc["y"]})
 
     @classmethod
     def _cover(cls, plan: dict[str, Any], area: str, m2: float | None, own: float | None = None) -> dict[str, Any]:

@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN, VERSION
+from .identify import dkb_version
 
 TO_REDACT = {"location", "lat", "lon", "latitude", "longitude"}
 
@@ -60,4 +61,5 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         "restarts": len(getattr(data, "restarts", []) or []),
         "skipped_devices": len(data.skipped),
         "device_options": len(data.device_opts),
+        "device_knowledge_base": dkb_version(),  # 0.15.5
     }

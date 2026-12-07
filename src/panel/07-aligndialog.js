@@ -100,10 +100,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** Map entities: anything reporting a robot position or map calibration; the robot's own first. */
   _rbSources(eid) {
     const obj = String(eid || "").split(".")[1] || "";
-    const list = Object.values(this._hass.states).filter((st) => /^(camera|image|sensor|vacuum|lawn_mower)\./.test(st.entity_id) && st.attributes && (st.attributes.vacuum_position || st.attributes.robot_position || st.attributes.calibration_points)).map((st) => st.entity_id);
     // The robot's own device first (Valetudo's map sensor sits there), then by name.
     const ents = this._hass.entities || {};
     const dev = (e) => (ents[e] || {}).device_id;
+    // #20: also the robot's own map picture (Ecovacs: an SVG with the robot, charger and trace in it).
+    const ownPic = (st) => /^image\./.test(st.entity_id) && !!dev(eid) && dev(st.entity_id) === dev(eid);
+    const list = Object.values(this._hass.states).filter((st) => (/^(camera|image|sensor|vacuum|lawn_mower)\./.test(st.entity_id) && st.attributes && (st.attributes.vacuum_position || st.attributes.robot_position || st.attributes.calibration_points)) || ownPic(st)).map((st) => st.entity_id);
     const mine = (e) => Number(!!dev(eid) && dev(e) === dev(eid));
     return list.sort((a, b) => mine(b) - mine(a) || Number(b.includes(obj)) - Number(a.includes(obj)) || a.localeCompare(b));
   },
@@ -135,7 +137,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   _rbData(d) {
-    return window.__dfcRobot.read(this._hass, d.eid, { source: d.source });
+    // #20: a map read in the background (SVG picture): picture and drawing again once it is in.
+    this._rbRe = this._rbRe || (() => {
+      const dd = this.s.dialog;
+      if (!dd || dd.type !== "robot") return;
+      if (!dd.picW) this._rbPic(dd);
+      if (!dd.m) {
+        this._rbAuto(dd);
+        this._render();
+        return;
+      }
+      const draw = this.shadowRoot && this.shadowRoot.getElementById("rbdraw");
+      if (draw) draw.innerHTML = this._rbDraw(dd, this._rbData(dd));
+    });
+    return window.__dfcRobot.read(this._hass, d.eid, { source: d.source }, this._rbRe);
   },
 
   _rbName(e) {
@@ -172,8 +187,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!data.pic || data.calib.length < 3) return;
     const im = new Image();
     im.onload = () => {
-      d.picW = im.naturalWidth;
-      d.picH = im.naturalHeight;
+      // #20: an SVG map's size is its frame (viewBox): its calibration points are in those units.
+      [d.picW, d.picH] = data.svg ? [data.svg[2], data.svg[3]] : [im.naturalWidth, im.naturalHeight];
       // A first guess without rooms: fit the whole map (picture included) into the plan.
       if (d.guess && !this._rbData(d).rooms.length) this._rbFit(d);
       d.guess = false;
@@ -393,7 +408,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // 0.14.9.14: the editor's one look: robot chips with the status style, Add as a button.
     const chips = onPlan.map((e) => `<button class="rbchip ${e === d.eid ? "on" : ""}" data-act="rbpick" data-eid="${esc(e)}"><ha-icon icon="${this._rbIcon(e)}"></ha-icon><span>${esc(this._rbName(e))}${robots[e] && robots[e].m ? this._stat("ok", "Aligned") : this._stat("warn", "Not aligned")}</span></button>`).join("");
     const add = others.length ? `<span class="rbaddw"><button class="btn" data-act="rbaddtog" aria-expanded="${!!d.addOpen}"><ha-icon icon="mdi:plus"></ha-icon>Add robot</button>${d.addOpen ? `<span class="rbaddl" role="menu">${others.map((e) => `<button class="asrow" role="menuitem" data-act="rbaddpick" data-eid="${esc(e)}"><span class="asi"><ha-icon icon="${this._rbIcon(e)}"></ha-icon></span><span class="ast"><b>${esc(this._rbName(e))}</b></span></button>`).join("")}</span>` : ""}</span>` : "";
-    const tipTxt = "Robot vacuums and robot lawn mowers. The card shows each robot where it really is while it cleans or mows, with its path. This needs an integration that reports the robot's position on its own map: for vacuums Xiaomi Cloud Map Extractor, Dreame Vacuum, Roborock Custom Map, Valetudo (MQTT), AnyVac…; for a mower, any integration that does the same. A mower that only reports GPS (latitude and longitude) can't be lined up here yet: that comes with a map as the site plan's background. Auto-align lines the robot's map up when its rooms or areas match yours. By hand: drag the map into place, drag the sides of its frame to stretch or squeeze it, drag a corner to resize it, and use the buttons to turn or mirror it.";
+    const tipTxt = "Robot vacuums and robot lawn mowers. The card shows each robot where it really is while it cleans or mows, with its path. This needs an integration that reports the robot's position on its own map: for vacuums Xiaomi Cloud Map Extractor, Dreame Vacuum, Roborock Custom Map, Valetudo (MQTT), AnyVac, Ecovacs (Home Assistant's own integration: its map picture)…; for a mower, any integration that does the same. A mower that only reports GPS (latitude and longitude) can't be lined up here yet: that comes with a map as the site plan's background. Auto-align lines the robot's map up when its rooms or areas match yours. By hand: drag the map into place, drag the sides of its frame to stretch or squeeze it, drag a corner to resize it, and use the buttons to turn or mirror it.";
     const tab = this.s.rbTab === "pace" && d.eid ? "pace" : "align";
     const head = `<div class="inchd"><span class="asi big"><ha-icon icon="mdi:robot-outline"></ha-icon></span><span class="ast"><h2>Robots</h2><small>${esc(p.name)} · Cleaning overlay</small></span>${this._tip("robot", ["Robots", tipTxt])}<button class="small" data-act="closedlg" aria-label="Close">✕</button></div>`;
     const bar = `<div class="rbbar">${chips}${add}</div>`;

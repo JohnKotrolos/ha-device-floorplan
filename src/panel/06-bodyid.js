@@ -203,14 +203,32 @@ Object.assign(DeviceFloorplanPanel.prototype, {
    *  can be tapped there, also when it is off. */
   /** 0.13.9.8: mounting height (m), optional. A bond has one height (kept on every member); a split device's box has its
    *  own. Used by AI assistants and to stack devices on one spot (highest on top) when they all have one. */
+  /** 0.15.8: mounting heights by the kind's mount (Device Knowledge Base); "Ceiling" = this floor's ceiling height. */
+  _mountTable() {
+    const ceil = String((this._plan() || {}).ceiling || 2.6);
+    return { floor: ["0", "Floor"], desk: ["0.8", "Desk"], wall: ["1.5", "Wall"], high: ["2.2", "High on the wall"], ceiling: [ceil, "Ceiling"] };
+  },
+
+  /** A placed device's height in metres: the one set, else the automatic one (not for bonds or after "Not set"); null if none. */
+  _heightOf(d, pos) {
+    if (!pos) return null;
+    if (Number.isFinite(pos.h)) return pos.h;
+    const am = d && !this._bondOf(d.id) && d.mount && !pos.h_off && this._mountTable()[d.mount];
+    return am ? Number(am[0]) : null;
+  },
+
   _heightHtml(d, pos) {
     if (!pos || String(d.id).startsWith("ph:")) return "";
     // 0.14.9.14: "Ceiling" is this floor's ceiling height (Floor settings).
     const ceil = String((this._plan() || {}).ceiling || 2.6);
     const presets = [["0", "Floor"], ["0.8", "Desk"], ["1.5", "Wall"], ["2.2", "High on the wall"], [ceil, "Ceiling"]];
+    // 0.15.8: the kind's usual height (Device Knowledge Base) while none is set: shown as "automatic"
+    const MOUNT = this._mountTable();
+    const am = !this._bondOf(d.id) && d.mount && MOUNT[d.mount];
     const row = (which, v, label, tip) => {
       const known = v != null && presets.some(([pv]) => Number(pv) === v);
-      return `<label class="fl"><span>${label} ${this._tip(tip)}</span><span style="display:flex;gap:6px;align-items:center"><select data-hfor="${which}" style="flex:1"><option value="" ${v == null ? "selected" : ""}>Not set</option>${presets.map(([pv, pl]) => `<option value="${pv}" ${known && Number(pv) === v ? "selected" : ""}>${pl} (${pv} m)</option>`).join("")}${v != null && !known ? `<option value="${v}" selected>Other (${v} m)</option>` : ""}</select><input type="number" data-hfor="${which}" min="0" max="10" step="0.1" value="${v == null ? "" : v}" style="width:70px" aria-label="${esc(label)} in metres"> m</span></label>`;
+      const auto = which === "pos" && am && v == null && !pos.h_off;
+      return `<label class="fl"><span>${label} ${this._tip(tip)}</span><span style="display:flex;gap:6px;align-items:center"><select data-hfor="${which}" style="flex:1">${which === "pos" && am ? `<option value="auto" ${auto ? "selected" : ""}>${am[1]} (${am[0]} m) · automatic</option>` : ""}<option value="" ${v == null && !auto ? "selected" : ""}>Not set</option>${presets.map(([pv, pl]) => `<option value="${pv}" ${known && Number(pv) === v ? "selected" : ""}>${pl} (${pv} m)</option>`).join("")}${v != null && !known ? `<option value="${v}" selected>Other (${v} m)</option>` : ""}</select><input type="number" data-hfor="${which}" min="0" max="10" step="0.1" value="${v == null ? "" : v}" placeholder="${which === "pos" && am && !pos.h_off ? am[0] : ""}" style="width:70px" aria-label="${esc(label)} in metres"> m</span></label>`;
     };
     const bond = this._bondOf(d.id);
     return `<div class="fl" style="display:flex;flex-direction:column;gap:4px">${row("pos", pos.h, bond ? "Mounting height of the bond" : "Mounting height", "height")}${pos.box ? row("box", pos.box.h, "Height of its box", "box") : ""}</div>`;
@@ -298,7 +316,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (g && g.kind === "own") {
       const twins = Object.keys(this.work.positions).filter((k) => k !== d.id && (this._openGeo(k) || {}).base === d.id);
       acts = `<button class="btn" data-act="opendel">✕ Remove the bar</button>${twins.length ? `<button class="btn" data-act="openswap">⇄ Switch side of ${twins.length === 1 ? nm(twins[0]) : "the twins"}</button>` : ""}`;
-      hint = `Drag the two ends along the wall (they snap straight and to other bars' ends, Alt for any angle).${twins.length ? ` ${twins.map(nm).join(", ")} ${twins.length === 1 ? "sits" : "sit"} beside it and follow${twins.length === 1 ? "s" : ""}.` : " Put a second sensor of the same opening on this spot and it gets a twin bar beside this one."} On the card: ${what}.`;
+      hint = `Drag the two ends along the wall (they snap straight when nearly straight, and to other bars' ends; Alt: no snapping).${twins.length ? ` ${twins.map(nm).join(", ")} ${twins.length === 1 ? "sits" : "sit"} beside it and follow${twins.length === 1 ? "s" : ""}.` : " Put a second sensor of the same opening on this spot and it gets a twin bar beside this one."} On the card: ${what}.`;
     } else if (g) {
       // 0.7.3: a shutter and a contact of the same opening can share one bar.
       const be = this._openingEnt(g.base) || "";
@@ -387,6 +405,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (d.split) return d.entity_id.startsWith("light.") || d.as === "light";
       if (d.loose) return String(d.entity_id || "").startsWith("light.");
       if ((d.category || d.group) === "lights") return true; // 0.13.2: a plug in Lights (Christmas lights)
+      if (this._ownHandled(d)) return false; // 0.15.2: "What is it?" wins (a camera with a privacy switch is no lamp)
       const e = this.mainEntity[d.id] || d.main_entity;
       const spots = new Set(this._splitSpots(d.id).map((k) => k.slice(7)));
       return (e && e.startsWith("light.") && !spots.has(e)) || this._ownLights(d).length > 0;
@@ -449,7 +468,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const r = this._ratio(); // work in a square space: x in %, y scaled by the plan's height
     const P = [pos.x, pos.y / r];
     let best = null;
-    const inside = shapes.filter((sh) => ptInPoly(pos.x, pos.y, sh));
+    const inside = shapes.filter((sh) => ptInPoly(pos.x, pos.y, sh, this._ratio()));
     for (const sh of inside.length ? inside : shapes) {
       for (let i = 0; i < sh.length; i++) {
         const A = [sh[i][0], sh[i][1] / r];
@@ -520,6 +539,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (this._besidePlan(plan)) return null; // 0.12.1: a plan beside another keeps its own frame
     const ref = this._houseRef(plan);
     if (ref) return ref.id !== plan.id ? ref : null;
+    if (plan && plan.own) return null; // 0.15.1: outside the house (backend has no house frame for it): Frame, not Align
     // Not saved yet: any other floor with a picture makes this one a later floor.
     if (!plan || plan.kind !== "floor") return null;
     return this.plans.find((p) => p.kind === "floor" && p.id !== plan.id && p.width) || null;

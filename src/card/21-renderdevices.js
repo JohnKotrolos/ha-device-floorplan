@@ -17,7 +17,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       if (this._fov && !ovs.includes(this._fov)) this._fov = "";
       fov.innerHTML = `<option value="">All overlays</option>${ovs.map((o) => `<option value="${cesc(o)}" ${this._fov === o ? "selected" : ""}>Only in ${cesc(eng._ovDef(o).label)}</option>`).join("")}`;
     }
-    const items = eng._items(a).map((it) => ({ ...it, label: it.bond || (it.parts && it.parts.length) ? `${it.name} (bonded)` : it.phantom ? `${it.name} (phantom)` : it.name }));
+    const items = eng._items(a).map((it) => ({ ...it, label: it.same_device ? `${it.name} (same device)` : it.bond || (it.parts && it.parts.length) ? `${it.name} (bonded)` : it.phantom ? `${it.name} (phantom)` : it.name }));
     // 0.10: robots on the plan's robot list but not placed: their name and icon are set here too.
     const known = new Set(items.flatMap((it) => [it.main_entity, ...(it.entities || [])]));
     for (const eid of Object.keys(a.robots || {})) {
@@ -748,6 +748,12 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       const ovs = eng._overlays().filter((o) => o !== "plan");
       const def = eng._ovDef(ov);
       const items = card._items(a);
+      // 0.15.2: robots on the plan's robot list but not placed are markers too (item robot:<entity>): pickable here.
+      const known = new Set(items.flatMap((it) => [it.main_entity, ...(it.entities || [])]));
+      for (const eid of Object.keys(a.robots || {})) {
+        if (known.has(eid) || !this._hass.states[eid]) continue;
+        items.push({ id: `robot:${eid}`, name: this._hass.states[eid].attributes.friendly_name || eid, main_entity: eid, entities: [eid] });
+      }
       // 0.11.1 test8: a strong header like the settings column: title, the overlay as a chip, the count, one line, search.
       const ovName = def ? (this._config.overlay_names || {})[ov] || def.label : "";
       side.innerHTML = `<div class="dcol"><h3><ha-icon icon="mdi:map-marker-multiple-outline"></ha-icon>Markers${def ? `<span class="ovchip"><ha-icon icon="${cesc(def.icon || "mdi:layers")}"></ha-icon>${cesc(ovName)}</span><span class="mkn"></span>` : ""}</h3><p>${ov === "plan" || !def ? "Pick an overlay under the plan to edit its markers." : `Every device in ${cesc(ovName)}. Pick one here or on the plan to change what it shows, its icon and what a tap does.`}</p></div><div class="bg-sel"></div><div class="bg-list"><div class="bg-lh"><input class="bg-q" placeholder="Search…" value="${cesc(q)}"></div><div class="bg-groups"></div></div>`;
@@ -888,6 +894,9 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     card._pick = (id) => {
       if (id) showTab("side"); // a marker picked on the plan opens Markers
       render(id);
+      // 0.15.2: its settings come into view, even when the list was scrolled down.
+      const sb = id && side.querySelector(".bg-sel");
+      if (sb && sb.firstChild && sb.scrollIntoView) sb.scrollIntoView({ block: "start", behavior: "smooth" });
     };
     card._onOv = () => render(sel);
     card._onWinMove = (id, pos) => this._saveDev(id, { win: pos });

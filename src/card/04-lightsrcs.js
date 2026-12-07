@@ -235,22 +235,20 @@ Object.assign(DeviceFloorplanCard.prototype, {
         const [h, m] = v.split(":").map(Number);
         min = h * 60 + m;
       } else if (num(v)) min = Math.round(Number(v) * ((rem.attributes || {}).unit_of_measurement === "h" ? 60 : (rem.attributes || {}).unit_of_measurement === "s" ? 1 / 60 : 1));
-      if (min != null && min >= 0) {
-        time = dfT("appl.min_left", { n: min });
-        tshort = dfT("unit.min", { n: min });
-      }
+      if (min != null && min >= 0) [time, tshort] = dfApplDur(min, "left");
     }
     const pr = S(ap.progress);
     if (active && !time && pr && live(pr) && num(pr.state)) time = tshort = dfT("appl.pct_done", { n: Math.round(Number(pr.state)) });
     if (active && !time) {
       const since = [S(ap.running), S(ap.status)].find((x) => x && live(x));
-      // 0.14.9.42: a start inside a restart is the restart's: the time is "since HA restarted" (unknown before it)
-      const w = since ? dfInRestart(this._hass, since.last_changed) : null;
+      // 0.15.2: when it really started, from the history (a restart or a reconnect is not a start); until
+      // the history has answered, a start inside a restart says "since HA restarted" as before.
+      const t0 = since ? dfRunStart(this._hass, since, since === S(ap.running) ? (v) => v === "on" : (v) => ["water", "spin", "heat", "run", "attention"].includes(applPhase(v))) : null;
+      const w = since && !t0 ? dfInRestart(this._hass, since.last_changed) : null;
       if (since && w) time = tshort = dfT("appl.since_restart");
       else if (since) {
-        const n = Math.max(0, Math.round((this._now() - new Date(since.last_changed).getTime()) / 60000));
-        time = dfT("appl.min_elapsed", { n });
-        tshort = dfT("unit.min", { n });
+        const n = Math.max(0, Math.round((this._now() - (t0 || new Date(since.last_changed).getTime())) / 60000));
+        [time, tshort] = dfApplDur(n, "elapsed");
       }
     }
     const pretty = (t) => String(t).replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
@@ -476,6 +474,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     };
     for (const [id, d] of Object.entries(a.devices || {})) {
       if (d.category === "moving") continue; // 0.12.3: a car's doors are no openings of the house
+      if (d.bond && ((a.bonds || {})[d.bond] || {}).category === "appliances") continue; // 0.15.6: an appliance's door (dryer bond) is part of it
       const ents = d.entities || [];
       const eid = ents.find((e) => domainOf(e) === "cover" && hass.states[e]) || ents.find((e) => openKind(e, hass.states[e]) === "contact");
       if (eid) add(id, d, eid);

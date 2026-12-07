@@ -90,6 +90,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return pos ? { x: pos.x, y: pos.y } : null;
   },
 
+  /** 0.15.3: the real device takes over the marker its other entry (router / Bluetooth) had on the plan. */
+  _adoptSamePos() {
+    if (!this.work) return;
+    for (const d of this.devices || []) {
+      const from = d.adopt_pos;
+      if (from && this.work.positions[from] && !this.work.positions[d.id]) {
+        this.work.positions[d.id] = this.work.positions[from];
+        delete this.work.positions[from];
+        this._scheduleSave();
+      }
+    }
+  },
+
   async _reloadDevices() {
     try {
       const [st, dv] = await Promise.all([this._ws("state"), this._ws("devices")]);
@@ -105,6 +118,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
             this._scheduleSave();
           }
         }
+        this._adoptSamePos();
       }
     } catch (err) {
       this._saveError(err);
@@ -234,11 +248,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _placeAt(id, p, approx = false) {
     const d = this.byId.get(id);
+    const fresh = !this.work.positions[id];
     if (!approx) {
       (this._fresh || (this._fresh = new Set())).add(id);
       (this._placedNow || (this._placedNow = new Set())).add(id); // its inspector opens Position & placement
     }
     this._moveTo(id, Math.round(p.x * 1000) / 1000, Math.round(p.y * 1000) / 1000, approx);
+    // 0.15.8: a wall-mounted kind (control panel, wall switch, thermostat…) lands on its room's nearest wall when
+    // first placed; it can be dragged away freely afterwards
+    if (fresh && d && d.mount === "wall") {
+      const w = this._wallSpot(id);
+      if (w) this._moveTo(id, w.x, w.y, approx);
+    }
     if (d) this._markSeen([id]);
   },
 
@@ -297,7 +318,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** A room's drawn shape (corners in plan %), or null. */
   _roomPoly(aid) {
     const poly = (this.work.shapes || {})[aid];
-    return Array.isArray(poly) && poly.length >= 3 ? poly : null;
+    return Array.isArray(poly) && poly.length >= 3 ? dfFlatShape(poly, this._ratio()) : null; // 0.15.2: curved sides
   },
 
   /** FEEDBACK 0.14.9.1 #4/#5: free spots for `want` NEW markers of one room, nearest to its pin first.
@@ -323,7 +344,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       return c;
     };
     const own = this._roomPoly(aid);
-    const others = Object.entries(this.work.shapes || {}).filter(([k, p]) => k !== aid && Array.isArray(p) && p.length >= 3).map(([, p]) => p);
+    const others = Object.entries(this.work.shapes || {}).filter(([k, p]) => k !== aid && Array.isArray(p) && p.length >= 3).map(([, p]) => dfFlatShape(p, ratio));
     const pins = Object.entries(this.work.anchors || {}).filter(([k, p]) => k !== aid && p && Number.isFinite(p.x)).map(([, p]) => U(p));
     const a = U(anchor);
     const okAt = (u, v, m) => {

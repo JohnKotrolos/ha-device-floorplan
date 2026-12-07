@@ -1,0 +1,261 @@
+{
+ "language": "nl",
+ "validated": false,
+ "words": {
+  "lamp": {
+   "light": 1.0
+  },
+  "licht": {
+   "light": 1.0
+  },
+  "verlichting": {
+   "light": 1.0
+  },
+  "plafondlamp": {
+   "light": 1.0
+  },
+  "ledstrip": {
+   "light": 1.0
+  },
+  "wandschakelaar": {
+   "wall_switch": 1.0
+  },
+  "lichtschakelaar": {
+   "wall_switch": 1.0
+  },
+  "stekker": {
+   "smart_plug": 1.0
+  },
+  "stopcontact": {
+   "smart_plug": 1.0
+  },
+  "slimme stekker": {
+   "smart_plug": 1.0
+  },
+  "stekkerdoos": {
+   "power_strip": 1.0
+  },
+  "relais": {
+   "relay_module": 1.0
+  },
+  "bedieningspaneel": {
+   "control_panel": 1.0
+  },
+  "afstandsbediening": {
+   "remote": 1.0
+  },
+  "knop": {
+   "remote": 1.0
+  },
+  "thermostaat": {
+   "thermostat": 1.0
+  },
+  "radiatorknop": {
+   "thermostat": 1.0
+  },
+  "airco": {
+   "air_conditioner": 1.0
+  },
+  "airconditioner": {
+   "air_conditioner": 1.0
+  },
+  "warmtepomp": {
+   "heat_pump": 1.0
+  },
+  "boiler": {
+   "water_heater": 1.0
+  },
+  "ventilator": {
+   "fan": 1.0
+  },
+  "luchtreiniger": {
+   "air_purifier": 1.0
+  },
+  "ontvochtiger": {
+   "dehumidifier": 1.0
+  },
+  "luchtbevochtiger": {
+   "dehumidifier": 1.0
+  },
+  "wasmachine": {
+   "washing_machine": 1.0
+  },
+  "droger": {
+   "dryer": 1.0
+  },
+  "wasdroger": {
+   "dryer": 1.0
+  },
+  "vaatwasser": {
+   "dishwasher": 1.0
+  },
+  "afwasmachine": {
+   "dishwasher": 1.0
+  },
+  "oven": {
+   "oven": 1.0
+  },
+  "kookplaat": {
+   "oven": 1.0
+  },
+  "magnetron": {
+   "oven": 1.0
+  },
+  "koelkast": {
+   "fridge": 1.0
+  },
+  "vriezer": {
+   "fridge": 1.0
+  },
+  "koffiemachine": {
+   "coffee_machine": 1.0
+  },
+  "koffiezetapparaat": {
+   "coffee_machine": 1.0
+  },
+  "stofzuiger": {
+   "robot_vacuum": 1.0
+  },
+  "robotstofzuiger": {
+   "robot_vacuum": 1.0
+  },
+  "grasmaaier": {
+   "robot_mower": 1.0
+  },
+  "robotmaaier": {
+   "robot_mower": 1.0
+  },
+  "televisie": {
+   "tv": 1.0
+  },
+  "luidspreker": {
+   "speaker": 1.0
+  },
+  "speaker": {
+   "speaker": 1.0
+  },
+  "camera": {
+   "camera": 1.0
+  },
+  "deurbel": {
+   "doorbell": 1.0
+  },
+  "intercom": {
+   "doorbell": 1.0
+  },
+  "slot": {
+   "lock": 1.0
+  },
+  "deurslot": {
+   "lock": 1.0
+  },
+  "alarm": {
+   "alarm_panel": 1.0
+  },
+  "sirene": {
+   "siren": 1.0
+  },
+  "rookmelder": {
+   "smoke_leak": 1.0
+  },
+  "lekkage": {
+   "smoke_leak": 1.0
+  },
+  "watermelder": {
+   "smoke_leak": 1.0
+  },
+  "deursensor": {
+   "contact_sensor": 1.0
+  },
+  "raamsensor": {
+   "contact_sensor": 1.0
+  },
+  "garage": {
+   "garage_door": 1.0
+  },
+  "garagedeur": {
+   "garage_door": 1.0
+  },
+  "poort": {
+   "garage_door": 1.0
+  },
+  "rolluik": {
+   "shutter": 1.0
+  },
+  "zonwering": {
+   "shutter": 1.0
+  },
+  "gordijn": {
+   "shutter": 1.0
+  },
+  "jaloezie": {
+   "shutter": 1.0
+  },
+  "bewegingssensor": {
+   "motion_sensor": 1.0
+  },
+  "bewegingsmelder": {
+   "motion_sensor": 1.0
+  },
+  "aanwezigheid": {
+   "motion_sensor": 1.0
+  },
+  "thermometer": {
+   "environment_sensor": 1.0
+  },
+  "temperatuur": {
+   "environment_sensor": 1.0
+  },
+  "luchtvochtigheid": {
+   "environment_sensor": 1.0
+  },
+  "plant": {
+   "plant_sensor": 1.0
+  },
+  "klep": {
+   "valve": 1.0
+  },
+  "beregening": {
+   "valve": 1.0
+  },
+  "energiemeter": {
+   "energy_meter": 1.0
+  },
+  "slimme meter": {
+   "energy_meter": 1.0
+  },
+  "omvormer": {
+   "solar": 1.0
+  },
+  "zonnepanelen": {
+   "solar": 1.0
+  },
+  "laadpaal": {
+   "ev_charger": 1.0
+  },
+  "telefoon": {
+   "phone": 1.0
+  },
+  "horloge": {
+   "phone": 1.0
+  },
+  "auto": {
+   "car": 1.0
+  },
+  "voertuig": {
+   "car": 1.0
+  },
+  "router": {
+   "router": 1.0
+  },
+  "repeater": {
+   "router": 1.0
+  },
+  "computer": {
+   "computer": 1.0
+  },
+  "server": {
+   "computer": 1.0
+  }
+ }
+}

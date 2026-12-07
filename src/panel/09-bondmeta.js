@@ -60,7 +60,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const ent = d && (this.mainEntity[d.id] || d.main_entity);
     const so = ent && this._hass ? this._hass.states[ent] : null;
     const state = so ? (this._hass.formatEntityState ? this._hass.formatEntityState(so) : so.state) : "";
-    return `<div class="mem"><span class="cring" style="--c1:${v.c1}">${d ? this._iconHtml(d) : "?"}</span><button class="link" data-act="memopen" data-id="${esc(m)}" title="${esc(d ? d.name : m)}">${esc(label)}</button><span class="mst">${esc(state)}</span><button class="small" data-act="${actOut}" data-id="${esc(m)}" aria-label="Take ${esc(d ? d.name : m)} out" title="Take out">${SVG.close}</button></div>`;
+    return `<div class="mem"><span class="cring" style="--c1:${v.c1}">${d ? this._iconHtml(d) : "?"}</span><button class="link" data-act="memopen" data-id="${esc(m)}" title="${esc(d ? d.name : m)}">${esc(label)}</button><span class="mst">${esc(state)}</span>${actOut ? `<button class="small" data-act="${actOut}" data-id="${esc(m)}" aria-label="${actOut === "bout" ? `Remove ${esc(d ? d.name : m)} from bond` : `Take ${esc(d ? d.name : m)} out`}" title="${actOut === "bout" ? "Remove from bond" : "Take out"}">${SVG.close}</button>` : ""}</div>`;
   },
 
   /** 0.7.4: a bond inside a phantom: one row, its name, the ×N badge, its combined state. */
@@ -75,6 +75,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const name = this._bondName(b);
     const icon = meta.icon ? `<ha-icon icon="${esc(meta.icon)}"></ha-icon>` : lead ? this._iconHtml(lead) : SVG.link;
     return `<div class="mem"><span class="cring" style="--c1:${v.c1}">${icon}</span><button class="link" data-act="selid" data-id="${esc(ids[0])}" title="${esc(name)}">${esc(name)}</button><span class="bcount" style="margin-left:6px">×${ids.length}</span><span class="mst">${esc(state)}</span><button class="small" data-act="phoutbond" data-id="${esc(b[0])}" aria-label="Take ${esc(name)} out" title="Take out">${SVG.close}</button></div>`;
+  },
+
+  /** SPEC-APPLIANCE-BONDS §4 "Place apart": a member's own spot, shown only in the Network and Health overlays (the
+   *  split device's box / radio spot, reused); the bond stays one marker everywhere else. */
+  _apartHtml(ids, short) {
+    const s = this.s;
+    const rows = ids.map((m, i) => {
+      const pos = this.work.positions[m] || {};
+      if (s.placingBox === m) return `<div class="aprow">Click on the plan where <b>${esc(short[i])}</b> really is · <button class="link" data-act="boxcancel">Cancel</button></div>`;
+      if (pos.box) return `<div class="aprow">📍 <b>${esc(short[i])}</b> has its own spot · <button class="link" data-act="boxdel" data-id="${esc(m)}">Back on the bond's marker</button></div>`;
+      return `<div class="aprow"><button class="link" data-act="boxadd" data-id="${esc(m)}">Place ${esc(short[i])} apart</button></div>`;
+    }).join("");
+    return `<div class="irow"><span class="rowl">Own spot ${this._tip("bondapart", ["Place apart", "A member placed apart gets its own marker in the Network and Health overlays, where it really is, joined to the bond by a dashed line. Everywhere else the bond stays one marker."])}</span></div>${rows}`;
   },
 
   _bondCardHtml(b) {
@@ -93,7 +106,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const head = this._ihead({
       icon: meta.icon ? `<ha-icon icon="${esc(meta.icon)}"></ha-icon>` : lead ? this._iconHtml(lead) : SVG.link,
       name: `<input class="nmin" id="bondname" data-bond="${esc(b[0])}" value="${esc(this._bondName(b))}" aria-label="Bond name" maxlength="60">`,
-      sub: `<span class="bh"><span class="bcount">×${ids.length}</span>Bonded · one marker ${this._tip("bond")}</span>`,
+      // 0.15.2 header v2: "2 linked devices · 1 marker on the plan"; the same device listed twice says so.
+      sub: meta.same_device ? `<span class="bh">Same device · ${ids.length} entries in Home Assistant</span>` : `<span class="bh"><span class="bcount">×${ids.length}</span>${ids.length} linked devices · 1 marker on the plan ${this._tip("bond")}</span>`,
       chips,
       what: lead ? this._whatHtml(lead, `bond:${b[0]}`) : "",
       primary: st === "approx" ? [`<button class="btn primary" data-act="confirm">Confirm position</button>`] : [],
@@ -104,12 +118,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       title: "Bonded devices", sum: `${ids.length} devices · tap opens ${short[ids.indexOf(this._bondPrimary(b, ids))] || ""}`, icon: "mdi:link-variant", def: true,
       body: () => `<label class="fl"><span>Primary device ${this._tip("bondprim", ["Primary device", "A tap on the bond's marker opens this device (More info, its card). Switched-together lamps, motion, doors and averages still use all members."])}</span><select id="bondprimary">${ids.map((m, i) => `<option value="${esc(m)}" ${m === this._bondPrimary(b, ids) ? "selected" : ""}>${esc(short[i])}</option>`).join("")}</select></label>
         <div class="irow"><span class="rowl">Members ${this._tip("bondtap", ["Bonded devices", this._bondMeaning(ids)])}</span></div>
-        <div class="mems">${ids.map((m, i) => this._memberRow(m, "bout", short[i])).join("")}</div>
-        <div style="font-size:12px;color:var(--df-sec)">Add more: drag a device onto this marker.</div>`,
+        <div class="mems">${ids.map((m, i) => this._memberRow(m, ids.length > 2 ? "bout" : null, short[i])).join("")}</div>
+        <div style="font-size:12px;color:var(--df-sec)">${ids.length > 2
+          ? "Drag a device onto this marker to add it. ✕ takes one out of the bond; it stays on the plan, on the same spot. The others stay bonded."
+          : "Drag a device onto this marker to add it. To split the two, use Unbond below; both stay on the plan, on the same spot."}</div>
+        ${this._apartHtml(ids, short)}`,
     }));
     secs.push(this._secPos(bd, st, bp));
     secs.push(this._secBody(bd, bp, true, this._secEffects(lead || { id: ids[0] }, true)));
-    const foot = this._ifoot([`<button class="btn danger" data-act="unbondall">Unbond all ${ids.length} devices…</button>`], [`<button class="btn danger" data-act="remove">Remove bond from plan…</button>`]);
+    const foot = this._ifoot([`<button class="btn" data-act="unbondall">Unbond…</button>`], [`<button class="btn danger" data-act="remove">Remove from plan…</button>`]);
     return `<div class="details insp bondcard">${head}<div class="ibody">${secs.join("")}</div>${foot}</div>`;
   },
 

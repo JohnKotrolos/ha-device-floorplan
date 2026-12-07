@@ -220,6 +220,7 @@ class DeviceFloorplanPanel extends HTMLElement {
   }
 
   _applyDevices(dv) {
+    this.applSugg = dv.appliance_suggestions || []; // 0.15.6 SPEC-APPLIANCE-BONDS
     this.areas = dv.areas;
     this.areaById = new Map(this.areas.map((a) => [a.area_id, a]));
     // Entities without a device (helpers, YAML templates): listed only when placed or
@@ -269,6 +270,7 @@ class DeviceFloorplanPanel extends HTMLElement {
     this.work = plan ? { positions: clone(plan.positions) || {}, anchors: clone(plan.anchors) || {}, refs: clone(plan.refs) || [], hidden_rooms: clone(plan.hidden_rooms) || [], bonds: clone(plan.bonds) || {}, bond_meta: clone(plan.bond_meta) || {}, phantoms: clone(plan.phantoms) || {}, shapes: clone(plan.shapes) || {} } : null;
     this._undo = [];
     this._redo = [];
+    if (this._adoptSamePos) this._adoptSamePos(); // 0.15.3
     Object.assign(this.s, { sel: null, memberView: null, stack: null, itip: null, placing: null, placingRoom: null, fan: null, m1: null, m2: null, mh: null, ask: false, z: 1, g: 1, tx: 0, ty: 0, refSel: null, menu: null, layersOpen: false, imgFailed: null });
     if (!this.s.dialog) this.s.form = null;
     if (plan) {
@@ -388,7 +390,8 @@ class DeviceFloorplanPanel extends HTMLElement {
 
   /** Entities without a device only show up when placed on this plan or found by the search. */
   _listable(d) {
-    if (d.split) return false;
+    // 0.15.2: a placed part of a device also lists in the room it acts in (never counted: the device counts once).
+    if (d.split) return !!(this.work && this.work.positions[d.id]);
     if (!d.loose || d.physical) return true;
     return !!(this.work && this.work.positions[d.id]) || !!this.s.q.trim();
   }
@@ -487,6 +490,19 @@ class DeviceFloorplanPanel extends HTMLElement {
     return { x: per.h || one, y: per.v || one, h: per.h, v: per.v, refs: this.work.refs };
   }
 
+  /** 0.15.2: a room's floor area from its shape ("18.4 m²"), on a measured plan only; "" otherwise. */
+  _roomM2(aid) {
+    const p = this._plan();
+    const sc = this._scale();
+    const sh = this.work && (this.work.shapes || {})[aid];
+    if (!p || !sc.x || !sc.y || !Array.isArray(sh) || sh.length < 3) return "";
+    const a = dfShapeArea(sh, this._ratio()) * (p.width / 100) * (p.height / 100) * sc.x * sc.y;
+    if (!(a > 0)) return "";
+    const us = this._hass && this._hass.config && this._hass.config.unit_system && this._hass.config.unit_system.length === "mi";
+    const v = us ? a * 10.7639 : a;
+    return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${us ? "ft²" : "m²"}`;
+  }
+
   _distM(a, b) {
     const p = this._plan();
     const sc = this._scale();
@@ -496,8 +512,14 @@ class DeviceFloorplanPanel extends HTMLElement {
 
   _matches(d, st) {
     const s = this.s;
-    // Searching finds everything: filters, skipped, hidden rooms and other floors are ignored.
-    if (s.q.trim()) return this._hay(d).includes(s.q.trim().toLowerCase());
+    // Searching covers all floors, skipped devices, hidden rooms and entities without a device; 0.15.8: the view
+    // tab and the Type / Connection filters still apply (they stay visible, with the matches per tab).
+    if (s.q.trim()) {
+      if (!this._hay(d).includes(s.q.trim().toLowerCase())) return false;
+      if (s.conn.length && !d.conns.some((c) => s.conn.includes(c))) return false;
+      if (s.type.length && !s.type.some((t) => this._inType(d, t))) return false;
+      return !s.status.length || s.status.includes(st) || (s.status.includes("skipped") && st === "hiddenroom");
+    }
     if (!this._listable(d)) return false;
     if (!this._inScope(d)) return false;
     if (s.conn.length && !d.conns.some((c) => s.conn.includes(c))) return false;

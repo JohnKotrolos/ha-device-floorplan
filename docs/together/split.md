@@ -1,4 +1,4 @@
-# Split devices
+# Device parts (split devices)
 
 **One device, more than one place: the device sits where its hardware is, what it switches sits where it acts.**
 
@@ -13,10 +13,11 @@ A relay behind the wall switch that powers the ceiling lamp. A wall panel with t
 ## Make one
 
 1. Place the device where the hardware is.
-2. In its card choose **📍 Split: it controls something elsewhere**. Its switchable entities are listed (a hint says so when it has two or more).
-3. Press **Place where it acts** next to one and click on the plan (the lamp on the ceiling).
-4. A dashed line joins the device and the spot while you select either. **✕** brings the entity back to the device.
-5. Click the spot: it has its own **Light on the plan** (shape, size, colour), independent of the device and of the other channels. A relay that switches a lamp: set **Acts as: Light** and the card treats it as a lamp (bulb icon, Lights overlay, glow).
+2. A device with two or more controllable parts (lights, switches, covers, fans, valves) shows **Device parts** at the top of its Device Inspector. Not for a camera, robot, climate, media device or appliance: "What is it?" decides.
+3. **Auto-place** puts each part near its room (its Home Assistant area, else the room named in its name, one of the area's aliases, or a word only one room on the plan has: "Living shutter" → Living Room), approximate (amber dot). Or press **Place** next to one part and click on the plan (the lamp on the ceiling).
+4. Selecting the device or a part draws slate dashed lines between them; **Connections** hides or shows them. Each part has a **Controlled by** card that leads back to the device; **⋯ → Take all parts off the plan…** brings them all back to the device.
+5. Click a part: it has its own **Light on the plan** (shape, size, colour), independent of the device and of the other parts. A relay that switches a lamp: set **Acts as: Light** (Advanced) and the card treats it as a lamp (bulb icon, Lights overlay, glow).
+6. A device that isn't detected (one relay switching a lamp elsewhere): **Advanced → Place a part elsewhere**.
 
 Even better, if you like: in Home Assistant open the relay's entity → ⚙ → **Show as → Light**. Device Floorplan moves the spot to the new light by itself, and every other dashboard sees a light too. The device at its hardware spot stays what it is (a wall switch never turns into a lamp).
 

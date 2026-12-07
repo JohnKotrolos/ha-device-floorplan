@@ -2,6 +2,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   // ---------------------------------------------------------------- render
   _render() {
+    // 0.15.8: another device selected: what was open in place for the last one closes
+    if (this._openFor !== this.s.sel) {
+      this._openFor = this.s.sel;
+      this.s.whatOpen = null;
+      this.s.idWhy = null;
+      this.s.idRun = null;
+    }
     cancelAnimationFrame(this._raf);
     this._raf = requestAnimationFrame(() => this._renderNow());
   },
@@ -153,9 +160,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const tabsL = (this.shadowRoot.querySelector(".tabs") || {}).scrollLeft || 0; // 0.15: the plan tabs scroll sideways
     // 0.14.9.10: dialogs, full pages and pop-overs keep their scroll across a redraw (a tick no longer jumps up).
     const KEEP = ".modal, .modal .dialog, .welcome, .welcome .dialog, .menu.appset, .menu.flmenu, .layerpop, .mkhelp";
-    const keep = [...this.shadowRoot.querySelectorAll(KEEP)].map((e) => e.scrollTop);
+    // 0.15.7: every scrolled element inside them too (a list that scrolls on its own, like the review's), found
+    // again by its place in the page, so a new scroll area never needs adding here.
+    const path = (e) => { const p = []; for (let x = e; x && x !== this._app; x = x.parentElement) p.unshift([...x.parentElement.children].indexOf(x)); return p.join("/"); };
+    const keep = new Map();
+    for (const r of this.shadowRoot.querySelectorAll(KEEP)) for (const e of [r, ...r.querySelectorAll("*")]) if (e.scrollTop) keep.set(path(e), [e.className, e.scrollTop]);
     this._app.innerHTML = this._html();
-    if (keep.some((v) => v)) [...this.shadowRoot.querySelectorAll(KEEP)].forEach((e, i) => { if (keep[i]) e.scrollTop = keep[i]; });
+    if (keep.size) for (const r of this.shadowRoot.querySelectorAll(KEEP)) for (const e of [r, ...r.querySelectorAll("*")]) { const k = keep.get(path(e)); if (k && k[0] === e.className) e.scrollTop = k[1]; }
     this._fitHeader();
     const tabsEl = this.shadowRoot.querySelector(".tabs");
     if (tabsEl) {
@@ -476,8 +487,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!d.split && !d.loose && this._whatDetected) {
       const det = this._whatDetected(d);
       const v = this._whatCur(this.deviceOpts[d.id], det) || det;
-      const wi = WHAT_ICON[v];
-      if (wi && !wi[1].includes(String(ent || "").split(".")[0])) return `<ha-icon icon="${wi[0]}"></ha-icon>`;
+      const wi = dfWhatIcon(v, ent);
+      if (wi) return `<ha-icon icon="${wi}"></ha-icon>`;
     }
     if (ent && customElements.get("ha-state-icon")) return `<ha-state-icon data-ent="${esc(ent)}" data-fallback="${fb}"></ha-state-icon>`;
     return `<ha-icon icon="${fb}"></ha-icon>`;
@@ -500,7 +511,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const p = this._plan();
     const noImage = p && !p.image_url;
     // 0.8.2: the header runs the full width; steps, guide and plan on the left; the right column starts under the header.
-    const restart = this.backendVersion && this.backendVersion !== VERSION ? `<div class="restartbar">${this._stat("warn", RESTART_MSG)}</div>` : "";
+    // 0.15.2: which side is newer says what to do. Home Assistant already runs the newer version (the browser still has
+    // the old page): reload the page. The page is newer (new files, Home Assistant not restarted yet): restart.
+    const vcmp = (x, y) => {
+      const A = String(x).split(/[^0-9]+/).filter(Boolean).map(Number), B = String(y).split(/[^0-9]+/).filter(Boolean).map(Number);
+      for (let i = 0; i < Math.max(A.length, B.length); i++) if ((A[i] || 0) !== (B[i] || 0)) return (A[i] || 0) - (B[i] || 0);
+      return 0;
+    };
+    const restart = !this.backendVersion || this.backendVersion === VERSION ? ""
+      : vcmp(this.backendVersion, VERSION) > 0
+        ? `<div class="restartbar">${this._stat("warn", RELOAD_MSG)} <button class="btn" data-act="pagereload">Reload page</button></div>`
+        : `<div class="restartbar">${this._stat("warn", RESTART_MSG)}</div>`;
     return `${this._headerHtml(false)}${restart}<div class="body"><div class="lcol">${noImage ? "" : this._toolbarHtml()}${this._guideHtml()}
       <main>${this._planHtml()}</main></div>${noImage ? "" : this._sideHtml()}</div>${this._toastHtml()}${this._modalHtml()}${this._menuHtml()}`;
   },

@@ -1,5 +1,10 @@
 Object.assign(DeviceFloorplanCard.prototype, {
 
+  /** One redraw function per card for robot maps read in the background (#20, rbSvgData). */
+  _rbRedraw() {
+    return (this.__rbRe = this.__rbRe || (() => { if (this.isConnected && this._hass) this._update(true); }));
+  },
+
   /** Marker specs for the current overlay. */
   _markers(a) {
     const ov = this._overlay;
@@ -23,7 +28,25 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (isSel && !sp.length && !((ov === "live" || ov === "lights") && this._applOf(item))) sp = this._selSpec(item, ov, name0(item)).map((x) => ({ ...x, on: true, dim: false, cls: "" }));
       out.push(...sp);
     }
+    if (ov === "network" || ov === "health") out.push(...this._apartSpecs(a, ov, fa));
     return this._robotSpecs(a, ov, out);
+  },
+
+  /** SPEC-APPLIANCE-BONDS §4: a bond member placed apart (its own spot, `box`) shows there in Network and Health,
+   *  joined to the bond's marker by a dashed line (_apartLines); the bond's marker stays and shows everything. */
+  _apartSpecs(a, ov, fa) {
+    const out = [];
+    for (const [bid, b] of Object.entries(a.bonds || {})) {
+      for (const m of b.members || []) {
+        const d = (a.devices || {})[m];
+        if (!d || !d.box) continue;
+        const item = { id: m, ...d, standalone: false, apartOf: `bond:${bid}` };
+        if (fa && this._roomOf(item, a) !== fa) continue;
+        if (this._hidden(item, ov)) continue;
+        out.push(...this._specsFor(item, ov, false));
+      }
+    }
+    return out;
   },
 
   /** 0.10: robots. Live: a robot out cleaning is one marker at its live position instead of its usual one.
@@ -31,13 +54,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
    *  A robot that does several floors shows only on the plan whose map it is using. Path and dock: _robotHtml. */
   _robotSpecs(a, ov, out) {
     this._rb = [];
+    this._rbAt = new Map(); // 0.15.2: placed robots away from the dock in Live: item id → live spot (their picture follows)
     if (!["live", "cleaning", "health"].includes(ov)) return out;
     const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
     let items = null;
     for (const [eid, cfg] of Object.entries(a.robots || {})) {
       const st = this._hass.states[eid];
       if (!cfg || !st) continue;
-      let d = rbRead(this._hass, eid, cfg);
+      let d = rbRead(this._hass, eid, cfg, this._rbRedraw());
       if (!rbOnMap(cfg.map, d)) continue;
       // 0.10: a robot without a map (or not aligned yet) shows where it is placed; that spot is its dock.
       if (!(Array.isArray(cfg.m) && cfg.m.length === 6)) d = { ...d, pos: null, dock: null, lines: [] };
@@ -58,11 +82,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!at && !placed) continue;
       const p = at ? rbApply(cfg.m, at) : { x: placed.x, y: placed.y };
       let head = null;
-      if (at === d.pos && active && d.pos.a != null) {
+      if (at && at === d.pos && active && d.pos.a != null) { // #20: no map (Ecovacs core): pos and dock are null while it cleans
         const r = (d.pos.a * Math.PI) / 180;
         const q = rbApply(cfg.m, { x: d.pos.x + Math.cos(r), y: d.pos.y + Math.sin(r) });
         head = (Math.atan2(q.y - p.y, (q.x - p.x) * ratio) * 180) / Math.PI + 90;
       }
+      // 0.15.2: its picture follows it there, turned with its heading (a picture's top is the robot's front).
+      if (ov === "live" && placed && at && at === d.pos) this._rbAt.set(placed.id, { x: +p.x.toFixed(3), y: +p.y.toFixed(3), head });
       const low = Number((this._config.health || {}).low ?? 20);
       let col = RB_COL[d.state] || RB_COL.idle;
       let badge = "";
@@ -197,7 +223,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 
   /** 0.10: the cleaning path (a layer, always blue) and the dock of each robot; the dock is green while charging. */
-  _robotHtml() {
+  // 0.15.3: part "path" = the trail, drawn under the device pictures (a robot's picture covers its own trail);
+  // otherwise the docks, drawn with the markers.
+  _robotHtml(part) {
     if (!(this._rb || []).length || this._overlay === "health") return "";
     const path = this._layerOn(this._overlay, "rpath", true);
     let svg = "";
@@ -218,10 +246,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
         html += `<div class="rdock ${chg ? "chg" : ""}" style="left:${p.x.toFixed(3)}%;top:${p.y.toFixed(3)}%"><ha-icon icon="mdi:home-lightning-bolt-outline"></ha-icon>${warn}</div>`;
       }
     }
-    return `${svg ? `<svg class="rpath" viewBox="0 0 100 100" preserveAspectRatio="none">${svg}</svg>` : ""}${html}`;
+    if (part === "path") return svg ? `<svg class="rpath" viewBox="0 0 100 100" preserveAspectRatio="none">${svg}</svg>` : "";
+    return html;
   },
 
   _robotMarker(s) {
+    // 0.15.2: a robot whose picture follows it is drawn by its picture (one robot on the plan, not two).
+    if (this._picFollow && this._picFollow.has(s.item.id)) return "";
     const pulse = ["error", "paused"].includes(s.state) && this._overlay !== "health" ? s.state : "";
     const badge = s.badge ? `<span class="rbg ${s.tone}">${cesc(s.badge)}</span>` : "";
     return `<button class="m robot on ${pulse} ${this._hl === s.key ? "hl" : ""}" style="left:${s.x}%;top:${s.y}%;--dfc-c:${s.color}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name} · ${s.tip}`)}"><span class="ic"><ha-icon icon="${cesc(s.icon)}"></ha-icon>${s.head != null ? `<i class="rhd" style="transform:rotate(${s.head.toFixed(1)}deg)"></i>` : ""}</span>${badge}<span class="tip">${cesc(s.name)}<span class="tst"> · ${cesc(s.tip)}</span></span></button>`;
@@ -234,7 +265,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const st = this._hass.states[eid];
     if (!st) return "";
     const cfg = (a.robots || {})[eid] || {};
-    const d = rbRead(this._hass, eid, cfg);
+    const d = rbRead(this._hass, eid, cfg, this._rbRedraw());
     const info = this._rbInfo(eid, d);
     const name = st.attributes.friendly_name || eid;
     const col = RB_COL[d.state] || RB_COL.idle;
@@ -304,6 +335,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (usual) kv.push([dfT("clean.usually_takes"), dfT("unit.min", { n: usual })]);
     if (ref && ref.a && ref.n >= 2) kv.push([dfT("clean.robot_usually"), `${Math.round(ref.a)} m²`]);
     if (c && c.t) kv.push([dfT("clean.due"), due]);
+    if (room.area_m2) kv.push([dfT("room.size"), `${room.area_m2} m²`]); // 0.15.2: from the room's shape
     const stats = kv.length ? `<div class="kv">${kv.map(([k, v]) => `<span>${cesc(k)}</span><span>${cesc(v)}</span>`).join("")}</div>` : "";
     const robots = Object.entries(a.robots || {}).filter(([e]) => this._hass.states[e]);
     const can = robots.filter(([e]) => Number(this._hass.states[e].attributes.supported_features || 0) & CLEAN_AREA);

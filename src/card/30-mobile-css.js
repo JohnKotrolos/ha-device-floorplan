@@ -142,6 +142,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
    (the ground) only a faint line. Dark lines on a light theme. */
 .house.prop .lvl .spot .plane { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--dfm-fg) 40%, transparent), 0 0 10px 1px color-mix(in srgb, var(--dfm-acc) 35%, transparent), 0 18px 30px -12px rgba(0,0,0,.35); }
 .house.prop .lvl.ground .plane { box-shadow: 0 0 0 1px color-mix(in srgb, var(--dfm-fg) 15%, transparent), 0 18px 30px -12px rgba(0,0,0,.35); }
+.house.prop.under .lvl.ground .plane { opacity: .5; } /* floors below the site show through it */
 .lcap .div { width: 22px; border-top: 1px solid var(--divider-color, rgba(0,0,0,.12)); margin: 1px 0; }
 .lrail { position: absolute; top: 0; right: var(--dfm-ir, 0px); bottom: 0; width: var(--dfm-rail-w, 92px); display:flex; flex-direction:column; align-items:center; gap: 4px; padding: 8px 4px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; z-index: 4; scrollbar-width: none; }
 .lrail::-webkit-scrollbar { display: none; }
@@ -217,6 +218,7 @@ section.folded { margin-bottom: 0; }
 .g-media { color: #7e57c2; background: color-mix(in srgb, #7e57c2 15%, transparent) !important; }
 .g-other { color: var(--dfm-sub); background: color-mix(in srgb, var(--dfm-sub) 12%, transparent) !important; }
 .hs { display:flex; gap:10px; overflow-x:auto; padding: 2px 2px 6px; scrollbar-width:none; }
+.rcard .rcams { padding: 8px 12px 4px; } /* 0.15.9: the room's cameras as picture tiles */
 .rt, .pt, .cam, .ot { flex:none; width: 132px; padding: 12px; border-radius: 16px; background: var(--dfm-card); box-shadow: 0 1px 4px rgba(0,0,0,.07); display:flex; flex-direction:column; gap:4px; box-sizing: border-box; }
 /* #56 / #57: room tiles: icon, overlay badges (top right), name, values */
 .rt { position: relative; width: 150px; min-height: 150px; justify-content: flex-end; }

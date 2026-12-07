@@ -1,5 +1,121 @@
 # Changelog
 
+## 0.15.2 · Automatic Device Identification, appliance bonds, device parts, a clearer Device Inspector, curved rooms
+
+### 🔎 Automatic Device Identification
+
+**Less time sorting devices. More time setting up your floorplan.**
+
+Device Floorplan uses the information already in Home Assistant to recognise what your devices are and group them by what they do. A control panel with buttons and relays appears under Controls. A doorbell appears under Security. That makes it easier to find the device you want and place it where it belongs.
+
+For devices you've already set up, review the suggestions in the Device Explorer and apply the ones you want. Your placements, custom appearance and device parts are kept.
+
+Device Floorplan now uses every clue Home Assistant has about a device and weighs them by how reliable they are: a type the integration states (the LG washer's model says DEVICE_WASHER), the maker's model ("YI 1080p Home Camera", "NSPanel-Easy"), what its entities can do, the icons and names its integration gives them, and, weighed lowest, the names you gave it. An NSPanel with two relays, buttons and a display is a **Control panel** (it was a Switch / plug because its first entity is a relay); a plug is always a **Smart plug**, even when it is named after the dryer it powers (the dryer comes with an appliance suggestion, below).
+
+- **Device Knowledge Base:** what DF knows about devices now lives in one file shipped with it: 69 kinds of device, words in 12 languages (English, German, French, Spanish, Italian, Greek, Dutch, Polish, Portuguese, Swedish, Czech, Chinese), the standard Matter device types, Home Assistant's own names for device classes, and about 3,000 Zigbee models (from Zigbee2MQTT's device list) recognised by their model ID. It works fully offline and is updated with DF.
+- New types in **What is it?**: Control panel, Controller (a device that switches lights *and* covers), Remote / button, Wall switch, Power strip, Relay module, Doorbell, Hub / gateway, Bluetooth proxy, Network client, 3D printer accessory, Software service, Room presence (software), each with its own icon on the Floorplan and the card.
+- **Why?** next to the type shows the evidence ("Its model declares 'WASHER'", "Known Zigbee model 'lumi.switch.l2aeu1'"), how sure it is (High, Medium, Ambiguous) and what else it looks like.
+- A router's view of a device (FRITZ! "Tracked device") is a **Network client**; Home Assistant's services, apps and integrations are **Software services**; Proxmox containers and disks are **Computers**.
+- A tablet running a kiosk app (Fully Kiosk) is a **Control panel (hardware: Tablet)**: its camera is a side feature, not what it is. Settings and diagnostics count as clues to what a device is (screen brightness, kiosk mode), never to what it does.
+- **Run identification again** in the Device Inspector's Advanced works the device out again from everything Home Assistant knows now; nothing changes without your OK.
+- "Buttons & remotes" is now **Controls** (wall switches, remotes, control panels, controllers).
+- Worked out once and remembered: only a device that changes in Home Assistant is looked at again, so opening the Floorplan Editor or a dashboard costs nothing extra.
+
+### 🛡 Your setup is unchanged
+
+- Every device you had already set up (placed, skipped, bonded, with a choice of its own) **keeps its type** after the update. New devices get the new detection.
+- Where the detection is better for a **real device**, the Device Explorer shows **N device suggestions · Review** with what's inside ("7 type changes · 2 possible bonds"; dismiss it with ✕, it stays in the ⋯ menu), and the Device Inspector shows "Detected: Control panel · Why? · Keep · Accept".
+- **Review device suggestions** (ⓘ next to the title explains how it works) lists the suggestions in two sections, **What your devices are** and **Devices that work together**, each with "N of M selected · Select all · Clear", as in Device inclusion. Nothing is ticked until you choose. Each row shows the old and new icon, old → new type (or category, when the type's name stays the same), the room, how sure DF is, and what changes for you: where it's listed, the phone section (in amber when it leaves one), machine status for washers, dryers and dishwashers. **Why ▾** shows the main clue, with details on demand. **Accept N selected** asks once, saying what will change, then applies; **Undo** in the message brings everything back. **Keep current** (Not together, Keep as a plug) stops offering that suggestion, with Undo. Software and router entries are never offered, and nothing is offered that is vaguer than what you have.
+- **Advanced → Identification** in the Device Inspector: what the device is now, the suggestion (the same row as in the review), and Run identification again with its result right under it. At the top of the Inspector a banner says "Suggested type: Camera · Review ›" until you accept or keep it.
+- A device split into **child devices** (HA 2026.12: each outlet or channel of a multi-gang switch or power strip) is identified with its children's entities.
+- **Automatic mounting height:** devices whose kind is almost always mounted the same way (control panels and wall switches on the wall, cameras and motion sensors high on the wall, smoke detectors on the ceiling, washing machines and robot vacuums on the floor…) get that height until you set one ("Wall (1.5 m) · automatic"), so AI assistants and Sextant know it at once. "Not set" turns it off. Wall-mounted kinds land on the nearest wall when placed; **Snap to wall** is always shown ("✓ On the wall" when it already is).
+- **Mobile card:** a room's Security group shows every camera of the room as a live picture tile, as in the Cameras section, whatever the device's type (a wall tablet stays in Other, its camera shows in Security).
+- **Search** keeps the view tabs and the Type / Connection filters; each tab shows how many matches it has.
+- A plug or relay that Home Assistant shows as a **light** (xiaomi_miot, Change device type of a switch, a Shelly set to light) stays a **Light** (hardware: Smart plug).
+
+### 🔗 Devices that work together (appliance bonds)
+
+A dryer in Home Assistant is often a smart plug plus a door sensor, both named after it. Each device keeps what it is (Smart plug, Door / window contact); DF suggests **bonding them as the appliance**: "Bosch Dryer · Dryer", one marker that shows the machine's state.
+
+- Suggested when the devices' names point to the same appliance and they are in the same room; when an automation uses them together it is **High** confidence.
+- A plug alone named after an appliance, that measures power or is used by an automation, gets **Show as a dishwasher?**: it stays a plug and looks and acts like the dishwasher on the plan.
+- The door sensor of a bonded appliance is the appliance's door, so it doesn't count as an open door of the house.
+- **Not together** (or **Keep as a plug**) stops the suggestion.
+- **Place apart:** a bond member can get its own spot for the **Network** and **Health** overlays (Bonded devices → Own spot), joined to the bond by a dashed line; everywhere else the bond stays one marker.
+- Your own choice in **What is it?** always wins and is never offered a change.
+
+### Fixes
+
+- Device parts: the list in the Device Inspector was centred and squeezed (an older style rule).
+- **Robots:** the card no longer fails in the Cleaning overlay while a robot without a map cleans (#20).
+- **Ecovacs robots** (Home Assistant's own integration): the live position, dock and path are read from the robot's map picture; line it up once in Robots → Map alignment (#20).
+
+### ⑂ Device parts (new)
+
+One device whose switches or covers act in different places (a 2-channel relay, a KNX actuator, a Node-RED device with lights and covers) now shows its parts right at the top of the Device Inspector.
+
+- **Device parts** appears for a device with two or more controllable parts (lights, switches, covers, fans, valves; never its LED or child-lock settings), unless "What is it?" says it's a camera, robot, climate, media or appliance.
+- Parts read like a short list of child devices: name (rename with the pencil), the room it's placed in, ✓ placed or an amber dot when approximate, **Place** when it isn't on the plan yet; a tap opens the part.
+- **Auto-place** puts each part near its room in one tap: by its Home Assistant area, else the room named in its name, one of the area's **aliases**, or a word that only one room on the plan has ("Living shutter" → Living Room).
+- Selecting the controller or a part draws **slate dashed lines** between them; **Connections** hides or shows them. A part has its own **Controlled by** card. Placed parts also list in the Explorer under the room they act in (counted once, with their device).
+- The old "Split: it controls something elsewhere" is still in Advanced as **Place a part elsewhere**, for devices that aren't detected.
+- Thanks **@bramjongen** (Discussion #28) for the Node-RED case and the idea.
+
+### 🪪 Device Inspector header
+
+- **Room chip** (its colour and icon; a tap shows the room on the plan), **status** and **connection** in one row. Model, maker and firmware show when you hover over the name ("NSPanel-Easy by edwardtfn · firmware 2026.10.7") and in Advanced.
+- **More info**, **Device page** and **Locate** say on hover what they open.
+- **"What is it?"** is a small chip when it's known; the full row only when it's a guess.
+- **One context line** from Home Assistant: "Docked · 87 %", "Cooling · 23 °C", "On · 28 W", "Clear · 4 min ago".
+- Counts instead of long name lists ("53 devices connect through it ⓘ"), and "2 linked devices · 1 marker on the plan" for bonds.
+- Opening **Position & placement** highlights the device's room.
+- "What is it?" wins: a camera with a privacy switch no longer gets a Light section.
+
+### 🔁 Same device
+
+- **Same MAC, same device:** two entries with the same MAC address in Home Assistant (an ESP32's Wi-Fi device and its Bluetooth side, a camera the router also lists) are one marker, and every overlay gets the values it needs from either (battery → Health, sensors → Live). The real device always leads; a router's view of it shows on the Wi-Fi chip ("Seen by FRITZ!Box"). It's offline only when all its entries are.
+- Advanced says **Also in Home Assistant as: …** with **Separate** (Undo right away); **Treat as the same device** brings them back.
+- Already placed both? The Device Inspector says **Placed twice** with **Keep one marker**, and a dotted grey line joins them.
+- Drop a device onto another one: **Same device** is the first choice, next to Bond them and Keep separate.
+
+### 📐 Rooms
+
+- **Curved walls:** drag the **+** in the middle of a wall sideways to bend it into an arc (back to the line makes it straight again; a click still adds a corner). Glue Rooms never moves a bent wall (it is almost always an outside wall).
+- **Room sizes in m²** (ft² with US units) on measured plans: in the room list, the shape tool, the card's room popup and the phone's room page, and as `area_m2` / `floor_area_m2` on the plan sensor (where open-plan rooms overlap, that part counts once). A robot's "% cleaned" uses it when the robot doesn't report the room size.
+
+### 🤖 Robots and appliances
+
+- **The robot's picture follows the robot** while it cleans, turned with its heading (it used to stay at the dock), and a robot away from the dock (cleaning, returning, paused, error) counts as On, so **On: Hidden** keeps the picture hidden for the whole run. Thanks **@jan-tdy** (#3).
+- The robot's **trail runs under its picture**, and the room's glow tints the picture like the furniture in the plan.
+- **Robot trail with older TapoVac-ADV versions:** the pixel path is converted through the calibration points (TapoVac-ADV 7.13+ sends `path_mm`; thanks @jan-tdy).
+- **Appliance running time survives a Home Assistant restart** (it used to start again at 2 min), and long times read "3 h 53 min" / "3:53".
+- Machine glow: **Something else** on a robot removes the section instead of leaving it as "Off".
+
+### ✏️ Editor
+
+- **Openings at an angle:** door and window bars snap straight only when nearly straight; walls at an angle keep their angle.
+- **The update message says what to do:** "Reload this page" when Home Assistant already runs the new version, "Restart Home Assistant" when it doesn't yet.
+- **Card editor:** tapping any marker on the plan (camera windows and robots too) opens its settings on the side and scrolls to them.
+- Clearer tooltips for Preview on the plan, Tint and Outline inset.
+- **Mark rooms:** the room-shape buttons wrap on a narrow panel; "Show devices" says on hover why the markers are faded.
+- **Room devices** (Sextant) are recognised again now that Sextant sets a model ("Room").
+- **One way to select everywhere:** Device inclusion (connection types, integrations) and the Device Explorer filters have "N of M selected · Select all · Clear", like the suggestions review.
+- **Device inclusion** has one name and icon wherever it opens: the Device Explorer's ⋯ menu says "Device inclusion… 113 of 493", the gear menu "113 of 493 devices included · 380 skipped".
+- **Lists in dialogs keep their place:** clicking inside a dialog (Why ▾, a tick box) no longer jumps its list back to the top.
+- **Info pop-ups (ⓘ)** close first (Esc or a click outside closes only the pop-up), and long ones are wider.
+- The **What is it?** list opened with the pencil closes like any other menu (outside click, Esc, choosing).
+- **Bonds in the Device Inspector:** with two devices, **Unbond…** splits them (no ✕ that leaves a bond of one); with three or more, ✕ takes one out. Remove from plan sits at the bottom.
+- **Round room** is gone from the room shapes: bend a wall instead (Curved walls, above).
+
+## 0.15.1 · Fixes for the property
+
+- **Align with … did nothing after a property was deleted.** A floor you had taken out of the property kept its "outside the house" mark once the property itself was deleted, with no way to undo it. Deleting a property now brings those floors back into the house. Floors cut out of the site plan stay separate, as before.
+- **The Editor no longer shows "Align with …" on a floor that is outside the house.** You get **Frame the house** instead, so the button always works.
+- **3D Home on the phone: floors below ground now go under the site plan.** A basement or an underground garage (level −1 and lower) used to stand on top of the site like a ground floor. It now sits under it, a little in front so you can see it, and the site turns see-through while there is one.
+- **Building alignment fits on shorter screens.** The map leaves room for the Rotation and Size controls, so you no longer have to scroll to reach them.
+- **Forms inside Build your property and Buildings & floors** (Add a view, Rename, Assign existing plan, Create new plan) no longer show a black box in dark mode.
+- **Build your property → Areas** explains how to move a room to another floorplan.
+
 ## 0.15.0 · 🎉 Welcome to the Marketplace (HACS), and to the Whole Property
 
 **Device Floorplan is now in the Marketplace (HACS) default store**, and celebrates with its biggest release yet: search "Device Floorplan" in HACS and install it, no custom repository needed. A warm welcome to everyone joining with this release, and thank you to everyone who tested the early versions.

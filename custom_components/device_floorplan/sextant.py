@@ -151,22 +151,32 @@ async def sextant_positions(hass: HomeAssistant, data: FloorplanData) -> dict[st
     return out
 
 
-# 0.15.0.1 Send to Sextant: Sextant's whole layout as it was before our last send, so "Undo last send" can put it
-# back. Kept in Home Assistant (its own small store, not the browser), one backup: the one before the last send.
-_BACKUP_KEY = "device_floorplan.sextant_backup"
+# Send to Sextant (hidden until Sextant's import exists, SPEC-SEXTANT-SYNC): one small store in Home Assistant with
+#  - backup: Sextant's whole layout as it was before our last send (plan, floor, at, layout) + the "sent" state of that
+#    floor before it, so "Undo last send" puts both back;
+#  - sent: per plan, what we last sent (rooms by HA area: Sextant points; proxies by MAC: point + height), so a send
+#    writes only what really changed (a proxy moved in Sextant triggers its calibration re-solve).
+_SYNC_KEY = "device_floorplan.sextant_sync"
 
 
-def _backup_store(hass: HomeAssistant) -> Store:
-    return Store(hass, 1, _BACKUP_KEY)
+def _sync_store(hass: HomeAssistant) -> Store:
+    return Store(hass, 1, _SYNC_KEY)
 
 
-async def backup_get(hass: HomeAssistant) -> dict[str, Any] | None:
-    return await _backup_store(hass).async_load()
+async def sync_get(hass: HomeAssistant) -> dict[str, Any]:
+    got = await _sync_store(hass).async_load()
+    return got if isinstance(got, dict) else {"backup": None, "sent": {}}
 
 
-async def backup_set(hass: HomeAssistant, backup: dict[str, Any] | None) -> None:
-    store = _backup_store(hass)
-    if backup is None:
-        await store.async_remove()
-    else:
-        await store.async_save(backup)
+async def sync_set(hass: HomeAssistant, backup: Any = ..., sent: dict[str, Any] | None = None) -> None:
+    """Replace the backup (None clears it; ... leaves it) and merge per-plan sent states (a None value removes one)."""
+    cur = await sync_get(hass)
+    if backup is not ...:
+        cur["backup"] = backup
+    all_sent = cur.setdefault("sent", {})
+    for plan_id, state in (sent or {}).items():
+        if state is None:
+            all_sent.pop(plan_id, None)
+        else:
+            all_sent[plan_id] = state
+    await _sync_store(hass).async_save(cur)

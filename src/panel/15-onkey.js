@@ -26,7 +26,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (this._gesture && this._gesture.snap) {
         this._restore(this._gesture.snap);
         this._gesture = null;
-      } else if (s.menu) s.menu = null;
+      } else if (s.itip) s.itip = null; // 0.15.9: the top layer (an info pop-up) closes first
+      else if (s.menu) s.menu = null;
       else if (s.layersOpen) s.layersOpen = false;
       else if (s.refSel !== null && s.refSel !== undefined) s.refSel = null;
       else if (s.dialog && s.dialog.stMenu) s.dialog.stMenu = null; // The row menu first
@@ -37,6 +38,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       } else if (s.dialog) return this._closeDialog();
       else if (s.placing || s.placingRoom || s.placingBox) Object.assign(s, { placing: null, placingRoom: null, placingBox: null, hover: null });
       else if (s.tool === "measure" && s.m1) Object.assign(s, { m1: null, m2: null, mh: null, ask: false });
+      else if (s.whatOpen) s.whatOpen = null; // 0.15.8: the "What is it?" editor
+      else if (s.idWhy) s.idWhy = null;
       else if (s.pop) s.pop = null;
       else if (s.fan) s.fan = null;
       else if (s.roomHl && s.tool === "rooms") s.roomHl = null;

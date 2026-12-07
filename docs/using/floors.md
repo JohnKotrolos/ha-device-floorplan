@@ -35,7 +35,6 @@ The **⋮** next to the plan's name in the header:
 - **Frame the house** / **Frame the plan**: the space around the plan on the dashboard cards.
 - **90° left / 90° right**: turn the plan.
 - **Robots**: line a robot vacuum's or mower's map up with the plan. See [Robot vacuums](/using/robots).
-- **Send to Sextant** (shown when the [Sextant](https://github.com/davidcoulson/sextant) integration is installed): puts this floor's room shapes and placed Bluetooth proxies (with their mounting height) into Sextant's floor for the same Home Assistant floor. A preview shows what is new and what is updated first; nothing in Sextant is removed. Device Floorplan lines the two floors up from the rooms both know (at least two), else from the top-left corner of a measured floor. Sextant's layout is kept before every send: **Undo last send** in the same window puts it back. The floor must exist in Sextant first (with its picture).
 - **Duplicate floor**: copy the whole plan, or a selected part of it.
 - **Export floor**: image, JSON, CSV or AI description. See [Export and import](/using/export).
 - **Delete floor…**: removes the plan, its image and its positions, plus its device and entities in Home Assistant. Your devices themselves are not touched.

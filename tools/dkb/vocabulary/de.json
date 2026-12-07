@@ -1,0 +1,297 @@
+{
+ "language": "de",
+ "validated": false,
+ "words": {
+  "licht": {
+   "light": 1.0
+  },
+  "lampe": {
+   "light": 1.0
+  },
+  "leuchte": {
+   "light": 1.0
+  },
+  "glühbirne": {
+   "light": 1.0
+  },
+  "deckenlicht": {
+   "light": 1.0
+  },
+  "lichtstreifen": {
+   "light": 1.0
+  },
+  "wandschalter": {
+   "wall_switch": 1.0
+  },
+  "lichtschalter": {
+   "wall_switch": 1.0
+  },
+  "dimmer": {
+   "wall_switch": 1.0
+  },
+  "steckdose": {
+   "smart_plug": 1.0
+  },
+  "zwischenstecker": {
+   "smart_plug": 1.0
+  },
+  "steckdosenleiste": {
+   "power_strip": 1.0
+  },
+  "relais": {
+   "relay_module": 1.0
+  },
+  "aktor": {
+   "relay_module": 1.0
+  },
+  "bedienfeld": {
+   "control_panel": 1.0
+  },
+  "wandpanel": {
+   "control_panel": 1.0
+  },
+  "fernbedienung": {
+   "remote": 1.0
+  },
+  "taster": {
+   "remote": 1.0
+  },
+  "thermostat": {
+   "thermostat": 1.0
+  },
+  "heizkörperthermostat": {
+   "thermostat": 1.0
+  },
+  "klimaanlage": {
+   "air_conditioner": 1.0
+  },
+  "klimagerät": {
+   "air_conditioner": 1.0
+  },
+  "wärmepumpe": {
+   "heat_pump": 1.0
+  },
+  "boiler": {
+   "water_heater": 1.0
+  },
+  "warmwasserspeicher": {
+   "water_heater": 1.0
+  },
+  "ventilator": {
+   "fan": 1.0
+  },
+  "lüfter": {
+   "fan": 1.0
+  },
+  "luftreiniger": {
+   "air_purifier": 1.0
+  },
+  "luftentfeuchter": {
+   "dehumidifier": 1.0
+  },
+  "luftbefeuchter": {
+   "dehumidifier": 1.0
+  },
+  "waschmaschine": {
+   "washing_machine": 1.0
+  },
+  "trockner": {
+   "dryer": 1.0
+  },
+  "wäschetrockner": {
+   "dryer": 1.0
+  },
+  "geschirrspüler": {
+   "dishwasher": 1.0
+  },
+  "spülmaschine": {
+   "dishwasher": 1.0
+  },
+  "backofen": {
+   "oven": 1.0
+  },
+  "herd": {
+   "oven": 1.0
+  },
+  "kochfeld": {
+   "oven": 1.0
+  },
+  "mikrowelle": {
+   "oven": 1.0
+  },
+  "kühlschrank": {
+   "fridge": 1.0
+  },
+  "gefrierschrank": {
+   "fridge": 1.0
+  },
+  "kaffeemaschine": {
+   "coffee_machine": 1.0
+  },
+  "kaffeevollautomat": {
+   "coffee_machine": 1.0
+  },
+  "saugroboter": {
+   "robot_vacuum": 1.0
+  },
+  "staubsauger": {
+   "robot_vacuum": 1.0
+  },
+  "mähroboter": {
+   "robot_mower": 1.0
+  },
+  "rasenmäher": {
+   "robot_mower": 1.0
+  },
+  "fernseher": {
+   "tv": 1.0
+  },
+  "lautsprecher": {
+   "speaker": 1.0
+  },
+  "kamera": {
+   "camera": 1.0
+  },
+  "türklingel": {
+   "doorbell": 1.0
+  },
+  "klingel": {
+   "doorbell": 1.0
+  },
+  "gegensprechanlage": {
+   "doorbell": 1.0
+  },
+  "türschloss": {
+   "lock": 1.0
+  },
+  "schloss": {
+   "lock": 1.0
+  },
+  "alarmanlage": {
+   "alarm_panel": 1.0
+  },
+  "sirene": {
+   "siren": 1.0
+  },
+  "rauchmelder": {
+   "smoke_leak": 1.0
+  },
+  "wassermelder": {
+   "smoke_leak": 1.0
+  },
+  "leck": {
+   "smoke_leak": 1.0
+  },
+  "türsensor": {
+   "contact_sensor": 1.0
+  },
+  "fenstersensor": {
+   "contact_sensor": 1.0
+  },
+  "fensterkontakt": {
+   "contact_sensor": 1.0
+  },
+  "türkontakt": {
+   "contact_sensor": 1.0
+  },
+  "garage": {
+   "garage_door": 1.0
+  },
+  "garagentor": {
+   "garage_door": 1.0
+  },
+  "tor": {
+   "garage_door": 1.0
+  },
+  "rollladen": {
+   "shutter": 1.0
+  },
+  "rollo": {
+   "shutter": 1.0
+  },
+  "jalousie": {
+   "shutter": 1.0
+  },
+  "vorhang": {
+   "shutter": 1.0
+  },
+  "markise": {
+   "shutter": 1.0
+  },
+  "bewegungsmelder": {
+   "motion_sensor": 1.0
+  },
+  "präsenzmelder": {
+   "motion_sensor": 1.0
+  },
+  "thermometer": {
+   "environment_sensor": 1.0
+  },
+  "temperatur": {
+   "environment_sensor": 1.0
+  },
+  "luftfeuchtigkeit": {
+   "environment_sensor": 1.0
+  },
+  "pflanze": {
+   "plant_sensor": 1.0
+  },
+  "pflanzensensor": {
+   "plant_sensor": 1.0
+  },
+  "ventil": {
+   "valve": 1.0
+  },
+  "bewässerung": {
+   "valve": 1.0
+  },
+  "stromzähler": {
+   "energy_meter": 1.0
+  },
+  "energiezähler": {
+   "energy_meter": 1.0
+  },
+  "wechselrichter": {
+   "solar": 1.0
+  },
+  "photovoltaik": {
+   "solar": 1.0
+  },
+  "stromspeicher": {
+   "home_battery": 1.0
+  },
+  "batteriespeicher": {
+   "home_battery": 1.0
+  },
+  "wallbox": {
+   "ev_charger": 1.0
+  },
+  "ladestation": {
+   "ev_charger": 1.0
+  },
+  "handy": {
+   "phone": 1.0
+  },
+  "telefon": {
+   "phone": 1.0
+  },
+  "uhr": {
+   "phone": 1.0
+  },
+  "fahrzeug": {
+   "car": 1.0
+  },
+  "router": {
+   "router": 1.0
+  },
+  "repeater": {
+   "router": 1.0
+  },
+  "rechner": {
+   "computer": 1.0
+  },
+  "server": {
+   "computer": 1.0
+  }
+ }
+}

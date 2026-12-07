@@ -1,0 +1,261 @@
+{
+ "language": "sv",
+ "validated": false,
+ "words": {
+  "lampa": {
+   "light": 1.0
+  },
+  "ljus": {
+   "light": 1.0
+  },
+  "glödlampa": {
+   "light": 1.0
+  },
+  "belysning": {
+   "light": 1.0
+  },
+  "taklampa": {
+   "light": 1.0
+  },
+  "ljusslinga": {
+   "light": 1.0
+  },
+  "väggbrytare": {
+   "wall_switch": 1.0
+  },
+  "strömbrytare": {
+   "wall_switch": 1.0
+  },
+  "uttag": {
+   "smart_plug": 1.0
+  },
+  "smart plugg": {
+   "smart_plug": 1.0
+  },
+  "plugg": {
+   "smart_plug": 1.0
+  },
+  "grenuttag": {
+   "power_strip": 1.0
+  },
+  "relä": {
+   "relay_module": 1.0
+  },
+  "kontrollpanel": {
+   "control_panel": 1.0
+  },
+  "fjärrkontroll": {
+   "remote": 1.0
+  },
+  "knapp": {
+   "remote": 1.0
+  },
+  "termostat": {
+   "thermostat": 1.0
+  },
+  "elementtermostat": {
+   "thermostat": 1.0
+  },
+  "luftkonditionering": {
+   "air_conditioner": 1.0
+  },
+  "värmepump": {
+   "heat_pump": 1.0
+  },
+  "varmvattenberedare": {
+   "water_heater": 1.0
+  },
+  "fläkt": {
+   "fan": 1.0
+  },
+  "luftrenare": {
+   "air_purifier": 1.0
+  },
+  "avfuktare": {
+   "dehumidifier": 1.0
+  },
+  "luftfuktare": {
+   "dehumidifier": 1.0
+  },
+  "tvättmaskin": {
+   "washing_machine": 1.0
+  },
+  "torktumlare": {
+   "dryer": 1.0
+  },
+  "diskmaskin": {
+   "dishwasher": 1.0
+  },
+  "ugn": {
+   "oven": 1.0
+  },
+  "spis": {
+   "oven": 1.0
+  },
+  "häll": {
+   "oven": 1.0
+  },
+  "mikrovågsugn": {
+   "oven": 1.0
+  },
+  "kylskåp": {
+   "fridge": 1.0
+  },
+  "frys": {
+   "fridge": 1.0
+  },
+  "kaffebryggare": {
+   "coffee_machine": 1.0
+  },
+  "kaffemaskin": {
+   "coffee_machine": 1.0
+  },
+  "dammsugare": {
+   "robot_vacuum": 1.0
+  },
+  "robotdammsugare": {
+   "robot_vacuum": 1.0
+  },
+  "gräsklippare": {
+   "robot_mower": 1.0
+  },
+  "robotgräsklippare": {
+   "robot_mower": 1.0
+  },
+  "teve": {
+   "tv": 1.0
+  },
+  "högtalare": {
+   "speaker": 1.0
+  },
+  "kamera": {
+   "camera": 1.0
+  },
+  "dörrklocka": {
+   "doorbell": 1.0
+  },
+  "porttelefon": {
+   "doorbell": 1.0
+  },
+  "lås": {
+   "lock": 1.0
+  },
+  "dörrlås": {
+   "lock": 1.0
+  },
+  "larm": {
+   "alarm_panel": 1.0
+  },
+  "siren": {
+   "siren": 1.0
+  },
+  "brandvarnare": {
+   "smoke_leak": 1.0
+  },
+  "läcka": {
+   "smoke_leak": 1.0
+  },
+  "vattenläcka": {
+   "smoke_leak": 1.0
+  },
+  "dörrsensor": {
+   "contact_sensor": 1.0
+  },
+  "fönstersensor": {
+   "contact_sensor": 1.0
+  },
+  "garage": {
+   "garage_door": 1.0
+  },
+  "garageport": {
+   "garage_door": 1.0
+  },
+  "grind": {
+   "garage_door": 1.0
+  },
+  "persienn": {
+   "shutter": 1.0
+  },
+  "rullgardin": {
+   "shutter": 1.0
+  },
+  "markis": {
+   "shutter": 1.0
+  },
+  "gardin": {
+   "shutter": 1.0
+  },
+  "rörelsesensor": {
+   "motion_sensor": 1.0
+  },
+  "rörelsedetektor": {
+   "motion_sensor": 1.0
+  },
+  "närvaro": {
+   "motion_sensor": 1.0
+  },
+  "termometer": {
+   "environment_sensor": 1.0
+  },
+  "temperatur": {
+   "environment_sensor": 1.0
+  },
+  "luftfuktighet": {
+   "environment_sensor": 1.0
+  },
+  "växt": {
+   "plant_sensor": 1.0
+  },
+  "ventil": {
+   "valve": 1.0
+  },
+  "bevattning": {
+   "valve": 1.0
+  },
+  "elmätare": {
+   "energy_meter": 1.0
+  },
+  "energimätare": {
+   "energy_meter": 1.0
+  },
+  "växelriktare": {
+   "solar": 1.0
+  },
+  "solceller": {
+   "solar": 1.0
+  },
+  "laddbox": {
+   "ev_charger": 1.0
+  },
+  "laddstation": {
+   "ev_charger": 1.0
+  },
+  "telefon": {
+   "phone": 1.0
+  },
+  "mobil": {
+   "phone": 1.0
+  },
+  "klocka": {
+   "phone": 1.0
+  },
+  "bil": {
+   "car": 1.0
+  },
+  "fordon": {
+   "car": 1.0
+  },
+  "router": {
+   "router": 1.0
+  },
+  "repeater": {
+   "router": 1.0
+  },
+  "dator": {
+   "computer": 1.0
+  },
+  "server": {
+   "computer": 1.0
+  }
+ }
+}

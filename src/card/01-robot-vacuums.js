@@ -63,11 +63,78 @@ function rbPathUnits(lines, calib, pos) {
   if (Math.hypot(asPx.x - pos.x, asPx.y - pos.y) >= Math.hypot(end.x - pos.x, end.y - pos.y)) return lines;
   return lines.map((l) => l.map(conv));
 }
+/** #20 Ecovacs (HA core, deebot-client): the map is only an SVG picture (image entity). The robot (<use href="#d">), its
+ *  charger (<use href="#c">) and the run's trace (a path with scale(…)) are separate elements in the picture's own units,
+ *  so they are read from it. Same rule as robots.py svg_map(). Returns {pos, dock, lines, vb} or null. */
+function rbSvgParse(txt) {
+  if (typeof txt !== "string" || !/<svg[\s>]/.test(txt)) return null;
+  const vb = ((txt.match(/<svg[^>]*\sviewBox="([^"]+)"/) || [])[1] || "").trim().split(/[\s,]+/).map(Number);
+  const use = (id) => {
+    const m = txt.match(new RegExp(`<use\\b[^>]*href="#${id}"[^>]*>`));
+    if (!m) return null;
+    const g = (k) => Number((m[0].match(new RegExp(`\\s${k}="(-?[\\d.e]+)"`)) || [])[1] ?? 0);
+    return { x: g("x"), y: g("y"), a: null };
+  };
+  const pos = use("d");
+  if (!pos) return null;
+  const lines = [];
+  const pm = txt.match(/<path\b[^>]*\sd="([^"]+)"[^>]*\stransform="scale\(([^)]*)\)"/);
+  if (pm) {
+    const sc = (pm[2].match(/-?[\d.]+(?:e-?\d+)?/g) || ["1"]).map(Number);
+    const sx = sc[0], sy = sc.length > 1 ? sc[1] : sc[0];
+    const t = pm[1].match(/[MmLlHhVvZz]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) || [];
+    let x = 0, y = 0, cmd = null, cur = null, i = 0;
+    const n = () => Number(t[i++]);
+    while (i < t.length) {
+      if (/[A-Za-z]/.test(t[i])) cmd = t[i++];
+      if (cmd === "M" || cmd === "m") {
+        const a = n(), b = n();
+        x = cmd === "M" ? a : x + a; y = cmd === "M" ? b : y + b;
+        cur = [{ x: x * sx, y: y * sy }]; lines.push(cur);
+        cmd = cmd === "M" ? "L" : "l";
+        continue;
+      }
+      if (cmd === "L") { x = n(); y = n(); } else if (cmd === "l") { x += n(); y += n(); }
+      else if (cmd === "H") x = n(); else if (cmd === "h") x += n();
+      else if (cmd === "V") y = n(); else if (cmd === "v") y += n();
+      else { if (cmd !== "Z" && cmd !== "z") i++; continue; }
+      if (cur) cur.push({ x: x * sx, y: y * sy });
+    }
+  }
+  return { pos, dock: use("c"), lines: lines.filter((l) => l.length > 1), vb: vb.length === 4 && vb.every(num) ? vb : null };
+}
+const RB_SVG = new Map(); // image entity → { key, busy, data }
+const RB_SVG_DONE = new Set(); // redraws waiting for a map that was being read
+/** The parsed SVG map of an image entity, read again when the picture changes (its state is the last update). */
+function rbSvgData(ms, onLoad) {
+  if (!ms || !/^image\./.test(ms.entity_id) || !ms.attributes || !ms.attributes.entity_picture) return null;
+  const c = RB_SVG.get(ms.entity_id) || {};
+  RB_SVG.set(ms.entity_id, c);
+  if (onLoad) RB_SVG_DONE.add(onLoad);
+  if (c.key !== ms.state && !c.busy && typeof fetch === "function") {
+    c.busy = true;
+    const key = ms.state;
+    fetch(ms.attributes.entity_picture).then((r) => (r.ok ? r.text() : "")).then((t) => { c.data = rbSvgParse(t); }).catch(() => null).finally(() => {
+      c.key = key; c.busy = false;
+      for (const f of RB_SVG_DONE) { try { f(); } catch (e) { /* a closed dialog or card */ } }
+    });
+  }
+  return c.data || null;
+}
 /** What a robot reports now: its vacuum entity's state plus the map entity's attributes. */
-function rbRead(hass, eid, cfg) {
+function rbRead(hass, eid, cfg, onLoad) {
   const vs = hass.states[eid];
   const ms = cfg && cfg.source ? hass.states[cfg.source] : null;
   const A = { ...((vs && vs.attributes) || {}), ...((ms && ms.attributes) || {}) };
+  // #20: an SVG map picture (Ecovacs) gives position, charger and trace in its own units; its frame places the picture.
+  const sv = !rbPt(A.vacuum_position || A.robot_position || A.position_mm || A.position) ? rbSvgData(ms, onLoad) : null;
+  if (sv) {
+    Object.assign(A, { vacuum_position: [sv.pos.x, sv.pos.y], path: sv.lines.map((l) => l.map((q) => [q.x, q.y])) }, sv.dock ? { charger: [sv.dock.x, sv.dock.y] } : {});
+    if (sv.vb) {
+      const [x0, y0, w, h] = sv.vb;
+      A.calibration_points = [[x0, y0], [x0 + w, y0], [x0, y0 + h]].map(([x, y]) => ({ vacuum: { x, y }, map: { x: x - x0, y: y - y0 } }));
+    }
+  }
   let lines = rbLines(A.path_mm || A.path || A.vacuum_path || A.cleaned_path);
   const calib = Array.isArray(A.calibration_points) ? A.calibration_points.map((c) => ({ r: rbPt(c && c.vacuum), p: rbPt(c && c.map) })).filter((c) => c.r && c.p) : [];
   const pos = rbPt(A.vacuum_position || A.robot_position || A.position_mm || A.position);
@@ -85,6 +152,7 @@ function rbRead(hass, eid, cfg) {
     room: room != null && typeof room !== "object" ? String(room) : null,
     calib,
     pic: ms && ms.attributes.entity_picture,
+    svg: sv && sv.vb, // the picture's size is its viewBox (calibration points above are in its units)
     attrs: A,
   };
 }

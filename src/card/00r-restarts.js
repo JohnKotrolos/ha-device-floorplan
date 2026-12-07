@@ -34,3 +34,45 @@ function dfSpanLive(hass, t0, t1) {
   for (const w of dfRestartWins(hass)) ms -= Math.max(0, Math.min(t1, w.b) - Math.max(t0, w.a));
   return Math.max(0, ms);
 }
+
+/** 0.15.2: when a running appliance really started (ms), from Home Assistant's history of its running / status
+ *  entity: the last switch from not running to running, where "unavailable", "unknown" and anything inside a
+ *  restart window don't count (HA restarted or the device reconnected; it kept running). Asked once per state
+ *  (the entity's last_changed), so a real new start is asked again. null until the history has answered. */
+function dfRunStart(hass, st, isOn) {
+  const C = (window.__dfRunStart = window.__dfRunStart || {});
+  const eid = st.entity_id;
+  const key = `${eid}|${st.last_changed}`;
+  const c = C[eid];
+  if (c && c.key === key) return c.t;
+  C[eid] = { key, t: null };
+  if (!hass || !hass.callWS) return null;
+  hass
+    .callWS({ type: "history/history_during_period", start_time: new Date(Date.now() - 2 * 86400000).toISOString(), entity_ids: [eid], minimal_response: true, no_attributes: true, significant_changes_only: false })
+    .then((r) => {
+      let on = false;
+      let t = null;
+      for (const h of (r && r[eid]) || []) {
+        const v = h.s ?? h.state;
+        const at = h.lu != null ? h.lu * 1000 : Date.parse(h.last_updated || h.last_changed);
+        if (v === "unavailable" || v === "unknown" || !Number.isFinite(at)) continue;
+        const now = isOn(v);
+        if (now && !on && !dfInRestart(hass, at)) t = at; // a start (a restart in between keeps the earlier one)
+        if (now && !on && t == null) t = at; // on since the first record we have
+        if (!now) t = null;
+        on = now;
+      }
+      if (C[eid] && C[eid].key === key && on && t) C[eid].t = t;
+    })
+    .catch(() => {});
+  return null;
+}
+
+/** 0.15.2: an appliance's time as the machines show it: "45 min" under an hour, else "3 h 53 min" (long) and
+ *  "3:53" (tile / marker). kind: "left" (remaining) or "elapsed". Returns [long, short]. */
+function dfApplDur(n, kind) {
+  if (n < 60) return [dfT(kind === "left" ? "appl.min_left" : "appl.min_elapsed", { n }), dfT("unit.min", { n })];
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  return [dfT(kind === "left" ? "appl.hm_left" : "appl.hm_elapsed", { h, m }), `${h}:${String(m).padStart(2, "0")}`];
+}

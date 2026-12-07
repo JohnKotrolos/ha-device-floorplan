@@ -10,9 +10,7 @@
 <p align="center">
   <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/hero.webp" width="100%" alt="Device Floorplan with Home Replay: Live, Cleaning, Comfort, Energy and Network on one floorplan, replayed at Yesterday 20:30">
 </p>
-<p align="center">
-  <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/overview.webp" width="100%" alt="Device Floorplan 0.14.0: all overlays (Live, Comfort, Energy, Home Replay, Security, Network, Device Health, Cleaning), the new mobile dashboard, Christmas lights and trees, and the floorplan for AI assistants and automations">
-</p>
+<p align="center"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/release-15.webp" width="100%" alt="Device Floorplan Release 15"></p>
 
 Put your Home Assistant devices on **your own floorplan** and see your home alive:
 lights glowing in their real colour and staying inside their room, the AC blowing,
