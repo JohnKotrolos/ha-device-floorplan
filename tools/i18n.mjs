@@ -76,7 +76,7 @@ function getPlaceholders(value) {
 
 /**
  * Compares a localized value with its English source, using English other as
- * the placeholder reference for every localized plural category.
+ * the matching English category, or English other for locale-only categories.
  *
  * @param {string} key - The translation key or plural-form path.
  * @param {unknown} sourceValue - The English value.
@@ -118,7 +118,8 @@ function compareTranslationValue(key, sourceValue, translatedValue, allowedPlura
       errors.push(key + ": unsupported plural form " + form);
       continue;
     }
-    compareTranslationValue(key + "." + form, sourceValue.other, translatedValue[form], allowedPluralForms, errors);
+    const sourceForm = Object.hasOwn(sourceValue, form) ? sourceValue[form] : sourceValue.other;
+    compareTranslationValue(key + "." + form, sourceForm, translatedValue[form], allowedPluralForms, errors);
   }
 }
 

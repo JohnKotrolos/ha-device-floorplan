@@ -612,7 +612,7 @@
   "act.ha_restart": "Home Assistant neu gestartet",
   "act.down": "{d} aus",
   "act.r_ha": {
-    "one": "Home Assistant {n}-mal neu gestartet",
+    "one": "Home Assistant neu gestartet",
     "other": "Home Assistant {n}-mal neu gestartet"
   },
   "act.t_drop": "Temperatur um {d}° gefallen",

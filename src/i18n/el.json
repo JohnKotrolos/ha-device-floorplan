@@ -612,7 +612,7 @@
   "act.ha_restart": "Επανεκκίνηση του Home Assistant",
   "act.down": "εκτός για {d}",
   "act.r_ha": {
-    "one": "Έγινε {n} επανεκκίνηση του Home Assistant",
+    "one": "Επανεκκίνηση του Home Assistant",
     "other": "{n} επανεκκινήσεις του Home Assistant"
   },
   "act.t_drop": "Η θερμοκρασία έπεσε {d}°",

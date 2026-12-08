@@ -19,7 +19,7 @@ Texts the card shows are written as `dfT("key")` / `dfT("key", { n })`, with the
 a text missing in a language falls back to English. Plural strings use forms supported by `Intl.PluralRules` for
 that language. The `other` form is required; if another form is missing, the card falls back to `other`.
 `tools/build.mjs` joins `src/i18n` into each bundle that uses `dfT(`. `node tools/i18n.mjs` checks exact keys,
-supported plural forms, value types, and placeholders against the English `other` form.
+supported plural forms, value types, and placeholders against the matching English form. Locale-only forms use English `other`.
 
 To start a locale, copy `en.json` to `<lang>.json` (the Home Assistant language code) and translate its values.
 To synchronize an existing locale with the English source, run:
