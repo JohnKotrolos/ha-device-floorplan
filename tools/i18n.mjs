@@ -75,15 +75,17 @@ function getPlaceholders(value) {
 }
 
 /**
- * Compares a localized value with its English value, including nested plural forms.
+ * Compares a localized value with its English source, using English other as
+ * the placeholder reference for every localized plural category.
  *
  * @param {string} key - The translation key or plural-form path.
  * @param {unknown} sourceValue - The English value.
  * @param {unknown} translatedValue - The localized value.
+ * @param {Set<string>} allowedPluralForms - Plural categories supported by the locale.
  * @param {string[]} errors - The error list to append validation issues to.
  * @returns {void}
  */
-function compareTranslationValue(key, sourceValue, translatedValue, errors) {
+function compareTranslationValue(key, sourceValue, translatedValue, allowedPluralForms, errors) {
   const sourceIsPlural = isPluralForms(sourceValue);
   const translationIsPlural = isPluralForms(translatedValue);
   const sourceIsArray = Array.isArray(sourceValue);
@@ -92,29 +94,47 @@ function compareTranslationValue(key, sourceValue, translatedValue, errors) {
   if (sourceIsPlural !== translationIsPlural || sourceIsArray !== translationIsArray || typeof sourceValue !== typeof translatedValue) {
     const expectedType = sourceIsPlural ? "plural forms" : sourceIsArray ? "array" : typeof sourceValue;
     const actualType = translationIsPlural ? "plural forms" : translationIsArray ? "array" : typeof translatedValue;
-    errors.push(`${key}: expected ${expectedType}, got ${actualType}`);
+    errors.push(key + ": expected " + expectedType + ", got " + actualType);
     return;
   }
 
   if (!sourceIsPlural) {
     if (!sameValues(getPlaceholders(String(sourceValue)), getPlaceholders(String(translatedValue)))) {
-      errors.push(`${key}: placeholders differ`);
+      errors.push(key + ": placeholders differ");
     }
     return;
   }
 
-  const sourceForms = getKeys(sourceValue);
-  const translatedForms = getKeys(translatedValue);
-  for (const form of sourceForms) {
-    if (!Object.hasOwn(translatedValue, form)) errors.push(`${key}: missing plural form ${form}`);
+  if (!Object.hasOwn(sourceValue, "other")) {
+    errors.push(key + ": English source is missing required plural form other");
+    return;
   }
-  for (const form of translatedForms) {
-    if (!Object.hasOwn(sourceValue, form)) errors.push(`${key}: extra plural form ${form}`);
+  if (!Object.hasOwn(translatedValue, "other")) {
+    errors.push(key + ": missing required plural form other");
   }
-  for (const form of sourceForms) {
-    if (Object.hasOwn(translatedValue, form)) {
-      compareTranslationValue(`${key}.${form}`, sourceValue[form], translatedValue[form], errors);
+
+  for (const form of getKeys(translatedValue)) {
+    if (!allowedPluralForms.has(form)) {
+      errors.push(key + ": unsupported plural form " + form);
+      continue;
     }
+    compareTranslationValue(key + "." + form, sourceValue.other, translatedValue[form], allowedPluralForms, errors);
+  }
+}
+
+/**
+ * Gets the plural categories supported by the language engine for a locale.
+ *
+ * @param {string} languageCode - The locale code from the language file name.
+ * @param {string[]} errors - The error list to append an invalid locale issue to.
+ * @returns {Set<string>} The locale's supported plural categories.
+ */
+function getAllowedPluralForms(languageCode, errors) {
+  try {
+    return new Set(new Intl.PluralRules(languageCode).resolvedOptions().pluralCategories);
+  } catch (_error) {
+    errors.push(languageCode + ": invalid locale for Intl.PluralRules");
+    return new Set(["other"]);
   }
 }
 
@@ -130,7 +150,7 @@ function sameValues(first, second) {
 }
 
 /**
- * Validates that a language has exactly the English keys, value shapes and placeholders.
+ * Validates a language's keys, locale-supported plural forms, value shapes and placeholders.
  *
  * @param {string} languageCode - The language being checked.
  * @param {TranslationDictionary} englishTranslations - The English source dictionary.
@@ -141,6 +161,7 @@ function validateLanguage(languageCode, englishTranslations) {
   const englishKeys = getKeys(englishTranslations);
   const translatedKeys = getKeys(translations);
   const errors = [];
+  const allowedPluralForms = getAllowedPluralForms(languageCode, errors);
 
   for (const key of englishKeys) {
     if (!Object.hasOwn(translations, key)) errors.push(`${key}: missing key`);
@@ -150,7 +171,7 @@ function validateLanguage(languageCode, englishTranslations) {
   }
   for (const key of englishKeys) {
     if (Object.hasOwn(translations, key)) {
-      compareTranslationValue(key, englishTranslations[key], translations[key], errors);
+      compareTranslationValue(key, englishTranslations[key], translations[key], allowedPluralForms, errors);
     }
   }
 

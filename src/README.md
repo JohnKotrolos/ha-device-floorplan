@@ -16,9 +16,10 @@ A class is split as its core file (`class X { … }`) followed by parts that add
 
 Texts the card shows are written as `dfT("key")` / `dfT("key", { n })`, with the words in `src/i18n/<lang>.json`
 (`en.json` is the source; `el.json` Greek, `de.json` German). The language is each user's Home Assistant language;
-a text missing in a language falls back to English. A plural is `{ "one": "…", "other": "…" }`, picked by `n`.
-`tools/build.mjs` joins `src/i18n` into each bundle that uses `dfT(`. `node tools/i18n.mjs` checks that every
-`dfT("…")` key is in `en.json` and lists what other languages miss.
+a text missing in a language falls back to English. Plural strings use forms supported by `Intl.PluralRules` for
+that language. The `other` form is required; if another form is missing, the card falls back to `other`.
+`tools/build.mjs` joins `src/i18n` into each bundle that uses `dfT(`. `node tools/i18n.mjs` checks exact keys,
+supported plural forms, value types, and placeholders against the English `other` form.
 
 To start a locale, copy `en.json` to `<lang>.json` (the Home Assistant language code) and translate its values.
 To synchronize an existing locale with the English source, run:
