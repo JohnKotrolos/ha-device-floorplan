@@ -5,7 +5,7 @@ Device Floorplan shows your robot vacuum on the plan while it cleans, draws its 
 ## What you need
 
 - A robot vacuum in Home Assistant (any `vacuum` entity).
-- For the live position and path: a **map integration** that reports where the robot is, for example Xiaomi Cloud Map Extractor, Dreame Vacuum, Roborock Custom Map or AnyVac. **Ecovacs** (Home Assistant's own integration) works from its map picture: choose the robot's *Map* image as its map and line it up by hand (its map has no rooms to auto-align from). **Valetudo** robots work out of the box over MQTT: Device Floorplan finds Valetudo's map camera and makes a map sensor for it (`sensor.<camera>_floorplan`) on the robot's device.
+- For the live position and path: a **map integration** that reports where the robot is, for example Xiaomi Cloud Map Extractor, Dreame Vacuum, Roborock Custom Map or AnyVac. **Ecovacs** (Home Assistant's own integration) works from its map picture: choose the robot's *Map* image as its map and line it up by hand (its map has no rooms to auto-align from). **TapoVac-ADV** (Tapo robot vacuums) works with its map camera: the robot is recognised as a robot vacuum even though its device also has a camera, its position comes from `position_mm`, and its path lines up even though TapoVac reports it in picture pixels. **Valetudo** robots work out of the box over MQTT: Device Floorplan finds Valetudo's map camera and makes a map sensor for it (`sensor.<camera>_floorplan`) on the robot's device.
 - Rooms with a shape on your plan (step 2 · Mark rooms).
 
 A robot without a map works too: place it on the plan like any device. The card shows it there (that spot is its dock), and rooms you start from the card count as cleaned when it docks.
