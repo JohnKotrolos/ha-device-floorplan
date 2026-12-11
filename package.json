@@ -1,0 +1,18 @@
+{
+  "name": "ha-device-floorplan-tests",
+  "private": true,
+  "scripts": {
+    "test": "npm run test:unit",
+    "test:unit": "mocha --config .mocharc.json",
+    "test:junit": "mocha --config .mocharc.json --reporter xunit --reporter-option output=reports/mocha/test-results.xml",
+    "test:coverage": "nyc mocha --config .mocharc.json"
+  },
+  "devDependencies": {
+    "chai": "^4.5.0",
+    "eslint": "^10.16.0",
+    "espree": "^11.2.0",
+    "globals": "^17.15.0",
+    "mocha": "^12.0.3",
+    "nyc": "^18.0.0"
+  }
+}

@@ -1,7 +1,8 @@
 __pycache__/
 *.pyc
-docs/node_modules/
-docs/.vitepress/dist/
+docsdocs/.vitepress/dist/
 docs/.vitepress/cache/
 planning/
 node_modules/
+/.nyc_output/
+/reports/

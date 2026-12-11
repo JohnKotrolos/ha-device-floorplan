@@ -5,7 +5,7 @@ export default [
   { ignores: ["docs/**", "demo/device_floorplan_static/**"] },
   {
     files: ["**/*.js"],
-    languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: { ...globals.browser } },
+    languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: { ...globals.browser, module: "readonly" } },
     rules: {
       "no-undef": "error",
       "no-unreachable": "error",

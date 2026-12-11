@@ -12,3 +12,7 @@ function dfRoomIcon(name) {
   return hit ? hit[1] : "mdi:floor-plan";
 }
 
+/* istanbul ignore next */
+if (typeof module !== "undefined") {
+  module.exports = { dfRoomIcon };
+}
