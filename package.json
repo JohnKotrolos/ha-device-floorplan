@@ -1,6 +1,28 @@
 {
-  "name": "ha-device-floorplan-tests",
-  "private": true,
+  "name": "ha-device-floorplan",
+  "version": "0.15.2",
+  "description": "Development tools and unit tests for the Home Assistant Device Floorplan project.",
+  "author": {
+    "name": "John Kotrolos",
+    "url": "https://github.com/JohnKotrolos"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JohnKotrolos/ha-device-floorplan.git"
+  },
+  "bugs": {
+    "url": "https://github.com/JohnKotrolos/ha-device-floorplan/issues"
+  },
+  "homepage": "https://johnkotrolos.github.io/ha-device-floorplan/",
+  "keywords": [
+    "home-assistant",
+    "floorplan",
+    "unit-tests"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "test": "npm run test:unit",
     "test:unit": "mocha --config .mocharc.json",
