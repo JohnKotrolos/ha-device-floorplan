@@ -1,24 +1,51 @@
-# Frontend sources
+# Frontend source and build
 
-The two files Home Assistant loads (`custom_components/device_floorplan/frontend/device-floorplan-card.js`
-and `device-floorplan-panel.js`) are joined from these parts, in file-name order:
+Home Assistant loads two generated ES module bundles:
 
-- `src/card/`: the card, its Card Editor and the chip card.
-- `src/panel/`: the Floorplan Editor.
+- `custom_components/device_floorplan/frontend/device-floorplan-card.js`
+- `custom_components/device_floorplan/frontend/device-floorplan-panel.js`
 
-Edit the parts, then run `node tools/build.mjs`. The joined files are committed, so HACS installs work
-without a build. CI runs `node tools/build.mjs --check` and fails when a joined file is out of date.
+The source modules live under `src/`:
 
-A class is split as its core file (`class X { … }`) followed by parts that add methods with
-`Object.assign(X.prototype, { … })`.
+- `src/card/` contains the floorplan card, its editor, and the mobile card. Its entry point is `src/card/index.js`.
+- `src/panel/` contains the Floorplan Editor. Its entry point is `src/panel/index.js`.
+- `src/shared/` contains helpers used by both bundles.
+- `src/i18n/` contains translation helpers and locale files.
 
-## Translations (0.14, L1: the card)
+Source files use ES modules. Import shared declarations explicitly from their source modules; do not rely on file-name order or on declarations leaking between files. When adding a card or panel module, add it to the corresponding `index.js` entry point. If another module uses one of its declarations, import that name directly.
 
-Texts the card shows are written as `dfT("key")` / `dfT("key", { n })`, with the words in `src/i18n/<lang>.json`
-(`en.json` is the source; `el.json` Greek, `de.json` German). The language is each user's Home Assistant language;
-a text missing in a language falls back to English. A plural is `{ "one": "…", "other": "…" }`, picked by `n`.
-`tools/build.mjs` joins `src/i18n` into each bundle that uses `dfT(`. `node tools/i18n.mjs` checks that every
-`dfT("…")` key is in `en.json` and lists what other languages miss.
+Some classes are split between a core class declaration and modules that add methods with `Object.assign(Class.prototype, { … })`.
 
-To translate: copy `en.json` to `<lang>.json` (the Home Assistant language code), translate the values, keep the
-`{placeholders}`, and send a pull request.
+## Build
+
+Run the build after changing frontend modules or translations:
+
+```sh
+npm run build
+```
+
+esbuild bundles each entry point into the existing card and panel filenames. The generated bundles are committed so HACS installs do not need Node.js or a build step. `src/i18n/data.js` is also generated from the locale JSON files; do not edit it by hand.
+
+Check that imports resolve and generated files are current without writing them:
+
+```sh
+npm run build:check
+```
+
+This compiles both bundles, so an unresolved module import or another bundling error fails the check. It also detects stale bundles and translation data.
+
+## Translations
+
+Card text is read with `dfT("key")` or `dfT("key", { n })`. Locale files live in `src/i18n/<lang>.json`; `en.json` is the source language. The card uses the user's Home Assistant language and falls back to English for missing translations.
+
+Plural values use an object such as `{ "one": "…", "other": "…" }`. Keep placeholders such as `{n}` when translating. The build gathers all locale JSON files into the generated `src/i18n/data.js` module and bundles that data where the translation helper is used.
+
+Run the locale validator with:
+
+```sh
+node tools/i18n.mjs
+```
+
+It checks that every source `dfT()` key exists in `en.json`, and reports per-language missing or unused keys and placeholder differences. For a new language, add a JSON file using the Home Assistant language code, then run the validator and build.
+
+For unit-test structure and commands, see [`test/README.md`](../test/README.md).
