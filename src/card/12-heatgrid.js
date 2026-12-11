@@ -1,3 +1,12 @@
+import { AP_COLORS, CONNS, CONN_ORDER, DFC_BRAND, LQI_BANDS, NEW_OVERLAYS, OVERLAYS, RELEASE_TIP, ROLES, TIP_KEY, TOGGLE_DOMAINS, barStatus, cesc, domainOf, live, lsGet, num } from "./00-head.js";
+import { dfWhatIcon } from "../shared/what-icon.js";
+import { dfLocale, dfT } from "../i18n/i18n.js";
+import { rbApply, rbOwn } from "./01-robot-vacuums.js";
+import { HEAT_STOPS, ambientTemp, areaSensor, bulbRgb, dfcCat, heatRgb, impossibleReading, inPoly, kindOf, polysOverlap, polysTouch } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+import { edgeCls } from "./18-pdon.js";
+import { dfmAir } from "./26-mobile-model.js";
+
 Object.assign(DeviceFloorplanCard.prototype, {
 
   /** 0.7.4: Comfort heatmap. Each shaped room is coloured from the temperatures on the plan: its own
@@ -658,3 +667,5 @@ ${reset}
     }
   },
 });
+
+export {};

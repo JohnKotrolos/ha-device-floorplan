@@ -1,6 +1,12 @@
 // Mobile card: Activity: Just Happened, Home Review, History; HA's
 // notifications as a row. One job per place: the Home screen says what is happening now (the warning system stays
 // the one source of active issues); Activity says what changed and what was significant today.
+import { cesc, domainOf } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { dfRestartBetween, dfRestartWins, dfSpanLive } from "./00r-restarts.js";
+import { ambientTemp, dfcCat, impossibleReading, kindOf } from "./02-night-look.js";
+import { DeviceFloorplanMobile, dfmAir } from "./26-mobile-model.js";
+
 const DFM_ACT_SAFE = { moisture: "leak", smoke: "smoke", gas: "gas", carbon_monoxide: "co", heat: "heat", safety: "safety" };
 const DFM_ACT_OPEN = new Set(["door", "window", "garage_door", "opening", "gate"]);
 
@@ -471,3 +477,5 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<h3 class="sh"><button class="bk" data-a="actback" aria-label="${dfT("mob.back")}"><ha-icon icon="mdi:arrow-left"></ha-icon></button>${dfT("act.notifs", { n: list.length })}${list.length > 1 ? `<button class="x" data-a="ndismissall" title="${dfT("act.dismiss_all")}" aria-label="${dfT("act.dismiss_all")}"><ha-icon icon="mdi:notification-clear-all"></ha-icon></button>` : ""}</h3>${rows || `<p class="empty">${dfT("act.no_notifs")}</p>`}`;
   },
 });
+
+export { DFM_ACT_OPEN, DFM_ACT_SAFE };

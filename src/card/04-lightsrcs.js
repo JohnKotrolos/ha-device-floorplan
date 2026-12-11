@@ -1,3 +1,9 @@
+import { cesc, domainOf, entName, live, num } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { dfApplDur, dfInRestart, dfRunStart } from "./00r-restarts.js";
+import { APPL_COL, APPL_KINDS, APPL_TYPES, XMAS_CSS, airGeom, applGuess, applPhase, bulbRgb, defaultShape, guessOpenAs, inPoly, kindOf, openKind, polysOverlap, polysTouch, poolSvg, screenPoly, shapeEllipses, shapeGroup, shapesSvg, xmasRooms, xmasSvg } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+
 Object.assign(DeviceFloorplanCard.prototype, {
 
   /** The lights on the plan with their shape source: one per item, or one per lamp of a bond set to "per lamp".
@@ -805,3 +811,5 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return html;
   },
 });
+
+export {};

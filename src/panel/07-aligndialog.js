@@ -1,3 +1,6 @@
+import { SVG, esc } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** "Align with …": the reference floor faintly underneath, this floor's picture on top, drag it into place. */
@@ -719,3 +722,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     window.addEventListener("pointerup", up);
   },
 });
+
+export {};

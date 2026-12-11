@@ -1,3 +1,7 @@
+import { BRANDS, GROUPS, RELOAD_MSG, RESTART_MSG, STATIC, SVG, VERSION, clamp, esc, lsSet } from "./00-head.js";
+import { dfWhatIcon } from "../shared/what-icon.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   // ---------------------------------------------------------------- render
@@ -526,3 +530,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <main>${this._planHtml()}</main></div>${noImage ? "" : this._sideHtml()}</div>${this._toastHtml()}${this._modalHtml()}${this._menuHtml()}`;
   },
 });
+
+export {};

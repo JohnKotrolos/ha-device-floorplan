@@ -1,4 +1,9 @@
 // ---- Night look and light pools (#74): pure CSS over the one plan image.
+import { MOTION_DC, OPEN_DC, SAFETY_DC, cesc, domainOf, entName, ieeeKey, live, num } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+
+const CARD_STATE = { EDIT_OV: null, dfcReg: null, _urlClean: null };
+
 const NIGHT_DEFAULT = { mode: "sun", start: "20:00", end: "07:00", strength: 70, style: "moon", overlays: ["live", "lights"], dim_quiet: true, shutters: true, warm_dusk: false };
 
 /** 0 = day … 1 = night for fixed times, with a 30 minute fade around each time. */
@@ -714,7 +719,6 @@ const E_COLORS = ["#4269d0", "#efb118", "#ff725c", "#6cc5b0", "#3ca951", "#ff8ab
 
 /** Kind → Live / custom overlay setting key. */
 // 0.11: the overlay the card editor is working on: previews (HA's and the large one) keep showing it.
-let EDIT_OV = null;
 const LIVE_KEY = { light: "lights", switch: "switches", fan: "switches", cover: "covers", climate: "climate", motion: "motion", opening: "openings", lock: "locks", alarm: "locks", media: "media", appliance: "appliances", camera: "cameras", safety: "safety" };
 
 function tapKind(kind) {
@@ -729,9 +733,8 @@ function tapKind(kind) {
 
 // 0.13.9.17 #70: Home Assistant's entity registry (hass.entities), kept by every card: entity categories
 // are there, never in a state's attributes.
-let dfcReg = null;
-const dfcCat = (eid) => (dfcReg && dfcReg[eid] && dfcReg[eid].entity_category) || null;
-const dfcHidden = (eid) => !!(dfcReg && dfcReg[eid] && dfcReg[eid].hidden);
+const dfcCat = (eid) => (CARD_STATE.dfcReg && CARD_STATE.dfcReg[eid] && CARD_STATE.dfcReg[eid].entity_category) || null;
+const dfcHidden = (eid) => !!(CARD_STATE.dfcReg && CARD_STATE.dfcReg[eid] && CARD_STATE.dfcReg[eid].hidden);
 
 /** 0.13.9.17 #70: a reading no real room has: humidity 0 %, CO₂ / particles / VOC / NO₂ exactly 0 ("no such sensor"). */
 function impossibleReading(eid, st) {
@@ -1458,5 +1461,5 @@ svg.lines line.hl { stroke-width: 4 !important; opacity: 1 !important; }
 .popin h4 { margin: 4px 0 0; font-size: 13px; font-weight:500; color: var(--secondary-text-color); }
 `;
 
-let _urlClean = null;
 
+export { APPL_COL, APPL_ICON, APPL_KINDS, APPL_TYPES, CARD_CSS, CARD_STATE, E_COLORS, HEAT_STOPS, LIVE_KEY, NIGHT_DEFAULT, PIC_CSS, PIC_LOOK, PIC_OFF, STATIC_BASE, XMAS_CSS, XMAS_DUR, XMAS_MULTI, XMAS_OLD, _cardSigned, _zhaCache, airGeom, ambientTemp, applGuess, applPhase, areaSensor, bulbRgb, cardSign, colourRgb, defaultShape, dfcCat, dfcHidden, fmtKwh, fmtW, guessOpenAs, heatRgb, impossibleReading, inPoly, isPower, kindOf, lightRgb, openKind, phUnits, phantomSummary, picMarkup, picSizeFlow, planSensors, polysOverlap, polysTouch, poolSvg, powerW, screenPoly, segsCross, shapeEllipses, shapeGroup, shapesSvg, signalTone, tapKind, timesFactor, xmasBulbs, xmasCm, xmasDims, xmasGlowCm, xmasHaloRgb, xmasRgb, xmasRooms, xmasSvg, zhaDevices };

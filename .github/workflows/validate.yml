@@ -37,7 +37,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npm install --no-save eslint@9 globals
-      - run: npx eslint custom_components
-      - run: node tools/build.mjs --check
+      - run: npm ci
+      - run: npx eslint src custom_components test
+      - run: npm run build:check
       - run: node tools/i18n.mjs
+      - run: npm run test:coverage
+      - run: npm run test:junit
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-unit-test-reports
+          path: reports/
+          if-no-files-found: warn

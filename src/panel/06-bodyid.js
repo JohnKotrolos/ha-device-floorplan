@@ -1,3 +1,6 @@
+import { PIC_DEF, PIC_LIB, PIC_LOOKS, STATIC, WS, clamp, esc, guessOpenAs, picName, ptInPoly, signUrl, tracePic } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** 0.12.3: where a device's picture / touch area is kept. A bond is one device: its body sits on the member
@@ -550,3 +553,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return (p.refs || []).length > 0;
   },
 });
+
+export {};

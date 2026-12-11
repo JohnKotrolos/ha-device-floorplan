@@ -1,0 +1,26 @@
+// Entry point: load the editor modules and register the panel element.
+import "./00-head.js";
+import "../shared/room-icon.js";
+import "../shared/what-icon.js";
+import "./00b-shape-arc.js";
+import "./01-devicefloorplanpanel.js";
+import "./02-render.js";
+import "./03-headerhtml.js";
+import "./04-svgoverlay.js";
+import "./05-sidehtml.js";
+import "./05b-inspector.js";
+import "./05c-inspector-v2.js";
+import "./06-bodyid.js";
+import "./07-aligndialog.js";
+import "./07s-sextant.js";
+import "./08-ratio.js";
+import "./09-bondmeta.js";
+import "./10-toasthtml.js";
+import "./10b-aidialog.js";
+import "./11-bindroot.js";
+import "./12-onclick.js";
+import "./13-intname.js";
+import "./14-ondown.js";
+import "./15-onkey.js";
+import "./16-dashboards.js";
+import "./17-property.js";

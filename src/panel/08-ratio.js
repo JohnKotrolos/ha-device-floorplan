@@ -1,3 +1,6 @@
+import { DOCS, SVG, TIP_TEXT, esc, lightCss, screenPoly } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** 0.14.9.6: a room's colour (shape on the plan, outline while placing, its tile in the lists): one source. */
@@ -286,3 +289,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<span class="itipw"><button class="itip ${on ? "on" : ""}" data-act="itip" data-key="${key}" aria-label="What is ${esc(T[0])}?" aria-expanded="${on}">i</button></span>`;
   },
 });
+
+export {};

@@ -1,4 +1,4 @@
-// 0.15.4: shared by the Floorplan Editor and the cards (joined into both by tools/build.mjs).
+// 0.15.4: shared by the Floorplan Editor and the cards (bundled into both by tools/build.mjs).
 /** 0.15: the icon of a "What is it?" line, and the entity kinds whose own Home Assistant icon fits it (those keep
  *  HA's icon, which follows the state). Lines not listed ("Other …") keep HA's icon. */
 const WHAT_ICON = {
@@ -27,3 +27,5 @@ function dfWhatIcon(line, eid) {
   const wi = line && WHAT_ICON[line];
   return wi && !wi[1].includes(String(eid || "").split(".")[0]) ? wi[0] : null;
 }
+
+export { WHAT_ICON, dfWhatIcon };

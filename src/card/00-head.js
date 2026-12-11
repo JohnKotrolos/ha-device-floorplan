@@ -18,6 +18,8 @@
  * (card_id + overlay, every screen) or a link with ?overlay=<name>[&card=<card_id>].
  */
 
+import { dfLocale, dfT } from "../i18n/i18n.js";
+
 const CARD_VERSION = "0.15.2";
 // 0.13.2: one tip per version for admins, closed per Home Assistant user (follows them across devices).
 // A version without a tip: set it to null. "go" opens the Floorplan Editor.
@@ -392,3 +394,4 @@ const num = (v) => v !== "" && v != null && Number.isFinite(Number(v));
 const domainOf = (eid) => (eid ? eid.split(".")[0] : "");
 const ieeeKey = (i) => String(i || "").toLowerCase().replace(/^0x/, "").replace(/:/g, "");
 
+export { AP_COLORS, BAR_ON, BAR_SHAPES, CAM_SIZES, CARD_VERSION, CLEAN_AREA, CLIMATE_ACTION, CLIMATE_MODES, CLIMATE_MODE_WORD, CONNS, CONN_ORDER, CUSTOM_KINDS, DFC_BRAND, E_COL, HOLD_DEFAULT, HOLD_OPTIONS, LIVE_DEFAULT, LIVE_KINDS, LQI_BANDS, MOTION_DC, NEW_OVERLAYS, NO_VALUE, OPEN_DC, OVERLAYS, OVERLAY_ORDER, PANEL_PATH, READING_KINDS, READ_KIND, RELEASE_TIP, ROLES, RP_COL, RP_ON, RP_RANGES, RP_RUN, RP_SKIP, SAFETY_DC, TAP_DEFAULT, TAP_KINDS, TAP_OPTIONS, TIP_KEY, TOGGLE_DOMAINS, alignAnims, barActive, barEnts, barShort, barStatus, bondName, cesc, climateIcon, devOffline, domainOf, entName, floorLabel, ieeeKey, live, lqiColor, lsGet, lsSet, num, rpAt, rpClock, rpKind, rpRunning, rpSpans, setShadow, vidSlot };

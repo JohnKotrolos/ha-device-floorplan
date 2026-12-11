@@ -1,3 +1,10 @@
+import { BAR_SHAPES, barStatus, bondName, cesc, devOffline, domainOf, entName, live, num } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { rbRead } from "./01-robot-vacuums.js";
+import { kindOf, phUnits, planSensors } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+import { edgeCls } from "./18-pdon.js";
+
 Object.assign(DeviceFloorplanCard.prototype, {
 
   // ------------------------------------------------------------- people (#67)
@@ -370,3 +377,5 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { hubs, zha: (this._zha && this._zha.byIeee) || {} };
   },
 });
+
+export {};

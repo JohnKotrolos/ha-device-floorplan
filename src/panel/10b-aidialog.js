@@ -1,3 +1,6 @@
+import { CONN, SVG, esc } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** 0.14.9.13: AI assistants as a feature to explore. A picture of what it
@@ -86,3 +89,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <div class="aicap">From device information to spatial intelligence</div></div>`;
   },
 });
+
+export {};

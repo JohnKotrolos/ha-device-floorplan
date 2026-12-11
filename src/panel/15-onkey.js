@@ -1,3 +1,6 @@
+import { WS, clamp, errText, lsGet, lsSet } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   _onKey(e) {
@@ -433,3 +436,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return out;
   },
 });
+
+export {};

@@ -1,3 +1,9 @@
+import { BAR_SHAPES, CARD_VERSION, CONNS, CONN_ORDER, HOLD_DEFAULT, HOLD_OPTIONS, LIVE_DEFAULT, LIVE_KINDS, NEW_OVERLAYS, OVERLAYS, OVERLAY_ORDER, TAP_DEFAULT, TAP_KINDS, TAP_OPTIONS, cesc } from "./00-head.js";
+import { dfLangOf } from "../i18n/i18n.js";
+import { CARD_STATE, NIGHT_DEFAULT, planSensors } from "./02-night-look.js";
+import { dfSextantChoices } from "./05s-sextant.js";
+import { ED_CSS, stableJson } from "./18-pdon.js";
+
 class DeviceFloorplanCardEditor extends HTMLElement {
   setConfig(config) {
     // HA hands every config we emit straight back. Redrawing then would replace the field being
@@ -54,7 +60,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       this._big = null;
     }
     // 0.11: the large preview belongs to the editor: it closes with it.
-    EDIT_OV = null;
+    CARD_STATE.EDIT_OV = null;
   }
 
   /** Switch HA's own preview card (and ours) to the overlay being edited. */
@@ -658,7 +664,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     // 0.11: the large preview shows the overlay you are changing (chips: Comfort has the most).
     const follow = { look: "comfort", live: "live", lights: "lights", comfort: "comfort", security: "security", network: "network", health: "health", energy: "energy", cleaning: "cleaning" }[key];
     if (follow) {
-      EDIT_OV = follow;
+      CARD_STATE.EDIT_OV = follow;
       this._previewOv(follow);
     }
     const schema = this._schemas()[key] || [];
@@ -846,3 +852,5 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     return f;
   }
 }
+
+export { DeviceFloorplanCardEditor };

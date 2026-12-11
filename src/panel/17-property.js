@@ -1,4 +1,7 @@
 /** The Views card's key in the structure editor (never a building name). */
+import { esc } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 const DF_VIEWS_KEY = "__views";
 
 Object.assign(DeviceFloorplanPanel.prototype, {
@@ -1292,3 +1295,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <p class="fhelp">${tail}</p>`;
   },
 });
+
+export { DF_VIEWS_KEY };

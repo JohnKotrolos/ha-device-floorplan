@@ -1,3 +1,8 @@
+import { E_COL, RP_COL, RP_ON, RP_RANGES, RP_SKIP, cesc, domainOf, entName, lsGet, num, rpAt, rpClock, rpKind, rpRunning, rpSpans } from "./00-head.js";
+import { dfLocale, dfT } from "../i18n/i18n.js";
+import { fmtKwh, heatRgb, kindOf } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+
 Object.assign(DeviceFloorplanCard.prototype, {
 
   // ------------------------------------------------------------- Home Replay (0.11.1)
@@ -707,3 +712,5 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `${this._rpWhen(sel).day} ${p(h)}:00–${p((h + 1) % 24)}:00`;
   },
 });
+
+export {};

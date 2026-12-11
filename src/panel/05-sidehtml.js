@@ -1,3 +1,7 @@
+import { CONN, CONN_ORDER, EPTS, EPT_ICON, STATUSES, SVG, TIP_TEXT, WHAT, WHAT_HEAD_ICON, airGeom, clamp, esc } from "./00-head.js";
+import { dfRoomIcon } from "../shared/room-icon.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   // ---------------------------------------------------------------- side
@@ -686,3 +690,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<polygon points="${f(g.e1)} ${f(g.f1)} ${f(g.f2)} ${f(g.e2)}" fill="rgba(79,163,255,${sel ? ".16" : ".07"})" stroke="#4fa3ff" stroke-width="${sel ? 2 : 1.2}" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/><line x1="${(g.e1[0] * 10).toFixed(1)}" y1="${(g.e1[1] * 10).toFixed(1)}" x2="${(g.e2[0] * 10).toFixed(1)}" y2="${(g.e2[1] * 10).toFixed(1)}" stroke="#4fa3ff" stroke-width="${sel ? 4 : 2.5}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
   },
 });
+
+export {};
