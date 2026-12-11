@@ -1,5 +1,5 @@
-const { expect } = require("chai");
-const { dfRoomIcon } = require("../../src/shared/room-icon.js");
+import { expect } from "chai";
+import { dfRoomIcon } from "../../src/shared/room-icon.js";
 
 const roomExamples = [
   ["Kitchen", "mdi:silverware-fork-knife"],

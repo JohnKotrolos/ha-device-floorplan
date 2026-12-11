@@ -1,6 +1,8 @@
 // ---- 0.10: robot vacuums. A map integration (Xiaomi Cloud Map Extractor, Dreame, Roborock Custom Map, AnyVac…)
 // gives the robot, dock, path and rooms in its own units; m turns them into % of the plan image.
 // A lawn mower at work reports "mowing".
+import { num } from "./00-head.js";
+
 const RB_ACTIVE = ["cleaning", "mowing", "returning", "paused", "error"];
 /** 0.10: two or more robots on a floor: each its own colour (marker and path), in the order they were added. */
 const RB_OWN = ["33,150,243", "142,36,170", "0,150,136", "255,112,67", "121,85,72", "233,30,99"];
@@ -242,3 +244,4 @@ function rbFit2(pairs, ratio) {
 }
 if (!window.__dfcRobot) window.__dfcRobot = { read: rbRead, apply: rbApply, fit: rbFit, fit2: rbFit2, sig: rbSig, onMap: rbOnMap, active: RB_ACTIVE, col: RB_COL };
 
+export { RB_ACTIVE, RB_COL, RB_OWN, RB_SVG, RB_SVG_DONE, rbApply, rbFit, rbFit2, rbLines, rbOnMap, rbOwn, rbPathUnits, rbPt, rbPxToRobot, rbRead, rbRooms, rbSig, rbSvgData, rbSvgParse };

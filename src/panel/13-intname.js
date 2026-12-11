@@ -1,3 +1,7 @@
+import { clamp } from "./00-head.js";
+import { dfFlatShape } from "./00b-shape-arc.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** "synology_dsm" → "Synology DSM" (HA's own title when it is loaded). */
@@ -461,3 +465,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
   },
 });
+
+export {};

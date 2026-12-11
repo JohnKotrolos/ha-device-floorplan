@@ -3,6 +3,9 @@
 // (or a trackpad pinch) zooms towards the mouse; a quick tap still opens a marker. Markers, people and labels keep
 // their size on screen (their scale is divided by --dfz). A Fit button shows while zoomed. The card: `zoom: true`
 // (off by default); the mobile card turns it on in landscape.
+import { dfT } from "../i18n/i18n.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+
 const DFZ_MAX = 4;
 
 Object.assign(DeviceFloorplanCard.prototype, {
@@ -161,3 +164,5 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }, true);
   },
 });
+
+export { DFZ_MAX };

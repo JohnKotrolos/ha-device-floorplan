@@ -1,5 +1,7 @@
 // 0.14 (L1): the card's texts in the user's Home Assistant language (English when a text has no translation).
 // tools/build.mjs joins this file and the language files of src/i18n into each bundle that uses dfT().
+import { DF_I18N } from "./data.js";
+
 let dfLang = "en";
 let dfLoc = "en";
 /** Pick the language: "el", "de", "de-CH" → "de"; anything else → English. */
@@ -32,3 +34,5 @@ function dfT(key, vars) {
   return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? String(vars[k]) : m)) : s;
 }
 dfSetLang(typeof document !== "undefined" && document.documentElement ? document.documentElement.lang : "en");
+
+export { dfLang, dfLangOf, dfLoc, dfLocale, dfSetLang, dfT };

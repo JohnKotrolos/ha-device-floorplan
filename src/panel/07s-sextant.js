@@ -1,3 +1,7 @@
+import { esc } from "./00-head.js";
+import { dfFlatShape } from "./00b-shape-arc.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   // ------------------------------------------------------------------ Send to Sextant (SPEC-SEXTANT-SYNC)
@@ -286,3 +290,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <div class="acts">${dlg.backup ? `<button class="btn" data-act="sxundo" ${dlg.busy ? "disabled" : ""}>Undo last send</button>` : ""}<button class="btn" data-act="closedlg">Close</button>${canSend ? `<button class="btn primary" data-act="sxsend" ${dlg.busy ? "disabled" : ""}>Send</button>` : ""}</div>`, 560);
   },
 });
+
+export {};

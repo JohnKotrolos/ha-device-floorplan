@@ -24,17 +24,21 @@
     "node": ">=24"
   },
   "scripts": {
+    "build": "node tools/build.mjs",
+    "build:check": "node tools/build.mjs --check",
     "test": "npm run test:unit",
     "test:unit": "mocha --config .mocharc.json",
     "test:junit": "mocha --config .mocharc.json --reporter xunit --reporter-option output=reports/mocha/test-results.xml",
-    "test:coverage": "nyc mocha --config .mocharc.json"
+    "test:coverage": "c8 mocha --config .mocharc.json"
   },
   "devDependencies": {
+    "c8": "^12.0.0",
     "chai": "^4.5.0",
+    "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "espree": "^11.2.0",
     "globals": "^17.15.0",
-    "mocha": "^12.0.3",
-    "nyc": "^18.0.0"
-  }
+    "mocha": "^12.0.3"
+  },
+  "type": "module"
 }

@@ -12,11 +12,11 @@
   "extension": [
     ".js"
   ],
-  "report-dir": "./reports/coverage",
   "reporter": [
     "lcov",
     "text",
     "text-summary",
     "html"
-  ]
+  ],
+  "reports-dir": "./reports/coverage"
 }

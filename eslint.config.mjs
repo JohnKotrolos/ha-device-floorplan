@@ -5,7 +5,7 @@ export default [
   { ignores: ["docs/**", "demo/device_floorplan_static/**"] },
   {
     files: ["**/*.js"],
-    languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: { ...globals.browser, module: "readonly" } },
+    languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: { ...globals.browser } },
     rules: {
       "no-undef": "error",
       "no-unreachable": "error",
@@ -16,4 +16,5 @@ export default [
       "no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrors: "none" }],
     },
   },
+  { files: ["test/**/*.js"], languageOptions: { globals: { ...globals.mocha } } },
 ];

@@ -1,6 +1,8 @@
 // 0.14.9.43: a person's position from Sextant, chosen per person in
 // People ("Position from Sextant") as their first source. The integration asks Sextant and maps its metres onto
 // our plans (device_floorplan/sextant); one fetch for every card on the page, every few seconds while needed.
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+
 const DF_SX_EVERY = 5000;
 const DF_SX_FRESH = 120000; // a thing not heard for 2 min is no longer placed by Sextant
 
@@ -80,3 +82,5 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { x: ar.x, y: ar.y };
   },
 });
+
+export { DF_SX_EVERY, DF_SX_FRESH, dfSextant, dfSextantChoices };

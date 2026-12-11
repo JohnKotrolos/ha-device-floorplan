@@ -1,3 +1,6 @@
+import { CONN, SVG, esc } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   _bondMeta(bid) {
@@ -177,3 +180,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<div class="details insp phcard">${head}<div class="ibody">${secs.join("")}</div>${this._ifoot([], [`<button class="btn danger" data-act="phdel">Delete phantom</button>`])}</div>`;
   },
 });
+
+export {};

@@ -1,3 +1,7 @@
+import { OVERLAYS, OVERLAY_ORDER, RP_SKIP, floorLabel, lsGet, lsSet } from "./00-head.js";
+import { dfLangOf, dfT } from "../i18n/i18n.js";
+import { CARD_STATE, NIGHT_DEFAULT, isPower, planSensors, timesFactor } from "./02-night-look.js";
+
 class DeviceFloorplanCard extends HTMLElement {
   static getConfigElement() {
     return document.createElement("device-floorplan-card-editor");
@@ -24,7 +28,7 @@ class DeviceFloorplanCard extends HTMLElement {
     if (Array.isArray(c.overlays)) c.overlays = c.overlays.filter((o) => o !== "people");
     this._config = c;
     const dock = this._overlays();
-    if (this.preview && EDIT_OV && dock.includes(EDIT_OV)) this._overlay = EDIT_OV;
+    if (this.preview && CARD_STATE.EDIT_OV && dock.includes(CARD_STATE.EDIT_OV)) this._overlay = CARD_STATE.EDIT_OV;
     if (!this._overlay || !dock.includes(this._overlay)) this._overlay = this._defaultOverlay();
     const net = this._ov("network");
     const saved = lsGet(`dfc_net_${this._lsKey()}`) || {};
@@ -54,7 +58,7 @@ class DeviceFloorplanCard extends HTMLElement {
 
   set hass(hass) {
     dfLangOf(hass); // 0.14 L1: texts in this user's language
-    if (hass && hass.entities) dfcReg = hass.entities;
+    if (hass && hass.entities) CARD_STATE.dfcReg = hass.entities;
     const first = !this._hass;
     this._live = hass;
     // 0.11.1 Home Replay: while replaying, the card sees Home Assistant as it was at the replay time.
@@ -329,8 +333,8 @@ class DeviceFloorplanCard extends HTMLElement {
     this._external({ card_id: this._config.card_id, overlay: o, floor: fl });
     // Clean the address afterwards (after every card on the view had its turn), so the same link
     // applies again next time.
-    clearTimeout(_urlClean);
-    _urlClean = setTimeout(() => {
+    clearTimeout(CARD_STATE._urlClean);
+    CARD_STATE._urlClean = setTimeout(() => {
       const u = new URL(window.location.href);
       if (!u.searchParams.has("overlay") && !u.searchParams.has("floor")) return;
       u.searchParams.delete("overlay");
@@ -608,3 +612,5 @@ class DeviceFloorplanCard extends HTMLElement {
     return { f: Math.round(f * 20) / 20, tint, mode };
   }
 }
+
+export { DeviceFloorplanCard };

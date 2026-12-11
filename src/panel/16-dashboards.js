@@ -1,3 +1,6 @@
+import { CONN, CONN_ORDER, GROUPS, VERSION, clone, download, errText, esc, lsSet, signUrl } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   async _dashboards() {
@@ -699,3 +702,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
 if (!customElements.get("device-floorplan-panel")) customElements.define("device-floorplan-panel", DeviceFloorplanPanel);
 window.__DEVICE_FLOORPLAN_VERSION__ = VERSION;
+
+export {};

@@ -1,63 +1,78 @@
-// Joins the frontend source parts (src/card, src/panel) into the two files Home Assistant loads.
-// `node tools/build.mjs` writes them; `node tools/build.mjs --check` fails if a joined file is out of date.
-// 0.14 (L1): a bundle that uses dfT() also gets the translations (src/i18n: i18n.js and <lang>.json), after its first part.
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+// Bundle the frontend's ES module entry points into the two files Home Assistant loads.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 import * as espree from "espree";
 
-const root = new URL("..", import.meta.url).pathname;
-const out = join(root, "custom_components/device_floorplan/frontend");
-const targets = { card: "device-floorplan-card.js", panel: "device-floorplan-panel.js" };
+const root = fileURLToPath(new URL("..", import.meta.url));
+const outputDir = join(root, "custom_components/device_floorplan/frontend");
 const check = process.argv.includes("--check");
+const i18nDir = join(root, "src/i18n");
+const localeFiles = readdirSync(i18nDir).filter((file) => file.endsWith(".json")).sort();
+const translations = Object.fromEntries(localeFiles.map((file) => [
+  file.replace(/\.json$/, ""),
+  JSON.parse(readFileSync(join(i18nDir, file), "utf8")),
+]));
+const translationData = `// Generated from locale JSON files by tools/build.mjs.\nexport const DF_I18N = ${JSON.stringify(translations)};\n`;
+const manifest = JSON.parse(readFileSync(join(root, "custom_components/device_floorplan/manifest.json"), "utf8"));
+const header = `// Device Floorplan ${manifest.version}: generated from src/ by tools/build.mjs (comments are in the sources).\n`;
+const entryPoints = {
+  "device-floorplan-card": join(root, "src/card/index.js"),
+  "device-floorplan-panel": join(root, "src/panel/index.js"),
+};
 
-const i18nDir = join(root, "src", "i18n");
-const langs = readdirSync(i18nDir).filter((f) => f.endsWith(".json")).sort();
-const table = Object.fromEntries(langs.map((f) => [f.replace(/\.json$/, ""), JSON.parse(readFileSync(join(i18nDir, f), "utf8"))]));
-const i18n = `\n// ---- translations (joined from src/i18n by tools/build.mjs: edit those files) ----\nconst DF_I18N = ${JSON.stringify(table)};\n${readFileSync(join(i18nDir, "i18n.js"), "utf8")}// ---- end of translations ----\n`;
-
-// 0.15: src/shared parts go into both bundles, after their first part.
-const sharedDir = join(root, "src", "shared");
-const shared = readdirSync(sharedDir).filter((f) => f.endsWith(".js")).sort().map((f) => readFileSync(join(sharedDir, f), "utf8")).join("");
-
-// The shipped files carry no comments: the sources keep every note for development; what users download is
-// only code (smaller, nothing internal). Strings (CSS and HTML in templates) are left exactly as they are.
+/** Remove source comments while preserving line breaks in the generated bundles. */
 function stripComments(code) {
-  const { comments } = espree.tokenize(code, { comment: true, range: true, ecmaVersion: "latest", sourceType: "script" });
-  let out = "";
-  let at = 0;
-  for (const c of comments) {
-    let [a, b] = c.range;
-    // A comment alone on its line takes the whole line with it.
-    const ls = code.lastIndexOf("\n", a - 1) + 1;
-    const le = code.indexOf("\n", b);
-    if (/^[ \t]*$/.test(code.slice(ls, a)) && /^[ \t]*$/.test(code.slice(b, le < 0 ? code.length : le))) {
-      a = ls;
-      b = le < 0 ? code.length : le + 1;
-    } else if (/^[ \t]*$/.test(code.slice(b, le < 0 ? code.length : le))) {
-      while (a > at && /[ \t]/.test(code[a - 1])) a--; // a comment at the end of a line: drop it and its spaces
+  const { comments } = espree.tokenize(code, { comment: true, range: true, ecmaVersion: "latest", sourceType: "module" });
+  let output = "";
+  let offset = 0;
+  for (const comment of comments) {
+    let [start, end] = comment.range;
+    const lineStart = code.lastIndexOf("\n", start - 1) + 1;
+    const lineEnd = code.indexOf("\n", end);
+    const nextLine = lineEnd < 0 ? code.length : lineEnd;
+    if (/^[ \t]*$/.test(code.slice(lineStart, start)) && /^[ \t]*$/.test(code.slice(end, nextLine))) {
+      start = lineStart;
+      end = lineEnd < 0 ? code.length : lineEnd + 1;
+    } else if (/^[ \t]*$/.test(code.slice(end, nextLine))) {
+      while (start > offset && /[ \t]/.test(code[start - 1])) start--;
     }
-    out += code.slice(at, a);
-    at = Math.max(at, b);
+    output += code.slice(offset, start);
+    offset = Math.max(offset, end);
   }
-  return (out + code.slice(at)).replace(/\n{3,}/g, "\n\n");
+  return (output + code.slice(offset)).replace(/\n{3,}/g, "\n\n");
 }
 
-const version = (readFileSync(join(root, "custom_components/device_floorplan/manifest.json"), "utf8").match(/"version":\s*"([^"]+)"/) || [])[1];
-const header = (name) => `// Device Floorplan ${version}: ${name}. Built from src/ by tools/build.mjs (comments are in the sources).\n`;
+const result = await build({
+  absWorkingDir: root,
+  entryPoints,
+  outdir: outputDir,
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: "es2022",
+  splitting: false,
+  treeShaking: true,
+  legalComments: "none",
+  sourcemap: false,
+  write: false,
+});
 
+const generated = new Map([
+  ["src/i18n/data.js", translationData],
+  ...result.outputFiles.map((file) => [relative(root, file.path), `${header}${stripComments(file.text)}`]),
+]);
 let stale = 0;
-for (const [dir, file] of Object.entries(targets)) {
-  const parts = readdirSync(join(root, "src", dir)).filter((f) => f.endsWith(".js")).sort();
-  const texts = parts.map((f) => readFileSync(join(root, "src", dir, f), "utf8"));
-  if (texts.some((t) => t.includes("dfT("))) texts.splice(1, 0, i18n);
-  texts.splice(1, 0, `\n// ---- shared (joined from src/shared by tools/build.mjs) ----\n${shared}// ---- end of shared ----\n`);
-  const joined = header(dir === "card" ? "the Floorplan card and the Mobile card" : "the Floorplan Editor") + stripComments(texts.join(""));
-  const dest = join(out, file);
+for (const [path, content] of generated) {
+  const destination = join(root, path);
   if (check) {
-    if (readFileSync(dest, "utf8") !== joined) {
-      console.error(`${file} is out of date: run node tools/build.mjs`);
+    if (!existsSync(destination) || readFileSync(destination, "utf8") !== content) {
+      console.error(`${basename(destination)} is out of date: run npm run build`);
       stale++;
     }
-  } else writeFileSync(dest, joined);
+  } else {
+    writeFileSync(destination, content);
+  }
 }
 process.exit(stale ? 1 : 0);

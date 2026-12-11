@@ -1,6 +1,9 @@
 /* 0.15 step 1: the Device Inspector shell. One layout for every kind of item: a header (name, chips,
  * "What is it?", quick actions), collapsible sections with a live summary, and a footer for destructive actions.
  * The sections hold today's controls (moved 1:1); open / closed is UI state of this session only (never saved). */
+import { AS_CAT, CONN, GROUPS, PIC_DEF, PIC_LOOKS, PRINTER_INTS, SVG, WHAT, WHAT_LABEL, entName, esc, picName } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** 0.14.9.6 (handover p. 33): open / closed is kept PER ITEM (a bond as one item), this session only. */
@@ -420,3 +423,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<div class="details insp">${head}<div class="ibody">${body}</div>${this._ifoot([], [`<button class="btn danger" data-act="remove">Remove from plan</button>`])}</div>`;
   },
 });
+
+export {};

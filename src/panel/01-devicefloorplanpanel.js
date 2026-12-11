@@ -1,3 +1,6 @@
+import { STATIC, STYLE, VERSION, WS, clone, errText, glueShapes, lsGet, lsSet, signUrl } from "./00-head.js";
+import { dfShapeArea } from "./00b-shape-arc.js";
+
 class DeviceFloorplanPanel extends HTMLElement {
   constructor() {
     super();
@@ -738,3 +741,5 @@ class DeviceFloorplanPanel extends HTMLElement {
     this._render();
   }
 }
+
+export { DeviceFloorplanPanel };

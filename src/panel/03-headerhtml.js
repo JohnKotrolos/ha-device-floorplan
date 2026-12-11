@@ -1,3 +1,6 @@
+import { DOCS, EPTS, STATIC, SVG, VERSION, esc } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   _headerHtml(bare) {
@@ -492,3 +495,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return scale + layers + zoom;
   },
 });
+
+export {};
