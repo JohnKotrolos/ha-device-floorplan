@@ -46,8 +46,8 @@ upload your picture (or start from a sample plan), drag your rooms onto it, pres
 - **Live** (what's happening now), **Lights**, **Comfort** (a temperature and humidity
   **heatmap** that flows between open rooms), **Security**, **Network** and **Health**
   (batteries, offline devices), plus **your own overlays** with the device types you choose.
-- **Cleaning**: works with Valetudo out of the box and with Xiaomi, Dreame, Roborock and
-  other map integrations; a room counts as cleaned only when the robot really did it, and a
+- **Cleaning**: works with Valetudo out of the box and with Xiaomi, Dreame, Roborock, Ecovacs,
+  TapoVac-ADV (Tapo robot vacuums) and other map integrations; a room counts as cleaned only when the robot really did it, and a
   `due` list on the plan sensor lets an automation clean what is due.
 - **Network map**: the Zigbee mesh (ZHA) with roles, links and link quality, Wi-Fi and LAN
   from your router, and the devices on other floors as faint markers.
@@ -353,7 +353,7 @@ Ideas welcome in [Discussions → Ideas](https://github.com/JohnKotrolos/ha-devi
 
 Device Floorplan is built with [Claude](https://claude.ai) as a pair programmer. Claude writes most of the code and these docs; Claude is credited as co-author on the commits. I set the direction and the design rules, test every build in my own home before it ships, and decide what goes out.
 
-The test bed is a real apartment: 12 rooms on one floor, mapped in Home Assistant with hundreds of devices and about 2,500 sensors over Zigbee (ZHA), Wi-Fi, Shelly and Tuya Local: 12 lights, shutters, four AC units, presence and motion sensors, an alarm panel, cameras, appliances on smart plugs, a 3D printer, and an Android tablet as the wall panel. A second Home Assistant instance is used for clean installs, and robot vacuum support was tested against a Valetudo test robot.
+The test bed is a real apartment: 12 rooms on one floor, mapped in Home Assistant with hundreds of devices and about 2,500 sensors over Zigbee (ZHA), Wi-Fi, Shelly and Tuya Local: 12 lights, shutters, four AC units, presence and motion sensors, an alarm panel, cameras, appliances on smart plugs, a 3D printer, and an Android tablet as the wall panel. A second Home Assistant instance is used for clean installs, and robot vacuum support was tested against a Valetudo test robot and with [TapoVac-ADV](https://github.com/jan-tdy/TapoVac-ADV), whose author jan-tdy helped a lot with testing. Thank you!
 
 Every change also passes automatic checks on GitHub: Home Assistant's own validation (hassfest), the HACS check, and the Ruff and ESLint code linters. The code was reviewed independently by a second AI, and its findings were checked and fixed in 0.11.
 

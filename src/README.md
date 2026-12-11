@@ -38,14 +38,28 @@ This compiles both bundles, so an unresolved module import or another bundling e
 
 Card text is read with `dfT("key")` or `dfT("key", { n })`. Locale files live in `src/i18n/<lang>.json`; `en.json` is the source language. The card uses the user's Home Assistant language and falls back to English for missing translations.
 
-Plural values use an object such as `{ "one": "…", "other": "…" }`. Keep placeholders such as `{n}` when translating. The build gathers all locale JSON files into the generated `src/i18n/data.js` module and bundles that data where the translation helper is used.
+Plural strings use the forms supported by `Intl.PluralRules` for that language. The `other` form is required; when a selected form is missing, the card falls back to `other`. Keep placeholders such as `{n}` when translating. The validator compares placeholders to the corresponding English plural form when one exists, and otherwise to English `other`.
 
-Run the locale validator with:
+The build gathers all locale JSON files into the generated `src/i18n/data.js` module and bundles that data where the translation helper is used. Run the locale validator with:
 
 ```sh
 node tools/i18n.mjs
 ```
 
-It checks that every source `dfT()` key exists in `en.json`, and reports per-language missing or unused keys and placeholder differences. For a new language, add a JSON file using the Home Assistant language code, then run the validator and build.
+It checks translation keys, supported plural forms, value types, and placeholders. For a new language, add a JSON file using the Home Assistant language code, then run the validator and build.
+
+To synchronize one locale with the English source, run:
+
+```sh
+node tools/i18n-sync.mjs uk
+```
+
+Omit the language code to synchronize every locale except `en.json`:
+
+```sh
+node tools/i18n-sync.mjs
+```
+
+The sync script puts keys in the same order as `en.json`, preserves existing values, adds missing keys with their English source values, and removes keys that no longer exist in English. Translate any English values it adds. It does not rewrite existing translations when English wording or placeholders change. After syncing, run `node tools/i18n.mjs` to validate the locale files.
 
 For unit-test structure and commands, see [`test/README.md`](../test/README.md).

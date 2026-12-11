@@ -54,6 +54,20 @@ const result = await build({
   target: "es2022",
   splitting: false,
   treeShaking: true,
+  plugins: [{
+    name: "generated-i18n-data",
+    setup(bundle) {
+      bundle.onResolve({ filter: /^\.\/data\.js$/ }, (args) => {
+        if (args.importer === join(root, "src/i18n/i18n.js")) {
+          return { path: "data", namespace: "generated-i18n" };
+        }
+      });
+      bundle.onLoad({ filter: /.*/, namespace: "generated-i18n" }, () => ({
+        contents: translationData,
+        loader: "js",
+      }));
+    },
+  }],
   legalComments: "none",
   sourcemap: false,
   write: false,

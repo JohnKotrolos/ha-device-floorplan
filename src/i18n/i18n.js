@@ -1,5 +1,5 @@
 // 0.14 (L1): the card's texts in the user's Home Assistant language (English when a text has no translation).
-// tools/build.mjs joins this file and the language files of src/i18n into each bundle that uses dfT().
+// tools/build.mjs supplies the locale data module to each bundle that uses dfT().
 import { DF_I18N } from "./data.js";
 
 let dfLang = "en";
