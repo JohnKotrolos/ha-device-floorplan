@@ -1,5 +1,8 @@
-/** 0.15.13: what belongs to one step and ends when the user leaves it (the selection, a shape being edited, menus,
- *  pop-ups, highlights, a measure line or a placement under way). */
+import { LAYERS_DEFAULT, PLAN_WORK, QG_NEWS, layersByStep } from "./00-head.js";
+import { STATIC, STYLE, VERSION, WS, clone, errText, glueShapes, lsGet, lsSet, signUrl } from "./00-head.js";
+import { dfShapeArea } from "./00b-shape-arc.js";
+
+/** 0.15.13: state reset when the user leaves a step. */
 const STEP_STATE = { sel: null, shapeEdit: null, roomHl: null, rmenu: null, m1: null, m2: null, mh: null, ask: false, placing: null, placingRoom: null, placingBox: null, pop: null, refSel: null, fan: null, partsSel: null, kidsOpen: null, memberView: null, whatOpen: null, idWhy: null, menu: null, listMenu: null, vmore: null, itip: null, hover: null, dwDev: null, dwNew: null, dwAdd: false, dwHl: null, dwOther: false, dwRev: false, dwDropOp: null, dwDropAt: null, dwUntick: null, dwFlash: null, dwHlDev: null, dwRename: null, dwQ: "", dwFinding: null, dwDraft: null, dwFocRoom: null };
 
 class DeviceFloorplanPanel extends HTMLElement {
@@ -826,3 +829,5 @@ class DeviceFloorplanPanel extends HTMLElement {
     this._render();
   }
 }
+
+export { DeviceFloorplanPanel };

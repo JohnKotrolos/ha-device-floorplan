@@ -792,3 +792,5 @@ function wlUnpack(p) {
   return o;
 }
 
+
+export { RESHAPE, wlBlock, wlClean, wlFind, wlLinks, wlMeet, wlOpenings, wlPack, wlReadPicture, wlRoomsShut, wlShapes, wlUnpack };

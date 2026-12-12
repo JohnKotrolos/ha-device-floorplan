@@ -1,3 +1,8 @@
+import { cesc, entName } from "./00-head.js";
+import { kindOf } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+import { dfT } from "../i18n/i18n.js";
+import { OP_STYLES, OPC, opDraw, opLiveState, opLockAt, opMask, opSizes, opTween } from "../shared/10-opdraw.js";
 // ------------------------------------------------------------------ doors and windows drawn (0.15.20, build B)
 /* The dashboard draws each door and window the user set up in the Editor (devices assigned, its kind chosen; decision
  * 12), with the Editor's own drawing (opDraw, src/shared), in Live and Security (decision 6): its parts as they are now,

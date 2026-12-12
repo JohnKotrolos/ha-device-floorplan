@@ -1,3 +1,8 @@
+import { opTile, OP_STRAIGHT } from "./06o-opdraw.js";
+import { CONN, CONN_ORDER, EPTS, EPT_ICON, PIC_DEF, SVG, airGeom, clamp, entName, esc } from "./00-head.js";
+import { dfArcPts, dfFlatShape, dfSideMid } from "./00b-shape-arc.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** 0.14.9.7: the night preview is on (only while placing devices). */
@@ -950,3 +955,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return { x: clamp((vx - this.s.tx) / this.s.z, 0.5, 99.5), y: clamp((vy - this.s.ty) / this.s.z, 0.5, 99.5), vx, vy };
   },
 });
+
+export {};

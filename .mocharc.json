@@ -1,0 +1,7 @@
+{
+  "spec": [
+    "test/unit/**/*.test.js"
+  ],
+  "color": true,
+  "exit": true
+}

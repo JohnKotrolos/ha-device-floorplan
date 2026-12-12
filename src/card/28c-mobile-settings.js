@@ -1,6 +1,9 @@
 // Mobile card: personal display settings. Saved per Home Assistant
 // user with HA's own user data, never in the dashboard: no admin needed, each phone of the family can differ. The
 // dashboard's settings stay the default; "Reset to the dashboard's settings" removes the personal choice.
+import { dfT } from "../i18n/i18n.js";
+import { DFM_SECTIONS, DeviceFloorplanMobile } from "./26-mobile-model.js";
+
 const DFM_PS_KEY = "device_floorplan_mobile";
 // The theme colours a forced Light / Dark look sets on the card (HA's own variables, so the plans follow too).
 const DFM_LOOK = {
@@ -101,3 +104,5 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return true;
   },
 });
+
+export { DFM_LOOK, DFM_PS_KEY };

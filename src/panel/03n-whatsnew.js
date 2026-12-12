@@ -1,3 +1,7 @@
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { DOCS, SVG, QG_NEWS, esc } from "./00-head.js";
+import { dfName } from "../shared/00-dfname.js";
+import { OP_STYLES } from "../shared/10-opdraw.js";
 // WN-1 (John 12 Dec 16:52): What's New for 0.16, one content in two looks.
 // First open after the update: an announcement in the middle of the screen, the version at the top (it stays while
 // the list scrolls under it), every item open, "Got it" at the bottom. From Settings & tools: DF's floating window,

@@ -1,3 +1,7 @@
+import { EPTS } from "./00-head.js";
+import { APPL_KINDS, CAT_AS, PIC_DEF, clamp, lsSet } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   // --------------------------------------------------------------- events
@@ -641,3 +645,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
   },
 });
+
+export {};

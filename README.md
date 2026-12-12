@@ -344,6 +344,11 @@ Ideas welcome in [Discussions → Ideas](https://github.com/JohnKotrolos/ha-devi
 [roadmap](https://johnkotrolos.github.io/ha-device-floorplan/help/roadmap) and the
 [changelog](https://johnkotrolos.github.io/ha-device-floorplan/help/changelog).
 
+## Developer documentation
+
+- [Frontend source and build](src/README.md)
+- [Frontend unit tests](test/README.md)
+
 ## AI-assisted development
 
 Device Floorplan is built with [Claude](https://claude.ai) as a pair programmer. Claude writes most of the code and these docs; Claude is credited as co-author on the commits. I set the direction and the design rules, test every build in my own home before it ships, and decide what goes out.

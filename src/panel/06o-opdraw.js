@@ -1,3 +1,9 @@
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { DW_KINDS } from "./06d-doors.js";
+import { dfFlatShape } from "./00b-shape-arc.js";
+import { esc } from "./00-head.js";
+import { opDraw, opLiveState, opMask, opSizes, opTween } from "../shared/10-opdraw.js";
+import { wlSwing } from "../reshape/openings.js";
 /** A small picture of an opening on a plan-coloured tile (pickers, Legend, guide): w × h px. */
 function opTile(sp, w = 70, h = 30) {
   // LK-1: a lock sits on the wall past the latch end: room for it on the right
@@ -17,6 +23,8 @@ const OP_MOVES = {
 const OP_LR = /(^|[\s_.-])(l|left|αριστερ\S*|1)($|[\s_.-])/i, OP_RR = /(^|[\s_.-])(r|right|δεξ\S*|2)($|[\s_.-])/i;
 const OP_SHUT = /rola|roll|shutter|ρολ|παντζ/i;
 const OP_STRAIGHT = 4; // O-16: degrees from horizontal or vertical within which a line is made straight
+
+export { OP_LR, OP_MOVES, OP_RR, OP_SHUT, OP_STRAIGHT, opTile };
 
 Object.assign(DeviceFloorplanPanel.prototype, {
   /** Which side of the opening's line (+1 = the line's left normal, as opDraw's +y) a room is on; "out" = the side

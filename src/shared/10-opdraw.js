@@ -453,3 +453,5 @@ function opLiveState(o, slots, states, alert) {
   if (nCv < 2) st.cov[1] = st.cov[0];
   return st;
 }
+
+export { OP_LOCK, OP_STYLES, OPC, opDraw, opLiveState, opLockAt, opMask, opSizes, opTween };

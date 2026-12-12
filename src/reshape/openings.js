@@ -359,3 +359,5 @@ function wlSwing(pix, line, t) {
   sc.sort((p, q) => q.score - p.score);
   return sc[0].score >= 0.45 && sc[0].score - sc[1].score >= 0.15 ? sc[0] : null;
 }
+
+export { wlBorders, wlDoorways, wlGapAt, wlGaps, wlOutside, wlSwing };

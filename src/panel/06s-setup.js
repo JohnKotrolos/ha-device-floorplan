@@ -1,3 +1,8 @@
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { DW_KINDS, DW_ROLE } from "./06d-doors.js";
+import { OP_LR, OP_MOVES, OP_RR, OP_SHUT } from "./06o-opdraw.js";
+import { clamp, esc } from "./00-head.js";
+import { dfFlatShape } from "./00b-shape-arc.js";
 // ------------------------------------------------------------------ setting up an opening (0.15.21, S-1)
 /* claude/DESIGN-DF-OPENING-SETUP-V2.md (John 11 Dec 15:45-15:56). An opening is set up in one place: "What it is" and
  * its devices sorted into groups, the door or window itself (p), a shutter outside (s), a curtain or roller inside (c,

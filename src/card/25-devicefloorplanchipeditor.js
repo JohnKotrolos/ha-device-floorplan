@@ -1,3 +1,8 @@
+import { CARD_VERSION, OVERLAYS, OVERLAY_ORDER, bondName } from "./00-head.js";
+import { dfLangOf } from "../i18n/i18n.js";
+import { planSensors } from "./02-night-look.js";
+import { DeviceFloorplanChip } from "./24-devicefloorplanchip.js";
+
 class DeviceFloorplanChipEditor extends HTMLElement {
   setConfig(c) {
     this._config = { ...(c || {}) };
@@ -70,3 +75,5 @@ if (!window.customCards.some((c) => c.type === "device-floorplan-chip")) {
   });
 }
 console.info(`%c DEVICE-FLOORPLAN-CARD %c ${CARD_VERSION} `, "background:#03a9f4;color:#fff;border-radius:3px 0 0 3px", "background:#555;color:#fff;border-radius:0 3px 3px 0");
+
+export { DeviceFloorplanChipEditor };

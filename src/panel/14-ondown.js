@@ -1,3 +1,7 @@
+import { EPTS, SVG, airGeom, clamp, clone, esc, ptInPoly } from "./00-head.js";
+import { dfPtRest, dfSideMid } from "./00b-shape-arc.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   // ------------------------------------------------------------- pointer
@@ -925,3 +929,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     this._placedFeedback(d.id);
   },
 });
+
+export {};

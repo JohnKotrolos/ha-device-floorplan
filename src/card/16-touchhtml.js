@@ -1,3 +1,9 @@
+import { TOGGLE_DOMAINS, barActive, cesc, domainOf } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { RB_ACTIVE } from "./01-robot-vacuums.js";
+import { PIC_LOOK, PIC_OFF, STATIC_BASE, cardSign, kindOf, picMarkup } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+
 Object.assign(DeviceFloorplanCard.prototype, {
 
   /** 0.12.1 Touch areas: invisible tap areas for devices already drawn in the plan picture (a TV, an AC), set
@@ -222,3 +228,5 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }, 4000);
   },
 });
+
+export {};

@@ -1,3 +1,6 @@
+import { AP_COLORS, LQI_BANDS, ieeeKey, lqiColor } from "./00-head.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+
 Object.assign(DeviceFloorplanCard.prototype, {
 
   // ------------------------------------------------------------- layout
@@ -346,3 +349,5 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return out;
   },
 });
+
+export {};

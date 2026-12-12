@@ -1,4 +1,10 @@
 // Mobile card, portrait: the Home, room and Control pages, their rows, tiles and bars (split from 26-mobile, #86).
+import { OVERLAYS, cesc, domainOf, live, lsGet, num } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { dfInRestart, dfRestartWins } from "./00r-restarts.js";
+import { APPL_ICON, applPhase, cardSign, dfcHidden, fmtW, guessOpenAs } from "./02-night-look.js";
+import { DFM_AGO, DFM_BPRIO, DFM_GICON, DFM_GOV, DFM_GROUPS, DFM_OVC, DFM_TOGGLE, DeviceFloorplanMobile, dfmAvg, dfmGroupLabel } from "./26-mobile-model.js";
+
 Object.assign(DeviceFloorplanMobile.prototype, {
   /** #96: the Home sections to show, in order (all four by default). */
   _secOrder() {
@@ -806,3 +812,5 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<header class="hd"><div class="grow"><div class="h1">${dfT("mob.people")}</div><div class="sub">${dfT("mob.n_home", { n: m.people.filter((p) => p.home).length })}</div></div></header><div class="list">${this._peopleHtml(m.people)}</div>`;
   },
 });
+
+export {};

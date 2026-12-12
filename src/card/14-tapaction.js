@@ -1,3 +1,9 @@
+import { devGone, entName } from "./00-head.js";
+import { CONN_ORDER, PANEL_PATH, TAP_DEFAULT, TOGGLE_DOMAINS, domainOf, lsSet } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { tapKind } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+
 Object.assign(DeviceFloorplanCard.prototype, {
 
   // ------------------------------------------------------------- actions
@@ -754,3 +760,5 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return t && t !== "—" ? t : t === "—" ? dfT("unavailable_l") : "";
   },
 });
+
+export {};

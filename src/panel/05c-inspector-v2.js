@@ -1,7 +1,12 @@
+import { dfTerms, nm } from "./00-head.js";
 /* 0.15.2: Device Inspector header v2 (SPEC-INSPECTOR-HEADER-V2) and Device parts (SPEC-DEVICE-PARTS).
  * Header: room chip · status · connection, a compact "What is it?", one context line from Home Assistant's own
  * state. Device parts: one device whose controllable functions act in different places (a 2-channel relay, a KNX
  * actuator…): a section with its parts, "Place all in their rooms", and a "Controlled by" card on each part. */
+import { GROUPS, SVG, entName, esc, lsGet, ptInPoly } from "./00-head.js";
+import { dfWhatIcon } from "../shared/what-icon.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 const OWN_HANDLED = ["cameras", "climate", "media", "appliances"]; // "What is it?" types with their own handling
 const PART_DOMAINS = ["light", "switch", "cover", "fan", "valve"];
 
@@ -674,3 +679,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return i >= 0 && parts.length > 1 ? `${i + 1} of ${parts.length}` : "";
   },
 });
+
+export { OWN_HANDLED, PART_DOMAINS };

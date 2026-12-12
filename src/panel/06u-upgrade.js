@@ -1,3 +1,7 @@
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { SVG, VERSION, clone } from "./00-head.js";
+import { dfName } from "../shared/00-dfname.js";
+import { OPC, OP_LOCK, OP_STYLES } from "../shared/10-opdraw.js";
 // ------------------------------------------------------------------ upgrading the user's own bars (MG-1)
 /* claude/DESIGN-DF-OPENING-STYLES-AND-UPGRADE-V1.md §2 (John 11 Dec 17:10-18:43). Old bars keep working until the user
  * upgrades them in Doors & windows ("From your existing bars": Upgrade opening / Keep as is / Remove the bars). An

@@ -5,4 +5,6 @@ docs/.vitepress/dist/
 docs/.vitepress/cache/
 planning/
 node_modules/
+.nyc_output/
+reports/
 tools/texts.txt

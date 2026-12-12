@@ -1,3 +1,6 @@
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { EPTS, clamp, clone } from "./00-head.js";
+import { wlBlock, wlClean, wlFind, wlLinks, wlMeet, wlOpenings, wlPack, wlReadPicture, wlRoomsShut, wlShapes, wlUnpack } from "../reshape/reader.js";
 /* 0.15.3: the Floorplan Editor's side of the room reading (Mark rooms, Auto-Shape). The engine itself (the wl…
  * functions) is Re-Shape, in src/reshape/ (Apache-2.0); tools/build.mjs joins it into the Editor's bundle. */
 Object.assign(DeviceFloorplanPanel.prototype, {

@@ -1,4 +1,8 @@
 /** A chip outside the plan: icon, label, optional value (entity or phantom); glows while its overlay shows. */
+import { OVERLAYS, TOGGLE_DOMAINS, bondName, cesc, domainOf, live, num, setShadow } from "./00-head.js";
+import { dfLangOf, dfT } from "../i18n/i18n.js";
+import { kindOf, phUnits, phantomSummary, planSensors } from "./02-night-look.js";
+
 class DeviceFloorplanChip extends HTMLElement {
   static getConfigElement() {
     return document.createElement("device-floorplan-chip-editor");
@@ -260,3 +264,4 @@ class DeviceFloorplanChip extends HTMLElement {
   }
 }
 
+export { DeviceFloorplanChip };

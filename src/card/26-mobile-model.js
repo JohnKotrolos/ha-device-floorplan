@@ -5,6 +5,13 @@
 // normal card (one code path), embedded without its card look; the shell adds pages, lists and the landscape explorer.
 // ---------------------------------------------------------------------------------------------------------------
 // #96: the Home page sections the editor can show / hide / order.
+import { OVERLAYS, OVERLAY_ORDER, cesc, domainOf, floorLabel, live, lsGet, lsSet, num } from "./00-head.js";
+import { dfRoomIcon } from "../shared/room-icon.js";
+import { dfLangOf, dfT } from "../i18n/i18n.js";
+import { APPL_TYPES, CARD_STATE, ambientTemp, areaSensor, dfcCat, dfcHidden, impossibleReading, kindOf, planSensors, powerW } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+import { DFM_CSS } from "./26-mobile-styles.js";
+
 const DFM_SECTIONS = ["rooms", "control", "appliances", "cameras"];
 const DFM_GROUPS = ["lights", "comfort", "security", "appl", "media", "other"];
 const DFM_GICON = { lights: "mdi:lightbulb-group-outline", comfort: "mdi:thermometer", security: "mdi:shield-home-outline", appl: "mdi:washing-machine", media: "mdi:television-classic", other: "mdi:dots-horizontal-circle-outline" };
@@ -295,7 +302,7 @@ class DeviceFloorplanMobile extends HTMLElement {
 
   set hass(hass) {
     dfLangOf(hass);
-    if (hass && hass.entities) dfcReg = hass.entities;
+    if (hass && hass.entities) CARD_STATE.dfcReg = hass.entities;
     this.toggleAttribute("dark", !!(hass.themes && hass.themes.darkMode));
     const prev = this._hass;
     this._hass = hass;
@@ -1031,3 +1038,5 @@ class DeviceFloorplanMobile extends HTMLElement {
     return `<div class="plan ${cls}" data-slot="${cesc([plan, ov, mode].join("|"))}" data-focus="${cesc(focus)}"></div>`;
   }
 }
+
+export { DFM_AGO, DFM_AIR, DFM_ALARM_DC, DFM_BPRIO, DFM_CAT, DFM_COPY, DFM_GICON, DFM_GOV, DFM_GROUPS, DFM_NOT_HOUSE, DFM_OVC, DFM_SECTIONS, DFM_TOGGLE, DeviceFloorplanMobile, dfmAir, dfmAvg, dfmCardShows, dfmFloorplanCards, dfmGroupLabel, dfmInfo, dfmMorph, dfmOpenOpts, f0 };

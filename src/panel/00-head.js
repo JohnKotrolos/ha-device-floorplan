@@ -4,8 +4,11 @@
  * hass.callWS and uploads images through the authenticated HTTP endpoint.
  */
 
+import { dfFlatShape } from "./00b-shape-arc.js";
+
 const WS = "device_floorplan";
 const VERSION = "0.16.0";
+const QG_NEWS = "0.16";
 
 /** Colour temperature (K) → rgb (Tanner Helland approximation), for light colours (#112). */
 function kelvinRgb(k) {
@@ -2333,3 +2336,4 @@ function entName(hass, e) {
   return e;
 }
 
+export { APPL_KINDS, AS_CAT, BRANDS, CAT_AS, CONN, CONN_ORDER, DOCS, EPTS, EPT_ICON, GROUPS, LS, PIC_DEF, PIC_LIB, PIC_LOOKS, PRINTER_INTS, REC_TIP, RELOAD_MSG, RESTART_MSG, STATIC, STATUSES, STYLE, SVG, TIP_TEXT, VERSION, WHAT, WHAT_HEAD_ICON, WHAT_LABEL, WS, _signed, airGeom, clamp, clone, download, entName, errText, esc, glueShapes, guessOpenAs, kelvinRgb, lightCss, lsGet, lsSet, picName, ptInPoly, screenPoly, signUrl, tracePic, nm, dfTerms, dfTermsP, dfGo, PLAN_WORK, PLAN_SETTINGS, dfInApp, LAYERS_DEFAULT, LAYERS_OPT_IN, layersByStep, QG_NEWS };

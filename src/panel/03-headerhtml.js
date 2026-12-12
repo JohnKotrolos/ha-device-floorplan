@@ -1,3 +1,9 @@
+import { LAYERS_OPT_IN, QG_NEWS, lsGet } from "./00-head.js";
+import { dfName } from "../shared/00-dfname.js";
+import { QG } from "./03g-guide.js";
+import { DOCS, STATIC, SVG, VERSION, esc } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   _headerHtml(bare) {
@@ -467,3 +473,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return scale + layers + zoom;
   },
 });
+
+export {};

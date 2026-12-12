@@ -1,3 +1,9 @@
+import { DW_ICON } from "./06d-doors.js";
+import { LAYERS_DEFAULT, LAYERS_OPT_IN, QG_NEWS, dfInApp, nm } from "./00-head.js";
+import { CONN_ORDER, EPTS, STATIC, VERSION, WHAT, clamp, glueShapes, lsSet } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { DF_VIEWS_KEY } from "./17-property.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   async _onClick(e) {
@@ -2675,3 +2681,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
   },
 });
+
+export {};

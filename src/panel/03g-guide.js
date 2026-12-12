@@ -1,3 +1,6 @@
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { EPTS, QG_NEWS, SVG, clamp, dfGo, dfTerms, esc, lsGet, lsSet } from "./00-head.js";
+import { RESHAPE } from "../reshape/reader.js";
 // 0.15.6: the guidance system of the Floorplan Editor.
 // Level 1 = the guide line next to the steps: what to do now, with its action.
 // Level 2 = the Quick Guide, a floating window on the Editor's top layer: every activity of the step as a row (how it
@@ -12,7 +15,6 @@
 // Texts: the doc "DF Quick Guide texts" (edited by John, 8 Dec 2026).
 
 /** What's New is shown once per value; a first-time user never sees it. */
-const QG_NEWS = "0.16";
 const QG_W = 520; // the guide's width; a minimised guide is narrower and keeps its right edge
 
 /** Activities per step: [id, title, how it works, why it matters, labels, picture, chips [icon, word, hover],
@@ -106,6 +108,8 @@ const QG_PICS = {
   p3: '<rect x="9" y="5" width="56" height="34" rx="5" class="qcard"/><rect x="15" y="11" width="20" height="10" class="q1"/><rect x="37" y="11" width="22" height="10" class="q2"/><rect x="15" y="23" width="44" height="10" class="q3"/><circle cx="25" cy="16" r="1.6" class="qaf"/><circle cx="48" cy="16" r="1.6" class="qaf"/><circle cx="37" cy="28" r="1.6" class="qaf"/>',
   px: '<rect x="11" y="13" width="52" height="18" rx="9" class="qpill qsel"/><circle cx="20" cy="22" r="2.2" class="qaf"/><path d="M26 22h18" class="qa"/><path d="M50 18.5l7 7M57 18.5l-7 7" class="qa"/>',
 };
+
+export { QG };
 
 Object.assign(DeviceFloorplanPanel.prototype, {
   _qgPic(k) {

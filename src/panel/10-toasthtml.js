@@ -1,3 +1,8 @@
+import { dfTerms, dfTermsP } from "./00-head.js";
+import { RESHAPE } from "../reshape/reader.js";
+import { CONN, CONN_ORDER, REC_TIP, STATIC, SVG, WHAT, WHAT_HEAD_ICON, esc } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   _toastHtml() {
@@ -529,3 +534,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return true;
   },
 });
+
+export {};
