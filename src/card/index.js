@@ -9,6 +9,7 @@ import "./02-night-look.js";
 import "./03-devicefloorplancard.js";
 import "./03z-zoom.js";
 import "./04-lightsrcs.js";
+import "./04o-openings.js";
 import "./05-people.js";
 import "./05s-sextant.js";
 import "./06-markers.js";

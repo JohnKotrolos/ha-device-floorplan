@@ -75,7 +75,14 @@ const result = await build({
 
 const generated = new Map([
   ["src/i18n/data.js", translationData],
-  ...result.outputFiles.map((file) => [relative(root, file.path), `${header}${stripComments(file.text)}`]),
+  ...result.outputFiles.map((file) => {
+    const path = relative(root, file.path);
+    // Preserve the required Re-Shape attribution in the shipped Editor bundle (Apache-2.0, section 4).
+    const notice = path.endsWith("device-floorplan-panel.js")
+      ? "// Includes Re-Shape (src/reshape), the floorplan geometry engine, Copyright 2026 John Kotrolos, licensed under the Apache License 2.0: see LICENSE-ReShape and NOTICE in custom_components/device_floorplan.\n"
+      : "";
+    return [path, `${header}${notice}${stripComments(file.text)}`];
+  }),
 ]);
 let stale = 0;
 for (const [path, content] of generated) {
@@ -89,4 +96,6 @@ for (const [path, content] of generated) {
     writeFileSync(destination, content);
   }
 }
+// Keep the upstream text inventory in sync on both builds and checks.
+await import("./texts.mjs");
 process.exit(stale ? 1 : 0);

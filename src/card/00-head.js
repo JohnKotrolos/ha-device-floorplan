@@ -20,7 +20,7 @@
 
 import { dfLocale, dfT } from "../i18n/i18n.js";
 
-const CARD_VERSION = "0.15.2";
+const CARD_VERSION = "0.16.0";
 // 0.13.2: one tip per version for admins, closed per Home Assistant user (follows them across devices).
 // A version without a tip: set it to null. "go" opens the Floorplan Editor.
 const RELEASE_TIP = { v: "0.15", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
@@ -363,6 +363,12 @@ const devOffline = (hass, item, mainOnly = false) => {
   const sts = (item.entities || []).map((e) => hass.states[e]).filter(Boolean);
   return sts.length ? sts.every(off) : off(main);
 };
+/** GN-1 (John 12 Dec 14:38): a device Home Assistant no longer provides: every entity is gone or only restored (its
+ *  integration was removed or isn't loading). Not in Replay (states there come from history). */
+const devGone = (hass, item) => {
+  const es = [item.main_entity, ...(item.entities || [])].filter(Boolean);
+  return es.length > 0 && es.every((e) => !hass.states[e] || (hass.states[e].attributes || {}).restored === true);
+};
 /** 0.13.1: the slot name of a camera's live video player. */
 const vidSlot = (eid) => `dfcv-${String(eid).replace(/[^a-z0-9_]/gi, "_")}`;
 /** Re-render a shadow root but keep what other cards put in it (card-mod's <card-mod> style). */
@@ -375,6 +381,7 @@ function setShadow(el, html) {
   const ni = el.shadowRoot.querySelector("img.plan");
   if (oldImg && ni && oldImg.getAttribute("src") === ni.getAttribute("src")) ni.replaceWith(oldImg);
   alignAnims(el.shadowRoot);
+  if (el._zoomEdgesSoon) el._zoomEdgesSoon(); // 35: names and values of markers at the edge of a zoomed view turn inward
 }
 /** 0.13.9.1: a redraw makes new elements, and their animations would start again from 0 (a spinning fan jumps).
  *  Every endless animation is set to the page's clock instead: a redrawn element carries on exactly where the old
@@ -394,4 +401,4 @@ const num = (v) => v !== "" && v != null && Number.isFinite(Number(v));
 const domainOf = (eid) => (eid ? eid.split(".")[0] : "");
 const ieeeKey = (i) => String(i || "").toLowerCase().replace(/^0x/, "").replace(/:/g, "");
 
-export { AP_COLORS, BAR_ON, BAR_SHAPES, CAM_SIZES, CARD_VERSION, CLEAN_AREA, CLIMATE_ACTION, CLIMATE_MODES, CLIMATE_MODE_WORD, CONNS, CONN_ORDER, CUSTOM_KINDS, DFC_BRAND, E_COL, HOLD_DEFAULT, HOLD_OPTIONS, LIVE_DEFAULT, LIVE_KINDS, LQI_BANDS, MOTION_DC, NEW_OVERLAYS, NO_VALUE, OPEN_DC, OVERLAYS, OVERLAY_ORDER, PANEL_PATH, READING_KINDS, READ_KIND, RELEASE_TIP, ROLES, RP_COL, RP_ON, RP_RANGES, RP_RUN, RP_SKIP, SAFETY_DC, TAP_DEFAULT, TAP_KINDS, TAP_OPTIONS, TIP_KEY, TOGGLE_DOMAINS, alignAnims, barActive, barEnts, barShort, barStatus, bondName, cesc, climateIcon, devOffline, domainOf, entName, floorLabel, ieeeKey, live, lqiColor, lsGet, lsSet, num, rpAt, rpClock, rpKind, rpRunning, rpSpans, setShadow, vidSlot };
+export { AP_COLORS, BAR_ON, BAR_SHAPES, CAM_SIZES, CARD_VERSION, CLEAN_AREA, CLIMATE_ACTION, CLIMATE_MODES, CLIMATE_MODE_WORD, CONNS, CONN_ORDER, CUSTOM_KINDS, DFC_BRAND, E_COL, HOLD_DEFAULT, HOLD_OPTIONS, LIVE_DEFAULT, LIVE_KINDS, LQI_BANDS, MOTION_DC, NEW_OVERLAYS, NO_VALUE, OPEN_DC, OVERLAYS, OVERLAY_ORDER, PANEL_PATH, READING_KINDS, READ_KIND, RELEASE_TIP, ROLES, RP_COL, RP_ON, RP_RANGES, RP_RUN, RP_SKIP, SAFETY_DC, TAP_DEFAULT, TAP_KINDS, TAP_OPTIONS, TIP_KEY, TOGGLE_DOMAINS, alignAnims, barActive, barEnts, barShort, barStatus, bondName, cesc, climateIcon, devOffline, domainOf, entName, floorLabel, ieeeKey, live, lqiColor, lsGet, lsSet, num, rpAt, rpClock, rpKind, rpRunning, rpSpans, setShadow, vidSlot, devGone };

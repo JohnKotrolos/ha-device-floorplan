@@ -7,3 +7,4 @@ planning/
 node_modules/
 .nyc_output/
 reports/
+tools/texts.txt
