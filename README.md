@@ -37,6 +37,8 @@
   <a href="#install"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/download.svg" width="20" align="middle"> Install</a>
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
 <!-- ha-marketplace:exclude-end -->
+  <a href="#quick-start">Quick start</a>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
   <a href="https://johnkotrolos.github.io/ha-device-floorplan/demo/"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/circle-play.svg" width="20" align="middle"> Live demo</a>
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
   <a href="https://johnkotrolos.github.io/ha-device-floorplan/"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/book-open.svg" width="20" align="middle"> Documentation</a>
@@ -243,7 +245,7 @@ Switch between dedicated overlays to focus on what matters to you.
 - **Nothing is created or changed in Home Assistant**: no helpers, groups or template
   sensors; your devices stay exactly as they are.
 
-### Your whole property, one plan (new in 0.15)
+### Your whole property, one plan
 
 <img width="800" alt="The Property Builder" src="https://github.com/user-attachments/assets/2ba44a25-fee6-4012-9902-ebbf5676e87d" />
 
@@ -312,68 +314,76 @@ No floorplan yet? See
   come from your router (FRITZ!Box and others).
 - Room shapes are optional: DF reads the walls of your floorplan either way, so light
   stops at the walls. A shape adds the room's Comfort colours and occupancy highlight.
-- Made for PC (Editor) and tablets / wall panels (card); phones work too.
+- Set up your plan on a computer. Then [choose a dashboard](#dashboard-card) for your phone, desktop or wall panel.
 - People need a room sensor per person (Bermuda, Sextant, ESPresense, a template…).
 - Cleaning: works with Valetudo out of the box and with Xiaomi, Dreame, Roborock, Ecovacs,
   TapoVac-ADV (Tapo robot vacuums) and other map integrations.
 
-It runs every day in a real home with ~90 devices. Something not working, confusing or
-missing in yours? Ask in [Discussions](https://github.com/JohnKotrolos/ha-device-floorplan/discussions)
-or [report a bug](https://github.com/JohnKotrolos/ha-device-floorplan/issues/new/choose); screenshots help a lot.
+Need help with your setup? Ask in [Discussions](https://github.com/JohnKotrolos/ha-device-floorplan/discussions)
+or [report a bug](https://github.com/JohnKotrolos/ha-device-floorplan/issues/new/choose). If you share a screenshot, hide any private details first.
 
 ## Install
 
-Add it in one click:
+Device Floorplan requires **Home Assistant 2025.1 or later**. Choose the instructions for your version.
+
+| Home Assistant | Where to install |
+|---|---|
+| **2026.11 or later** | Open **Settings → Marketplace**, search for **Device Floorplan**, select **Install** and accept the community notice. |
+| **2025.1 to 2026.10** | Open **HACS**, search for **Device Floorplan** and select **Download**. |
 
 [![Open your Home Assistant instance and open a repository inside the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=JohnKotrolos&repository=ha-device-floorplan&category=integration)
 
-**From the Marketplace (Home Assistant 2026.11 and later, recommended)**
+Device Floorplan is in the default catalogue. If you already installed it through HACS, you can keep your existing installation when you move to Marketplace.
 
-Device Floorplan is in the Marketplace's own catalog (the HACS default list):
+<details>
+<summary>Manual installation</summary>
 
-1. Settings → **Marketplace** → search **Device Floorplan**.
-2. Install it, accept the community notice.
-3. Restart Home Assistant.
+Download the [latest release](https://github.com/JohnKotrolos/ha-device-floorplan/releases/latest) and copy the `device_floorplan` folder into `config/custom_components/`. Check that `config/custom_components/device_floorplan/manifest.json` exists.
 
-No custom repository and no GitHub sign-in needed. An install made with HACS,
-or added earlier as a custom repository, moves over and keeps updating by itself.
+</details>
 
-**With HACS (Home Assistant before 2026.11):** HACS → search **Device Floorplan**
-→ **Download** → restart Home Assistant.
+**Restart Home Assistant**, then go to **Settings → Devices & services → Add integration** and search for **Device Floorplan**. You can also use this shortcut after the restart.
 
-**Manually:** copy `custom_components/device_floorplan` from the
-[latest release](https://github.com/JohnKotrolos/ha-device-floorplan/releases)
-into your `config/custom_components/` folder and restart Home Assistant.
+[![Open your Home Assistant instance and start setting up Device Floorplan.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=device_floorplan)
+
 ## Quick start
 
-From a picture to a live plan on your dashboard, in about 15 minutes:
+**Start with one room and one light.** Once you see the light change on the plan, you can add the rest of your home at your own pace.
 
-1. **Add the integration**:
-   [![Open your Home Assistant instance and start setting up Device Floorplan.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=device_floorplan)
-   or Settings → Devices & services → Add integration → **Device Floorplan**.
-2. **Open the Floorplan Editor** from the sidebar and create a plan with a picture of your floor.
-   No floorplan yet? Start from a sample.
-3. **Follow the steps.** The Quick Guide walks you through each one:
-   - **Measure** (optional): tell DF how big your home is.
-   - **Mark rooms**: drop your rooms on the plan and let **Auto-Shape** draw them.
-   - **Doors & windows** (optional): DF finds them; drag your sensors, locks and shutters onto them.
-   - **Place devices**: **Auto-place** puts your devices in their rooms; drag any that need to move.
-4. **Add it to your dashboard**: **I'm ready → Add to dashboard**, then choose your overlays
-   in the card settings.
+1. Open **Floorplan Editor** in the sidebar. Choose **Add your first plan** to use your own image or **Try a sample plan** to explore.
+2. Skip **Measure** for now. In **Mark rooms**, drag a Home Assistant area onto the centre of the room. Use **Auto-Shape** if you want to show the room’s outline.
+3. Skip **Doors & windows** and open **Place devices**. Find a light in **Device Explorer** and drag it to its real position. If you’ve assigned devices to areas in Home Assistant, you can also **Auto-place** the whole room.
+4. Select **✓ I'm ready → Preview live view**. Switch the light on and off in Home Assistant and watch its marker change.
 
-More floors? Repeat steps 2–3 for each floor; the card shows them all. Step by step with
-pictures: [Your first plan](https://johnkotrolos.github.io/ha-device-floorplan/guide/first-plan).
+**✓ I'm ready** appears as soon as you place one device. The editor saves your work automatically.
+
+[Follow the illustrated walkthrough](https://johnkotrolos.github.io/ha-device-floorplan/guide/first-plan) · [See the four editor steps](#the-floorplan-editor)
 
 ## Dashboard card
+
+Open **✓ I'm ready** in the editor and choose where you want to see your plan.
+
+| I want to… | Choose |
+|---|---|
+| Use a phone | **Your dashboards → Mobile dashboard** |
+| Set up a desktop or wall tablet | **Your dashboards → Floorplan Dashboard** |
+| Keep my current dashboard | **Add to dashboard** → select your dashboard → **New full-width view** or **Add to an existing view** → **Add card** |
+
+The dashboards share the same plan. Move a device in the editor and its position updates everywhere. Use the card editor to choose overlays, shortcuts and the appearance of each screen.
+
+<details>
+<summary>Using a YAML dashboard?</summary>
+
+**Add to dashboard** shows the YAML to copy. For example, a desktop card with two floors looks like this. Replace the sample IDs with your own plan IDs.
 
 ```yaml
 type: custom:device-floorplan-card
 plans: [ground_floor, first_floor]
 ```
 
-Everything else (floors, overlays, the Overlay Bar and its shortcuts, what each overlay
-shows, light scenes, rooms, people, day & night, look, frame and per-device settings) is
-set in the card editor. See [the card reference](https://johnkotrolos.github.io/ha-device-floorplan/reference/card).
+</details>
+
+[Dashboard setup with screenshots](https://johnkotrolos.github.io/ha-device-floorplan/using/ready) · [Card settings](https://johnkotrolos.github.io/ha-device-floorplan/reference/card)
 
 ## What you get in Home Assistant
 
@@ -403,14 +413,15 @@ A floorplan with device positions is a map of your home, so plan images are
 | **Plans** | One plan per floor (linked to a Home Assistant floor) or a view (garden, one room…); floors listed highest first | Tabs at the top, ⋮ per plan |
 | **Picture & frame** | A file, an image in `config/www` or a sample plan; space around it or a trimmed margin | Plan ⋮ → Floor settings |
 | **Measure** | One horizontal and one vertical line of a known length give the scale | Step 1 |
-| **Fix / Reset proportions** | Stretches a squeezed picture to its true shape (and back); nothing placed moves | Step 1, when the two lines disagree |
+| **Adjust proportions** | Stretches a squeezed picture to its true shape (and back); nothing placed moves | Step 1, when the two lines disagree |
 | **Mark rooms** | Drag your Home Assistant areas onto the plan; with a linked floor only its rooms (and unassigned ones) are listed | Step 2 |
-| **Shape & Glue Rooms** | Pull corners and walls onto each room; overlapping rooms meet on one line | Step 2 |
-| **Energy points** | Electrical panel and solar / battery: where the Energy overlay's flow lines start | Step 3, top of *Devices to place* |
-| **Place devices** | **Auto-place**, then drag; dashed markers are guesses until you touch them | Step 3 |
-| **Bonds** | Drag one device onto another: one marker for both (bulbs in one lamp, shutter + contact) | Step 3 |
+| **Auto-Shape & Glue Rooms** | Pull corners and walls onto each room; overlapping rooms meet on one line | Step 2 |
+| **Doors & windows** | Review openings and connect contacts, locks, shutters or curtains. You can skip this step. | Step 3 |
+| **Energy points** | Electrical panel and solar / battery: where the Energy overlay's flow lines start | Step 4 |
+| **Place devices** | **Auto-place**, then drag; dashed markers are guesses until you touch them | Step 4 |
+| **Bonds** | Drag one device onto another: one marker for both (bulbs in one lamp, shutter + contact) | Step 4 |
 | **Split** | A device that acts somewhere else (a relay in the box, the lamp it switches) | Device details |
-| **Phantoms** | A marker for something without its own device, made of entities | Step 3 |
+| **Phantoms** | A marker for something without its own device, made of entities | Step 4 |
 | **Light on the plan** | Bulb, spot, strip, panel or wall lamp, with its glow and colour (Auto = the bulb's own) | Device details |
 | **Snap to wall, sizes** | Bars for shutters, doors and TVs; end handles to size them | Device details |
 | **Undo / Redo, saving** | Every change saves by itself; *Not saved · Retry* when the connection dropped | Top bar |
