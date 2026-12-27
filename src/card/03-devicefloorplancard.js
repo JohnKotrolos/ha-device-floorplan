@@ -106,6 +106,7 @@ class DeviceFloorplanCard extends HTMLElement {
       this._zoomBind(root); // 0.14.9.41: pinch-to-zoom and pan (zoom: true)
       root.addEventListener("click", (e) => this._onClick(e));
       root.addEventListener("input", (e) => this._onInput(e));
+      root.addEventListener("pointerdown", (e) => this._llDown(e), true); // CD17: drag the tried light
       root.addEventListener("contextmenu", (e) => {
         const t = e.target.closest && e.target.closest(DF_TAPS);
         if (!t) return;
@@ -529,11 +530,16 @@ class DeviceFloorplanCard extends HTMLElement {
   /** Default of a layer other than room names: as set in the card editor (Comfort: heatmap, readings, air flow). */
   _layerDefault(ov, name) {
     if (name === "sunpath") return this._config.sun_moon === true; // SP-1: off until a viewer turns it on; on in the mobile card's landscape
+    // HT15: Radiators and Underfloor heating start from the old Heating tick (a viewer's choice kept)
+    if (name === "rads" || name === "ufh") return this._layerOn(ov, "heating", true);
+    if (ov === "comfort" && name === "thermal") return false; // TB13: off until turned on
     if (ov === "comfort") return this._ov("comfort")[{ heat: "heatmap", labels: "readings", air: "airflow", clim: "climate_shown" }[name] || name] !== false;
     if (ov === "security" && name === "all") return this._ov("security").show_quiet === true;
     if (ov === "energy") return { fill: true, flow: this._ov("energy").flow !== false }[name] ?? true;
     if ((ov === "live" || ov === "security") && name === "cams") return false;
     if (ov === "security" && name === "opleg") return false; // LG-1: the doors and windows legend, off until turned on
+    if (name === "levels" || name === "llsim" || name === "llrooms") return false;
+    if (name === "llsug") return true; // CD17: Lighting suggestions, on // CD9: Light levels, off until turned on; Live first
     if (name === "replay") return false; // 0.11.1 Home Replay (cards without a rail): off until a viewer turns it on
     if (ov === "network" && name === "pall") return false; // 0.13.9.4: only the nearest proxy's ring by default
     return true;

@@ -52,6 +52,21 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       try { this._vp.setPointerCapture(e.pointerId); } catch (_e) { /* fine */ }
       return;
     }
+    const hte = e.target.closest("[data-htend]");
+    if (hte) {
+      e.preventDefault();
+      this._gesture = { kind: "htend", which: hte.dataset.htend, start, moved: false, snap: this._snap() };
+      try { this._vp.setPointerCapture(e.pointerId); } catch (_e) { /* fine */ }
+      return;
+    }
+    const htl = e.target.closest("[data-htline]");
+    if (htl) {
+      e.preventDefault();
+      const r = ((this._heatRec(s.sel) || {}).rads || []).find((x) => s.heatSel && x.id === s.heatSel.r);
+      if (r) this._gesture = { kind: "htend", which: "line", start, moved: false, snap: this._snap(), p0: this._pt(e), geo: { x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2 } };
+      try { this._vp.setPointerCapture(e.pointerId); } catch (_e) { /* fine */ }
+      return;
+    }
     const dwe = s.tool === "doors" && e.target.closest("[data-dwend]");
     if (dwe) {
       e.preventDefault();
@@ -242,6 +257,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         keep.r = Math.max(1, Math.abs(side));
       }
       pos.air = keep;
+      this._renderOverlay();
+      return;
+    }
+    if (g.kind === "htend") {
+      if (g.which === "line" && !g.moved && Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) < 4) return;
+      g.alt = e.altKey;
+      this._heatEndMove(g, this._pt(e));
       this._renderOverlay();
       return;
     }
@@ -483,6 +505,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._render();
       return;
     }
+    if (g.kind === "htend") return this._heatEndDone(g);
     if (g.kind === "dwend" || g.kind === "dwmove") {
       // a new opening is not on the plan yet (no undo step); a stored one is, and the bars it made follow it
       if (g.id === "__draft") {
@@ -752,6 +775,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._render();
       return;
     }
+    if (s.placingBox && s.placingBox.startsWith("heat:")) return this._heatPlanClick(p); // a radiator's two ends
     if (s.placingBox) {
       const [id, eid] = s.placingBox.split("|");
       const pt = { x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 };

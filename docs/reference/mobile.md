@@ -48,7 +48,7 @@ Two round buttons sit next to the greeting at the top of Home:
 
 **Display settings** (the gear) are yours only, on every phone where you sign in; the dashboard stays as it is for everyone else:
 
-- **Density**: *Compact* fits more rooms on a screen, *Balanced* is the default, *Detailed* shows everything a room has to say. It applies to the Home tiles and the Navigator.
+- **Density**: how much the tiles tell you. *Compact*: what needs my attention? *Balanced* (default): what is happening? *Detailed*: what exactly is happening? Warnings show in all three.
 - **Look**: Light, Dark or Follow HA.
 - **Home sections**: their order, and which ones show. **Reset** goes back to the dashboard's settings.
 

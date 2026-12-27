@@ -1,6 +1,6 @@
 """0.13.9.5: floorplan tools for AI assistants (HA's llm platform).
 
-Home Assistant asks every integration's llm.py for tools when it builds an LLM API for a request. We add four
+Home Assistant asks every integration's llm.py for tools when it builds an LLM API for a request. We add six
 read-only tools to the Assist API (and the MCP Server's version of it), only when the user switched on
 "Share the floorplan with AI assistants" in the Floorplan Editor. The answers come from spatial.Home, the same
 code the actions use. Devices count only when one of their entities is exposed to the assistant asking.
@@ -29,6 +29,7 @@ PROMPT = (
     "For left or right, only repeat the tools' \"on your left\" / \"on your right\" facts; never work them out yourself. "
     "For a follow-up such as \"what else is close by?\" or \"near it\", pass the device from your previous answer as target, not its room. "
     "Never reuse a distance from an earlier answer: call the tools again for each pair. "
+    "For how rooms hold or lose heat, and for how light or dark they are, use the thermal and light levels tools. "
     "Floors: {floors}."
 )
 
@@ -116,6 +117,32 @@ class BetweenTool(_FloorplanTool):
         return home.between(args["from"], args.get("to") or "here", device_id)
 
 
+class ThermalTool(_FloorplanTool):
+    name = f"{DOMAIN}__thermal"
+    description = (
+        "How rooms keep their warmth, learned from this home's history: how much each room cools without heating, warms with "
+        "heating, cools with AC, and what an open door or window did. For questions about heat loss, slow or fast heating, "
+        "or which room needs attention. Optional room; optional month (YYYY-MM) to compare with an earlier period."
+    )
+    parameters = vol.Schema({vol.Optional("room"): str, vol.Optional("month"): str})
+
+    def answer(self, home: Home, args: dict[str, Any], device_id: str | None) -> dict[str, Any]:
+        return home.thermal(args.get("room"), args.get("month"))
+
+
+class LightLevelsTool(_FloorplanTool):
+    name = f"{DOMAIN}__light_levels"
+    description = (
+        "How light rooms are: estimated level with all lights on at night and with the lights on now, the darkest spot of a "
+        "room and the lumens a light there would need, and real light sensor readings. For questions about dark rooms or "
+        "where to add a light. Optional room."
+    )
+    parameters = vol.Schema({vol.Optional("room"): str})
+
+    def answer(self, home: Home, args: dict[str, Any], device_id: str | None) -> dict[str, Any]:
+        return home.light_levels(args.get("room"))
+
+
 @callback
 def async_get_tools(hass: HomeAssistant, llm_context: llm.LLMContext, api_id: str):
     """Our tools for the Assist API (and the MCP Server's Assist API), when the user shared the floorplan."""
@@ -124,6 +151,6 @@ def async_get_tools(hass: HomeAssistant, llm_context: llm.LLMContext, api_id: st
         return None
     floors = summary(hass, data) or "no rooms drawn yet"
     return llm_platform.LLMTools(
-        tools=[LayoutTool(), LocateTool(), NearestTool(), BetweenTool()],
+        tools=[LayoutTool(), LocateTool(), NearestTool(), BetweenTool(), ThermalTool(), LightLevelsTool()],
         prompt=PROMPT.format(floors=floors),
     )

@@ -228,7 +228,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const row = (which, v, label, tip) => {
       const known = v != null && presets.some(([pv]) => Number(pv) === v);
       const auto = which === "pos" && am && v == null && !pos.h_off;
-      return `<label class="fl"><span>${label} ${this._tip(tip)}</span><span style="display:flex;gap:6px;align-items:center"><select data-hfor="${which}" style="flex:1">${which === "pos" && am ? `<option value="auto" ${auto ? "selected" : ""}>${am[1]} (${am[0]} m) · automatic</option>` : ""}<option value="" ${v == null && !auto ? "selected" : ""}>Not set</option>${presets.map(([pv, pl]) => `<option value="${pv}" ${known && Number(pv) === v ? "selected" : ""}>${pl} (${pv} m)</option>`).join("")}${v != null && !known ? `<option value="${v}" selected>Other (${v} m)</option>` : ""}</select><input type="number" data-hfor="${which}" min="0" max="10" step="0.1" value="${v == null ? "" : v}" placeholder="${which === "pos" && am && !pos.h_off ? am[0] : ""}" style="width:70px" aria-label="${esc(label)} in metres"> m</span></label>`;
+      return `<label class="fl"><span>${label} ${this._tip(tip)}</span><span style="display:flex;gap:6px;align-items:center"><select data-hfor="${which}" style="flex:1">${which === "pos" && am ? `<option value="auto" ${auto ? "selected" : ""}>${am[1]} (${am[0]} m) · automatic</option>` : ""}<option value="" ${v == null && !auto ? "selected" : ""}>Not set</option>${presets.map(([pv, pl]) => `<option value="${pv}" ${known && Number(pv) === v ? "selected" : ""}>${pl} (${pv} m)</option>`).join("")}${v != null && !known ? `<option value="${v}" selected>Other (${v} m)</option>` : ""}</select><input type="number" id="hin_${which}" data-hfor="${which}" min="0" max="10" step="0.1" value="${v == null ? "" : v}" placeholder="${which === "pos" && am && !pos.h_off ? am[0] : ""}" style="width:70px" aria-label="${esc(label)} in metres"> m</span></label>`;
     };
     const bond = this._bondOf(d.id);
     return `<div class="fl" style="display:flex;flex-direction:column;gap:4px">${row("pos", pos.h, bond ? "Mounting height of the bond" : "Mounting height", "height")}${pos.box ? row("box", pos.box.h, "Height of its box", "box") : ""}</div>`;
@@ -239,7 +239,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _airSectionHtml(d) {
     const eid = this.work.positions[d.id] && this._climateEnt(d.id);
     if (!eid) return "";
-    if (!this._canCool(eid)) return `<div class="lsec air"><div class="lh">🔥 Heating on the plan</div><div style="font-size:12px;color:var(--df-sec)">Heat only (radiator, underfloor): the card shows a soft warm glow here while it heats.</div></div>`;
+    if (!this._canCool(eid)) return ""; // a heat-only climate: Heating on the plan (07h-heating.js)
     const c = this._air(d.id);
     const W = this._realW();
     const v = (pct) => (W ? ((pct * W) / 100).toFixed(1) : pct.toFixed(1));

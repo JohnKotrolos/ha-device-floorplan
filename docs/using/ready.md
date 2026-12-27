@@ -4,7 +4,7 @@ You don't have to place every device first. As soon as one device is on the plan
 
 ![I'm ready](/screens/ready.webp){.shot}
 
-It shows how many devices are placed and how many are left, **Your dashboards** (create a **Floorplan Dashboard** for desktops and wall panels, or a **Mobile dashboard** for phones, in one click), **Preview live view**, **Add to dashboard**, and under **What's in Home Assistant** what was added: a device (e.g. *Ground floor plan*) with an image and a sensor entity. See [Entities and attributes](/reference/entities).
+It shows how many devices are placed and how many are left, **Your dashboards** (create a **Floorplan Dashboard** for desktops and wall panels, or a **Mobile dashboard** for phones, in one click), **Preview live view**, **Add to dashboard**. Home Assistant also gets a device for the plan (e.g. *Ground floor plan*) with an image and a sensor entity: **⋮** next to the plan's name → **Plan in Home Assistant**. See [Entities and attributes](/reference/entities).
 
 ## Preview live view
 
@@ -26,6 +26,16 @@ Choose a **dashboard** (or **+ New dashboard**) and where the card takes its **l
 For dashboards managed in YAML, the dialog shows the card's YAML to paste by hand.
 
 After **Add card**, a short confirmation tells you where the card went, with **Open dashboard**. New views are named after the floor.
+
+## Manage dashboards
+
+**Settings & tools → Manage dashboards** lists every Home Assistant dashboard with a card that shows this floorplan or property, and under **Other dashboards with Device Floorplan** the rest.
+
+- **Open** goes to the dashboard.
+- The **gear** of a dashboard: its name, icon, whether it shows in the sidebar, and **Delete dashboard**.
+- **⋮** on a card: change which plans it shows, or remove the card.
+
+Dashboards managed in YAML are listed with **Open** only.
 
 ## When the plan is already on a dashboard
 

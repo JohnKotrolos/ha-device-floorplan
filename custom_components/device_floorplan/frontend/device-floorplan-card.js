@@ -1,7 +1,7 @@
-// Device Floorplan 0.16.2: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.16.3: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
 // Includes Re-Shape (src/reshape), the floorplan geometry engine, Copyright 2026 John Kotrolos, licensed under the Apache License 2.0: see LICENSE-ReShape and NOTICE in custom_components/device_floorplan.
 
-const CARD_VERSION = "0.16.2";
+const CARD_VERSION = "0.16.3";
 const RELEASE_TIP = { v: "0.16", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
 const TIP_KEY = "device_floorplan_release_tip";
 const PANEL_PATH = "/device-floorplan";
@@ -912,6 +912,86 @@ class DfBasemap {
 .dfbm-attr { position:absolute; right:0; bottom:0; padding:1px 5px; font-size:10px; line-height:14px; background:rgba(255,255,255,.75); color:#333; }
 .dfbm-attr:empty { display:none; }`;
   }
+}
+const LM_PLANE = 0.8;
+const LM_CEIL = 2.6;
+const LM_EDGE = (800 / Math.PI) * (1.8 * 1.8) / ((1.8 * 1.8 + 1.5 * 1.5) ** 2);
+const LM_TYPES = ["bulb", "spot", "wall", "panel", "strip"];
+const lmK = (type) => (type === "spot" ? 1.15 : 1);
+const lmDv = (h) => Math.max(0.5, (Number.isFinite(h) ? h : LM_CEIL) - LM_PLANE);
+function lmFromR(type, rM, h) {
+  const d2 = lmDv(h) ** 2;
+  return (Math.PI * LM_EDGE * (d2 + rM * rM) ** 2) / (lmK(type) * d2);
+}
+function lmToR(type, lm, h) {
+  const d2 = lmDv(h) ** 2, s = Math.sqrt((lmK(type) * Math.max(0, lm) * d2) / (Math.PI * LM_EDGE));
+  return Math.sqrt(Math.max(0, s - d2));
+}
+const lmPanel = (wM, hM) => 2500 * wM * hM;
+const lmStrip = (lenM, glowM) => 600 * lenM * (glowM / 0.5);
+function lmRound(lm) {
+  if (!(lm > 0)) return 0;
+  const st = lm < 100 ? 10 : lm < 1000 ? 50 : 100;
+  return Math.max(st, Math.round(lm / st) * st);
+}
+function dfHeatNow(hass, main, heat) {
+  const st = (hass && hass.states) || {};
+  const h = heat || {};
+  const live = (s) => s && !["unavailable", "unknown"].includes(s.state);
+  const fromClimate = (s, reportedOnly) => {
+    if (!live(s)) return { on: false, assumed: false, why: "Unavailable" };
+    const a = s.attributes || {};
+    if (a.hvac_action) {
+      const on = a.hvac_action === "heating" || a.hvac_action === "preheating";
+      return { on, assumed: false, why: on ? "Heating" : a.hvac_action === "idle" ? "Idle" : a.hvac_action === "off" ? "Off" : a.hvac_action };
+    }
+    if (reportedOnly) return { on: false, assumed: false, why: "Not reported" };
+    const modes = a.hvac_modes || [];
+    const heatOnly = !modes.some((m) => ["cool", "heat_cool", "dry", "fan_only"].includes(m));
+    const on = s.state === "heat" || (s.state === "auto" && heatOnly);
+    return { on, assumed: on, why: on ? `Assumed heating (${s.state} mode)` : s.state === "off" ? "Off" : "Not heating" };
+  };
+  const onOff = (s) => (!live(s) ? { on: false, assumed: false, why: "Unavailable" } : { on: s.state === "on", assumed: false, why: s.state === "on" ? "Heating" : "Off" });
+  if (h.src === "entity" && h.ent) {
+    const s = st[h.ent];
+    return h.ent.startsWith("climate.") ? fromClimate(s, true) : onOff(s);
+  }
+  const s = main && st[main];
+  if (!main) return { on: false, assumed: false, why: "No entity" };
+  if (main.startsWith("climate.")) return fromClimate(s, h.src === "reported");
+  return onOff(s);
+}
+
+function dfRadOutline(r, nx, ny, ar, depth, rib) {
+  const ax = r.x1, ay = r.y1 / ar, bx = r.x2, by = r.y2 / ar;
+  const len = Math.hypot(bx - ax, by - ay) || 0.01, ux = (bx - ax) / len, uy = (by - ay) / len;
+  depth = Math.max(depth, len / 10);
+  rib = Math.max(rib, len / 16);
+  const P = (x, y) => [x, y * ar];
+  const poly = [P(ax, ay), P(bx, by), P(bx + nx * depth, by + ny * depth), P(ax + nx * depth, ay + ny * depth)];
+  const n = Math.max(3, Math.min(60, Math.round(len / rib)));
+  const ribs = [];
+  for (let i = 1; i < n; i++) {
+    const px = ax + ux * (len * i) / n, py = ay + uy * (len * i) / n;
+    ribs.push([...P(px + nx * depth * 0.2, py + ny * depth * 0.2), ...P(px + nx * depth * 0.8, py + ny * depth * 0.8)]);
+  }
+  return { poly, ribs };
+}
+
+function dfRadSide(r, ar, inside) {
+  const ax = r.x1, ay = r.y1 / ar, bx = r.x2, by = r.y2 / ar;
+  const len = Math.hypot(bx - ax, by - ay) || 0.01, ux = (bx - ax) / len, uy = (by - ay) / len;
+  const cx = (ax + bx) / 2, cy = (ay + by) / 2;
+  let nx = -uy, ny = ux;
+  for (const k of [0.5, 1.5, 3]) {
+    const f = inside(cx + nx * k, (cy + ny * k) * ar), b = inside(cx - nx * k, (cy - ny * k) * ar);
+    if (f !== b) {
+      if (b) { nx = -nx; ny = -ny; }
+      break;
+    }
+  }
+  if (r.flip) { nx = -nx; ny = -ny; }
+  return { ax, ay, bx, by, len, ux, uy, cx, cy, nx, ny };
 }
 function dfRoomIcon(name) {
   const n = String(name || "").toLowerCase();
@@ -2126,7 +2206,7 @@ function wlUnpack(p) {
   return o;
 }
 
-const DF_I18N = {"de":{"action":"Aktion","actions":"Aktionen","admin.new_place":"{n} neu · Platzieren","admin.new_short":"{n} neu","admin.new_title":{"one":"{n} neues Gerät · nur Admins sehen das","other":"{n} neue Geräte · nur Admins sehen das"},"alloff.n_on":{"one":"{n} Licht ist an.","other":"{n} Lichter sind an."},"alloff.none":"Gerade ist kein Licht an.","alloff.q":"Alle Lichter ausschalten?","appl.appliances":"Haushaltsgeräte","appl.done_unload":"Fertig · zum Ausräumen tippen","appl.door_open":"Tür offen","appl.drying":"Trocknet","appl.error":"Fehler","appl.finished":"Fertig","appl.idle":"Inaktiv","appl.min_elapsed":"seit {n} Min.","appl.min_left":"noch {n} Min.","appl.hm_left":"noch {h} Std. {m} Min.","appl.hm_elapsed":"seit {h} Std. {m} Min.","appl.paused":"Pausiert","appl.pct_done":"{n}% erledigt","appl.run_coffee":"Brüht","appl.run_oven":"Gart","appl.run_printer":"Druckt","appl.running":"Läuft","appl.unavailable":"Status nicht verfügbar","appl.unloaded":"Ausgeräumt","bar.more":"Weitere Schaltflächen","bar.overlays":"Ansichten","bar.scroll_back":"Zurückscrollen","battery":"Batterie","bond":"Gruppe","cancel":"Abbrechen","card.choose_plan":"Wähle einen Plan (plan: <plan id>)","card.description":"Dein Grundriss mit Live-Ansichten: Live, Licht, Komfort, Sicherheit, Netzwerk, Zustand und deine eigenen.","card.plan_missing":"Plan „{p}“ nicht gefunden. Prüfe die Plan-ID oder öffne den Floorplan Editor in der Seitenleiste.","chip.n_of_on":"{n} von {t} an","chip.n_of_open":"{n} von {t} offen","chip.n_on":"{n} an","chip.n_open":"{n} offen","chip.off":"Aus","chip.on":"An","clean.cant_room":"Dein Roboter kann aus Home Assistant keinen einzelnen Raum reinigen (braucht seine Raumzuordnung, Home Assistant 2026.3+).","clean.clean_now":"Jetzt reinigen","clean.cleaned":"Gereinigt {t}.","clean.cleaned_by":"Gereinigt {t} von {by}.","clean.cleaning_l":"wird gereinigt","clean.cleaning_now":"Wird gerade gereinigt","clean.due":"Fällig","room.size":"Raumgröße","clean.every_d":"alle {n} T.","clean.in_d":"in {n} T.","clean.last7":"Letzte 7 Tage","clean.last_cleaned":"Zuletzt gereinigt","clean.last_time":"Beim letzten Mal gereinigt","clean.leg_fresh":"Frisch","clean.leg_now":"Jetzt","clean.map_hint":"Ordne diesen Raum in den Einstellungen des Roboters einem seiner Räume zu (Map vacuum segments to areas), um ihn von hier zu reinigen.","clean.never":"nie","clean.none_yet":"Hier wurde noch keine Reinigung erfasst.","clean.not_cleaned":"nicht gereinigt","clean.now":"jetzt","clean.now_with":"Jetzt mit {r} reinigen","clean.robot_usually":"Roboter reinigt meist","clean.usually_takes":"Dauert meist","climate.auto":"Auto","climate.cooling":"Kühlen","climate.defrosting":"Abtauen","climate.dry":"Entfeuchten","climate.drying":"Entfeuchten","climate.fan":"Lüfter","climate.heating":"Heizen","climate.idle":"Inaktiv","climate.off":"Aus","climate.preheating":"Vorheizen","close":"Schließen","conn.radio":"Funk","cover.all":"Alle","cover.close":"Schließen","cover.close_all":"Alle schließen","cover.open":"Öffnen","cover.open_all":"Alle öffnen","cover.position":"Position","cover.stop":"Stopp","cover.stop_all":"Alle stoppen","details":"Details","details_more":"Details ›","edit.hide_here":"Hier ausblenden (nur in dieser Ansicht)","energy.grid":"Netz","energy.last24":"Letzte 24 h","energy.loading":"Energie wird geladen…","energy.no_data":"Energiedaten nicht verfügbar","energy.none_yet":"Noch keine Geräte in den Energie-Einstellungen von Home Assistant. Füge sie unter Einstellungen → Dashboards → Energie hinzu, dann erscheinen sie hier.","energy.not_on_plan":"Nicht auf diesem Plan","energy.now_live":"Jetzt (live)","energy.on_plan":"Auf dem Plan","energy.panel":"Stromverteiler","energy.place_panel":"Platziere den Stromverteiler im Floorplan Editor (Schritt 3, Energiepunkte), um die Flusslinien zu sehen.","energy.rooms_darker":"Räume: dunkler = mehr Energie","energy.scrub":"Energie: die letzten 24 Stunden, Stunde für Stunde","energy.solar":"Solar","floor.change_a":"Etage {f}, Etage wechseln","floor.change_t":"{f}: Etage wechseln","floor.down":"Etage nach unten","floor.floors":"Etagen","floor.left":"Plan links","floor.right":"Plan rechts","floor.up":"Etage nach oben","graphs_more":"Verläufe ›","heat.estimated":"Geschätzt zwischen den Sensoren","heat.room_temp":"Raumtemperatur","heat.strength":"Stärke der Heatmap","hist.not_enough":"Noch nicht genug Verlauf","humidity":"Luftfeuchtigkeit","humidity_details":"Details zur Luftfeuchtigkeit","humidity_l":"Luftfeuchtigkeit","lay.air":"Luftstrom der Klimageräte","lay.all_sensors":"Alle Sensoren","lay.cams":"Kameras","lay.cams_not_replay":"Kameras (nicht im Replay)","lay.clim":"Klimageräte","lay.fill":"Raumschattierung","lay.flow":"Flusslinien","lay.heat":"Heatmap","lay.house":"Hausplan","lay.night":"Nacht (dieser Bildschirm)","lay.sunpath":"Sonne & Mond","sun.rise":"Sonnenaufgang","sun.set":"Sonnenuntergang","sun.day":"Tageslicht","sun.elev":"Höhe","sun.az":"Az.","sun.north":"Norden","moon.rise":"Mondaufgang","moon.set":"Monduntergang","moon.phase":"Phase","moon.p0":"Neumond","moon.p1":"Zunehmende Sichel","moon.p2":"Erstes Viertel","moon.p3":"Zunehmender Mond","moon.p4":"Vollmond","moon.p5":"Abnehmender Mond","moon.p6":"Letztes Viertel","moon.p7":"Abnehmende Sichel","lay.labels":"Temperaturanzeigen","lay.no_cam_replay":"Kein Kameravideo im Replay","lay.pall":"Ringe um alle Proxys","lay.path":"Reinigungsweg","lay.path_last":"Weg der letzten Reinigung","lay.pdist":"Abstand von Personen","lay.reset":"Zurück zu den Standards der Karte","lay.rooms":"Raumnamen","layers":"Ebenen","leg.colour_strength":"Farbstärke","mob.afternoon":"Guten Tag","mob.air_good":"Luft gut","mob.air_l":"Luft","mob.air_mod":"Luft mäßig","mob.air_poor":"Luft schlecht","mob.alarm_panel":"Alarmanlage","mob.alert":"Alarm","mob.all_closed":"Alles zu","mob.all_devices":"Alle Geräte","mob.all_fine":"Alles in Ordnung","mob.all_good":"Alles gut","mob.all_good_s":"alles gut","mob.all_off":"Alles aus","mob.all_online":"Alles online","mob.appliances":"Haushaltsgeräte","mob.aq_0":"Gut","mob.aq_1":"Mäßig","mob.aq_2":"Schlecht","mob.as_grid":"Als Raster zeigen","mob.as_row":"Als Reihe zeigen","mob.away":"Unterwegs","mob.back":"Zurück","mob.battery":"Batterie {n}%","mob.brightness":"Helligkeit","mob.cameras":"Kameras","mob.card_desc":"Dein Zuhause auf dem Handy: Räume, Geräte und Ebenen aus dem Floorplan.","mob.card_name":"Device Floorplan (Handy)","mob.cfg_hide_header":"Obere Leiste von Home Assistant auf Handys ausblenden","mob.cfg_hide_help":"Nur auf diesem Dashboard und solange es offen ist; ☰ unten öffnet das Menü. Zum Bearbeiten ?edit=1 an die Adresse anhängen.","mob.cfg_layout":"Layout","mob.cfg_layout_help":"Automatisch: der Haus-Explorer, wenn das Handy quer gehalten wird.","mob.cfg_people":"Haushalt","mob.cfg_people_help":"Die Personen, die als zu Hause / weg zählen. Leer: alle in Home Assistant.","mob.cfg_room_order":"Reihenfolge der Räume","mob.cfg_sections":"Abschnitte der Startseite","mob.cfg_sections_help":"Welche Abschnitte die Startseite zeigt, in dieser Reihenfolge.","mob.cfg_source":"Einstellungen von","mob.cfg_source_auto":"Automatisch (die erste gefundene Floorplan-Karte)","mob.cfg_source_help":"Die Floorplan-Karte, deren Overlays, Geräte, Personen, Szenen und Aussehen die Mobilkarte übernimmt (nie ihr Layout).","mob.climate_to":"{s} auf {t}°","mob.control":"Steuerung","mob.details":"Details","mob.devices":"Geräte","mob.door":"Tür","mob.door_open":"Tür offen","mob.energy":"Energie","mob.evening":"Guten Abend","mob.floor_down":"Etage darunter","mob.floor_up":"Etage darüber","mob.floors":"Etagen","mob.g_appl":"Haushaltsgeräte","mob.g_comfort":"Komfort","mob.g_lights":"Licht","mob.g_media":"Medien","mob.g_other":"Sonstiges","mob.g_security":"Sicherheit","mob.hide":"Ausblenden","mob.hint_land":"Tippen Sie auf einen Raum, um ihn zu öffnen, oder auf ein Gerät, um es zu steuern","mob.hint_port":"Tippen Sie auf einen Raum, um ihn zu öffnen","mob.home":"Zuhause","mob.home_control":"Haussteuerung","mob.house_hint":"Tippe auf eine Etage, um sie zu öffnen","mob.in_room":"in {room}","mob.inside":"Drinnen","mob.k_of_n_home":"{k}/{n} zu Hause","mob.last":"Zuletzt","mob.last_run":"Zuletzt {t}","mob.layout_auto":"Automatisch","mob.layout_landscape":"Immer quer","mob.layout_portrait":"Immer hochkant","mob.lights_on":{"one":"{n} Licht an","other":"{n} Lichter an"},"mob.measured":"jetzt, aus den Geräten mit Leistungsmessung","mob.menu":"Home-Assistant-Menü","mob.morning":"Guten Morgen","mob.n_attention":{"one":"{n} braucht Aufmerksamkeit","other":"{n} brauchen Aufmerksamkeit"},"mob.n_devices":{"one":"{n} Gerät","other":"{n} Geräte"},"mob.n_floors":{"one":"{n} Etage","other":"{n} Etagen"},"mob.n_home":{"one":"{n} Person zu Hause","other":"{n} Personen zu Hause"},"mob.n_low":{"one":"{n} Batterie schwach","other":"{n} Batterien schwach"},"mob.n_offline":{"one":"{n} offline","other":"{n} offline"},"mob.n_on":{"one":"{n} an","other":"{n} an"},"mob.n_rooms":{"one":"{n} Raum","other":"{n} Räume"},"mob.n_shown":{"one":"{n} angezeigt","other":"{n} angezeigt"},"mob.n_warn":{"one":"{n} Warnung","other":"{n} Warnungen"},"mob.need_att":{"one":"{n} braucht Aufmerksamkeit","other":"{n} brauchen Aufmerksamkeit"},"mob.needs_look":"Braucht Aufmerksamkeit","mob.next_room":"Nächster Raum","mob.no_people":"Keine Personen","mob.no_plans":"Noch keine Pläne: zeichne einen im Floorplan Editor.","mob.no_room":"Kein Raum","mob.nothing":"Nichts hier","mob.now_n":{"one":"{n} Sache läuft","other":"{n} Sachen laufen"},"mob.offline":"Offline","mob.open":"Offen","mob.open_n":{"one":"{n} offen","other":"{n} offen"},"mob.openings":"Öffnungen","mob.order_active":"Aktivste zuerst","mob.order_alpha":"Alphabetisch","mob.order_plan":"Reihenfolge im Plan","mob.outside":"draußen","mob.outside_l":"Draußen","mob.people":"Personen","mob.power":"Leistung","mob.prev_room":"Vorheriger Raum","mob.program":"Programm","mob.quiet":"Ruhig","mob.rooms":"Räume","mob.search":"Geräte oder Räume suchen","mob.sec_appliances":"Haushaltsgeräte","mob.sec_cameras":"Kameras","mob.sec_control":"Haussteuerung","mob.sec_rooms":"Räume","mob.see_all":"Alle","mob.show_plan":"Plan zeigen","mob.shutters":"Rollläden","mob.status":"Status","mob.too_cold":"Kälter als der angenehme Bereich","mob.too_dry":"Trockener als der angenehme Bereich","mob.too_humid":"Feuchter als der angenehme Bereich","mob.too_warm":"Wärmer als der angenehme Bereich","mob.whole_home":"ganzes Zuhause","motion.clear":"Keine Bewegung","motion.detected":"Bewegung","mow.cleaned":"Gemäht {t}.","mow.cleaned_by":"Gemäht {t} von {by}.","mow.cleaning_l":"wird gemäht","mow.cleaning_now":"Mäht gerade","mow.last_cleaned":"Zuletzt gemäht","mow.last_cleaning":"Letztes Mähen","mow.last_time":"Beim letzten Mal gemäht","n_devices":{"one":"{n} Gerät","other":"{n} Geräte"},"net.ap":"Zugangspunkt","net.cable":"Kabel","net.cable_lan":"Kabel (LAN)","net.connected_devices":"Verbundene Geräte ({n})","net.connected_here":"Hier verbunden","net.connection":"Verbindung","net.connections":"Verbindungen","net.default":"Standard","net.fair":"mittel","net.good":"gut","net.hub_links":"Verbindungen über Hub / Bridge","net.includes":"Enthält","net.legend":"Legende","net.link":"Verbindung","net.no_lqi":"Noch keine Verbindungsqualität bekannt (ZHA-Daten werden für Admins geladen).","net.no_signal":"Kein Signalwert: aktiviere den Signalsensor dieses Geräts in Home Assistant, um ihn hier zu sehen.","net.not_connected":"nicht verbunden","net.not_on_floor":"nicht auf dieser Etage","net.on_floor":"auf dieser Etage","net.path":"Weg","net.refresh":"Aktualisieren","net.rescan":"Zigbee-Netzwerk neu scannen","net.role":"Rolle","net.router":"Router","net.scanning":"Scannt…","net.show_hide":"Ein- / ausblenden","net.show_hide_range":"Verbindungen in diesem Bereich ein- / ausblenden","net.signal":"Signal","net.through":"Über {d}","net.through_k":"Über","net.via_hub":"über Hub / Bridge","net.weak":"schwach","net.wifi_links":"WLAN- / LAN-Verbindungen","net.wifi_net":"WLAN-Netz","net.zha_at":"Zigbee-Daten aktualisiert um {t}","net.zigbee_links":"Zigbee-Verbindungen","newov.add":"Zu dieser Karte hinzufügen","newov.energy":". Platziere dann deine Energiesensoren im Floorplan Editor (Schritt 3, Energiepunkte) für die Flusslinien.","newov.not_now":"Nicht jetzt","newov.text":"Neu: Ansicht {o}","offline":"Offline","open_more":"Öffnen ›","ov.cleaning":"Reinigung","ov.comfort":"Komfort","ov.custom":"Eigene","ov.energy":"Energie","ov.health":"Zustand","ov.lights":"Licht","ov.live":"Live","ov.network":"Netzwerk","ov.people":"Personen","ov.plan":"Plan","ov.security":"Sicherheit","people.home":"Zuhause","people.home_unknown":"zuhause, Raum unbekannt","people.not_sure":"unsicher","ph.average":"Durchschnitt","ph.highest":"höchster Wert","ph.lowest":"niedrigster Wert","ph.one":"ein Sensor","phantom":"Phantom","phantom.place_hint":"Platziere diese Geräte im Floorplan Editor auf dem Plan, um jedes einzeln zu sehen.","press.do":"Drücken","press.q":"„{b}“ drücken?","robot.area":"Fläche","robot.charging":"Lädt","robot.charging_l":"lädt","robot.cleaning":"Reinigt","robot.consumables":"Verschleißteile","robot.continue":"Fortsetzen","robot.dock":"Station","robot.docked":"In der Station","robot.error":"Fehler","robot.idle":"Inaktiv","robot.last_cleaning":"Letzte Reinigung","robot.pause":"Pause","robot.paused":"Pausiert","robot.returning":"Kehrt zurück","robot.settings":"Einstellungen","robot.start":"Start","robot.this_run":"Dieser Durchgang","robot.took":"Dauer","role.ap":"Router / Zugangspunkt","role.btproxy":"Bluetooth-Proxy","role.coordinator":"Koordinator","role.device":"Gerät","role.end":"Endgerät","role.gp":"Batterielos (Green Power)","role.hub":"Hub / Bridge","role.router":"Router / Repeater","role.unavailable":"Nicht verfügbar","role.unknown":"Unbekannt","rp.avg_temp":"Durchschnittliche Raumtemperatur ({u}), niedrigste–höchste","rp.back_now":"Zurück zu jetzt","rp.before":"Vor den geladenen {n} h: ihr Anfang wird gezeigt","rp.close":"Home Replay schließen","rp.day":"Tag","rp.future":"Diese Zeit liegt noch in der Zukunft: Jetzt wird gezeigt","rp.go":"Los","rp.goto":"Zu Tag und Uhrzeit springen","rp.name":"Home Replay","rp.next":"Nächstes Ereignis","rp.no_switch":"Replay: tippe auf ← Jetzt, um Geräte zu schalten","rp.now":"Jetzt","rp.overlay":"Ansicht für das Replay","rp.pause":"Pause","rp.play":"Abspielen","rp.prev":"Vorheriges Ereignis","rp.range":"Zeitraum","rp.short":"Replay","rp.speed":"Geschwindigkeit","rp.tap_goto":"Tippen, um zu Tag und Uhrzeit zu springen","rp.time":"Replay-Zeit","rp.time_input":"Uhrzeit (Sekunden optional)","rp.today":"Heute","rp.yesterday":"Gestern","save.cam_failed":"Die Kameraposition konnte nicht gespeichert werden.","scene.all_off":"Alle aus","scene.all_on":"Alle an","scene.bar":"Lichtszenen","scene.n":"Szene {n}","sec.all_closed":"Alles zu","sec.all_secure":"Alles sicher","sec.n_open":"{n} offen","shortcut":"Kurzbefehl","temperature":"Temperatur","temperature_details":"Details zur Temperatur","temperature_l":"Temperatur","this_device":"Dieses Gerät","time.ago":"vor {t}","time.just_now":"gerade eben","time.now":"jetzt","tip.close":"Tipp schließen","tip.go":"Ausprobieren","tip.new_in":"Neu in {v}","tip.text":"Türen & Fenster werden lebendig, klügeres Licht und ein geführter Editor","toast.cleaning_started":"Reinigung gestartet","toast.no_shortcuts_editing":"Kurzbefehle laufen beim Bearbeiten nicht","toast.pressed":"Gedrückt · {b}","toast.preview_not_run":"Vorschau: „{b}“ läuft beim Bearbeiten nicht","toast.unavailable":"{d} ist nicht verfügbar","toast.gone":"{d} wird von Home Assistant nicht mehr bereitgestellt. Wenn du es entfernt hast, entferne es im Floorplan Editor vom Plan.","toast.would_open":"Würde öffnen: {u}","toast.would_press":"Würde drücken: {b}","turn_off":"Ausschalten","turn_on":"Einschalten","unavailable_l":"nicht verfügbar","unit.d":"{n} T.","unit.h":"{n} Std.","unit.min":"{n} Min.","yes":"ja","mob.cfg_scope":"Was das Dashboard zeigt","mob.cfg_scope_help":"Das ganze Grundstück folgt Ihrem Grundstück, wenn Sie Etagen hinzufügen oder ändern. Nur ausgewählte Pläne zeigt genau die Grundrisse unten.","mob.scope_property":"Das ganze Grundstück","mob.scope_selected":"Nur ausgewählte Pläne","mob.cfg_plans":"Grundrisse","mob.cfg_plans_help":"Gilt mit „Nur ausgewählte Pläne“ (und ohne Grundstück). Leer: alle Grundrisse.","mob.cfg_open_floor":"Öffnet auf","mob.cfg_open_floor_help":"Wo die Startseite beginnt.","mob.open_main":"Hauptetage","mob.open_card":"Wie die Floorplan-Karte","mob.open_devices":"Etage mit den meisten Geräten","people.on_plan":"{room}, auf {plan}","mob.site_floors":{"one":"Grundstück + {n} Etage","other":"Grundstück + {n} Etagen"},"mob.whole_property":"{name} (ganzes Grundstück)","zoom.fit":"Einpassen","mob.cfg_zoom":"Zoomen mit zwei Fingern","mob.cfg_zoom_help":"Querformat: zwei Finger zoomen den Plan, ein Finger verschiebt ihn, solange gezoomt ist.","mob.zoom_on":"An (Standard)","mob.zoom_off":"Aus","mob.close":"Schließen","act.title":"Aktivität","act.tab_just":"Gerade passiert","act.tab_review":"Tagesrückblick","act.live":"Live · letzte 2 Stunden","act.filter":"Anzeigen","act.f_all":"Alle Aktivitäten","act.f_att":"Braucht Aufmerksamkeit","act.h_hour":"Letzte Stunde","act.h_earlier":"Früher","act.h_review":"Rückblick auf heute","act.h_notable":"Wichtiges heute","act.more":"Frühere Aktivität zeigen","act.empty":"In den letzten 2 Stunden ist nichts passiert.","act.empty_att":"In den letzten 2 Stunden brauchte nichts Aufmerksamkeit.","act.loading":"Wird geladen…","act.now":"gerade eben","act.min_ago":"vor {n} Min.","act.dur_m":"{m} Min.","act.dur_h":"{h} Std.","act.dur_hm":"{h} Std. {m} Min.","act.opened":"{n} geöffnet","act.closed":"{n} geschlossen","act.on":"{n} eingeschaltet","act.off":"{n} ausgeschaltet","act.openclose_opened":"{n} geöffnet und geschlossen","act.openclose_closed":"{n} geschlossen und geöffnet","act.onoff_on":"{n} ein- und ausgeschaltet","act.onoff_off":"{n} aus- und eingeschaltet","act.lock_locked":"{n} ver- und entriegelt","act.lock_unlocked":"{n} ent- und verriegelt","act.times":"{n} {k}-mal geschaltet","act.locked":"{n} verriegelt","act.unlocked":"{n} entriegelt","act.jammed":"{n} blockiert","act.leak_detected":"Leck erkannt","act.leak_cleared":"Leck behoben","act.smoke_detected":"Rauch erkannt","act.smoke_cleared":"Kein Rauch mehr","act.gas_detected":"Gas erkannt","act.gas_cleared":"Kein Gas mehr","act.co_detected":"Kohlenmonoxid erkannt","act.co_cleared":"Kein Kohlenmonoxid mehr","act.heat_detected":"Hitze erkannt","act.heat_cleared":"Hitze vorbei","act.safety_detected":"Sicherheitsalarm","act.safety_cleared":"Sicherheitsalarm beendet","act.clean_start":"{n} reinigt","act.mow_start":"{n} mäht","act.robot_finished":"{n} fertig","act.robot_stuck":"{n} steckt fest","act.finished":"{n} fertig","act.mode":"{n} auf {s}","act.armed":"Alarm scharf ({s})","act.alarm_disarmed":"Alarm unscharf","act.alarm_triggered":"Alarm ausgelöst","act.arrived":"{n} ist nach Hause gekommen","act.left":"{n} ist gegangen","act.zone":"{n} ist in {z}","act.offline":"{n} offline","act.online":"{n} wieder online","act.air_good":"Luftqualität wieder gut","act.air_mod":"Luftqualität mäßig","act.air_poor":"Luftqualität schlecht","act.t_low":"Kälter als angenehm","act.t_high":"Wärmer als angenehm","act.t_ok":"Wieder angenehm","act.h_low":"Trockener als angenehm","act.h_high":"Feuchter als angenehm","act.h_ok":"Wieder angenehm","act.g_light_on":"{k} Lichter eingeschaltet","act.g_light_off":"{k} Lichter ausgeschaltet","act.g_cover_opened":"{k} Rollläden geöffnet","act.g_cover_closed":"{k} Rollläden geschlossen","act.g_opening_opened":"{k} Türen und Fenster geöffnet","act.g_opening_closed":"{k} Türen und Fenster geschlossen","act.notifs":{"one":"{n} Benachrichtigung","other":"{n} Benachrichtigungen"},"act.notifs_sub":"Von Home Assistant","act.notif":"Benachrichtigung","act.no_notifs":"Keine Benachrichtigungen.","act.dismiss":"Verwerfen","act.dismiss_all":"Alle verwerfen","act.r_issues":"Aktuelle Probleme","act.r_issues_s":"Was jetzt Aufmerksamkeit braucht","act.r_air":"Luftqualität {r}","act.r_air_s":"Heute {d} schlecht","act.r_open_s":"Insgesamt {d} offen","act.r_resolved":"Heute, nach {d} behoben","act.r_active":"Heute, noch aktiv","act.r_today":"Heute","act.r_robot_done":"Reinigung abgeschlossen","act.r_robot_stuck":"Heute stecken geblieben","act.r_robot_run":"Heute gestartet","act.r_finished_at":"Fertig um {t}","act.r_family":"Ankünfte der Familie","act.r_family_s":{"one":"{n} Person nach Hause gekommen","other":"{n} Personen nach Hause gekommen"},"act.r_offline_s":"Heute {d} offline","act.r_quiet":"Ein ruhiger Tag: bisher nichts Besonderes.","ps.title":"Anzeige","ps.lead":"Nur für dich, auf jedem Handy, auf dem du angemeldet bist. Für alle anderen bleibt das Dashboard, wie es ist.","ps.density":"Dichte","ps.density_compact":"Kompakt","ps.density_balanced":"Ausgewogen","ps.density_detailed":"Ausführlich","ps.look":"Aussehen","ps.look_light":"Hell","ps.look_dark":"Dunkel","ps.look_auto":"Wie HA","ps.sections":"Bereiche der Startseite","ps.up":"Nach oben","ps.down":"Nach unten","ps.hide":"Ausblenden","ps.show":"Einblenden","ps.reset":"Auf die Einstellungen des Dashboards zurücksetzen","appl.since_restart":"Seit HA-Neustart","act.ha_restart":"Home Assistant neu gestartet","act.down":"{d} aus","act.r_ha":{"one":"Home Assistant neu gestartet","other":"Home Assistant {n}-mal neu gestartet"},"act.t_drop":"Temperatur um {d}° gefallen","act.t_rise":"Temperatur um {d}° gestiegen","act.h_drop":"Luftfeuchte um {d}% gefallen","act.h_rise":"Luftfeuchte um {d}% gestiegen","floor.views":"Ansichten","mob.no_issues":"Gerade braucht nichts Aufmerksamkeit.","op.leg":"Türen & Fenster","op.leg_open":"Offen","op.leg_alert":"Offen, Alarm","op.leg_mis":"Rollladen zu, Kontakt offen","op.leg_lock":"Verriegelt / entriegelt","op.left":"Links","op.right":"Rechts","op.shutter":"Rollladen","op.h_shs_open":"Rollläden offen","op.h_shs_closed":"Rollläden geschlossen","op.h_shs_part":"Rollläden teilweise offen","op.h_sh_open":"Rollladen offen","op.h_sh_closed":"Rollladen geschlossen","op.h_sh_part":"Rollladen teilweise offen","op.h_open":"Offen","op.h_closed":"Geschlossen","op.h_x_locked":"{s} und verriegelt","op.h_x_unlocked":"{s} und entriegelt","op.h_locked":"Verriegelt","op.h_unlocked":"Entriegelt","op.s_all_closed":"Alles geschlossen","op.s_n_open":"{n} von {m} offen","op.sh_left":"Linker Rollladen","op.sh_right":"Rechter Rollladen","op.sh_one":"Rollladen","op.both":"Beide steuern","op.sens":"Fenster & Sensoren","op.sens_n":"{n} Sensoren · {s}","op.lock":"Verriegeln","op.unlock":"Entriegeln","op.w_open":"Fenster offen","op.w_closed":"Fenster geschlossen","op.d_open":"Tür offen","op.d_closed":"Tür geschlossen","op.sens_d":"Tür & Sensoren","op.sh_sens_open":"Rollladensensor offen","op.sens_open":"Sensor offen","op.cv_curtain":"Vorhang","op.cv_curtains":"Vorhänge","op.cv_roller":"Rollo","op.cv_rollers":"Rollos","op.h_cv_open":"Vorhang offen","op.h_cv_closed":"Vorhang geschlossen","op.h_cv_part":"Vorhang teilweise offen","op.h_cvs_open":"Vorhänge offen","op.h_cvs_closed":"Vorhänge geschlossen","op.h_cvs_part":"Vorhänge teilweise offen","op.h_rl_open":"Rollo offen","op.h_rl_closed":"Rollo geschlossen","op.h_rl_part":"Rollo teilweise offen","op.h_rls_open":"Rollos offen","op.h_rls_closed":"Rollos geschlossen","op.h_rls_part":"Rollos teilweise offen"},"el":{"action":"Ενέργεια","actions":"Ενέργειες","admin.new_place":"{n} νέες · Τοποθέτησέ τες","admin.new_short":"{n} νέες","admin.new_title":{"one":"{n} νέα συσκευή · τη βλέπουν μόνο οι διαχειριστές","other":"{n} νέες συσκευές · τις βλέπουν μόνο οι διαχειριστές"},"alloff.n_on":{"one":"{n} φως είναι αναμμένο.","other":"{n} φώτα είναι αναμμένα."},"alloff.none":"Κανένα φως δεν είναι αναμμένο αυτή τη στιγμή.","alloff.q":"Να σβήσουν όλα τα φώτα;","appl.appliances":"Συσκευές","appl.done_unload":"Τελείωσε · πάτα όταν αδειάσει","appl.door_open":"Ανοιχτή πόρτα","appl.drying":"Στεγνώνει","appl.error":"Σφάλμα","appl.finished":"Τελείωσε","appl.idle":"Αδρανές","appl.min_elapsed":"{n} λεπ. από την έναρξη","appl.min_left":"απομένουν {n} λεπ.","appl.hm_left":"απομένουν {h} ώρ. {m} λεπ.","appl.hm_elapsed":"{h} ώρ. {m} λεπ. από την έναρξη","appl.paused":"Σε παύση","appl.pct_done":"{n}% ολοκληρώθηκε","appl.run_coffee":"Παρασκευή","appl.run_oven":"Μαγείρεμα","appl.run_printer":"Εκτύπωση","appl.running":"Λειτουργεί","appl.unavailable":"Η κατάσταση δεν είναι διαθέσιμη","appl.unloaded":"Άδειασε","bar.more":"Περισσότερα κουμπιά","bar.overlays":"Επίπεδα","bar.scroll_back":"Κύλιση πίσω","battery":"Μπαταρία","bond":"Ομάδα","cancel":"Άκυρο","card.choose_plan":"Επίλεξε μια κάτοψη (plan: <plan id>)","card.description":"Η κάτοψή σου με ζωντανά επίπεδα: Ζωντανά, Φώτα, Άνεση, Ασφάλεια, Δίκτυο, Υγεία και τα δικά σου.","card.plan_missing":"Η κάτοψη “{p}” δεν βρέθηκε. Έλεγξε το plan id ή άνοιξε το Floorplan Editor από την πλαϊνή μπάρα.","chip.n_of_on":"{n} από {t} αναμμένα","chip.n_of_open":"{n} από {t} ανοιχτά","chip.n_on":"{n} αναμμένα","chip.n_open":"{n} ανοιχτά","chip.off":"Σβηστά","chip.on":"Αναμμένα","clean.cant_room":"Η σκούπα σου δεν μπορεί να καθαρίσει ένα μόνο δωμάτιο από το Home Assistant (χρειάζεται αντιστοίχιση δωματίων, Home Assistant 2026.3+).","clean.clean_now":"Καθάρισε τώρα","clean.cleaned":"Καθαρίστηκε {t}.","clean.cleaned_by":"Καθαρίστηκε {t} από {by}.","clean.cleaning_l":"καθαρίζεται","clean.cleaning_now":"Καθαρίζεται τώρα","clean.due":"Επόμενος","room.size":"Εμβαδόν","clean.every_d":"κάθε {n} ημ.","clean.in_d":"σε {n} ημ.","clean.last7":"Τελευταίες 7 ημέρες","clean.last_cleaned":"Τελευταίος καθαρισμός","clean.last_time":"Καθαρίστηκε την τελευταία φορά","clean.leg_fresh":"Πρόσφατα","clean.leg_now":"Τώρα","clean.map_hint":"Αντιστοίχισε αυτό το δωμάτιο με ένα από τα δωμάτια της σκούπας στις ρυθμίσεις της (Map vacuum segments to areas) για να το καθαρίζεις από εδώ.","clean.never":"ποτέ","clean.none_yet":"Δεν έχει καταγραφεί καθαρισμός εδώ ακόμα.","clean.not_cleaned":"δεν καθαρίστηκε","clean.now":"τώρα","clean.now_with":"Καθάρισε τώρα με {r}","clean.robot_usually":"Η σκούπα καθαρίζει συνήθως","clean.usually_takes":"Διαρκεί συνήθως","climate.auto":"Αυτόματο","climate.cooling":"Ψύξη","climate.defrosting":"Απόψυξη","climate.dry":"Αφύγρανση","climate.drying":"Αφύγρανση","climate.fan":"Ανεμιστήρας","climate.heating":"Θέρμανση","climate.idle":"Αδρανές","climate.off":"Κλειστό","climate.preheating":"Προθέρμανση","close":"Κλείσιμο","conn.radio":"Ασύρματο","cover.all":"Όλα","cover.close":"Κλείσιμο","cover.close_all":"Κλείσιμο όλων","cover.open":"Άνοιγμα","cover.open_all":"Άνοιγμα όλων","cover.position":"Θέση","cover.stop":"Στοπ","cover.stop_all":"Στοπ όλων","details":"Λεπτομέρειες","details_more":"Λεπτομέρειες ›","edit.hide_here":"Απόκρυψη εδώ (μόνο σε αυτό το επίπεδο)","energy.grid":"Δίκτυο ρεύματος","energy.last24":"Τελευταίες 24 ώρες","energy.loading":"Φόρτωση ενέργειας…","energy.no_data":"Τα δεδομένα ενέργειας δεν είναι διαθέσιμα","energy.none_yet":"Δεν υπάρχουν ακόμα συσκευές στις ρυθμίσεις Ενέργειας του Home Assistant. Πρόσθεσέ τες στις Ρυθμίσεις → Πίνακες εργαλείων → Ενέργεια και θα εμφανιστούν εδώ.","energy.not_on_plan":"Εκτός κάτοψης","energy.now_live":"Τώρα (ζωντανά)","energy.on_plan":"Στην κάτοψη","energy.panel":"Ηλεκτρικός πίνακας","energy.place_panel":"Τοποθέτησε τον Ηλεκτρικό πίνακα στο Floorplan Editor (Βήμα 3, Σημεία ενέργειας) για να δεις τις γραμμές ροής.","energy.rooms_darker":"Δωμάτια: πιο σκούρο = περισσότερη ενέργεια","energy.scrub":"Ενέργεια: οι τελευταίες 24 ώρες, ώρα με την ώρα","energy.solar":"Ηλιακά","floor.change_a":"Όροφος {f}, αλλαγή ορόφου","floor.change_t":"{f}: αλλαγή ορόφου","floor.down":"Όροφος κάτω","floor.floors":"Όροφοι","floor.left":"Κάτοψη αριστερά","floor.right":"Κάτοψη δεξιά","floor.up":"Όροφος πάνω","graphs_more":"Γραφήματα ›","heat.estimated":"Εκτίμηση ανάμεσα στους αισθητήρες","heat.room_temp":"Θερμοκρασία δωματίων","heat.strength":"Ένταση θερμικού χάρτη","hist.not_enough":"Δεν υπάρχει ακόμα αρκετό ιστορικό","humidity":"Υγρασία","humidity_details":"Λεπτομέρειες υγρασίας","humidity_l":"υγρασία","lay.air":"Ροή αέρα κλιματιστικών","lay.all_sensors":"Όλοι οι αισθητήρες","lay.cams":"Κάμερες","lay.cams_not_replay":"Κάμερες (όχι στην Αναπαραγωγή)","lay.clim":"Συσκευές κλιματισμού","lay.fill":"Σκίαση δωματίων","lay.flow":"Γραμμές ροής","lay.heat":"Θερμικός χάρτης","lay.house":"Κάτοψη σπιτιού","lay.night":"Νύχτα (αυτή η οθόνη)","lay.sunpath":"Ήλιος & Σελήνη","sun.rise":"Ανατολή","sun.set":"Δύση","sun.day":"Φως ημέρας","sun.elev":"Ύψος","sun.az":"Αζιμ.","sun.north":"Βορράς","moon.rise":"Ανατολή σελήνης","moon.set":"Δύση σελήνης","moon.phase":"Φάση","moon.p0":"Νέα Σελήνη","moon.p1":"Αύξων μηνίσκος","moon.p2":"Πρώτο τέταρτο","moon.p3":"Αύξουσα αμφίκυρτη","moon.p4":"Πανσέληνος","moon.p5":"Φθίνουσα αμφίκυρτη","moon.p6":"Τελευταίο τέταρτο","moon.p7":"Φθίνων μηνίσκος","lay.labels":"Ετικέτες θερμοκρασίας","lay.no_cam_replay":"Χωρίς βίντεο κάμερας στην Αναπαραγωγή","lay.pall":"Κύκλοι γύρω από όλους τους proxies","lay.path":"Διαδρομή καθαρισμού","lay.path_last":"Διαδρομή του τελευταίου καθαρισμού","lay.pdist":"Απόσταση ατόμων","lay.reset":"Πίσω στις προεπιλογές της κάρτας","lay.rooms":"Ονόματα δωματίων","layers":"Στρώσεις","leg.colour_strength":"Ένταση χρώματος","mob.afternoon":"Καλό απόγευμα","mob.air_good":"Καλός αέρας","mob.air_l":"Αέρας","mob.air_mod":"Μέτριος αέρας","mob.air_poor":"Κακός αέρας","mob.alarm_panel":"Συναγερμός","mob.alert":"Συναγερμός","mob.all_closed":"Όλα κλειστά","mob.all_devices":"Όλες οι συσκευές","mob.all_fine":"Όλα εντάξει","mob.all_good":"Όλα εντάξει","mob.all_good_s":"όλα καλά","mob.all_off":"Όλα σβηστά","mob.all_online":"Όλα συνδεδεμένα","mob.appliances":"Οικιακές συσκευές","mob.aq_0":"Καλός","mob.aq_1":"Μέτριος","mob.aq_2":"Κακός","mob.as_grid":"Εμφάνιση σε πλέγμα","mob.as_row":"Εμφάνιση σε σειρά","mob.away":"Εκτός","mob.back":"Πίσω","mob.battery":"Μπαταρία {n}%","mob.brightness":"Φωτεινότητα","mob.cameras":"Κάμερες","mob.card_desc":"Το σπίτι σας στο κινητό: δωμάτια, συσκευές και επικαλύψεις από το Floorplan.","mob.card_name":"Device Floorplan (κινητό)","mob.cfg_hide_header":"Απόκρυψη της πάνω μπάρας του Home Assistant στα κινητά","mob.cfg_hide_help":"Μόνο σε αυτόν τον πίνακα και όσο είναι ανοιχτός· το ☰ κάτω ανοίγει το μενού. Για επεξεργασία, προσθέστε ?edit=1 στη διεύθυνση.","mob.cfg_layout":"Διάταξη","mob.cfg_layout_help":"Αυτόματα: η εξερεύνηση του σπιτιού όταν γυρίζετε το κινητό οριζόντια.","mob.cfg_people":"Νοικοκυριό","mob.cfg_people_help":"Τα άτομα που μετράνε ως στο σπίτι / εκτός. Κενό: όλοι στο Home Assistant.","mob.cfg_room_order":"Σειρά δωματίων","mob.cfg_sections":"Ενότητες αρχικής σελίδας","mob.cfg_sections_help":"Ποιες ενότητες δείχνει η αρχική σελίδα, με αυτή τη σειρά.","mob.cfg_source":"Ρυθμίσεις από","mob.cfg_source_auto":"Αυτόματα (η πρώτη κάρτα Floorplan που βρέθηκε)","mob.cfg_source_help":"Η κάρτα Floorplan της οποίας τα overlays, τις συσκευές, τα άτομα, τις σκηνές και την εμφάνιση χρησιμοποιεί η κάρτα κινητού (ποτέ τη διάταξή της).","mob.climate_to":"{s} στους {t}°","mob.control":"Έλεγχος","mob.details":"Λεπτομέρειες","mob.devices":"Συσκευές","mob.door":"Πόρτα","mob.door_open":"Πόρτα ανοιχτή","mob.energy":"Ενέργεια","mob.evening":"Καλησπέρα","mob.floor_down":"Όροφος από κάτω","mob.floor_up":"Όροφος από πάνω","mob.floors":"Όροφοι","mob.g_appl":"Οικιακές συσκευές","mob.g_comfort":"Άνεση","mob.g_lights":"Φώτα","mob.g_media":"Πολυμέσα","mob.g_other":"Άλλα","mob.g_security":"Ασφάλεια","mob.hide":"Απόκρυψη","mob.hint_land":"Πατήστε ένα δωμάτιο για να το ανοίξετε ή μια συσκευή για να τη χειριστείτε","mob.hint_port":"Πατήστε ένα δωμάτιο για να το ανοίξετε","mob.home":"Αρχική","mob.home_control":"Έλεγχος σπιτιού","mob.house_hint":"Πατήστε έναν όροφο για να τον ανοίξετε","mob.in_room":"στο {room}","mob.inside":"Μέσα","mob.k_of_n_home":"{k}/{n} στο σπίτι","mob.last":"Τελευταία λειτουργία","mob.last_run":"Τελευταία λειτουργία {t}","mob.layout_auto":"Αυτόματα","mob.layout_landscape":"Πάντα οριζόντια","mob.layout_portrait":"Πάντα κάθετα","mob.lights_on":{"one":"{n} φως αναμμένο","other":"{n} φώτα αναμμένα"},"mob.measured":"τώρα, από τις συσκευές με μέτρηση ισχύος","mob.menu":"Μενού Home Assistant","mob.morning":"Καλημέρα","mob.n_attention":{"one":"{n} θέλει προσοχή","other":"{n} θέλουν προσοχή"},"mob.n_devices":{"one":"{n} συσκευή","other":"{n} συσκευές"},"mob.n_floors":{"one":"{n} όροφος","other":"{n} όροφοι"},"mob.n_home":{"one":"{n} άτομο στο σπίτι","other":"{n} άτομα στο σπίτι"},"mob.n_low":{"one":"{n} χαμηλή μπαταρία","other":"{n} χαμηλές μπαταρίες"},"mob.n_offline":{"one":"{n} εκτός σύνδεσης","other":"{n} εκτός σύνδεσης"},"mob.n_on":{"one":"{n} ενεργό","other":"{n} ενεργά"},"mob.n_rooms":{"one":"{n} δωμάτιο","other":"{n} δωμάτια"},"mob.n_shown":{"one":"{n} εμφανίζεται","other":"{n} εμφανίζονται"},"mob.n_warn":{"one":"{n} προειδοποίηση","other":"{n} προειδοποιήσεις"},"mob.need_att":{"one":"{n} θέλει προσοχή","other":"{n} θέλουν προσοχή"},"mob.needs_look":"Θέλει προσοχή","mob.next_room":"Επόμενο δωμάτιο","mob.no_people":"Κανένα άτομο","mob.no_plans":"Δεν υπάρχουν χάρτες ακόμη: σχεδιάστε έναν στον Floorplan Editor.","mob.no_room":"Χωρίς δωμάτιο","mob.nothing":"Τίποτα εδώ","mob.now_n":{"one":"{n} πράγμα σε εξέλιξη","other":"{n} πράγματα σε εξέλιξη"},"mob.offline":"Εκτός σύνδεσης","mob.open":"Ανοιχτό","mob.open_n":{"one":"{n} ανοιχτό","other":"{n} ανοιχτά"},"mob.openings":"Ανοίγματα","mob.order_active":"Πιο ενεργά πρώτα","mob.order_alpha":"Αλφαβητικά","mob.order_plan":"Σειρά του χάρτη","mob.outside":"έξω","mob.outside_l":"Έξω","mob.people":"Άτομα","mob.power":"Ισχύς","mob.prev_room":"Προηγούμενο δωμάτιο","mob.program":"Πρόγραμμα","mob.quiet":"Ήσυχα","mob.rooms":"Δωμάτια","mob.search":"Αναζήτηση συσκευών ή δωματίων","mob.sec_appliances":"Οικιακές συσκευές","mob.sec_cameras":"Κάμερες","mob.sec_control":"Έλεγχος σπιτιού","mob.sec_rooms":"Δωμάτια","mob.see_all":"Όλα","mob.show_plan":"Εμφάνιση χάρτη","mob.shutters":"Ρολά","mob.status":"Κατάσταση","mob.too_cold":"Πιο κρύο από το άνετο εύρος","mob.too_dry":"Πιο ξηρό από το άνετο εύρος","mob.too_humid":"Πιο υγρό από το άνετο εύρος","mob.too_warm":"Πιο ζεστό από το άνετο εύρος","mob.whole_home":"όλο το σπίτι","motion.clear":"Καμία κίνηση","motion.detected":"Κίνηση","mow.cleaned":"Κουρεύτηκε {t}.","mow.cleaned_by":"Κουρεύτηκε {t} από {by}.","mow.cleaning_l":"κουρεύεται","mow.cleaning_now":"Κουρεύεται τώρα","mow.last_cleaned":"Τελευταίο κούρεμα","mow.last_cleaning":"Τελευταίο κούρεμα","mow.last_time":"Κουρεύτηκε την τελευταία φορά","n_devices":{"one":"{n} συσκευή","other":"{n} συσκευές"},"net.ap":"Σημείο πρόσβασης","net.cable":"καλώδιο","net.cable_lan":"Καλώδιο (LAN)","net.connected_devices":"Συνδεδεμένες συσκευές ({n})","net.connected_here":"Συνδεδεμένες εδώ","net.connection":"Σύνδεση","net.connections":"Συνδέσεις","net.default":"Προεπιλογή","net.fair":"μέτριο","net.good":"καλό","net.hub_links":"Συνδέσεις μέσω hub / γέφυρας","net.includes":"Περιλαμβάνει","net.legend":"Υπόμνημα","net.link":"Σύνδεσμος","net.no_lqi":"Δεν είναι γνωστή ακόμα η ποιότητα σύνδεσης (τα δεδομένα ZHA φορτώνονται για διαχειριστές).","net.no_signal":"Χωρίς τιμή σήματος: ενεργοποίησε τον αισθητήρα σήματος της συσκευής στο Home Assistant για να το δεις εδώ.","net.not_connected":"δεν είναι συνδεδεμένο","net.not_on_floor":"όχι σε αυτόν τον όροφο","net.on_floor":"σε αυτόν τον όροφο","net.path":"Διαδρομή","net.refresh":"Ανανέωση","net.rescan":"Νέα σάρωση του δικτύου Zigbee","net.role":"Ρόλος","net.router":"Router","net.scanning":"Σάρωση…","net.show_hide":"Εμφάνιση / απόκρυψη","net.show_hide_range":"Εμφάνιση / απόκρυψη συνδέσεων σε αυτό το εύρος","net.signal":"Σήμα","net.through":"Μέσω {d}","net.through_k":"Μέσω","net.via_hub":"μέσω hub / γέφυρας","net.weak":"αδύναμο","net.wifi_links":"Συνδέσεις Wi-Fi / LAN","net.wifi_net":"Δίκτυο Wi-Fi","net.zha_at":"Τα δεδομένα Zigbee ενημερώθηκαν στις {t}","net.zigbee_links":"Συνδέσεις Zigbee","newov.add":"Προσθήκη σε αυτή την κάρτα","newov.energy":". Μετά τοποθέτησε τους αισθητήρες ενέργειας στο Floorplan Editor (Βήμα 3, Σημεία ενέργειας) για τις γραμμές ροής.","newov.not_now":"Όχι τώρα","newov.text":"Νέο: επίπεδο {o}","offline":"Εκτός σύνδεσης","open_more":"Άνοιγμα ›","ov.cleaning":"Καθαρισμός","ov.comfort":"Άνεση","ov.custom":"Προσαρμοσμένο","ov.energy":"Ενέργεια","ov.health":"Υγεία","ov.lights":"Φώτα","ov.live":"Ζωντανά","ov.network":"Δίκτυο","ov.people":"Άτομα","ov.plan":"Κάτοψη","ov.security":"Ασφάλεια","people.home":"Σπίτι","people.home_unknown":"στο σπίτι, άγνωστο δωμάτιο","people.not_sure":"όχι σίγουρο","ph.average":"μέσος όρος","ph.highest":"υψηλότερη","ph.lowest":"χαμηλότερη","ph.one":"ένας αισθητήρας","phantom":"Εικονική","phantom.place_hint":"Τοποθέτησε αυτές τις συσκευές στην κάτοψη στο Floorplan Editor για να βλέπεις την καθεμία χωριστά.","press.do":"Πάτημα","press.q":"Πάτημα «{b}»;","robot.area":"Επιφάνεια","robot.charging":"Φορτίζει","robot.charging_l":"φορτίζει","robot.cleaning":"Καθαρίζει","robot.consumables":"Αναλώσιμα","robot.continue":"Συνέχεια","robot.dock":"Βάση","robot.docked":"Στη βάση","robot.error":"Σφάλμα","robot.idle":"Αδρανής","robot.last_cleaning":"Τελευταίος καθαρισμός","robot.pause":"Παύση","robot.paused":"Σε παύση","robot.returning":"Επιστρέφει","robot.settings":"Ρυθμίσεις","robot.start":"Έναρξη","robot.this_run":"Αυτός ο κύκλος","robot.took":"Διάρκεια","role.ap":"Router / σημείο πρόσβασης","role.btproxy":"Bluetooth proxy","role.coordinator":"Coordinator","role.device":"Συσκευή","role.end":"Τελική συσκευή","role.gp":"Χωρίς μπαταρία (Green Power)","role.hub":"Hub / γέφυρα","role.router":"Router / αναμεταδότης","role.unavailable":"Μη διαθέσιμη","role.unknown":"Άγνωστο","rp.avg_temp":"Μέση θερμοκρασία δωματίων ({u}), χαμηλότερη–υψηλότερη","rp.back_now":"Πίσω στο τώρα","rp.before":"Πριν από τις {n} ώρες που φορτώθηκαν: εμφανίζεται η αρχή τους","rp.close":"Κλείσιμο Home Replay","rp.day":"Ημέρα","rp.future":"Αυτή η ώρα δεν έχει έρθει ακόμα: εμφανίζεται το Τώρα","rp.go":"Μετάβαση","rp.goto":"Μετάβαση σε ημέρα και ώρα","rp.name":"Home Replay","rp.next":"Επόμενο συμβάν","rp.no_switch":"Αναπαραγωγή: πάτα ← Τώρα για να χειριστείς συσκευές","rp.now":"Τώρα","rp.overlay":"Επίπεδο για αναπαραγωγή","rp.pause":"Παύση","rp.play":"Αναπαραγωγή","rp.prev":"Προηγούμενο συμβάν","rp.range":"Εύρος","rp.short":"Αναπαραγωγή","rp.speed":"Ταχύτητα","rp.tap_goto":"Πάτα για να πας σε ημέρα και ώρα","rp.time":"Ώρα αναπαραγωγής","rp.time_input":"Ώρα (τα δευτερόλεπτα προαιρετικά)","rp.today":"Σήμερα","rp.yesterday":"Χθες","save.cam_failed":"Δεν ήταν δυνατή η αποθήκευση της θέσης της κάμερας.","scene.all_off":"Όλα σβηστά","scene.all_on":"Όλα αναμμένα","scene.bar":"Σκηνές φωτισμού","scene.n":"Σκηνή {n}","sec.all_closed":"Όλα κλειστά","sec.all_secure":"Όλα ασφαλή","sec.n_open":"{n} ανοιχτά","shortcut":"Συντόμευση","temperature":"Θερμοκρασία","temperature_details":"Λεπτομέρειες θερμοκρασίας","temperature_l":"θερμοκρασία","this_device":"Αυτή η συσκευή","time.ago":"πριν από {t}","time.just_now":"μόλις τώρα","time.now":"τώρα","tip.close":"Κλείσιμο συμβουλής","tip.go":"Δοκίμασέ τα","tip.new_in":"Νέο στην {v}","tip.text":"Πόρτες & παράθυρα ζωντανεύουν, εξυπνότερος φωτισμός και Editor με οδηγό","toast.cleaning_started":"Ο καθαρισμός ξεκίνησε","toast.no_shortcuts_editing":"Οι συντομεύσεις δεν εκτελούνται κατά την επεξεργασία","toast.pressed":"Πατήθηκε · {b}","toast.preview_not_run":"Προεπισκόπηση: το “{b}” δεν εκτελείται κατά την επεξεργασία","toast.unavailable":"{d}: μη διαθέσιμη","toast.gone":"Το {d} δεν παρέχεται πλέον από το Home Assistant. Αν το αφαιρέσατε, αφαιρέστε το από την κάτοψη στον Floorplan Editor.","toast.would_open":"Θα άνοιγε: {u}","toast.would_press":"Θα πατούσε: {b}","turn_off":"Σβήσιμο","turn_on":"Άναμμα","unavailable_l":"μη διαθέσιμο","unit.d":"{n} ημ.","unit.h":"{n} ώρ.","unit.min":"{n} λεπ.","yes":"ναι","mob.cfg_scope":"Τι περιλαμβάνει το dashboard","mob.cfg_scope_help":"Ολόκληρη η ιδιοκτησία ακολουθεί την ιδιοκτησία σας όταν προσθέτετε ή αλλάζετε ορόφους. Μόνο επιλεγμένες κατόψεις δείχνει ακριβώς τις κατόψεις παρακάτω.","mob.scope_property":"Ολόκληρη η ιδιοκτησία","mob.scope_selected":"Μόνο επιλεγμένες κατόψεις","mob.cfg_plans":"Κατόψεις","mob.cfg_plans_help":"Ισχύει με «Μόνο επιλεγμένες κατόψεις» (και όταν δεν υπάρχει ιδιοκτησία). Κενό: όλες οι κατόψεις.","mob.cfg_open_floor":"Ανοίγει στον","mob.cfg_open_floor_help":"Από πού ξεκινά η Αρχική σελίδα.","mob.open_main":"Κύριο όροφο","mob.open_card":"Όπως η κάρτα Floorplan","mob.open_devices":"Όροφο με τις περισσότερες συσκευές","people.on_plan":"{room}, στο {plan}","mob.site_floors":{"one":"Οικόπεδο + {n} όροφος","other":"Οικόπεδο + {n} όροφοι"},"mob.whole_property":"{name} (όλη η ιδιοκτησία)","zoom.fit":"Προσαρμογή","mob.cfg_zoom":"Ζουμ με δύο δάχτυλα","mob.cfg_zoom_help":"Οριζόντια: δύο δάχτυλα μεγεθύνουν την κάτοψη, ένα δάχτυλο τη μετακινεί όσο είναι μεγεθυμένη.","mob.zoom_on":"Ενεργό (προεπιλογή)","mob.zoom_off":"Ανενεργό","mob.close":"Κλείσιμο","act.title":"Δραστηριότητα σπιτιού","act.tab_just":"Μόλις έγιναν","act.tab_review":"Ανασκόπηση","act.live":"Ζωντανά · τελευταίες 2 ώρες","act.filter":"Εμφάνιση","act.f_all":"Όλη η δραστηριότητα","act.f_att":"Χρειάζονται προσοχή","act.h_hour":"Τελευταία ώρα","act.h_earlier":"Νωρίτερα","act.h_review":"Η σημερινή ανασκόπηση","act.h_notable":"Αξιοσημείωτα σήμερα","act.more":"Παλαιότερη δραστηριότητα","act.empty":"Τίποτα δεν έγινε τις τελευταίες 2 ώρες.","act.empty_att":"Τίποτα δεν χρειάστηκε προσοχή τις τελευταίες 2 ώρες.","act.loading":"Φόρτωση…","act.now":"μόλις τώρα","act.min_ago":"πριν {n} λεπ.","act.dur_m":"{m} λεπ.","act.dur_h":"{h} ώρ.","act.dur_hm":"{h} ώρ. {m} λεπ.","act.opened":"Άνοιξε: {n}","act.closed":"Έκλεισε: {n}","act.on":"Άναψε: {n}","act.off":"Έσβησε: {n}","act.openclose_opened":"Άνοιξε και έκλεισε: {n}","act.openclose_closed":"Έκλεισε και άνοιξε: {n}","act.onoff_on":"Άναψε και έσβησε: {n}","act.onoff_off":"Έσβησε και άναψε: {n}","act.lock_locked":"Κλείδωσε και ξεκλείδωσε: {n}","act.lock_unlocked":"Ξεκλείδωσε και κλείδωσε: {n}","act.times":"{n}: άλλαξε {k} φορές","act.locked":"Κλείδωσε: {n}","act.unlocked":"Ξεκλείδωσε: {n}","act.jammed":"Μπλοκαρισμένη κλειδαριά: {n}","act.leak_detected":"Εντοπίστηκε διαρροή","act.leak_cleared":"Η διαρροή σταμάτησε","act.smoke_detected":"Εντοπίστηκε καπνός","act.smoke_cleared":"Ο καπνός καθάρισε","act.gas_detected":"Εντοπίστηκε αέριο","act.gas_cleared":"Το αέριο καθάρισε","act.co_detected":"Εντοπίστηκε μονοξείδιο","act.co_cleared":"Το μονοξείδιο καθάρισε","act.heat_detected":"Εντοπίστηκε θερμότητα","act.heat_cleared":"Η θερμότητα έπεσε","act.safety_detected":"Ειδοποίηση ασφαλείας","act.safety_cleared":"Η ειδοποίηση ασφαλείας έληξε","act.clean_start":"{n}: ξεκίνησε καθαρισμό","act.mow_start":"{n}: ξεκίνησε κούρεμα","act.robot_finished":"{n}: τελείωσε","act.robot_stuck":"{n}: κόλλησε","act.finished":"{n}: τελείωσε","act.mode":"{n}: {s}","act.armed":"Ο συναγερμός οπλίστηκε ({s})","act.alarm_disarmed":"Ο συναγερμός αφοπλίστηκε","act.alarm_triggered":"Ο συναγερμός χτύπησε","act.arrived":"{n}: ήρθε σπίτι","act.left":"{n}: έφυγε από το σπίτι","act.zone":"{n}: {z}","act.offline":"{n}: εκτός σύνδεσης","act.online":"{n}: ξανά σε σύνδεση","act.air_good":"Η ποιότητα αέρα είναι ξανά καλή","act.air_mod":"Η ποιότητα αέρα έγινε μέτρια","act.air_poor":"Η ποιότητα αέρα έγινε κακή","act.t_low":"Πιο κρύο από το άνετο","act.t_high":"Πιο ζεστό από το άνετο","act.t_ok":"Ξανά άνετα","act.h_low":"Πιο ξηρό από το άνετο","act.h_high":"Πιο υγρό από το άνετο","act.h_ok":"Ξανά άνετα","act.g_light_on":"Άναψαν {k} φώτα","act.g_light_off":"Έσβησαν {k} φώτα","act.g_cover_opened":"Άνοιξαν {k} ρολά","act.g_cover_closed":"Έκλεισαν {k} ρολά","act.g_opening_opened":"Άνοιξαν {k} πόρτες και παράθυρα","act.g_opening_closed":"Έκλεισαν {k} πόρτες και παράθυρα","act.notifs":{"one":"{n} ειδοποίηση","other":"{n} ειδοποιήσεις"},"act.notifs_sub":"Από το Home Assistant","act.notif":"Ειδοποίηση","act.no_notifs":"Καμία ειδοποίηση.","act.dismiss":"Απόρριψη","act.dismiss_all":"Απόρριψη όλων","act.r_issues":"Τρέχοντα θέματα","act.r_issues_s":"Δες τι χρειάζεται προσοχή τώρα","act.r_air":"Αέρας: {r}","act.r_air_s":"Κακός για {d} σήμερα","act.r_open_s":"Ανοιχτό συνολικά {d}","act.r_resolved":"Σήμερα, λύθηκε μετά από {d}","act.r_active":"Σήμερα, ακόμα ενεργό","act.r_today":"Σήμερα","act.r_robot_done":"Ο καθαρισμός ολοκληρώθηκε","act.r_robot_stuck":"Κόλλησε σήμερα","act.r_robot_run":"Ξεκίνησε σήμερα","act.r_finished_at":"Τελείωσε στις {t}","act.r_family":"Αφίξεις οικογένειας","act.r_family_s":{"one":"{n} άτομο ήρθε σπίτι","other":"{n} άτομα ήρθαν σπίτι"},"act.r_offline_s":"Εκτός σύνδεσης {d} σήμερα","act.r_quiet":"Ήσυχη μέρα: τίποτα αξιοσημείωτο ακόμα.","ps.title":"Ρυθμίσεις εμφάνισης","ps.lead":"Μόνο για σένα, σε κάθε κινητό όπου συνδέεσαι. Για όλους τους άλλους ο πίνακας μένει ως έχει.","ps.density":"Πυκνότητα","ps.density_compact":"Συμπαγής","ps.density_balanced":"Ισορροπημένη","ps.density_detailed":"Αναλυτική","ps.look":"Εμφάνιση","ps.look_light":"Φωτεινή","ps.look_dark":"Σκοτεινή","ps.look_auto":"Όπως το HA","ps.sections":"Ενότητες Αρχικής","ps.up":"Πάνω","ps.down":"Κάτω","ps.hide":"Απόκρυψη","ps.show":"Εμφάνιση","ps.reset":"Επαναφορά στις ρυθμίσεις του πίνακα","appl.since_restart":"Από την επανεκκίνηση του HA","act.ha_restart":"Επανεκκίνηση του Home Assistant","act.down":"εκτός για {d}","act.r_ha":{"one":"Επανεκκίνηση του Home Assistant","other":"{n} επανεκκινήσεις του Home Assistant"},"act.t_drop":"Η θερμοκρασία έπεσε {d}°","act.t_rise":"Η θερμοκρασία ανέβηκε {d}°","act.h_drop":"Η υγρασία έπεσε {d}%","act.h_rise":"Η υγρασία ανέβηκε {d}%","floor.views":"Όψεις","mob.no_issues":"Τίποτα δεν χρειάζεται προσοχή αυτή τη στιγμή.","op.leg":"Πόρτες & παράθυρα","op.leg_open":"Ανοιχτό","op.leg_alert":"Ανοιχτό, συναγερμός","op.leg_mis":"Ρολό κλειστό, επαφή ανοιχτή","op.leg_lock":"Κλειδωμένο / ξεκλείδωτο","op.left":"Αριστερά","op.right":"Δεξιά","op.shutter":"Ρολό","op.h_shs_open":"Ρολά ανοιχτά","op.h_shs_closed":"Ρολά κλειστά","op.h_shs_part":"Ρολά μισάνοιχτα","op.h_sh_open":"Ρολό ανοιχτό","op.h_sh_closed":"Ρολό κλειστό","op.h_sh_part":"Ρολό μισάνοιχτο","op.h_open":"Ανοιχτό","op.h_closed":"Κλειστό","op.h_x_locked":"{s} και κλειδωμένο","op.h_x_unlocked":"{s} και ξεκλείδωτο","op.h_locked":"Κλειδωμένο","op.h_unlocked":"Ξεκλείδωτο","op.s_all_closed":"Όλα κλειστά","op.s_n_open":"{n} από {m} ανοιχτά","op.sh_left":"Αριστερό ρολό","op.sh_right":"Δεξί ρολό","op.sh_one":"Ρολό","op.both":"Έλεγχος και των δύο","op.sens":"Παράθυρο & αισθητήρες","op.sens_n":"{n} αισθητήρες · {s}","op.lock":"Κλείδωμα","op.unlock":"Ξεκλείδωμα","op.w_open":"Παράθυρο ανοιχτό","op.w_closed":"Παράθυρο κλειστό","op.d_open":"Πόρτα ανοιχτή","op.d_closed":"Πόρτα κλειστή","op.sens_d":"Πόρτα & αισθητήρες","op.sh_sens_open":"Αισθητήρας ρολού ανοιχτός","op.sens_open":"Αισθητήρας ανοιχτός","op.cv_curtain":"Κουρτίνα","op.cv_curtains":"Κουρτίνες","op.cv_roller":"Στόρι","op.cv_rollers":"Στόρια","op.h_cv_open":"Κουρτίνα ανοιχτή","op.h_cv_closed":"Κουρτίνα κλειστή","op.h_cv_part":"Κουρτίνα μισάνοιχτη","op.h_cvs_open":"Κουρτίνες ανοιχτές","op.h_cvs_closed":"Κουρτίνες κλειστές","op.h_cvs_part":"Κουρτίνες μισάνοιχτες","op.h_rl_open":"Στόρι ανοιχτό","op.h_rl_closed":"Στόρι κλειστό","op.h_rl_part":"Στόρι μισάνοιχτο","op.h_rls_open":"Στόρια ανοιχτά","op.h_rls_closed":"Στόρια κλειστά","op.h_rls_part":"Στόρια μισάνοιχτα"},"en":{"action":"Action","actions":"Actions","admin.new_place":"{n} new · Place them","admin.new_short":"{n} new","admin.new_title":{"one":"{n} new device · only admins see this","other":"{n} new devices · only admins see this"},"alloff.n_on":{"one":"{n} light is on.","other":"{n} lights are on."},"alloff.none":"No light is on right now.","alloff.q":"Turn all lights off?","appl.appliances":"Appliances","appl.done_unload":"Done · tap to unload","appl.door_open":"Door open","appl.drying":"Drying","appl.error":"Error","appl.finished":"Finished","appl.idle":"Idle","appl.min_elapsed":"{n} min elapsed","appl.min_left":"{n} min remaining","appl.hm_left":"{h} h {m} min remaining","appl.hm_elapsed":"{h} h {m} min elapsed","appl.paused":"Paused","appl.pct_done":"{n}% done","appl.run_coffee":"Brewing","appl.run_oven":"Cooking","appl.run_printer":"Printing","appl.running":"Running","appl.unavailable":"Status unavailable","appl.unloaded":"Unloaded","bar.more":"More buttons","bar.overlays":"Overlays","bar.scroll_back":"Scroll back","battery":"Battery","bond":"Bond","cancel":"Cancel","card.choose_plan":"Choose a plan (plan: <plan id>)","card.description":"Your floorplan with live overlays: Live, Lights, Comfort, Security, Network, Health and your own.","card.plan_missing":"Plan “{p}” not found. Check the plan id, or open the Floorplan Editor in the sidebar.","chip.n_of_on":"{n} of {t} on","chip.n_of_open":"{n} of {t} open","chip.n_on":"{n} on","chip.n_open":"{n} open","chip.off":"Off","chip.on":"On","clean.cant_room":"Your robot can't clean a single room from Home Assistant (needs its room mapping, Home Assistant 2026.3+).","clean.clean_now":"Clean now","clean.cleaned":"Cleaned {t}.","clean.cleaned_by":"Cleaned {t} by {by}.","clean.cleaning_l":"cleaning","clean.cleaning_now":"Cleaning now","clean.due":"Due","room.size":"Room size","clean.every_d":"every {n} d","clean.in_d":"in {n} d","clean.last7":"Last 7 days","clean.last_cleaned":"Last cleaned","clean.last_time":"Cleaned last time","clean.leg_fresh":"Fresh","clean.leg_now":"Now","clean.map_hint":"Map this room to one of the robot's rooms in its settings (Map vacuum segments to areas) to clean it from here.","clean.never":"never","clean.none_yet":"No cleaning recorded here yet.","clean.not_cleaned":"not cleaned","clean.now":"now","clean.now_with":"Clean now with {r}","clean.robot_usually":"Robot usually cleans","clean.usually_takes":"Usually takes","climate.auto":"Auto","climate.cooling":"Cooling","climate.defrosting":"Defrosting","climate.dry":"Dry","climate.drying":"Drying","climate.fan":"Fan","climate.heating":"Heating","climate.idle":"Idle","climate.off":"Off","climate.preheating":"Preheating","close":"Close","conn.radio":"Wireless","cover.all":"All","cover.close":"Close","cover.close_all":"Close all","cover.open":"Open","cover.open_all":"Open all","cover.position":"Position","cover.stop":"Stop","cover.stop_all":"Stop all","details":"Details","details_more":"Details ›","edit.hide_here":"Hide it here (in this overlay only)","energy.grid":"Grid","energy.last24":"Last 24 h","energy.loading":"Loading energy…","energy.no_data":"Energy data not available","energy.none_yet":"No devices in Home Assistant's Energy settings yet. Add them under Settings → Dashboards → Energy, and they show here.","energy.not_on_plan":"Not on this plan","energy.now_live":"Now (live)","energy.on_plan":"On the plan","energy.panel":"Electrical panel","energy.place_panel":"Place the Electrical panel in the Floorplan Editor (Step 3, Energy points) to see the flow lines.","energy.rooms_darker":"Rooms: darker = more energy","energy.scrub":"Energy: the last 24 hours, hour by hour","energy.solar":"Solar","floor.change_a":"Floor {f}, change floor","floor.change_t":"{f}: change floor","floor.down":"Floor down","floor.floors":"Floors","floor.left":"Plan to the left","floor.right":"Plan to the right","floor.up":"Floor up","graphs_more":"Graphs ›","heat.estimated":"Estimated between sensors","heat.room_temp":"Room temperature","heat.strength":"Heatmap strength","hist.not_enough":"Not enough history yet","humidity":"Humidity","humidity_details":"Humidity details","humidity_l":"humidity","lay.air":"AC air flow","lay.all_sensors":"All sensors","lay.cams":"Cameras","lay.cams_not_replay":"Cameras (not in Replay)","lay.clim":"Climate devices","lay.fill":"Room shading","lay.flow":"Flow lines","lay.heat":"Heatmap","lay.house":"House plan","lay.night":"Night (this screen)","lay.sunpath":"Sun & Moon","sun.rise":"Sunrise","sun.set":"Sunset","sun.day":"Daylight","sun.elev":"Elev.","sun.az":"Az.","sun.north":"North","moon.rise":"Moonrise","moon.set":"Moonset","moon.phase":"Phase","moon.p0":"New moon","moon.p1":"Waxing crescent","moon.p2":"First quarter","moon.p3":"Waxing gibbous","moon.p4":"Full moon","moon.p5":"Waning gibbous","moon.p6":"Last quarter","moon.p7":"Waning crescent","lay.labels":"Temperature labels","lay.no_cam_replay":"No camera video in Replay","lay.pall":"Rings around all proxies","lay.path":"Cleaning path","lay.path_last":"Path of the last run","lay.pdist":"People distance","lay.reset":"Back to the card's defaults","lay.rooms":"Room names","layers":"Layers","leg.colour_strength":"Colour strength","mob.afternoon":"Good afternoon","mob.air_good":"Air good","mob.air_l":"Air","mob.air_mod":"Air moderate","mob.air_poor":"Air poor","mob.alarm_panel":"Alarm","mob.alert":"Alert","mob.all_closed":"All closed","mob.all_devices":"All devices","mob.all_fine":"All fine","mob.all_good":"All good","mob.all_good_s":"all good","mob.all_off":"All off","mob.all_online":"All online","mob.appliances":"Appliances","mob.aq_0":"Good","mob.aq_1":"Moderate","mob.aq_2":"Poor","mob.as_grid":"Show as a grid","mob.as_row":"Show as a row","mob.away":"Away","mob.back":"Back","mob.battery":"Battery {n}%","mob.brightness":"Brightness","mob.cameras":"Cameras","mob.card_desc":"Your home on the phone: rooms, devices and overlays from the Floorplan.","mob.card_name":"Device Floorplan (mobile)","mob.cfg_hide_header":"Hide Home Assistant's top bar on phones","mob.cfg_hide_help":"Only on this dashboard and while it is open; ☰ at the bottom opens the menu. To edit the dashboard, add ?edit=1 to its address.","mob.cfg_layout":"Layout","mob.cfg_layout_help":"Automatic: the house explorer when a phone is turned sideways.","mob.cfg_people":"Household","mob.cfg_people_help":"The people counted as home / away. Empty: everyone in Home Assistant.","mob.cfg_room_order":"Room order","mob.cfg_sections":"Home page sections","mob.cfg_sections_help":"Which sections the Home page shows, in this order.","mob.cfg_source":"Settings from","mob.cfg_source_auto":"Automatic (the first Floorplan card found)","mob.cfg_source_help":"The Floorplan card whose overlays, devices, people, scenes and look the mobile card uses (never its layout).","mob.climate_to":"{s} to {t}°","mob.control":"Control","mob.details":"Details","mob.devices":"Devices","mob.door":"Door","mob.door_open":"Door open","mob.energy":"Energy","mob.evening":"Good evening","mob.floor_down":"Floor below","mob.floor_up":"Floor above","mob.floors":"Floors","mob.g_appl":"Appliances","mob.g_comfort":"Comfort","mob.g_lights":"Lights","mob.g_media":"Media","mob.g_other":"Other","mob.g_security":"Security","mob.hide":"Hide","mob.hint_land":"Tap a room to open it, or a device to control it","mob.hint_port":"Tap a room to open it","mob.home":"Home","mob.home_control":"Home control","mob.house_hint":"Tap a floor to open it","mob.in_room":"in {room}","mob.inside":"Inside","mob.k_of_n_home":"{k}/{n} home","mob.last":"Last run","mob.last_run":"Last run {t}","mob.layout_auto":"Automatic","mob.layout_landscape":"Always landscape","mob.layout_portrait":"Always portrait","mob.lights_on":{"one":"{n} light on","other":"{n} lights on"},"mob.measured":"now, from the devices with a power reading","mob.menu":"Home Assistant menu","mob.morning":"Good morning","mob.n_attention":{"one":"{n} needs a look","other":"{n} need a look"},"mob.n_devices":{"one":"{n} device","other":"{n} devices"},"mob.n_floors":{"one":"{n} floor","other":"{n} floors"},"mob.n_home":{"one":"{n} person home","other":"{n} people home"},"mob.n_low":{"one":"{n} low battery","other":"{n} low batteries"},"mob.n_offline":{"one":"{n} offline","other":"{n} offline"},"mob.n_on":{"one":"{n} on","other":"{n} on"},"mob.n_rooms":{"one":"{n} room","other":"{n} rooms"},"mob.n_shown":{"one":"{n} shown","other":"{n} shown"},"mob.n_warn":{"one":"{n} warning","other":"{n} warnings"},"mob.need_att":{"one":"{n} needs attention","other":"{n} need attention"},"mob.needs_look":"Needs a look","mob.next_room":"Next room","mob.no_people":"No people","mob.no_plans":"No Floorplan plans yet: draw one in the Floorplan Editor.","mob.no_room":"No room","mob.nothing":"Nothing here","mob.now_n":{"one":"{n} thing going on","other":"{n} things going on"},"mob.offline":"Offline","mob.open":"Open","mob.open_n":{"one":"{n} open","other":"{n} open"},"mob.openings":"Openings","mob.order_active":"Most active first","mob.order_alpha":"Alphabetical","mob.order_plan":"Plan order","mob.outside":"outside","mob.outside_l":"Outside","mob.people":"People","mob.power":"Power","mob.prev_room":"Previous room","mob.program":"Program","mob.quiet":"Quiet","mob.rooms":"Rooms","mob.search":"Search devices or rooms","mob.sec_appliances":"Appliances","mob.sec_cameras":"Cameras","mob.sec_control":"Home control","mob.sec_rooms":"Rooms","mob.see_all":"See all","mob.show_plan":"Show the plan","mob.shutters":"Shutters","mob.status":"Status","mob.too_cold":"Colder than the comfortable range","mob.too_dry":"Drier than the comfortable range","mob.too_humid":"More humid than the comfortable range","mob.too_warm":"Warmer than the comfortable range","mob.whole_home":"whole home","motion.clear":"Clear","motion.detected":"Detected","mow.cleaned":"Mowed {t}.","mow.cleaned_by":"Mowed {t} by {by}.","mow.cleaning_l":"mowing","mow.cleaning_now":"Mowing now","mow.last_cleaned":"Last mowed","mow.last_cleaning":"Last mowing","mow.last_time":"Mowed last time","n_devices":{"one":"{n} device","other":"{n} devices"},"net.ap":"Access point","net.cable":"cable","net.cable_lan":"Cable (LAN)","net.connected_devices":"Connected devices ({n})","net.connected_here":"Connected here","net.connection":"Connection","net.connections":"Connections","net.default":"Default","net.fair":"fair","net.good":"good","net.hub_links":"Hub / bridge links","net.includes":"Includes","net.legend":"Legend","net.link":"Link","net.no_lqi":"No link quality known yet (ZHA data is loaded for admins).","net.no_signal":"No signal value: enable this device's signal sensor in Home Assistant to see it here.","net.not_connected":"not connected","net.not_on_floor":"not on this floor","net.on_floor":"on this floor","net.path":"Path","net.refresh":"Refresh","net.rescan":"Scan the Zigbee network again","net.role":"Role","net.router":"Router","net.scanning":"Scanning…","net.show_hide":"Show / hide","net.show_hide_range":"Show / hide links in this range","net.signal":"Signal","net.through":"Through {d}","net.through_k":"Through","net.via_hub":"through hub / bridge","net.weak":"weak","net.wifi_links":"Wi-Fi / LAN links","net.wifi_net":"Wi-Fi network","net.zha_at":"Zigbee data updated at {t}","net.zigbee_links":"Zigbee links","newov.add":"Add to this card","newov.energy":". Then place your energy sensors in the Floorplan Editor (Step 3, Energy points) for the flow lines.","newov.not_now":"Not now","newov.text":"New: {o} overlay","offline":"Offline","open_more":"Open ›","ov.cleaning":"Cleaning","ov.comfort":"Comfort","ov.custom":"Custom","ov.energy":"Energy","ov.health":"Health","ov.lights":"Lights","ov.live":"Live","ov.network":"Network","ov.people":"People","ov.plan":"Plan","ov.security":"Security","people.home":"Home","people.home_unknown":"home, room unknown","people.not_sure":"not sure","ph.average":"average","ph.highest":"highest","ph.lowest":"lowest","ph.one":"one sensor","phantom":"Phantom","phantom.place_hint":"Place these devices on the plan in the Floorplan Editor to see each one on its own.","press.do":"Press","press.q":"Press “{b}”?","robot.area":"Area","robot.charging":"Charging","robot.charging_l":"charging","robot.cleaning":"Cleaning","robot.consumables":"Consumables","robot.continue":"Continue","robot.dock":"Dock","robot.docked":"Docked","robot.error":"Error","robot.idle":"Idle","robot.last_cleaning":"Last cleaning","robot.pause":"Pause","robot.paused":"Paused","robot.returning":"Returning","robot.settings":"Settings","robot.start":"Start","robot.this_run":"This run","robot.took":"Took","role.ap":"Router / access point","role.btproxy":"Bluetooth proxy","role.coordinator":"Coordinator","role.device":"Device","role.end":"End device","role.gp":"Battery-free (Green Power)","role.hub":"Hub / bridge","role.router":"Router / repeater","role.unavailable":"Unavailable","role.unknown":"Unknown","rp.avg_temp":"Average room temperature ({u}), lowest–highest","rp.back_now":"Back to now","rp.before":"Before the loaded {n} h: showing their start","rp.close":"Close Home Replay","rp.day":"Day","rp.future":"That time is still to come: showing Now","rp.go":"Go","rp.goto":"Go to a day and time","rp.name":"Home Replay","rp.next":"Next event","rp.no_switch":"Replay: tap ← Now to switch devices","rp.now":"Now","rp.overlay":"Overlay to replay","rp.pause":"Pause","rp.play":"Play","rp.prev":"Previous event","rp.range":"Range","rp.short":"Replay","rp.speed":"Speed","rp.tap_goto":"Tap to go to a day and time","rp.time":"Replay time","rp.time_input":"Time (seconds optional)","rp.today":"Today","rp.yesterday":"Yesterday","save.cam_failed":"Couldn't save the camera spot.","scene.all_off":"All off","scene.all_on":"All on","scene.bar":"Light scenes","scene.n":"Scene {n}","sec.all_closed":"All closed","sec.all_secure":"All secure","sec.n_open":"{n} open","shortcut":"Shortcut","temperature":"Temperature","temperature_details":"Temperature details","temperature_l":"temperature","this_device":"This device","time.ago":"{t} ago","time.just_now":"just now","time.now":"now","tip.close":"Close this tip","tip.go":"Try them","tip.new_in":"New in {v}","tip.text":"Doors & windows come to life, smarter lighting and a guided Editor","toast.cleaning_started":"Cleaning started","toast.no_shortcuts_editing":"Shortcuts aren't run while editing","toast.pressed":"Pressed · {b}","toast.preview_not_run":"Preview: “{b}” isn't run while editing","toast.unavailable":"{d} is unavailable","toast.gone":"{d} is no longer provided by Home Assistant. If you removed it, remove it from the plan in the Floorplan Editor.","toast.would_open":"Would open: {u}","toast.would_press":"Would press: {b}","turn_off":"Turn off","turn_on":"Turn on","unavailable_l":"unavailable","unit.d":"{n} d","unit.h":"{n} h","unit.min":"{n} min","yes":"yes","mob.cfg_scope":"What the dashboard includes","mob.cfg_scope_help":"The whole property follows your property when you add or change floors. Only selected plans shows exactly the floorplans below.","mob.scope_property":"The whole property","mob.scope_selected":"Only selected plans","mob.cfg_plans":"Floorplans","mob.cfg_plans_help":"Used with Only selected plans (and when there is no property). Empty: every floorplan.","mob.cfg_open_floor":"Opens on","mob.cfg_open_floor_help":"Where the Home page starts.","mob.open_main":"Main floor","mob.open_card":"Same as the Floorplan card","mob.open_devices":"Floor with the most devices","people.on_plan":"{room}, on {plan}","mob.site_floors":{"one":"Site + {n} floor","other":"Site + {n} floors"},"mob.whole_property":"{name} (whole property)","zoom.fit":"Fit","mob.cfg_zoom":"Pinch to zoom","mob.cfg_zoom_help":"Landscape: two fingers zoom the plan, one finger moves it while zoomed.","mob.zoom_on":"On (default)","mob.zoom_off":"Off","mob.close":"Close","act.title":"Home activity","act.tab_just":"Just happened","act.tab_review":"Home review","act.live":"Live · last 2 hours","act.filter":"Show","act.f_all":"All activity","act.f_att":"Needs attention","act.h_hour":"Last hour","act.h_earlier":"Earlier","act.h_review":"Today's home review","act.h_notable":"Notable events today","act.more":"Show earlier activity","act.empty":"Nothing happened in the last 2 hours.","act.empty_att":"Nothing needed attention in the last 2 hours.","act.loading":"Loading…","act.now":"just now","act.min_ago":"{n} min ago","act.dur_m":"{m} min","act.dur_h":"{h} h","act.dur_hm":"{h} h {m} min","act.opened":"{n} opened","act.closed":"{n} closed","act.on":"{n} turned on","act.off":"{n} turned off","act.openclose_opened":"{n} opened and closed","act.openclose_closed":"{n} closed and opened","act.onoff_on":"{n} turned on and off","act.onoff_off":"{n} turned off and on","act.lock_locked":"{n} locked and unlocked","act.lock_unlocked":"{n} unlocked and locked","act.times":"{n} switched {k} times","act.locked":"{n} locked","act.unlocked":"{n} unlocked","act.jammed":"{n} is jammed","act.leak_detected":"Leak detected","act.leak_cleared":"Leak cleared","act.smoke_detected":"Smoke detected","act.smoke_cleared":"Smoke cleared","act.gas_detected":"Gas detected","act.gas_cleared":"Gas cleared","act.co_detected":"Carbon monoxide detected","act.co_cleared":"Carbon monoxide cleared","act.heat_detected":"Heat detected","act.heat_cleared":"Heat cleared","act.safety_detected":"Safety alert","act.safety_cleared":"Safety alert cleared","act.clean_start":"{n} started cleaning","act.mow_start":"{n} started mowing","act.robot_finished":"{n} finished","act.robot_stuck":"{n} is stuck","act.finished":"{n} finished","act.mode":"{n} set to {s}","act.armed":"Alarm armed ({s})","act.alarm_disarmed":"Alarm disarmed","act.alarm_triggered":"Alarm triggered","act.arrived":"{n} arrived home","act.left":"{n} left home","act.zone":"{n} is at {z}","act.offline":"{n} went offline","act.online":"{n} is back online","act.air_good":"Air quality is good again","act.air_mod":"Air quality became moderate","act.air_poor":"Air quality became poor","act.t_low":"Colder than comfort","act.t_high":"Warmer than comfort","act.t_ok":"Back to comfort","act.h_low":"Drier than comfort","act.h_high":"More humid than comfort","act.h_ok":"Back to comfort","act.g_light_on":"{k} lights turned on","act.g_light_off":"{k} lights turned off","act.g_cover_opened":"{k} shutters opened","act.g_cover_closed":"{k} shutters closed","act.g_opening_opened":"{k} doors and windows opened","act.g_opening_closed":"{k} doors and windows closed","act.notifs":{"one":"{n} notification","other":"{n} notifications"},"act.notifs_sub":"From Home Assistant","act.notif":"Notification","act.no_notifs":"No notifications.","act.dismiss":"Dismiss","act.dismiss_all":"Dismiss all","act.r_issues":"Current issues","act.r_issues_s":"See what needs attention now","act.r_air":"{r} air quality","act.r_air_s":"Poor for {d} today","act.r_open_s":"Open for a total of {d}","act.r_resolved":"Today, resolved after {d}","act.r_active":"Today, still active","act.r_today":"Today","act.r_robot_done":"Cleaning completed","act.r_robot_stuck":"Got stuck today","act.r_robot_run":"Started today","act.r_finished_at":"Finished at {t}","act.r_family":"Family arrivals","act.r_family_s":{"one":"{n} person returned home","other":"{n} people returned home"},"act.r_offline_s":"Offline for {d} today","act.r_quiet":"A quiet day: nothing notable so far.","ps.title":"Display settings","ps.lead":"Only for you, on every phone where you sign in. The dashboard stays as it is for everyone else.","ps.density":"Density","ps.density_compact":"Compact","ps.density_balanced":"Balanced","ps.density_detailed":"Detailed","ps.look":"Look","ps.look_light":"Light","ps.look_dark":"Dark","ps.look_auto":"Follow HA","ps.sections":"Home sections","ps.up":"Move up","ps.down":"Move down","ps.hide":"Hide","ps.show":"Show","ps.reset":"Reset to the dashboard's settings","appl.since_restart":"Since HA restarted","act.ha_restart":"Home Assistant restarted","act.down":"down {d}","act.r_ha":{"one":"Home Assistant restarted","other":"Home Assistant restarted {n} times"},"act.t_drop":"Temperature dropped {d}°","act.t_rise":"Temperature rose {d}°","act.h_drop":"Humidity dropped {d}%","act.h_rise":"Humidity rose {d}%","floor.views":"Views","mob.no_issues":"Nothing needs a look right now.","op.leg":"Doors & windows","op.leg_open":"Open","op.leg_alert":"Open, alert","op.leg_mis":"Shutter closed, contact open","op.leg_lock":"Locked / unlocked","op.left":"Left","op.right":"Right","op.shutter":"Shutter","op.h_shs_open":"Shutters open","op.h_shs_closed":"Shutters closed","op.h_shs_part":"Shutters partly open","op.h_sh_open":"Shutter open","op.h_sh_closed":"Shutter closed","op.h_sh_part":"Shutter partly open","op.h_open":"Open","op.h_closed":"Closed","op.h_x_locked":"{s} and locked","op.h_x_unlocked":"{s} and unlocked","op.h_locked":"Locked","op.h_unlocked":"Unlocked","op.s_all_closed":"All closed","op.s_n_open":"{n} of {m} open","op.sh_left":"Left shutter","op.sh_right":"Right shutter","op.sh_one":"Shutter","op.both":"Control both","op.sens":"Window & sensors","op.sens_n":"{n} sensors · {s}","op.lock":"Lock","op.unlock":"Unlock","op.w_open":"Window open","op.w_closed":"Window closed","op.d_open":"Door open","op.d_closed":"Door closed","op.sens_d":"Door & sensors","op.sh_sens_open":"Shutter sensor open","op.sens_open":"Sensor open","op.cv_curtain":"Curtain","op.cv_curtains":"Curtains","op.cv_roller":"Roller","op.cv_rollers":"Rollers","op.h_cv_open":"Curtain open","op.h_cv_closed":"Curtain closed","op.h_cv_part":"Curtain partly open","op.h_cvs_open":"Curtains open","op.h_cvs_closed":"Curtains closed","op.h_cvs_part":"Curtains partly open","op.h_rl_open":"Roller open","op.h_rl_closed":"Roller closed","op.h_rl_part":"Roller partly open","op.h_rls_open":"Rollers open","op.h_rls_closed":"Rollers closed","op.h_rls_part":"Rollers partly open"},"uk":{"action":"Дія","actions":"Дії","admin.new_place":"{n} нових · Розмістити","admin.new_short":"{n} нових","admin.new_title":{"one":"{n} новий пристрій · лише для адміністраторів","few":"{n} нові пристрої · лише для адміністраторів","many":"{n} нових пристроїв · лише для адміністраторів","other":"{n} нового пристрою · лише для адміністраторів"},"alloff.n_on":{"one":"Увімкнено {n} світильник.","few":"Увімкнено {n} світильники.","many":"Увімкнено {n} світильників.","other":"Увімкнено {n} світильники."},"alloff.none":"Зараз усе освітлення вимкнене.","alloff.q":"Вимкнути все освітлення?","appl.appliances":"Побутова техніка","appl.done_unload":"Готово · торкніться, щоб вигрузити","appl.door_open":"Двері відчинені","appl.drying":"Сушіння","appl.error":"Помилка","appl.finished":"Завершено","appl.idle":"Очікування","appl.min_elapsed":"Минуло {n} хв","appl.min_left":"Залишилося {n} хв","appl.hm_left":"Залишилося {h} год {m} хв","appl.hm_elapsed":"Минуло {h} год {m} хв","appl.paused":"Призупинено","appl.pct_done":"Виконано {n}%","appl.run_coffee":"Варить каву","appl.run_oven":"Готує","appl.run_printer":"Друкує","appl.running":"Працює","appl.unavailable":"Статус недоступний","appl.unloaded":"Розвантажено","bar.more":"Ще","bar.overlays":"Шари","bar.scroll_back":"Прокрутити вгору","battery":"Батарея","bond":"Група","cancel":"Скасувати","card.choose_plan":"Виберіть план (plan: <plan id>)","card.description":"Твій план будинку з даними в реальному часі: «Зараз», «Освітлення», «Комфорт», «Безпека», «Мережа», «Стан» та інше.","card.plan_missing":"План «{p}» не знайдено. Перевірте його ID або відкрийте редактор плану будинку на бічній панелі.","chip.n_of_on":"Увімкнено {n} із {t}","chip.n_of_open":"Відчинено {n} із {t}","chip.n_on":"Увімкнено {n}","chip.n_open":"Відчинено {n}","chip.off":"Вимкнено","chip.on":"Увімкнено","clean.cant_room":"Home Assistant не може запустити прибирання окремої кімнати цим роботом (потрібне налаштування кімнат і Home Assistant 2026.3 або новіший).","clean.clean_now":"Прибрати зараз","clean.cleaned":"Прибрано {t}.","clean.cleaned_by":"Прибрано {t} · {by}.","clean.cleaning_l":"прибирання","clean.cleaning_now":"Прибирає зараз","clean.due":"Час прибирати","room.size":"Площа кімнати","clean.every_d":"кожні {n} дн.","clean.in_d":"через {n} дн.","clean.last7":"Останні 7 днів","clean.last_cleaned":"Останнє прибирання","clean.last_time":"Коли прибирали востаннє","clean.leg_fresh":"Нещодавно","clean.leg_now":"Зараз","clean.map_hint":"У налаштуваннях робота зіставте (налаштуйте) цю кімнату з однією з його кімнат, щоб запускати прибирання звідси.","clean.never":"ніколи","clean.none_yet":"Прибирань тут іще не зафіксовано.","clean.not_cleaned":"не прибрано","clean.now":"зараз","clean.now_with":"Прибрати зараз роботом {r}","clean.robot_usually":"Зазвичай робот прибирає","clean.usually_takes":"Зазвичай триває","climate.auto":"Автоматично","climate.cooling":"Охолодження","climate.defrosting":"Розморожування","climate.dry":"Осушення","climate.drying":"Осушення","climate.fan":"Вентилятор","climate.heating":"Обігрів","climate.idle":"Очікування","climate.off":"Вимкнено","climate.preheating":"Попередній нагрів","close":"Закрити","conn.radio":"Бездротове з’єднання","cover.all":"Усі","cover.close":"Закрити","cover.close_all":"Закрити все","cover.open":"Відкрити","cover.open_all":"Відкрити все","cover.position":"Положення","cover.stop":"Зупинити","cover.stop_all":"Зупинити все","details":"Докладніше","details_more":"Докладніше ›","edit.hide_here":"Приховати тут (лише для цього шару)","energy.grid":"Електромережа","energy.last24":"Останні 24 год","energy.loading":"Завантаження даних енергії…","energy.no_data":"Дані енергії недоступні","energy.none_yet":"У розділі «Енергія» Home Assistant ще немає пристроїв. Додайте їх у Налаштування → Панелі керування → Енергія — і вони з’являться тут.","energy.not_on_plan":"Немає на цьому плані","energy.now_live":"Зараз (у реальному часі)","energy.on_plan":"Є на плані","energy.panel":"Електрощит","energy.place_panel":"Розмістіть електрощит у редакторі плану будинку (крок 3, точки енергії), щоб побачити лінії потоків.","energy.rooms_darker":"Кімнати: темніший колір означає більше споживання","energy.scrub":"Енергія за останні 24 години, погодинно","energy.solar":"Сонячна енергія","floor.change_a":"Поверх {f}, змінити поверх","floor.change_t":"{f}: змінити поверх","floor.down":"Поверх нижче","floor.floors":"Поверхи","floor.left":"План ліворуч","floor.right":"План праворуч","floor.up":"Поверх вище","graphs_more":"Графіки ›","heat.estimated":"Оцінка між датчиками","heat.room_temp":"Температура в кімнаті","heat.strength":"Інтенсивність теплокарти","hist.not_enough":"Історії поки недостатньо","humidity":"Вологість","humidity_details":"Докладно про вологість","humidity_l":"вологість","lay.air":"Потік повітря від кондиціонера","lay.all_sensors":"Усі датчики","lay.cams":"Камери","lay.cams_not_replay":"Камери (недоступні у відтворенні)","lay.clim":"Кліматичні пристрої","lay.fill":"Заливка кімнат","lay.flow":"Лінії потоків","lay.heat":"Теплокарта","lay.house":"План будинку","lay.night":"Ніч (цей екран)","lay.sunpath":"Сонце й Місяць","sun.rise":"Схід","sun.set":"Захід","sun.day":"Світловий день","sun.elev":"Висота","sun.az":"Азим.","sun.north":"Північ","moon.rise":"Схід місяця","moon.set":"Захід місяця","moon.phase":"Фаза","moon.p0":"Молодик","moon.p1":"Молодий місяць","moon.p2":"Перша чверть","moon.p3":"Прибуваючий місяць","moon.p4":"Повня","moon.p5":"Спадний місяць","moon.p6":"Остання чверть","moon.p7":"Старий місяць","lay.labels":"Підписи температури","lay.no_cam_replay":"Відео з камер недоступне у відтворенні","lay.pall":"Кільця навколо всіх проксі","lay.path":"Маршрут прибирання","lay.path_last":"Маршрут останнього прибирання","lay.pdist":"Відстань до людей","lay.reset":"Відновити стандартні налаштування картки","lay.rooms":"Назви кімнат","layers":"Шари","leg.colour_strength":"Інтенсивність кольору","mob.afternoon":"Добрий день","mob.air_good":"Якість повітря добра","mob.air_l":"Повітря","mob.air_mod":"Якість повітря середня","mob.air_poor":"Якість повітря погана","mob.alarm_panel":"Сигналізація","mob.alert":"Тривога","mob.all_closed":"Усе зачинено","mob.all_devices":"Усі пристрої","mob.all_fine":"Усе гаразд","mob.all_good":"Усе добре","mob.all_good_s":"усе гаразд","mob.all_off":"Усе вимкнено","mob.all_online":"Усі в мережі","mob.appliances":"Побутова техніка","mob.aq_0":"Добра","mob.aq_1":"Помірна","mob.aq_2":"Погана","mob.as_grid":"Показати сіткою","mob.as_row":"Показати в рядок","mob.away":"Не вдома","mob.back":"Назад","mob.battery":"Батарея: {n}%","mob.brightness":"Яскравість","mob.cameras":"Камери","mob.card_desc":"Дім у телефоні: кімнати, пристрої та шари з плану будинку.","mob.card_name":"План будинку — пристрої (мобільна версія)","mob.cfg_hide_header":"Приховувати верхню панель Home Assistant на телефоні","mob.cfg_hide_help":"Лише на цій панелі керування, поки вона відкрита; кнопка ☰ внизу відкриває меню. Щоб редагувати панель, додайте ?edit=1 до адреси.","mob.cfg_layout":"Розташування","mob.cfg_layout_help":"Автоматично: показувати огляд будинку, коли телефон повернуто горизонтально.","mob.cfg_people":"Домогосподарство","mob.cfg_people_help":"Кого враховувати як тих, хто вдома або пішов. Якщо поле порожнє — усіх у Home Assistant.","mob.cfg_room_order":"Порядок кімнат","mob.cfg_sections":"Розділи головної сторінки","mob.cfg_sections_help":"Які розділи показувати на головній сторінці та в якому порядку.","mob.cfg_source":"Взяти налаштування з","mob.cfg_source_auto":"Автоматично (з першої знайденої картки плану)","mob.cfg_source_help":"Картка плану будинку, з якої мобільна картка бере шари, пристрої, людей, сцени й оформлення (але не компонування).","mob.climate_to":"{s} до {t}°","mob.control":"Керування","mob.details":"Докладніше","mob.devices":"Пристрої","mob.door":"Двері","mob.door_open":"Двері відчинені","mob.energy":"Енергія","mob.evening":"Добрий вечір","mob.floor_down":"Поверх нижче","mob.floor_up":"Поверх вище","mob.floors":"Поверхи","mob.g_appl":"Техніка","mob.g_comfort":"Комфорт","mob.g_lights":"Освітлення","mob.g_media":"Медіа","mob.g_other":"Інше","mob.g_security":"Безпека","mob.hide":"Приховати","mob.hint_land":"Торкніться кімнати, щоб відкрити її, або пристрою, щоб керувати ним","mob.hint_port":"Торкніться кімнати, щоб відкрити її","mob.home":"Дім","mob.home_control":"Керування домом","mob.house_hint":"Торкніться поверху, щоб відкрити його","mob.in_room":"У кімнаті: {room}","mob.inside":"У приміщенні","mob.k_of_n_home":"Вдома: {k}/{n}","mob.last":"Останнє","mob.last_run":"Останній запуск: {t}","mob.layout_auto":"Автоматично","mob.layout_landscape":"Завжди горизонтально","mob.layout_portrait":"Завжди вертикально","mob.lights_on":{"one":"Увімкнено {n} світильник","few":"Увімкнено {n} світильники","many":"Увімкнено {n} світильників","other":"Увімкнено {n} світильника"},"mob.measured":"зараз, за показами пристроїв із вимірюванням потужності","mob.menu":"Меню Home Assistant","mob.morning":"Доброго ранку","mob.n_attention":{"one":"Потребує уваги: {n}","other":"Потребує уваги: {n}"},"mob.n_devices":{"one":"{n} пристрій","few":"{n} пристрої","many":"{n} пристроїв","other":"{n} пристрою"},"mob.n_floors":{"one":"{n} поверх","few":"{n} поверхи","many":"{n} поверхів","other":"{n} поверху"},"mob.n_home":{"one":"Вдома {n} людина","few":"Вдома {n} людини","many":"Вдома {n} людей","other":"Вдома {n} людини"},"mob.n_low":{"one":"Низький заряд: {n} пристрій","few":"Низький заряд: {n} пристрої","many":"Низький заряд: {n} пристроїв","other":"Низький заряд: {n} пристрою"},"mob.n_offline":{"one":"Не в мережі: {n}","other":"Не в мережі: {n}"},"mob.n_on":{"one":"Увімкнено: {n}","other":"Увімкнено: {n}"},"mob.n_rooms":{"one":"{n} кімната","few":"{n} кімнати","many":"{n} кімнат","other":"{n} кімнати"},"mob.n_shown":{"one":"Показано: {n}","other":"Показано: {n}"},"mob.n_warn":{"one":"Попередження: {n}","other":"Попередження: {n}"},"mob.need_att":{"one":"Потребує уваги: {n}","other":"Потребують уваги: {n}"},"mob.needs_look":"Потребує уваги","mob.next_room":"Наступна кімната","mob.no_people":"Немає людей","mob.no_plans":"Планів будинку ще немає: створіть план у редакторі.","mob.no_room":"Немає кімнати","mob.nothing":"Тут нічого немає","mob.now_n":{"one":"Активність: {n}","other":"Активності: {n}"},"mob.offline":"Не в мережі","mob.open":"Відчинено","mob.open_n":{"one":"Відчинено: {n}","other":"Відчинено: {n}"},"mob.openings":"Двері та вікна","mob.order_active":"Спочатку найактивніші","mob.order_alpha":"За абеткою","mob.order_plan":"У порядку на плані","mob.outside":"надворі","mob.outside_l":"Надворі","mob.people":"Люди","mob.power":"Потужність","mob.prev_room":"Попередня кімната","mob.program":"Програма","mob.quiet":"Без активності","mob.rooms":"Кімнати","mob.search":"Пошук пристроїв або кімнат","mob.sec_appliances":"Побутова техніка","mob.sec_cameras":"Камери","mob.sec_control":"Управління","mob.sec_rooms":"Кімнати","mob.see_all":"Показати всі","mob.show_plan":"Показати план","mob.shutters":"Ролети","mob.status":"Стан","mob.too_cold":"Холодніше за комфортний діапазон","mob.too_dry":"Вологість нижча за комфортний рівень","mob.too_humid":"Вологість вища за комфортний рівень","mob.too_warm":"Тепліше за комфортний діапазон","mob.whole_home":"увесь дім","motion.clear":"Немає руху","motion.detected":"Виявлено рух","mow.cleaned":"Скошено {t}.","mow.cleaned_by":"Скошено {t} · {by}.","mow.cleaning_l":"косіння","mow.cleaning_now":"Косить зараз","mow.last_cleaned":"Останнє косіння","mow.last_cleaning":"Останнє косіння","mow.last_time":"Косили востаннє","n_devices":{"one":"{n} пристрій","few":"{n} пристрої","many":"{n} пристроїв","other":"{n} пристрою"},"net.ap":"Точка доступу","net.cable":"кабель","net.cable_lan":"Кабель (LAN)","net.connected_devices":"Під’єднані пристрої ({n})","net.connected_here":"Під’єднано тут","net.connection":"З’єднання","net.connections":"З’єднання","net.default":"Типові","net.fair":"середній","net.good":"добрий","net.hub_links":"Зв’язки з хабами та мостами","net.includes":"Містить","net.legend":"Умовні позначення","net.link":"Зв’язок","net.no_lqi":"Якість зв’язку ще невідома (дані ZHA завантажуються для адміністраторів).","net.no_signal":"Немає значення сигналу. Увімкніть датчик сигналу цього пристрою в Home Assistant, щоб побачити його тут.","net.not_connected":"не під’єднано","net.not_on_floor":"не на цьому поверсі","net.on_floor":"на цьому поверсі","net.path":"Маршрут","net.refresh":"Оновити","net.rescan":"Повторно сканувати мережу Zigbee","net.role":"Роль","net.router":"Маршрутизатор","net.scanning":"Сканування…","net.show_hide":"Показати / приховати","net.show_hide_range":"Показати / приховати зв’язки в цьому діапазоні","net.signal":"Сигнал","net.through":"Через {d}","net.through_k":"Через","net.via_hub":"через хаб або міст","net.weak":"слабкий","net.wifi_links":"Зв’язки Wi-Fi / LAN","net.wifi_net":"Мережа Wi-Fi","net.zha_at":"Дані Zigbee оновлено: {t}","net.zigbee_links":"Зв’язки Zigbee","newov.add":"Додати до цієї картки","newov.energy":". Потім розмістіть датчики енергії в редакторі плану будинку (крок 3, точки енергії), щоб побачити лінії потоків.","newov.not_now":"Не зараз","newov.text":"Нове: шар «{o}»","offline":"Не в мережі","open_more":"Відкрити ›","ov.cleaning":"Прибирання","ov.comfort":"Комфорт","ov.custom":"Власна","ov.energy":"Енергія","ov.health":"Стан","ov.lights":"Освітлення","ov.live":"Зараз","ov.network":"Мережа","ov.people":"Люди","ov.plan":"План","ov.security":"Безпека","people.home":"Вдома","people.home_unknown":"вдома, кімната невідома","people.not_sure":"невідомо","ph.average":"середнє","ph.highest":"найвище","ph.lowest":"найнижче","ph.one":"один датчик","phantom":"Не розміщено","phantom.place_hint":"Розмістіть ці пристрої на плані в редакторі, щоб бачити їх окремо.","press.do":"Натиснути","press.q":"Натиснути «{b}»?","robot.area":"Зона","robot.charging":"Заряджається","robot.charging_l":"заряджається","robot.cleaning":"Прибирає","robot.consumables":"Витратні матеріали","robot.continue":"Продовжити","robot.dock":"База","robot.docked":"На базі","robot.error":"Помилка","robot.idle":"Очікує","robot.last_cleaning":"Останнє прибирання","robot.pause":"Призупинити","robot.paused":"Призупинено","robot.returning":"Повертається","robot.settings":"Налаштування","robot.start":"Запустити","robot.this_run":"Цей запуск","robot.took":"Тривалість","role.ap":"Маршрутизатор / точка доступу","role.btproxy":"Bluetooth проксі","role.coordinator":"Координатор","role.device":"Пристрій","role.end":"Кінцевий пристрій","role.gp":"Без батареї (Green Power)","role.hub":"Хаб / міст","role.router":"Маршрутизатор / ретранслятор","role.unavailable":"Недоступний","role.unknown":"Невідомо","rp.avg_temp":"Середня температура кімнат ({u}), від найнижчої до найвищої","rp.back_now":"Повернутися до поточного часу","rp.before":"До завантаженого періоду {n} год: показано його початок","rp.close":"Закрити історію дому","rp.day":"День","rp.future":"Цей час іще не настав: показано поточний момент","rp.go":"Перейти","rp.goto":"Перейти до дати й часу","rp.name":"Історія дому","rp.next":"Наступна подія","rp.no_switch":"Відтворення: торкніться «← Зараз», щоб перемкнути пристрої","rp.now":"Зараз","rp.overlay":"Шар для відтворення","rp.pause":"Призупинити","rp.play":"Відтворити","rp.prev":"Попередня подія","rp.range":"Проміжок","rp.short":"Відтворення","rp.speed":"Швидкість","rp.tap_goto":"Торкніться, щоб перейти до дати й часу","rp.time":"Час відтворення","rp.time_input":"Час (секунди необов’язкові)","rp.today":"Сьогодні","rp.yesterday":"Учора","save.cam_failed":"Не вдалося зберегти розташування камери.","scene.all_off":"Усе вимкнути","scene.all_on":"Усе ввімкнути","scene.bar":"Світлові сцени","scene.n":"Сцена {n}","sec.all_closed":"Усе зачинено","sec.all_secure":"Усе під охороною","sec.n_open":"Відчинено: {n}","shortcut":"Швидка дія","temperature":"Температура","temperature_details":"Докладно про температуру","temperature_l":"температура","this_device":"Цей пристрій","time.ago":"{t} тому","time.just_now":"щойно","time.now":"зараз","tip.close":"Закрити цю підказку","tip.go":"Спробувати","tip.new_in":"Нове у версії {v}","tip.text":"Двері й вікна оживають, розумніше світло та редактор із підказками","toast.cleaning_started":"Прибирання розпочато","toast.no_shortcuts_editing":"Швидкі дії не запускаються в режимі редагування","toast.pressed":"Натиснуто · {b}","toast.preview_not_run":"Попередній перегляд: «{b}» не запускається в режимі редагування","toast.unavailable":"{d} недоступний","toast.gone":"{d} більше не надається Home Assistant. Якщо ви його видалили, приберіть його з плану в Floorplan Editor.","toast.would_open":"Мало б відкритися: {u}","toast.would_press":"Мало б натиснутися: {b}","turn_off":"Вимкнути","turn_on":"Увімкнути","unavailable_l":"недоступний","unit.d":"{n} дн.","unit.h":"{n} год","unit.min":"{n} хв","yes":"так","mob.cfg_scope":"Що показувати на картці","mob.cfg_scope_help":"Режим «Увесь об’єкт» автоматично враховує додані або змінені поверхи. Режим «Лише вибрані плани» показує тільки плани поверхів, вибрані нижче.","mob.scope_property":"Увесь об’єкт","mob.scope_selected":"Лише вибрані плани","mob.cfg_plans":"Плани поверхів","mob.cfg_plans_help":"Для варіанта «Лише вибрані плани» та коли об’єкт не задано. Порожній список означає всі плани поверхів.","mob.cfg_open_floor":"Початковий поверх","mob.cfg_open_floor_help":"Поверх, із якого відкривається головна сторінка.","mob.open_main":"Головний поверх","mob.open_card":"Як у картці плану","mob.open_devices":"Поверх із найбільшою кількістю пристроїв","people.on_plan":"Кімната: {room}, план: {plan}","mob.site_floors":{"one":"Об’єкт · поверхів: {n}","other":"Об’єкт · поверхів: {n}"},"mob.whole_property":"{name} (увесь об’єкт)","zoom.fit":"Умістити","mob.cfg_zoom":"Масштабування двома пальцями","mob.cfg_zoom_help":"В альбомній орієнтації план масштабується двома пальцями; збільшений план можна пересувати одним пальцем.","mob.zoom_on":"Увімкнено (типово)","mob.zoom_off":"Вимкнено","mob.close":"Закрити","act.title":"Події вдома","act.tab_just":"Щойно","act.tab_review":"Огляд дому","act.live":"Наживо · останні 2 год","act.filter":"Показати","act.f_all":"Усі події","act.f_att":"Потребують уваги","act.h_hour":"За останню годину","act.h_earlier":"Раніше","act.h_review":"Огляд дому за сьогодні","act.h_notable":"Важливе за сьогодні","act.more":"Показати давніші події","act.empty":"За останні 2 год подій не було.","act.empty_att":"За останні 2 год нічого не потребувало уваги.","act.loading":"Завантаження…","act.now":"щойно","act.min_ago":"{n} хв тому","act.dur_m":"{m} хв","act.dur_h":"{h} год","act.dur_hm":"{h} год {m} хв","act.opened":"{n}: відчинено","act.closed":"{n}: зачинено","act.on":"{n}: увімкнено","act.off":"{n}: вимкнено","act.openclose_opened":"{n}: відчинено, потім зачинено","act.openclose_closed":"{n}: зачинено, потім відчинено","act.onoff_on":"{n}: увімкнено, потім вимкнено","act.onoff_off":"{n}: вимкнено, потім увімкнено","act.lock_locked":"{n}: замкнено й відімкнено","act.lock_unlocked":"{n}: відімкнено й замкнено","act.times":"{n}: стан змінювався {k} разів","act.locked":"{n}: замкнено","act.unlocked":"{n}: відімкнено","act.jammed":"{n}: заклинило","act.leak_detected":"Виявлено витік","act.leak_cleared":"Витік більше не виявляється","act.smoke_detected":"Виявлено дим","act.smoke_cleared":"Диму більше не виявлено","act.gas_detected":"Виявлено газ","act.gas_cleared":"Газу більше не виявлено","act.co_detected":"Виявлено чадний газ","act.co_cleared":"Чадного газу більше не виявлено","act.heat_detected":"Виявлено перегрівання","act.heat_cleared":"Перегрівання більше не виявлено","act.safety_detected":"Попередження про небезпеку","act.safety_cleared":"Попередження знято","act.clean_start":"{n}: розпочато прибирання","act.mow_start":"{n}: розпочато косіння","act.robot_finished":"{n}: роботу завершено","act.robot_stuck":"Застряг: {n}","act.finished":"{n}: завершено","act.mode":"{n}: встановлено режим «{s}»","act.armed":"Сигналізацію ввімкнено ({s})","act.alarm_disarmed":"Сигналізацію вимкнено","act.alarm_triggered":"Спрацювала сигналізація","act.arrived":"Повернення додому: {n}","act.left":"Вихід з дому: {n}","act.zone":"{n}: у зоні «{z}»","act.offline":"{n}: поза мережею","act.online":"{n}: знову в мережі","act.air_good":"Якість повітря знову добра","act.air_mod":"Якість повітря стала помірною","act.air_poor":"Якість повітря погіршилася","act.t_low":"Температура нижча за комфортний рівень","act.t_high":"Температура вища за комфортний рівень","act.t_ok":"Температура знову комфортна","act.h_low":"Вологість нижча за комфортний рівень","act.h_high":"Вологість вища за комфортний рівень","act.h_ok":"Вологість знову комфортна","act.g_light_on":"Світильників увімкнено: {k}","act.g_light_off":"Світильників вимкнено: {k}","act.g_cover_opened":"Ролет відкрито: {k}","act.g_cover_closed":"Ролет закрито: {k}","act.g_opening_opened":"Дверей і вікон відчинено: {k}","act.g_opening_closed":"Дверей і вікон зачинено: {k}","act.notifs":{"one":"Сповіщення: {n}","other":"Сповіщення: {n}"},"act.notifs_sub":"Від Home Assistant","act.notif":"Сповіщення","act.no_notifs":"Сповіщень немає.","act.dismiss":"Відхилити","act.dismiss_all":"Відхилити всі","act.r_issues":"Поточні проблеми","act.r_issues_s":"Перегляньте, що зараз потребує уваги","act.r_air":"Якість повітря: {r}","act.r_air_s":"Сьогодні повітря було поганим протягом {d}","act.r_open_s":"Загалом відчинено протягом {d}","act.r_resolved":"Сьогодні проблему усунуто за {d}","act.r_active":"Сьогодні досі не усунуто","act.r_today":"Сьогодні","act.r_robot_done":"Прибирання завершено","act.r_robot_stuck":"Застряг сьогодні","act.r_robot_run":"Початок роботи сьогодні","act.r_finished_at":"Завершено о {t}","act.r_family":"Повернення додому","act.r_family_s":{"one":"{n} людина повернулася додому","few":"{n} людини повернулися додому","many":"{n} людей повернулися додому","other":"{n} людини повернулося додому"},"act.r_offline_s":"Не було в мережі {d} сьогодні","act.r_quiet":"Спокійний день: поки без помітних подій.","ps.title":"Налаштування відображення","ps.lead":"Лише для вас і на всіх телефонах, де ви ввійшли в Home Assistant. Для інших вигляд панелі залишиться без змін.","ps.density":"Щільність","ps.density_compact":"Компактна","ps.density_balanced":"Збалансована","ps.density_detailed":"Докладна","ps.look":"Тема","ps.look_light":"Світла","ps.look_dark":"Темна","ps.look_auto":"Як у Home Assistant","ps.sections":"Розділи головної сторінки","ps.up":"Перемістити вище","ps.down":"Перемістити нижче","ps.hide":"Приховати","ps.show":"Показати","ps.reset":"Скинути до налаштувань панелі","appl.since_restart":"Від останнього перезапуску Home Assistant","act.ha_restart":"Home Assistant перезапущено","act.down":"Не працював {d}","act.r_ha":{"one":"Home Assistant перезапустився","other":"Перезапусків Home Assistant: {n}"},"act.t_drop":"Температура знизилася на {d}°","act.t_rise":"Температура підвищилася на {d}°","act.h_drop":"Вологість знизилася на {d}%","act.h_rise":"Вологість підвищилася на {d}%","floor.views":"Ракурси","mob.no_issues":"Зараз нічого не потребує уваги.","op.leg":"Двері та вікна","op.leg_open":"Відчинено","op.leg_alert":"Відчинено, тривога","op.leg_mis":"Ролету закрито, контакт відчинено","op.leg_lock":"Замкнено / відімкнено","op.left":"Ліворуч","op.right":"Праворуч","op.shutter":"Ролета","op.h_shs_open":"Ролети відкриті","op.h_shs_closed":"Ролети закриті","op.h_shs_part":"Ролети частково відкриті","op.h_sh_open":"Ролета відкрита","op.h_sh_closed":"Ролета закрита","op.h_sh_part":"Ролета частково відкрита","op.h_open":"Відчинено","op.h_closed":"Зачинено","op.h_x_locked":"{s} і замкнено","op.h_x_unlocked":"{s} і відімкнено","op.h_locked":"Замкнено","op.h_unlocked":"Відімкнено","op.s_all_closed":"Усе зачинено","op.s_n_open":"{n} з {m} відчинено","op.sh_left":"Ліва ролета","op.sh_right":"Права ролета","op.sh_one":"Ролета","op.both":"Керувати обома","op.sens":"Вікно та датчики","op.sens_n":"{n} датчики · {s}","op.lock":"Замкнути","op.unlock":"Відімкнути","op.w_open":"Вікно відчинене","op.w_closed":"Вікно зачинене","op.d_open":"Двері відчинені","op.d_closed":"Двері зачинені","op.sens_d":"Двері та датчики","op.sh_sens_open":"Датчик ролети відкритий","op.sens_open":"Датчик відкритий","op.cv_curtain":"Штора","op.cv_curtains":"Штори","op.cv_roller":"Рулонна штора","op.cv_rollers":"Рулонні штори","op.h_cv_open":"Штора відкрита","op.h_cv_closed":"Штора закрита","op.h_cv_part":"Штора частково відкрита","op.h_cvs_open":"Штори відкриті","op.h_cvs_closed":"Штори закриті","op.h_cvs_part":"Штори частково відкриті","op.h_rl_open":"Рулонна штора відкрита","op.h_rl_closed":"Рулонна штора закрита","op.h_rl_part":"Рулонна штора частково відкрита","op.h_rls_open":"Рулонні штори відкриті","op.h_rls_closed":"Рулонні штори закриті","op.h_rls_part":"Рулонні штори частково відкриті"},"zh":{"action":"操作","actions":"操作","admin.new_place":"新增 {n} 个 · 放置它们","admin.new_short":"新增 {n} 个","admin.new_title":{"other":"新增 {n} 台设备 · 仅管理员可见"},"alloff.n_on":{"other":"有 {n} 盏灯亮着。"},"alloff.none":"当前没有灯亮着。","alloff.q":"关闭所有灯？","appl.appliances":"家电","appl.done_unload":"已完成 · 点按取出","appl.door_open":"舱门打开","appl.drying":"烘干中","appl.error":"错误","appl.finished":"已完成","appl.idle":"空闲","appl.min_elapsed":"已运行 {n} 分钟","appl.min_left":"剩余 {n} 分钟","appl.hm_left":"剩余 {h} 小时 {m} 分钟","appl.hm_elapsed":"已运行 {h} 小时 {m} 分钟","appl.paused":"已暂停","appl.pct_done":"已完成 {n}%","appl.run_coffee":"正在冲泡","appl.run_oven":"正在烹饪","appl.run_printer":"正在打印","appl.running":"运行中","appl.unavailable":"状态不可用","appl.unloaded":"已取出","bar.more":"更多按钮","bar.overlays":"叠加层","bar.scroll_back":"滚动到开头","battery":"电池","bond":"组合","cancel":"取消","card.choose_plan":"请选择平面图（plan: <plan id>）","card.description":"带实时叠加层的平面图：实时、灯光、舒适、安防、网络、健康及自定义叠加层。","card.plan_missing":"未找到平面图“{p}”。请检查平面图 ID，或在侧边栏中打开平面图编辑器。","chip.n_of_on":"{t} 个中有 {n} 个开启","chip.n_of_open":"{t} 个中有 {n} 个打开","chip.n_on":"{n} 个开启","chip.n_open":"{n} 个打开","chip.off":"关闭","chip.on":"开启","clean.cant_room":"您的扫地机器人无法从 Home Assistant 清洁单个房间（需要房间地图，Home Assistant 2026.3+）。","clean.clean_now":"立即清洁","clean.cleaned":"已于 {t} 清洁。","clean.cleaned_by":"已于 {t} 由 {by} 清洁。","clean.cleaning_l":"清洁中","clean.cleaning_now":"正在清洁","clean.due":"到期","room.size":"房间面积","clean.every_d":"每 {n} 天","clean.in_d":"{n} 天后","clean.last7":"最近 7 天","clean.last_cleaned":"上次清洁时间","clean.last_time":"上次清洁","clean.leg_fresh":"较新","clean.leg_now":"现在","clean.map_hint":"请在机器人设置中将此房间映射到机器人的某个房间（将扫地机分区映射到区域），以便从这里清洁。","clean.never":"从未","clean.none_yet":"此处尚无清洁记录。","clean.not_cleaned":"未清洁","clean.now":"现在","clean.now_with":"立即使用 {r} 清洁","clean.robot_usually":"机器人通常清洁","clean.usually_takes":"通常耗时","climate.auto":"自动","climate.cooling":"制冷","climate.defrosting":"除霜","climate.dry":"除湿","climate.drying":"干燥","climate.fan":"送风","climate.heating":"制热","climate.idle":"空闲","climate.off":"关闭","climate.preheating":"预热","close":"关闭","conn.radio":"无线","cover.all":"全部","cover.close":"关闭","cover.close_all":"全部关闭","cover.open":"打开","cover.open_all":"全部打开","cover.position":"位置","cover.stop":"停止","cover.stop_all":"全部停止","details":"详情","details_more":"详情 ›","edit.hide_here":"在此处隐藏（仅当前叠加层）","energy.grid":"电网","energy.last24":"最近 24 小时","energy.loading":"正在加载能源数据…","energy.no_data":"能源数据不可用","energy.none_yet":"Home Assistant 的能源设置中还没有设备。请前往 设置 → 仪表盘 → 能源 添加设备，它们会显示在这里。","energy.not_on_plan":"不在此平面图上","energy.now_live":"现在（实时）","energy.on_plan":"已在平面图上","energy.panel":"配电箱","energy.place_panel":"请在平面图编辑器（第 3 步：能源点）中放置配电箱，以查看流向线。","energy.rooms_darker":"房间：颜色越深，能耗越高","energy.scrub":"能源：过去 24 小时，按小时查看","energy.solar":"太阳能","floor.change_a":"第 {f} 层，切换楼层","floor.change_t":"{f}：切换楼层","floor.down":"向下一层","floor.floors":"楼层","floor.left":"平面图向左","floor.right":"平面图向右","floor.up":"向上一层","graphs_more":"图表 ›","heat.estimated":"根据传感器估算","heat.room_temp":"室内温度","heat.strength":"热力图强度","hist.not_enough":"历史数据不足","humidity":"湿度","humidity_details":"湿度详情","humidity_l":"湿度","lay.air":"空调气流","lay.all_sensors":"所有传感器","lay.cams":"摄像头","lay.cams_not_replay":"摄像头（回放中不可用）","lay.clim":"温控设备","lay.fill":"房间底色","lay.flow":"流向线","lay.heat":"热力图","lay.house":"房屋平面图","lay.night":"夜间","lay.sunpath":"太阳与月亮","sun.rise":"日出","sun.set":"日落","sun.day":"日照","sun.elev":"高度","sun.az":"方位","sun.north":"北","moon.rise":"月出","moon.set":"月落","moon.phase":"月相","moon.p0":"新月","moon.p1":"蛾眉月","moon.p2":"上弦月","moon.p3":"盈凸月","moon.p4":"满月","moon.p5":"亏凸月","moon.p6":"下弦月","moon.p7":"残月","lay.labels":"温度标签","lay.no_cam_replay":"回放中没有摄像头视频","lay.pall":"所有代理外围圆环","lay.path":"清洁路径","lay.path_last":"上次运行的路径","lay.pdist":"人员间距","lay.reset":"恢复卡片的默认设置","lay.rooms":"房间名称","layers":"图层","leg.colour_strength":"颜色强度","mob.afternoon":"下午好","mob.air_good":"空气良好","mob.air_l":"空气","mob.air_mod":"空气一般","mob.air_poor":"空气较差","mob.alarm_panel":"警报","mob.alert":"提醒","mob.all_closed":"全部关闭","mob.all_devices":"所有设备","mob.all_fine":"一切正常","mob.all_good":"一切良好","mob.all_good_s":"一切良好","mob.all_off":"全部关闭","mob.all_online":"全部在线","mob.appliances":"家电","mob.aq_0":"良好","mob.aq_1":"一般","mob.aq_2":"较差","mob.as_grid":"以网格显示","mob.as_row":"以行显示","mob.away":"离家","mob.back":"返回","mob.battery":"电量 {n}%","mob.brightness":"亮度","mob.cameras":"摄像头","mob.card_desc":"手机上的家：来自平面图的房间、设备和叠加层。","mob.card_name":"Device Floorplan（移动端）","mob.cfg_hide_header":"在手机上隐藏 Home Assistant 顶栏","mob.cfg_hide_help":"仅在此仪表盘打开期间生效；底部的 ☰ 可打开菜单。要编辑仪表盘，请在地址后添加 ?edit=1。","mob.cfg_layout":"布局","mob.cfg_layout_help":"自动：手机横屏时显示房屋浏览器。","mob.cfg_people":"家庭成员","mob.cfg_people_help":"计为在家/离家的成员。留空则包含 Home Assistant 中的所有人。","mob.cfg_room_order":"房间顺序","mob.cfg_sections":"主页分区","mob.cfg_sections_help":"主页显示哪些分区，以及按此顺序显示。","mob.cfg_source":"设置来源","mob.cfg_source_auto":"自动（找到的第一张平面图卡片）","mob.cfg_source_help":"移动端卡片使用其叠加层、设备、人员、场景和外观的平面图卡片（不使用其布局）。","mob.climate_to":"{s} 调至 {t}°","mob.control":"控制","mob.details":"详情","mob.devices":"设备","mob.door":"门","mob.door_open":"门已打开","mob.energy":"能源","mob.evening":"晚上好","mob.floor_down":"下一层","mob.floor_up":"上一层","mob.floors":"楼层","mob.g_appl":"家电","mob.g_comfort":"舒适","mob.g_lights":"灯光","mob.g_media":"媒体","mob.g_other":"其他","mob.g_security":"安防","mob.hide":"隐藏","mob.hint_land":"点按房间将其打开，或点按设备进行控制","mob.hint_port":"点按房间将其打开","mob.home":"家","mob.home_control":"家居控制","mob.house_hint":"点按楼层将其打开","mob.in_room":"在 {room}","mob.inside":"室内","mob.k_of_n_home":"{k}/{n} 在家","mob.last":"上次运行","mob.last_run":"上次运行 {t}","mob.layout_auto":"自动","mob.layout_landscape":"始终横屏","mob.layout_portrait":"始终竖屏","mob.lights_on":{"other":"{n} 盏灯亮着"},"mob.measured":"现在，来自带功率读数的设备","mob.menu":"Home Assistant 菜单","mob.morning":"早上好","mob.n_attention":{"other":"{n} 项需要查看"},"mob.n_devices":{"other":"{n} 台设备"},"mob.n_floors":{"other":"{n} 个楼层"},"mob.n_home":{"other":"{n} 人在家"},"mob.n_low":{"other":"{n} 个电量低"},"mob.n_offline":{"other":"{n} 个离线"},"mob.n_on":{"other":"{n} 个开启"},"mob.n_rooms":{"other":"{n} 个房间"},"mob.n_shown":{"other":"显示 {n} 个"},"mob.n_warn":{"other":"{n} 条警告"},"mob.need_att":{"other":"{n} 项需要注意"},"mob.needs_look":"需要查看","mob.next_room":"下一个房间","mob.no_people":"无人员","mob.no_plans":"还没有平面图：请在平面图编辑器中绘制一张。","mob.no_room":"无房间","mob.nothing":"这里没有内容","mob.now_n":{"other":"有 {n} 项动态"},"mob.offline":"离线","mob.open":"打开","mob.open_n":{"other":"{n} 个打开"},"mob.openings":"门窗","mob.order_active":"最活跃优先","mob.order_alpha":"按字母顺序","mob.order_plan":"按平面图顺序","mob.outside":"室外","mob.outside_l":"室外","mob.people":"人员","mob.power":"功率","mob.prev_room":"上一个房间","mob.program":"程序","mob.quiet":"安静","mob.rooms":"房间","mob.search":"搜索设备或房间","mob.sec_appliances":"家电","mob.sec_cameras":"摄像头","mob.sec_control":"家居控制","mob.sec_rooms":"房间","mob.see_all":"查看全部","mob.show_plan":"显示平面图","mob.shutters":"遮阳帘","mob.status":"状态","mob.too_cold":"低于舒适范围","mob.too_dry":"比舒适范围更干燥","mob.too_humid":"比舒适范围更潮湿","mob.too_warm":"高于舒适范围","mob.whole_home":"全屋","motion.clear":"无人活动","motion.detected":"检测到活动","mow.cleaned":"已于 {t} 割草。","mow.cleaned_by":"已于 {t} 由 {by} 割草。","mow.cleaning_l":"割草中","mow.cleaning_now":"正在割草","mow.last_cleaned":"上次割草时间","mow.last_cleaning":"上次割草","mow.last_time":"上次割草","n_devices":{"other":"{n} 台设备"},"net.ap":"接入点","net.cable":"有线","net.cable_lan":"有线（LAN）","net.connected_devices":"已连接设备（{n}）","net.connected_here":"此处已连接","net.connection":"连接","net.connections":"连接","net.default":"默认","net.fair":"一般","net.good":"良好","net.hub_links":"集线器 / 网桥连接","net.includes":"包含","net.legend":"图例","net.link":"连接","net.no_lqi":"尚不清楚链路质量（ZHA 数据仅对管理员加载）。","net.no_signal":"没有信号值：请在 Home Assistant 中启用此设备的信号传感器，以便在这里查看。","net.not_connected":"未连接","net.not_on_floor":"不在此楼层","net.on_floor":"在此楼层","net.path":"路径","net.refresh":"刷新","net.rescan":"重新扫描 Zigbee 网络","net.role":"角色","net.router":"路由器","net.scanning":"正在扫描…","net.show_hide":"显示 / 隐藏","net.show_hide_range":"显示 / 隐藏此范围内的连接","net.signal":"信号","net.through":"经由 {d}","net.through_k":"经由","net.via_hub":"经由集线器 / 网桥","net.weak":"较弱","net.wifi_links":"Wi-Fi / LAN 连接","net.wifi_net":"Wi-Fi 网络","net.zha_at":"Zigbee 数据更新于 {t}","net.zigbee_links":"Zigbee 连接","newov.add":"添加到此卡片","newov.energy":"。然后在平面图编辑器（第 3 步：能源点）中放置能源传感器，以显示流向线。","newov.not_now":"暂不","newov.text":"新功能：{o} 叠加层","offline":"离线","open_more":"打开 ›","ov.cleaning":"清洁","ov.comfort":"舒适","ov.custom":"自定义","ov.energy":"能源","ov.health":"健康","ov.lights":"灯光","ov.live":"实时","ov.network":"网络","ov.people":"人员","ov.plan":"平面图","ov.security":"安防","people.home":"在家","people.home_unknown":"在家，房间未知","people.not_sure":"不确定","ph.average":"平均值","ph.highest":"最高值","ph.lowest":"最低值","ph.one":"单个传感器","phantom":"虚拟设备","phantom.place_hint":"请在平面图编辑器中将此设备放置到平面图上，以便单独查看每个设备。","press.do":"按下","press.q":"按下“{b}”？","robot.area":"区域","robot.charging":"充电中","robot.charging_l":"充电中","robot.cleaning":"清洁中","robot.consumables":"耗材","robot.continue":"继续","robot.dock":"回充座","robot.docked":"已回充","robot.error":"错误","robot.idle":"空闲","robot.last_cleaning":"上次清洁","robot.pause":"暂停","robot.paused":"已暂停","robot.returning":"返回中","robot.settings":"设置","robot.start":"启动","robot.this_run":"本次运行","robot.took":"耗时","role.ap":"路由器 / 接入点","role.btproxy":"蓝牙代理","role.coordinator":"协调器","role.device":"设备","role.end":"终端设备","role.gp":"无电池（Green Power）","role.hub":"集线器 / 网桥","role.router":"路由器 / 中继器","role.unavailable":"不可用","role.unknown":"未知","rp.avg_temp":"房间平均温度（{u}），最低至最高","rp.back_now":"返回现在","rp.before":"在已加载的 {n} 小时之前：显示起始状态","rp.close":"关闭家庭回放","rp.day":"日期","rp.future":"该时间尚未到来：正在显示现在","rp.go":"前往","rp.goto":"前往指定日期和时间","rp.name":"家庭回放","rp.next":"下一个事件","rp.no_switch":"回放：点按 ← 现在 可切换设备","rp.now":"现在","rp.overlay":"要回放的叠加层","rp.pause":"暂停","rp.play":"播放","rp.prev":"上一个事件","rp.range":"范围","rp.short":"回放","rp.speed":"速度","rp.tap_goto":"点按以前往指定日期和时间","rp.time":"回放时间","rp.time_input":"时间（秒可选填）","rp.today":"今天","rp.yesterday":"昨天","save.cam_failed":"无法保存摄像头位置。","scene.all_off":"全部关闭","scene.all_on":"全部打开","scene.bar":"灯光场景","scene.n":"场景 {n}","sec.all_closed":"全部关闭","sec.all_secure":"全部安全","sec.n_open":"{n} 个打开","shortcut":"快捷方式","temperature":"温度","temperature_details":"温度详情","temperature_l":"温度","this_device":"此设备","time.ago":"{t}前","time.just_now":"刚刚","time.now":"现在","tip.close":"关闭此提示","tip.go":"试试看","tip.new_in":"{v} 新功能","tip.text":"门窗生动呈现、更智能的照明与引导式编辑器","toast.cleaning_started":"已开始清洁","toast.no_shortcuts_editing":"编辑时不会运行快捷方式","toast.pressed":"已按下 · {b}","toast.preview_not_run":"预览：编辑时不会运行“{b}”","toast.unavailable":"{d} 不可用","toast.gone":"Home Assistant 不再提供 {d}。如果您已将其移除，请在平面图编辑器中将其从平面图上移除。","toast.would_open":"将打开：{u}","toast.would_press":"将按下：{b}","turn_off":"关闭","turn_on":"开启","unavailable_l":"不可用","unit.d":"{n} 天","unit.h":"{n} 小时","unit.min":"{n} 分钟","yes":"是","mob.cfg_scope":"仪表盘包含的内容","mob.cfg_scope_help":"添加或更改楼层时，“整个物业”会跟随您的物业更新。“仅所选平面图”则只显示下方指定的平面图。","mob.scope_property":"整个物业","mob.scope_selected":"仅所选平面图","mob.cfg_plans":"平面图","mob.cfg_plans_help":"与“仅所选平面图”配合使用（在没有物业时也会使用）。留空则包含所有平面图。","mob.cfg_open_floor":"打开时显示","mob.cfg_open_floor_help":"主页的起始位置。","mob.open_main":"主楼层","mob.open_card":"与平面图卡片相同","mob.open_devices":"设备最多的楼层","people.on_plan":"{room}，位于 {plan}","mob.site_floors":{"other":"总平面图 + {n} 层"},"mob.whole_property":"{name}（整个物业）","zoom.fit":"适应窗口","mob.cfg_zoom":"双指缩放","mob.cfg_zoom_help":"横屏：双指缩放平面图，放大后单指可移动平面图。","mob.zoom_on":"开启（默认）","mob.zoom_off":"关闭","mob.close":"关闭","act.title":"家庭动态","act.tab_just":"刚刚发生","act.tab_review":"家庭回顾","act.live":"实时 · 最近 2 小时","act.filter":"显示","act.f_all":"全部动态","act.f_att":"需要关注","act.h_hour":"最近一小时","act.h_earlier":"更早","act.h_review":"今日家庭回顾","act.h_notable":"今日重要事件","act.more":"显示更早的动态","act.empty":"最近 2 小时内没有发生任何事。","act.empty_att":"最近 2 小时内没有需要关注的事项。","act.loading":"加载中…","act.now":"刚刚","act.min_ago":"{n} 分钟前","act.dur_m":"{m} 分钟","act.dur_h":"{h} 小时","act.dur_hm":"{h} 小时 {m} 分钟","act.opened":"{n} 已打开","act.closed":"{n} 已关闭","act.on":"{n} 已开启","act.off":"{n} 已关闭","act.openclose_opened":"{n} 已打开又关闭","act.openclose_closed":"{n} 已关闭又打开","act.onoff_on":"{n} 已开启又关闭","act.onoff_off":"{n} 已关闭又开启","act.lock_locked":"{n} 已上锁又解锁","act.lock_unlocked":"{n} 已解锁又上锁","act.times":"{n} 切换了 {k} 次","act.locked":"{n} 已上锁","act.unlocked":"{n} 已解锁","act.jammed":"{n} 卡住了","act.leak_detected":"检测到漏水","act.leak_cleared":"漏水已解除","act.smoke_detected":"检测到烟雾","act.smoke_cleared":"烟雾已解除","act.gas_detected":"检测到燃气","act.gas_cleared":"燃气已解除","act.co_detected":"检测到一氧化碳","act.co_cleared":"一氧化碳已解除","act.heat_detected":"检测到高温","act.heat_cleared":"高温已解除","act.safety_detected":"安全警报","act.safety_cleared":"安全警报已解除","act.clean_start":"{n} 开始清洁","act.mow_start":"{n} 开始割草","act.robot_finished":"{n} 已完成","act.robot_stuck":"{n} 被卡住","act.finished":"{n} 已完成","act.mode":"{n} 设为 {s}","act.armed":"警报已布防（{s}）","act.alarm_disarmed":"警报已撤防","act.alarm_triggered":"警报已触发","act.arrived":"{n} 已到家","act.left":"{n} 已离家","act.zone":"{n} 位于 {z}","act.offline":"{n} 已离线","act.online":"{n} 已重新在线","act.air_good":"空气质量恢复良好","act.air_mod":"空气质量变为一般","act.air_poor":"空气质量变差","act.t_low":"低于舒适温度","act.t_high":"高于舒适温度","act.t_ok":"恢复舒适","act.h_low":"比舒适范围更干燥","act.h_high":"比舒适范围更潮湿","act.h_ok":"恢复舒适","act.g_light_on":"{k} 盏灯已打开","act.g_light_off":"{k} 盏灯已关闭","act.g_cover_opened":"{k} 个遮阳帘已打开","act.g_cover_closed":"{k} 个遮阳帘已关闭","act.g_opening_opened":"{k} 扇门窗已打开","act.g_opening_closed":"{k} 扇门窗已关闭","act.notifs":{"other":"{n} 条通知"},"act.notifs_sub":"来自 Home Assistant","act.notif":"通知","act.no_notifs":"没有通知。","act.dismiss":"忽略","act.dismiss_all":"全部忽略","act.r_issues":"当前问题","act.r_issues_s":"查看现在需要关注的事项","act.r_air":"{r} 空气质量","act.r_air_s":"今日有 {d} 空气质量较差","act.r_open_s":"累计打开 {d}","act.r_resolved":"今日，在 {d} 后解决","act.r_active":"今日，仍处于活动状态","act.r_today":"今天","act.r_robot_done":"清洁完成","act.r_robot_stuck":"今日被卡住","act.r_robot_run":"今日开始","act.r_finished_at":"完成于 {t}","act.r_family":"家庭成员到家","act.r_family_s":{"other":"{n} 人回到家中"},"act.r_offline_s":"今日离线 {d}","act.r_quiet":"安静的一天：目前没有值得关注的事情。","ps.title":"显示设置","ps.lead":"仅对您生效，适用于您登录的每部手机。其他用户的仪表盘保持不变。","ps.density":"信息密度","ps.density_compact":"紧凑","ps.density_balanced":"均衡","ps.density_detailed":"详细","ps.look":"外观","ps.look_light":"浅色","ps.look_dark":"深色","ps.look_auto":"跟随 HA","ps.sections":"主页分区","ps.up":"上移","ps.down":"下移","ps.hide":"隐藏","ps.show":"显示","ps.reset":"恢复仪表盘的设置","appl.since_restart":"自 HA 重启以来","act.ha_restart":"Home Assistant 已重启","act.down":"停机 {d}","act.r_ha":{"other":"Home Assistant 已重启 {n} 次"},"act.t_drop":"温度下降 {d}°","act.t_rise":"温度上升 {d}°","act.h_drop":"湿度下降 {d}%","act.h_rise":"湿度上升 {d}%","floor.views":"视图","mob.no_issues":"目前没有需要关注的事项。","op.leg":"门窗","op.leg_open":"打开","op.leg_alert":"打开，警报","op.leg_mis":"遮阳帘关闭，门磁打开","op.leg_lock":"已上锁 / 已解锁","op.left":"左","op.right":"右","op.shutter":"遮阳帘","op.h_shs_open":"遮阳帘打开","op.h_shs_closed":"遮阳帘关闭","op.h_shs_part":"遮阳帘部分打开","op.h_sh_open":"遮阳帘打开","op.h_sh_closed":"遮阳帘关闭","op.h_sh_part":"遮阳帘部分打开","op.h_open":"打开","op.h_closed":"关闭","op.h_x_locked":"{s}并已上锁","op.h_x_unlocked":"{s}并已解锁","op.h_locked":"已上锁","op.h_unlocked":"已解锁","op.s_all_closed":"全部关闭","op.s_n_open":"{m} 个中有 {n} 个打开","op.sh_left":"左遮阳帘","op.sh_right":"右遮阳帘","op.sh_one":"遮阳帘","op.both":"同时控制两者","op.sens":"窗户与传感器","op.sens_n":"{n} 个传感器 · {s}","op.lock":"上锁","op.unlock":"解锁","op.w_open":"窗户打开","op.w_closed":"窗户关闭","op.d_open":"门打开","op.d_closed":"门关闭","op.sens_d":"门与传感器","op.sh_sens_open":"遮阳帘传感器打开","op.sens_open":"传感器打开","op.cv_curtain":"窗帘","op.cv_curtains":"窗帘","op.cv_roller":"卷帘","op.cv_rollers":"卷帘","op.h_cv_open":"窗帘打开","op.h_cv_closed":"窗帘关闭","op.h_cv_part":"窗帘部分打开","op.h_cvs_open":"窗帘打开","op.h_cvs_closed":"窗帘关闭","op.h_cvs_part":"窗帘部分打开","op.h_rl_open":"卷帘打开","op.h_rl_closed":"卷帘关闭","op.h_rl_part":"卷帘部分打开","op.h_rls_open":"卷帘打开","op.h_rls_closed":"卷帘关闭","op.h_rls_part":"卷帘部分打开"}};
+const DF_I18N = {"de":{"action":"Aktion","actions":"Aktionen","admin.new_place":"{n} neu · Platzieren","admin.new_short":"{n} neu","admin.new_title":{"one":"{n} neues Gerät · nur Admins sehen das","other":"{n} neue Geräte · nur Admins sehen das"},"alloff.n_on":{"one":"{n} Licht ist an.","other":"{n} Lichter sind an."},"alloff.none":"Gerade ist kein Licht an.","alloff.q":"Alle Lichter ausschalten?","appl.appliances":"Haushaltsgeräte","appl.done_unload":"Fertig · zum Ausräumen tippen","appl.door_open":"Tür offen","appl.drying":"Trocknet","appl.error":"Fehler","appl.finished":"Fertig","appl.idle":"Inaktiv","appl.min_elapsed":"seit {n} Min.","appl.min_left":"noch {n} Min.","appl.hm_left":"noch {h} Std. {m} Min.","appl.hm_elapsed":"seit {h} Std. {m} Min.","appl.paused":"Pausiert","appl.pct_done":"{n}% erledigt","appl.run_coffee":"Brüht","appl.run_oven":"Gart","appl.run_printer":"Druckt","appl.running":"Läuft","appl.unavailable":"Status nicht verfügbar","appl.unloaded":"Ausgeräumt","bar.more":"Weitere Schaltflächen","bar.overlays":"Ansichten","bar.scroll_back":"Zurückscrollen","battery":"Batterie","bond":"Gruppe","cancel":"Abbrechen","card.choose_plan":"Wähle einen Plan (plan: <plan id>)","card.description":"Dein Grundriss mit Live-Ansichten: Live, Licht, Komfort, Sicherheit, Netzwerk, Zustand und deine eigenen.","card.plan_missing":"Plan „{p}“ nicht gefunden. Prüfe die Plan-ID oder öffne den Floorplan Editor in der Seitenleiste.","chip.n_of_on":"{n} von {t} an","chip.n_of_open":"{n} von {t} offen","chip.n_on":"{n} an","chip.n_open":"{n} offen","chip.off":"Aus","chip.on":"An","clean.cant_room":"Dein Roboter kann aus Home Assistant keinen einzelnen Raum reinigen (braucht seine Raumzuordnung, Home Assistant 2026.3+).","clean.clean_now":"Jetzt reinigen","clean.cleaned":"Gereinigt {t}.","clean.cleaned_by":"Gereinigt {t} von {by}.","clean.cleaning_l":"wird gereinigt","clean.cleaning_now":"Wird gerade gereinigt","clean.due":"Fällig","room.size":"Raumgröße","clean.every_d":"alle {n} T.","clean.in_d":"in {n} T.","clean.last7":"Letzte 7 Tage","clean.last_cleaned":"Zuletzt gereinigt","clean.last_time":"Beim letzten Mal gereinigt","clean.leg_fresh":"Frisch","clean.leg_now":"Jetzt","clean.map_hint":"Ordne diesen Raum in den Einstellungen des Roboters einem seiner Räume zu (Map vacuum segments to areas), um ihn von hier zu reinigen.","clean.never":"nie","clean.none_yet":"Hier wurde noch keine Reinigung erfasst.","clean.not_cleaned":"nicht gereinigt","clean.now":"jetzt","clean.now_with":"Jetzt mit {r} reinigen","clean.robot_usually":"Roboter reinigt meist","clean.usually_takes":"Dauert meist","climate.auto":"Auto","climate.cooling":"Kühlen","climate.defrosting":"Abtauen","climate.dry":"Entfeuchten","climate.drying":"Entfeuchten","climate.fan":"Lüfter","climate.heating":"Heizen","climate.idle":"Inaktiv","climate.off":"Aus","climate.preheating":"Vorheizen","close":"Schließen","conn.radio":"Funk","cover.all":"Alle","cover.close":"Schließen","cover.close_all":"Alle schließen","cover.open":"Öffnen","cover.open_all":"Alle öffnen","cover.position":"Position","cover.stop":"Stopp","cover.stop_all":"Alle stoppen","details":"Details","details_more":"Details ›","edit.hide_here":"Hier ausblenden (nur in dieser Ansicht)","energy.grid":"Netz","energy.last24":"Letzte 24 h","energy.loading":"Energie wird geladen…","energy.no_data":"Energiedaten nicht verfügbar","energy.none_yet":"Noch keine Geräte in den Energie-Einstellungen von Home Assistant. Füge sie unter Einstellungen → Dashboards → Energie hinzu, dann erscheinen sie hier.","energy.not_on_plan":"Nicht auf diesem Plan","energy.now_live":"Jetzt (live)","energy.on_plan":"Auf dem Plan","energy.panel":"Stromverteiler","energy.place_panel":"Platziere den Stromverteiler im Floorplan Editor (Schritt 3, Energiepunkte), um die Flusslinien zu sehen.","energy.rooms_darker":"Räume: dunkler = mehr Energie","energy.scrub":"Energie: die letzten 24 Stunden, Stunde für Stunde","energy.solar":"Solar","floor.change_a":"Etage {f}, Etage wechseln","floor.change_t":"{f}: Etage wechseln","floor.down":"Etage nach unten","floor.floors":"Etagen","floor.left":"Plan links","floor.right":"Plan rechts","floor.up":"Etage nach oben","graphs_more":"Verläufe ›","heat.estimated":"Geschätzt zwischen den Sensoren","heat.room_temp":"Raumtemperatur","heat.strength":"Stärke der Heatmap","hist.not_enough":"Noch nicht genug Verlauf","humidity":"Luftfeuchtigkeit","humidity_details":"Details zur Luftfeuchtigkeit","humidity_l":"Luftfeuchtigkeit","lay.air":"Luftstrom der Klimageräte","lay.heating":"Heizung","lay.hc":"Heizen & Kühlen","lay.hc_air":"Klimaanlage","lay.hc_rads":"Heizkörper","lay.hc_ufh":"Fußbodenheizung","lay.all_sensors":"Alle Sensoren","lay.cams":"Kameras","lay.cams_not_replay":"Kameras (nicht im Replay)","lay.clim":"Klimageräte","lay.fill":"Raumschattierung","lay.flow":"Flusslinien","lay.heat":"Heatmap","lay.house":"Hausplan","lay.night":"Nacht (dieser Bildschirm)","lay.sunpath":"Sonne & Mond","sun.rise":"Sonnenaufgang","sun.set":"Sonnenuntergang","sun.day":"Tageslicht","sun.elev":"Höhe","sun.az":"Az.","sun.north":"Norden","moon.rise":"Mondaufgang","moon.set":"Monduntergang","moon.phase":"Phase","moon.p0":"Neumond","moon.p1":"Zunehmende Sichel","moon.p2":"Erstes Viertel","moon.p3":"Zunehmender Mond","moon.p4":"Vollmond","moon.p5":"Abnehmender Mond","moon.p6":"Letztes Viertel","moon.p7":"Abnehmende Sichel","lay.labels":"Temperaturanzeigen","lay.no_cam_replay":"Kein Kameravideo im Replay","lay.pall":"Ringe um alle Proxys","lay.path":"Reinigungsweg","lay.path_last":"Weg der letzten Reinigung","lay.pdist":"Abstand von Personen","lay.reset":"Zurück zu den Standards der Karte","lay.rooms":"Raumnamen","lay.activity":"Raumaktivität","lay.lmarkers":"Lichtmarker","lay.lux":"Helligkeitssensoren","lay.levels":"Lichtniveau","ll.live":"Live","ll.sim":"Nachtsimulation","ll.dark":"Dunkel","ll.moderate":"Mittel","ll.bright":"Hell","ll.try":"Hier ein Licht ausprobieren","ll.output":"Lichtleistung","ll.preview":"Vorschau","ll.sim_only":"Nur Simulation","ll.estimated":"Geschätzt, nicht gemessen","lux.light":"Hell","lux.dark":"Dunkel","ll.one_virtual":"1 virtuelles Licht","ll.n_virtual":"{n} virtuelle Lichter","ll.reset_all":"Alle zurücksetzen","ll.remove":"Dieses Licht entfernen","ll.m_ceiling":"Decke","ll.m_wall":"Wand","ll.m_table":"Tisch","ll.m_floor":"Stehlampe","ll.rooms":"Raumwerte","ll.drag_hint":"Zieh das virtuelle Licht, um es zu verschieben.","ll.sug":"Beleuchtungsvorschläge","ll.live_what":"Aktuelle Beleuchtung, einschließlich natürlichem Licht.","ll.sim_what":"Alle Lichter simuliert an, Innentüren offen, kein Tageslicht.","ll.back_live":"Zurück zum Live-Lichtniveau","ll.sim_note":"Alle Lichter an · Innentüren offen","layers":"Ebenen","leg.colour_strength":"Farbstärke","mob.afternoon":"Guten Tag","mob.air_good":"Luft gut","mob.air_l":"Luft","mob.air_mod":"Luft mäßig","mob.air_poor":"Luft schlecht","mob.alarm_panel":"Alarmanlage","mob.alert":"Alarm","mob.all_closed":"Alles zu","mob.all_devices":"Alle Geräte","mob.all_fine":"Alles in Ordnung","mob.all_good":"Alles gut","mob.all_good_s":"alles gut","mob.all_off":"Alles aus","mob.all_online":"Alles online","mob.appliances":"Haushaltsgeräte","mob.aq_0":"Gut","mob.aq_1":"Mäßig","mob.aq_2":"Schlecht","mob.as_grid":"Als Raster zeigen","mob.as_row":"Als Reihe zeigen","mob.away":"Unterwegs","mob.back":"Zurück","mob.battery":"Batterie {n}%","mob.brightness":"Helligkeit","mob.cameras":"Kameras","mob.card_desc":"Dein Zuhause auf dem Handy: Räume, Geräte und Ebenen aus dem Floorplan.","mob.card_name":"Device Floorplan (Handy)","mob.cfg_hide_header":"Obere Leiste von Home Assistant auf Handys ausblenden","mob.cfg_hide_help":"Nur auf diesem Dashboard und solange es offen ist; ☰ unten öffnet das Menü. Zum Bearbeiten ?edit=1 an die Adresse anhängen.","mob.cfg_layout":"Layout","mob.cfg_layout_help":"Automatisch: der Haus-Explorer, wenn das Handy quer gehalten wird.","mob.cfg_people":"Haushalt","mob.cfg_people_help":"Die Personen, die als zu Hause / weg zählen. Leer: alle in Home Assistant.","mob.cfg_room_order":"Reihenfolge der Räume","mob.cfg_sections":"Abschnitte der Startseite","mob.cfg_sections_help":"Welche Abschnitte die Startseite zeigt, in dieser Reihenfolge.","mob.cfg_source":"Einstellungen von","mob.cfg_source_auto":"Automatisch (die erste gefundene Floorplan-Karte)","mob.cfg_source_help":"Die Floorplan-Karte, deren Overlays, Geräte, Personen, Szenen und Aussehen die Mobilkarte übernimmt (nie ihr Layout).","mob.climate_to":"{s} auf {t}°","mob.control":"Steuerung","mob.details":"Details","mob.devices":"Geräte","mob.door":"Tür","mob.door_open":"Tür offen","mob.energy":"Energie","mob.evening":"Guten Abend","mob.floor_down":"Etage darunter","mob.floor_up":"Etage darüber","mob.floors":"Etagen","mob.g_appl":"Haushaltsgeräte","mob.g_comfort":"Komfort","mob.g_lights":"Licht","mob.g_media":"Medien","mob.g_other":"Sonstiges","mob.g_security":"Sicherheit","mob.hide":"Ausblenden","mob.hint_land":"Tippen Sie auf einen Raum, um ihn zu öffnen, oder auf ein Gerät, um es zu steuern","mob.hint_port":"Tippen Sie auf einen Raum, um ihn zu öffnen","mob.home":"Zuhause","mob.home_control":"Haussteuerung","mob.house_hint":"Tippe auf eine Etage, um sie zu öffnen","mob.in_room":"in {room}","mob.inside":"Drinnen","mob.k_of_n_home":"{k}/{n} zu Hause","mob.last":"Zuletzt","mob.last_run":"Zuletzt {t}","mob.layout_auto":"Automatisch","mob.layout_landscape":"Immer quer","mob.layout_portrait":"Immer hochkant","mob.lights_on":{"one":"{n} Licht an","other":"{n} Lichter an"},"mob.measured":"jetzt, aus den Geräten mit Leistungsmessung","mob.menu":"Home-Assistant-Menü","mob.morning":"Guten Morgen","mob.n_attention":{"one":"{n} braucht Aufmerksamkeit","other":"{n} brauchen Aufmerksamkeit"},"mob.n_devices":{"one":"{n} Gerät","other":"{n} Geräte"},"mob.n_floors":{"one":"{n} Etage","other":"{n} Etagen"},"mob.n_home":{"one":"{n} Person zu Hause","other":"{n} Personen zu Hause"},"mob.n_low":{"one":"{n} Batterie schwach","other":"{n} Batterien schwach"},"mob.n_offline":{"one":"{n} offline","other":"{n} offline"},"mob.n_on":{"one":"{n} an","other":"{n} an"},"mob.n_rooms":{"one":"{n} Raum","other":"{n} Räume"},"mob.n_shown":{"one":"{n} angezeigt","other":"{n} angezeigt"},"mob.n_warn":{"one":"{n} Warnung","other":"{n} Warnungen"},"mob.need_att":{"one":"{n} braucht Aufmerksamkeit","other":"{n} brauchen Aufmerksamkeit"},"mob.needs_look":"Braucht Aufmerksamkeit","mob.next_room":"Nächster Raum","mob.no_people":"Keine Personen","mob.no_plans":"Noch keine Pläne: zeichne einen im Floorplan Editor.","mob.no_room":"Kein Raum","mob.nothing":"Nichts hier","mob.now_n":{"one":"{n} Sache läuft","other":"{n} Sachen laufen"},"mob.offline":"Offline","mob.open":"Offen","mob.open_n":{"one":"{n} offen","other":"{n} offen"},"mob.openings":"Öffnungen","mob.order_active":"Aktivste zuerst","mob.order_alpha":"Alphabetisch","mob.order_plan":"Reihenfolge im Plan","mob.outside":"draußen","mob.outside_l":"Draußen","mob.people":"Personen","mob.power":"Leistung","mob.prev_room":"Vorheriger Raum","mob.program":"Programm","mob.quiet":"Ruhig","mob.rooms":"Räume","mob.search":"Geräte oder Räume suchen","mob.sec_appliances":"Haushaltsgeräte","mob.sec_cameras":"Kameras","mob.sec_control":"Haussteuerung","mob.sec_rooms":"Räume","mob.see_all":"Alle","mob.show_plan":"Plan zeigen","mob.shutters":"Rollläden","mob.status":"Status","mob.too_cold":"Kälter als der angenehme Bereich","mob.too_dry":"Trockener als der angenehme Bereich","mob.too_humid":"Feuchter als der angenehme Bereich","mob.too_warm":"Wärmer als der angenehme Bereich","mob.whole_home":"ganzes Zuhause","motion.clear":"Keine Bewegung","motion.detected":"Bewegung","mow.cleaned":"Gemäht {t}.","mow.cleaned_by":"Gemäht {t} von {by}.","mow.cleaning_l":"wird gemäht","mow.cleaning_now":"Mäht gerade","mow.last_cleaned":"Zuletzt gemäht","mow.last_cleaning":"Letztes Mähen","mow.last_time":"Beim letzten Mal gemäht","n_devices":{"one":"{n} Gerät","other":"{n} Geräte"},"net.ap":"Zugangspunkt","net.cable":"Kabel","net.cable_lan":"Kabel (LAN)","net.connected_devices":"Verbundene Geräte ({n})","net.connected_here":"Hier verbunden","net.connection":"Verbindung","net.connections":"Verbindungen","net.default":"Standard","net.fair":"mittel","net.good":"gut","net.hub_links":"Verbindungen über Hub / Bridge","net.includes":"Enthält","net.legend":"Legende","net.link":"Verbindung","net.no_lqi":"Noch keine Verbindungsqualität bekannt (Zigbee-Daten werden für Admins geladen).","net.no_signal":"Kein Signalwert: aktiviere den Signalsensor dieses Geräts in Home Assistant, um ihn hier zu sehen.","net.not_connected":"nicht verbunden","net.not_on_floor":"nicht auf dieser Etage","net.on_floor":"auf dieser Etage","net.path":"Weg","net.refresh":"Aktualisieren","net.rescan":"Zigbee-Netzwerk neu scannen","net.role":"Rolle","net.router":"Router","net.scanning":"Scannt…","net.show_hide":"Ein- / ausblenden","net.show_hide_range":"Verbindungen in diesem Bereich ein- / ausblenden","net.signal":"Signal","net.through":"Über {d}","net.through_k":"Über","net.via_hub":"über Hub / Bridge","net.weak":"schwach","net.wifi_links":"WLAN- / LAN-Verbindungen","net.wifi_net":"WLAN-Netz","net.zha_at":"Zigbee-Daten aktualisiert um {t}","net.z2m_first":"Aktualisieren drücken, um die Verbindungen zu lesen","net.z2m_scan":"Zigbee2MQTT scannt das Netzwerk. Das kann einige Minuten dauern; Geräte reagieren währenddessen eventuell langsamer.","net.z2m_failed":"Keine neue Karte erhalten","net.zigbee_links":"Zigbee-Verbindungen","newov.add":"Zu dieser Karte hinzufügen","newov.energy":". Platziere dann deine Energiesensoren im Floorplan Editor (Schritt 3, Energiepunkte) für die Flusslinien.","newov.not_now":"Nicht jetzt","newov.text":"Neu: Ansicht {o}","offline":"Offline","open_more":"Öffnen ›","ov.cleaning":"Reinigung","ov.comfort":"Komfort","ov.custom":"Eigene","ov.energy":"Energie","ov.health":"Zustand","ov.lights":"Licht","ov.live":"Live","ov.network":"Netzwerk","ov.people":"Personen","ov.plan":"Plan","ov.security":"Sicherheit","people.home":"Zuhause","people.home_unknown":"zuhause, Raum unbekannt","people.not_sure":"unsicher","ph.average":"Durchschnitt","ph.highest":"höchster Wert","ph.lowest":"niedrigster Wert","ph.one":"ein Sensor","phantom":"Phantom","phantom.place_hint":"Platziere diese Geräte im Floorplan Editor auf dem Plan, um jedes einzeln zu sehen.","press.do":"Drücken","press.q":"„{b}“ drücken?","robot.area":"Fläche","robot.charging":"Lädt","robot.charging_l":"lädt","robot.cleaning":"Reinigt","robot.consumables":"Verschleißteile","robot.continue":"Fortsetzen","robot.dock":"Station","robot.docked":"In der Station","robot.error":"Fehler","robot.idle":"Inaktiv","robot.last_cleaning":"Letzte Reinigung","robot.pause":"Pause","robot.paused":"Pausiert","robot.returning":"Kehrt zurück","robot.settings":"Einstellungen","robot.start":"Start","robot.this_run":"Dieser Durchgang","robot.took":"Dauer","role.ap":"Router / Zugangspunkt","role.btproxy":"Bluetooth-Proxy","role.coordinator":"Koordinator","role.device":"Gerät","role.end":"Endgerät","role.gp":"Batterielos (Green Power)","role.hub":"Hub / Bridge","role.router":"Router / Repeater","role.unavailable":"Nicht verfügbar","role.unknown":"Unbekannt","rp.avg_temp":"Durchschnittliche Raumtemperatur ({u}), niedrigste–höchste","rp.back_now":"Zurück zu jetzt","rp.before":"Vor den geladenen {n} h: ihr Anfang wird gezeigt","rp.close":"Home Replay schließen","rp.day":"Tag","rp.future":"Diese Zeit liegt noch in der Zukunft: Jetzt wird gezeigt","rp.go":"Los","rp.goto":"Zu Tag und Uhrzeit springen","rp.name":"Home Replay","rp.next":"Nächstes Ereignis","rp.no_switch":"Replay: tippe auf ← Jetzt, um Geräte zu schalten","rp.now":"Jetzt","rp.overlay":"Ansicht für das Replay","rp.pause":"Pause","rp.play":"Abspielen","rp.prev":"Vorheriges Ereignis","rp.range":"Zeitraum","rp.short":"Replay","rp.speed":"Geschwindigkeit","rp.tap_goto":"Tippen, um zu Tag und Uhrzeit zu springen","rp.time":"Replay-Zeit","rp.time_input":"Uhrzeit (Sekunden optional)","rp.today":"Heute","rp.yesterday":"Gestern","save.cam_failed":"Die Kameraposition konnte nicht gespeichert werden.","scene.all_off":"Alle aus","scene.all_on":"Alle an","scene.bar":"Lichtszenen","scene.n":"Szene {n}","sec.all_closed":"Alles zu","sec.all_secure":"Alles sicher","sec.n_open":"{n} offen","shortcut":"Kurzbefehl","temperature":"Temperatur","temperature_details":"Details zur Temperatur","temperature_l":"Temperatur","this_device":"Dieses Gerät","time.ago":"vor {t}","time.just_now":"gerade eben","time.now":"jetzt","tip.close":"Tipp schließen","tip.go":"Ausprobieren","tip.new_in":"Neu in {v}","tip.text":"Türen & Fenster werden lebendig, klügeres Licht und ein geführter Editor","toast.cleaning_started":"Reinigung gestartet","toast.no_shortcuts_editing":"Kurzbefehle laufen beim Bearbeiten nicht","toast.pressed":"Gedrückt · {b}","toast.preview_not_run":"Vorschau: „{b}“ läuft beim Bearbeiten nicht","toast.unavailable":"{d} ist nicht verfügbar","toast.gone":"{d} wird von Home Assistant nicht mehr bereitgestellt. Wenn du es entfernt hast, entferne es im Floorplan Editor vom Plan.","toast.would_open":"Würde öffnen: {u}","toast.would_press":"Würde drücken: {b}","turn_off":"Ausschalten","turn_on":"Einschalten","unavailable_l":"nicht verfügbar","unit.d":"{n} T.","unit.h":"{n} Std.","unit.min":"{n} Min.","yes":"ja","mob.cfg_scope":"Was das Dashboard zeigt","mob.cfg_scope_help":"Das ganze Grundstück folgt Ihrem Grundstück, wenn Sie Etagen hinzufügen oder ändern. Nur ausgewählte Pläne zeigt genau die Grundrisse unten.","mob.scope_property":"Das ganze Grundstück","mob.scope_selected":"Nur ausgewählte Pläne","mob.cfg_plans":"Grundrisse","mob.cfg_plans_help":"Gilt mit „Nur ausgewählte Pläne“ (und ohne Grundstück). Leer: alle Grundrisse.","mob.cfg_open_floor":"Öffnet auf","mob.cfg_open_floor_help":"Wo die Startseite beginnt.","mob.open_main":"Hauptetage","mob.open_card":"Wie die Floorplan-Karte","mob.open_devices":"Etage mit den meisten Geräten","people.on_plan":"{room}, auf {plan}","mob.site_floors":{"one":"Grundstück + {n} Etage","other":"Grundstück + {n} Etagen"},"mob.whole_property":"{name} (ganzes Grundstück)","zoom.fit":"Einpassen","mob.cfg_zoom":"Zoomen mit zwei Fingern","mob.cfg_zoom_help":"Querformat: zwei Finger zoomen den Plan, ein Finger verschiebt ihn, solange gezoomt ist.","mob.zoom_on":"An (Standard)","mob.zoom_off":"Aus","mob.close":"Schließen","act.title":"Aktivität","act.tab_just":"Gerade passiert","act.tab_review":"Tagesrückblick","act.live":"Live · letzte 2 Stunden","act.filter":"Anzeigen","act.f_all":"Alle Aktivitäten","act.f_att":"Braucht Aufmerksamkeit","act.h_hour":"Letzte Stunde","act.h_earlier":"Früher","act.h_review":"Rückblick auf heute","act.h_notable":"Wichtiges heute","act.more":"Frühere Aktivität zeigen","act.empty":"In den letzten 2 Stunden ist nichts passiert.","act.empty_att":"In den letzten 2 Stunden brauchte nichts Aufmerksamkeit.","act.loading":"Wird geladen…","act.now":"gerade eben","act.min_ago":"vor {n} Min.","act.dur_m":"{m} Min.","act.dur_h":"{h} Std.","act.dur_hm":"{h} Std. {m} Min.","act.opened":"{n} geöffnet","act.closed":"{n} geschlossen","act.on":"{n} eingeschaltet","act.off":"{n} ausgeschaltet","act.openclose_opened":"{n} geöffnet und geschlossen","act.openclose_closed":"{n} geschlossen und geöffnet","act.onoff_on":"{n} ein- und ausgeschaltet","act.onoff_off":"{n} aus- und eingeschaltet","act.lock_locked":"{n} ver- und entriegelt","act.lock_unlocked":"{n} ent- und verriegelt","act.times":"{n} {k}-mal geschaltet","act.locked":"{n} verriegelt","act.unlocked":"{n} entriegelt","act.jammed":"{n} blockiert","act.leak_detected":"Leck erkannt","act.leak_cleared":"Leck behoben","act.smoke_detected":"Rauch erkannt","act.smoke_cleared":"Kein Rauch mehr","act.gas_detected":"Gas erkannt","act.gas_cleared":"Kein Gas mehr","act.co_detected":"Kohlenmonoxid erkannt","act.co_cleared":"Kein Kohlenmonoxid mehr","act.heat_detected":"Hitze erkannt","act.heat_cleared":"Hitze vorbei","act.safety_detected":"Sicherheitsalarm","act.safety_cleared":"Sicherheitsalarm beendet","act.clean_start":"{n} reinigt","act.mow_start":"{n} mäht","act.robot_finished":"{n} fertig","act.robot_stuck":"{n} steckt fest","act.finished":"{n} fertig","act.mode":"{n} auf {s}","act.armed":"Alarm scharf ({s})","act.alarm_disarmed":"Alarm unscharf","act.alarm_triggered":"Alarm ausgelöst","act.arrived":"{n} ist nach Hause gekommen","act.left":"{n} ist gegangen","act.zone":"{n} ist in {z}","act.offline":"{n} offline","act.online":"{n} wieder online","act.air_good":"Luftqualität wieder gut","act.air_mod":"Luftqualität mäßig","act.air_poor":"Luftqualität schlecht","act.t_low":"Kälter als angenehm","act.t_high":"Wärmer als angenehm","act.t_ok":"Wieder angenehm","act.h_low":"Trockener als angenehm","act.h_high":"Feuchter als angenehm","act.h_ok":"Wieder angenehm","act.g_light_on":"{k} Lichter eingeschaltet","act.g_light_off":"{k} Lichter ausgeschaltet","act.g_cover_opened":"{k} Rollläden geöffnet","act.g_cover_closed":"{k} Rollläden geschlossen","act.g_opening_opened":"{k} Türen und Fenster geöffnet","act.g_opening_closed":"{k} Türen und Fenster geschlossen","act.notifs":{"one":"{n} Benachrichtigung","other":"{n} Benachrichtigungen"},"act.notifs_sub":"Von Home Assistant","act.notif":"Benachrichtigung","act.no_notifs":"Keine Benachrichtigungen.","act.dismiss":"Verwerfen","act.dismiss_all":"Alle verwerfen","act.r_issues":"Aktuelle Probleme","act.r_issues_s":"Was jetzt Aufmerksamkeit braucht","act.r_air":"Luftqualität {r}","act.r_air_s":"Heute {d} schlecht","act.r_open_s":"Insgesamt {d} offen","act.r_resolved":"Heute, nach {d} behoben","act.r_active":"Heute, noch aktiv","act.r_today":"Heute","act.r_robot_done":"Reinigung abgeschlossen","act.r_robot_stuck":"Heute stecken geblieben","act.r_robot_run":"Heute gestartet","act.r_finished_at":"Fertig um {t}","act.r_family":"Ankünfte der Familie","act.r_family_s":{"one":"{n} Person nach Hause gekommen","other":"{n} Personen nach Hause gekommen"},"act.r_offline_s":"Heute {d} offline","act.r_quiet":"Ein ruhiger Tag: bisher nichts Besonderes.","ps.title":"Anzeige","ps.lead":"Nur du siehst diese Änderungen, auf jedem Handy, das du nutzt.","ps.density":"Dichte","ps.density_compact":"Kompakt","ps.density_balanced":"Ausgewogen","ps.density_detailed":"Ausführlich","ps.look":"Aussehen","ps.look_light":"Hell","ps.look_dark":"Dunkel","ps.look_auto":"Wie HA","ps.sections":"Bereiche der Startseite","ps.up":"Nach oben","ps.down":"Nach unten","ps.hide":"Ausblenden","ps.show":"Einblenden","ps.reset":"Auf die Einstellungen des Dashboards zurücksetzen","appl.since_restart":"Seit HA-Neustart","act.ha_restart":"Home Assistant neu gestartet","act.down":"{d} aus","act.r_ha":{"one":"Home Assistant neu gestartet","other":"Home Assistant {n}-mal neu gestartet"},"act.t_drop":"Temperatur um {d}° gefallen","act.t_rise":"Temperatur um {d}° gestiegen","act.h_drop":"Luftfeuchte um {d}% gefallen","act.h_rise":"Luftfeuchte um {d}% gestiegen","floor.views":"Ansichten","mob.no_issues":"Gerade braucht nichts Aufmerksamkeit.","op.leg":"Türen & Fenster","op.leg_open":"Offen","op.leg_alert":"Offen, Alarm","op.leg_mis":"Rollladen zu, Kontakt offen","op.leg_lock":"Verriegelt / entriegelt","op.left":"Links","op.right":"Rechts","op.shutter":"Rollladen","op.h_shs_open":"Rollläden offen","op.h_shs_closed":"Rollläden geschlossen","op.h_shs_part":"Rollläden teilweise offen","op.h_sh_open":"Rollladen offen","op.h_sh_closed":"Rollladen geschlossen","op.h_sh_part":"Rollladen teilweise offen","op.h_open":"Offen","op.h_closed":"Geschlossen","op.h_x_locked":"{s} und verriegelt","op.h_x_unlocked":"{s} und entriegelt","op.h_locked":"Verriegelt","op.h_unlocked":"Entriegelt","op.s_all_closed":"Alles geschlossen","op.s_n_open":"{n} von {m} offen","op.sh_left":"Linker Rollladen","op.sh_right":"Rechter Rollladen","op.sh_one":"Rollladen","op.both":"Beide steuern","op.sens":"Fenster & Sensoren","op.sens_n":"{n} Sensoren · {s}","op.lock":"Verriegeln","op.unlock":"Entriegeln","op.w_open":"Fenster offen","op.w_closed":"Fenster geschlossen","op.d_open":"Tür offen","op.d_closed":"Tür geschlossen","op.sens_d":"Tür & Sensoren","op.sh_sens_open":"Rollladensensor offen","op.sens_open":"Sensor offen","op.cv_curtain":"Vorhang","op.cv_curtains":"Vorhänge","op.cv_roller":"Rollo","op.cv_rollers":"Rollos","op.h_cv_open":"Vorhang offen","op.h_cv_closed":"Vorhang geschlossen","op.h_cv_part":"Vorhang teilweise offen","op.h_cvs_open":"Vorhänge offen","op.h_cvs_closed":"Vorhänge geschlossen","op.h_cvs_part":"Vorhänge teilweise offen","op.h_rl_open":"Rollo offen","op.h_rl_closed":"Rollo geschlossen","op.h_rl_part":"Rollo teilweise offen","op.h_rls_open":"Rollos offen","op.h_rls_closed":"Rollos geschlossen","op.h_rls_part":"Rollos teilweise offen","mob.n_win_open":{"one":"{n} Fenster offen","other":"{n} Fenster offen"},"mob.n_door_open":{"one":"{n} Tür offen","other":"{n} Türen offen"},"mob.cap_lights":"lx = gemessenes Licht · Hell / Dunkel = Lichtsensoren","mob.cap_comfort":"Temperatur · Luftfeuchte · Luftqualität","mob.cap_security":"Türen, Fenster, Schlösser und die Alarmanlage","mob.cap_network":"Verbindung und Signal jedes Geräts","mob.cap_health":"Batterien und Geräte, die Aufmerksamkeit brauchen","mob.cap_cleaning":"Zeit seit der letzten Reinigung jedes Raums","mob.cap_energy":"Leistung jetzt, je Gerät","mob.k_of_n_on":"{k} von {n} an","mob.n_issues":{"one":"{n} Problem","other":"{n} Probleme"},"mob.k_of_n_online":"{k}/{n} online","mob.today":"{v} heute","mob.w_house":"{w} Haus","mob.on_plan":"Auf dem Plan · {w}","tb.thermal":"Thermisches Verhalten","tb.cools_down":"Kühlt ab","tb.warms_up":"Erwärmt sich","tb.cools_ac":"Kühlt mit Klimaanlage","tb.warms_no_ac":"Erwärmt sich ohne Klimaanlage","tb.what_d":"In 2 Stunden ohne Heizung","tb.what_w":"In 1 Stunde mit Heizung","tb.what_c":"In 1 Stunde mit Klimaanlage","tb.what_u":"In 2 Stunden ohne Klimaanlage","tb.t_d":"Abkühlung in 2 Stunden ohne Heizung","tb.t_w":"Erwärmung in 1 Stunde mit Heizung","tb.t_c":"Abkühlung in 1 Stunde mit Klimaanlage","tb.t_u":"Erwärmung in 2 Stunden ohne Klimaanlage","tb.t_o":"Abkühlung bei offener Tür oder offenem Fenster","tb.n_outside":"{r} draußen","tb.now_v":"jetzt {v}","tb.last_days":{"one":"Letzter {n} Tag","other":"Letzte {n} Tage"},"tb.not_yet":"Noch nicht genug Messungen","tb.only_n":{"one":"Bisher nur {n}-mal","other":"Bisher nur {n}-mal"},"tb.reading":"Verlauf von Home Assistant wird gelesen…","tb.no_answer":"Konnte gerade nicht gelesen werden. Später erneut versuchen.","tb.room":"Raum","tb.outside":"Draußen","tb.prev_day":"Vorheriger Tag","tb.next_day":"Nächster Tag","tb.heating":"Heizung","tb.cooling":"Kühlung","tb.central":"Zentralheizung","tb.ac":"Klimaanlage","tb.sunlight":"Sonnenlicht","tb.doors":"Türen & Fenster","tb.closed":"geschlossen","tb.not_on":"aus","tb.no_data":"keine Daten","tb.n_opened":"{n} geöffnet","tb.h_min":"{h} Std. {m} Min.","tb.sliding":"Schiebetür","tb.door":"Tür","tb.window":"Fenster","tb.the_sliding":"die Schiebetür","tb.the_door":"die Tür","tb.the_window":"das Fenster","tb.i_heat_open":"Die Heizung lief {n} Minuten, während offen war: {o}.","tb.i_cool_open":"Die Kühlung lief {n} Minuten, während offen war: {o}.","tb.i_fast":"Dieser Raum kühlt schneller ab als jeder andere vergleichbare Raum.","tb.i_slow":"Dieser Raum kühlt langsamer ab als jeder andere vergleichbare Raum.","tb.no_temp":"Keine Temperatur für diesen Raum: keines seiner Thermometer ist nutzbar.","tb.show_health":"In Zustand anzeigen","tb.stuck_at":"Hängt bei {v}","tb.for_day":"seit mehr als einem Tag","tb.for_days":{"one":"seit {n} Tag","other":"seit {n} Tagen"},"tb.more_10":"seit mehr als 10 Tagen","tb.stuck_what":"Dieser Wert ändert sich nicht mehr, deshalb lassen Komfort und Thermisches Verhalten ihn weg. Versuchen Sie, das Gerät neu zu koppeln.","tb.device_page":"Geräteseite","tb.row_cools":"Kühlt {v}","tb.row_warms":"Erwärmt {v}"},"el":{"action":"Ενέργεια","actions":"Ενέργειες","admin.new_place":"{n} νέες · Τοποθέτησέ τες","admin.new_short":"{n} νέες","admin.new_title":{"one":"{n} νέα συσκευή · τη βλέπουν μόνο οι διαχειριστές","other":"{n} νέες συσκευές · τις βλέπουν μόνο οι διαχειριστές"},"alloff.n_on":{"one":"{n} φως είναι αναμμένο.","other":"{n} φώτα είναι αναμμένα."},"alloff.none":"Κανένα φως δεν είναι αναμμένο αυτή τη στιγμή.","alloff.q":"Να σβήσουν όλα τα φώτα;","appl.appliances":"Συσκευές","appl.done_unload":"Τελείωσε · πάτα όταν αδειάσει","appl.door_open":"Ανοιχτή πόρτα","appl.drying":"Στεγνώνει","appl.error":"Σφάλμα","appl.finished":"Τελείωσε","appl.idle":"Αδρανές","appl.min_elapsed":"{n} λεπ. από την έναρξη","appl.min_left":"απομένουν {n} λεπ.","appl.hm_left":"απομένουν {h} ώρ. {m} λεπ.","appl.hm_elapsed":"{h} ώρ. {m} λεπ. από την έναρξη","appl.paused":"Σε παύση","appl.pct_done":"{n}% ολοκληρώθηκε","appl.run_coffee":"Παρασκευή","appl.run_oven":"Μαγείρεμα","appl.run_printer":"Εκτύπωση","appl.running":"Λειτουργεί","appl.unavailable":"Η κατάσταση δεν είναι διαθέσιμη","appl.unloaded":"Άδειασε","bar.more":"Περισσότερα κουμπιά","bar.overlays":"Επίπεδα","bar.scroll_back":"Κύλιση πίσω","battery":"Μπαταρία","bond":"Ομάδα","cancel":"Άκυρο","card.choose_plan":"Επίλεξε μια κάτοψη (plan: <plan id>)","card.description":"Η κάτοψή σου με ζωντανά επίπεδα: Ζωντανά, Φώτα, Άνεση, Ασφάλεια, Δίκτυο, Υγεία και τα δικά σου.","card.plan_missing":"Η κάτοψη “{p}” δεν βρέθηκε. Έλεγξε το plan id ή άνοιξε το Floorplan Editor από την πλαϊνή μπάρα.","chip.n_of_on":"{n} από {t} αναμμένα","chip.n_of_open":"{n} από {t} ανοιχτά","chip.n_on":"{n} αναμμένα","chip.n_open":"{n} ανοιχτά","chip.off":"Σβηστά","chip.on":"Αναμμένα","clean.cant_room":"Η σκούπα σου δεν μπορεί να καθαρίσει ένα μόνο δωμάτιο από το Home Assistant (χρειάζεται αντιστοίχιση δωματίων, Home Assistant 2026.3+).","clean.clean_now":"Καθάρισε τώρα","clean.cleaned":"Καθαρίστηκε {t}.","clean.cleaned_by":"Καθαρίστηκε {t} από {by}.","clean.cleaning_l":"καθαρίζεται","clean.cleaning_now":"Καθαρίζεται τώρα","clean.due":"Επόμενος","room.size":"Εμβαδόν","clean.every_d":"κάθε {n} ημ.","clean.in_d":"σε {n} ημ.","clean.last7":"Τελευταίες 7 ημέρες","clean.last_cleaned":"Τελευταίος καθαρισμός","clean.last_time":"Καθαρίστηκε την τελευταία φορά","clean.leg_fresh":"Πρόσφατα","clean.leg_now":"Τώρα","clean.map_hint":"Αντιστοίχισε αυτό το δωμάτιο με ένα από τα δωμάτια της σκούπας στις ρυθμίσεις της (Map vacuum segments to areas) για να το καθαρίζεις από εδώ.","clean.never":"ποτέ","clean.none_yet":"Δεν έχει καταγραφεί καθαρισμός εδώ ακόμα.","clean.not_cleaned":"δεν καθαρίστηκε","clean.now":"τώρα","clean.now_with":"Καθάρισε τώρα με {r}","clean.robot_usually":"Η σκούπα καθαρίζει συνήθως","clean.usually_takes":"Διαρκεί συνήθως","climate.auto":"Αυτόματο","climate.cooling":"Ψύξη","climate.defrosting":"Απόψυξη","climate.dry":"Αφύγρανση","climate.drying":"Αφύγρανση","climate.fan":"Ανεμιστήρας","climate.heating":"Θέρμανση","climate.idle":"Αδρανές","climate.off":"Κλειστό","climate.preheating":"Προθέρμανση","close":"Κλείσιμο","conn.radio":"Ασύρματο","cover.all":"Όλα","cover.close":"Κλείσιμο","cover.close_all":"Κλείσιμο όλων","cover.open":"Άνοιγμα","cover.open_all":"Άνοιγμα όλων","cover.position":"Θέση","cover.stop":"Στοπ","cover.stop_all":"Στοπ όλων","details":"Λεπτομέρειες","details_more":"Λεπτομέρειες ›","edit.hide_here":"Απόκρυψη εδώ (μόνο σε αυτό το επίπεδο)","energy.grid":"Δίκτυο ρεύματος","energy.last24":"Τελευταίες 24 ώρες","energy.loading":"Φόρτωση ενέργειας…","energy.no_data":"Τα δεδομένα ενέργειας δεν είναι διαθέσιμα","energy.none_yet":"Δεν υπάρχουν ακόμα συσκευές στις ρυθμίσεις Ενέργειας του Home Assistant. Πρόσθεσέ τες στις Ρυθμίσεις → Πίνακες εργαλείων → Ενέργεια και θα εμφανιστούν εδώ.","energy.not_on_plan":"Εκτός κάτοψης","energy.now_live":"Τώρα (ζωντανά)","energy.on_plan":"Στην κάτοψη","energy.panel":"Ηλεκτρικός πίνακας","energy.place_panel":"Τοποθέτησε τον Ηλεκτρικό πίνακα στο Floorplan Editor (Βήμα 3, Σημεία ενέργειας) για να δεις τις γραμμές ροής.","energy.rooms_darker":"Δωμάτια: πιο σκούρο = περισσότερη ενέργεια","energy.scrub":"Ενέργεια: οι τελευταίες 24 ώρες, ώρα με την ώρα","energy.solar":"Ηλιακά","floor.change_a":"Όροφος {f}, αλλαγή ορόφου","floor.change_t":"{f}: αλλαγή ορόφου","floor.down":"Όροφος κάτω","floor.floors":"Όροφοι","floor.left":"Κάτοψη αριστερά","floor.right":"Κάτοψη δεξιά","floor.up":"Όροφος πάνω","graphs_more":"Γραφήματα ›","heat.estimated":"Εκτίμηση ανάμεσα στους αισθητήρες","heat.room_temp":"Θερμοκρασία δωματίων","heat.strength":"Ένταση θερμικού χάρτη","hist.not_enough":"Δεν υπάρχει ακόμα αρκετό ιστορικό","humidity":"Υγρασία","humidity_details":"Λεπτομέρειες υγρασίας","humidity_l":"υγρασία","lay.air":"Ροή αέρα κλιματιστικών","lay.heating":"Θέρμανση","lay.hc":"Θέρμανση & ψύξη","lay.hc_air":"Κλιματισμός","lay.hc_rads":"Καλοριφέρ","lay.hc_ufh":"Ενδοδαπέδια θέρμανση","lay.all_sensors":"Όλοι οι αισθητήρες","lay.cams":"Κάμερες","lay.cams_not_replay":"Κάμερες (όχι στην Αναπαραγωγή)","lay.clim":"Συσκευές κλιματισμού","lay.fill":"Σκίαση δωματίων","lay.flow":"Γραμμές ροής","lay.heat":"Θερμικός χάρτης","lay.house":"Κάτοψη σπιτιού","lay.night":"Νύχτα (αυτή η οθόνη)","lay.sunpath":"Ήλιος & Σελήνη","sun.rise":"Ανατολή","sun.set":"Δύση","sun.day":"Φως ημέρας","sun.elev":"Ύψος","sun.az":"Αζιμ.","sun.north":"Βορράς","moon.rise":"Ανατολή σελήνης","moon.set":"Δύση σελήνης","moon.phase":"Φάση","moon.p0":"Νέα Σελήνη","moon.p1":"Αύξων μηνίσκος","moon.p2":"Πρώτο τέταρτο","moon.p3":"Αύξουσα αμφίκυρτη","moon.p4":"Πανσέληνος","moon.p5":"Φθίνουσα αμφίκυρτη","moon.p6":"Τελευταίο τέταρτο","moon.p7":"Φθίνων μηνίσκος","lay.labels":"Ετικέτες θερμοκρασίας","lay.no_cam_replay":"Χωρίς βίντεο κάμερας στην Αναπαραγωγή","lay.pall":"Κύκλοι γύρω από όλους τους proxies","lay.path":"Διαδρομή καθαρισμού","lay.path_last":"Διαδρομή του τελευταίου καθαρισμού","lay.pdist":"Απόσταση ατόμων","lay.reset":"Πίσω στις προεπιλογές της κάρτας","lay.rooms":"Ονόματα δωματίων","lay.activity":"Δραστηριότητα δωματίων","lay.lmarkers":"Σημάδια φώτων","lay.lux":"Αισθητήρες φωτεινότητας","lay.levels":"Επίπεδα φωτός","ll.live":"Τώρα","ll.sim":"Προσομοίωση νύχτας","ll.dark":"Σκοτεινό","ll.moderate":"Μέτριο","ll.bright":"Φωτεινό","ll.try":"Δοκίμασε ένα φως εδώ","ll.output":"Φωτεινή ροή","ll.preview":"Προεπισκόπηση","ll.sim_only":"Μόνο προσομοίωση","ll.estimated":"Εκτίμηση, όχι μέτρηση","lux.light":"Φως","lux.dark":"Σκοτάδι","ll.one_virtual":"1 εικονικό φως","ll.n_virtual":"{n} εικονικά φώτα","ll.reset_all":"Επαναφορά όλων","ll.remove":"Αφαίρεση αυτού του φωτός","ll.m_ceiling":"Οροφή","ll.m_wall":"Τοίχος","ll.m_table":"Τραπέζι","ll.m_floor":"Λαμπατέρ","ll.rooms":"Επίπεδα δωματίων","ll.drag_hint":"Σύρε το εικονικό φως για να το μετακινήσεις.","ll.sug":"Προτάσεις φωτισμού","ll.live_what":"Ο τωρινός φωτισμός, μαζί με το φυσικό φως.","ll.sim_what":"Όλα τα φώτα αναμμένα σε προσομοίωση, με τις εσωτερικές πόρτες ανοιχτές και χωρίς φως ημέρας.","ll.back_live":"Πίσω στα τρέχοντα επίπεδα φωτός","ll.sim_note":"Όλα τα φώτα αναμμένα · Εσωτερικές πόρτες ανοιχτές","layers":"Στρώσεις","leg.colour_strength":"Ένταση χρώματος","mob.afternoon":"Καλό απόγευμα","mob.air_good":"Καλός αέρας","mob.air_l":"Αέρας","mob.air_mod":"Μέτριος αέρας","mob.air_poor":"Κακός αέρας","mob.alarm_panel":"Συναγερμός","mob.alert":"Συναγερμός","mob.all_closed":"Όλα κλειστά","mob.all_devices":"Όλες οι συσκευές","mob.all_fine":"Όλα εντάξει","mob.all_good":"Όλα εντάξει","mob.all_good_s":"όλα καλά","mob.all_off":"Όλα σβηστά","mob.all_online":"Όλα συνδεδεμένα","mob.appliances":"Οικιακές συσκευές","mob.aq_0":"Καλός","mob.aq_1":"Μέτριος","mob.aq_2":"Κακός","mob.as_grid":"Εμφάνιση σε πλέγμα","mob.as_row":"Εμφάνιση σε σειρά","mob.away":"Εκτός","mob.back":"Πίσω","mob.battery":"Μπαταρία {n}%","mob.brightness":"Φωτεινότητα","mob.cameras":"Κάμερες","mob.card_desc":"Το σπίτι σας στο κινητό: δωμάτια, συσκευές και επικαλύψεις από το Floorplan.","mob.card_name":"Device Floorplan (κινητό)","mob.cfg_hide_header":"Απόκρυψη της πάνω μπάρας του Home Assistant στα κινητά","mob.cfg_hide_help":"Μόνο σε αυτόν τον πίνακα και όσο είναι ανοιχτός· το ☰ κάτω ανοίγει το μενού. Για επεξεργασία, προσθέστε ?edit=1 στη διεύθυνση.","mob.cfg_layout":"Διάταξη","mob.cfg_layout_help":"Αυτόματα: η εξερεύνηση του σπιτιού όταν γυρίζετε το κινητό οριζόντια.","mob.cfg_people":"Νοικοκυριό","mob.cfg_people_help":"Τα άτομα που μετράνε ως στο σπίτι / εκτός. Κενό: όλοι στο Home Assistant.","mob.cfg_room_order":"Σειρά δωματίων","mob.cfg_sections":"Ενότητες αρχικής σελίδας","mob.cfg_sections_help":"Ποιες ενότητες δείχνει η αρχική σελίδα, με αυτή τη σειρά.","mob.cfg_source":"Ρυθμίσεις από","mob.cfg_source_auto":"Αυτόματα (η πρώτη κάρτα Floorplan που βρέθηκε)","mob.cfg_source_help":"Η κάρτα Floorplan της οποίας τα overlays, τις συσκευές, τα άτομα, τις σκηνές και την εμφάνιση χρησιμοποιεί η κάρτα κινητού (ποτέ τη διάταξή της).","mob.climate_to":"{s} στους {t}°","mob.control":"Έλεγχος","mob.details":"Λεπτομέρειες","mob.devices":"Συσκευές","mob.door":"Πόρτα","mob.door_open":"Πόρτα ανοιχτή","mob.energy":"Ενέργεια","mob.evening":"Καλησπέρα","mob.floor_down":"Όροφος από κάτω","mob.floor_up":"Όροφος από πάνω","mob.floors":"Όροφοι","mob.g_appl":"Οικιακές συσκευές","mob.g_comfort":"Άνεση","mob.g_lights":"Φώτα","mob.g_media":"Πολυμέσα","mob.g_other":"Άλλα","mob.g_security":"Ασφάλεια","mob.hide":"Απόκρυψη","mob.hint_land":"Πατήστε ένα δωμάτιο για να το ανοίξετε ή μια συσκευή για να τη χειριστείτε","mob.hint_port":"Πατήστε ένα δωμάτιο για να το ανοίξετε","mob.home":"Αρχική","mob.home_control":"Έλεγχος σπιτιού","mob.house_hint":"Πατήστε έναν όροφο για να τον ανοίξετε","mob.in_room":"στο {room}","mob.inside":"Μέσα","mob.k_of_n_home":"{k}/{n} στο σπίτι","mob.last":"Τελευταία λειτουργία","mob.last_run":"Τελευταία λειτουργία {t}","mob.layout_auto":"Αυτόματα","mob.layout_landscape":"Πάντα οριζόντια","mob.layout_portrait":"Πάντα κάθετα","mob.lights_on":{"one":"{n} φως αναμμένο","other":"{n} φώτα αναμμένα"},"mob.measured":"τώρα, από τις συσκευές με μέτρηση ισχύος","mob.menu":"Μενού Home Assistant","mob.morning":"Καλημέρα","mob.n_attention":{"one":"{n} θέλει προσοχή","other":"{n} θέλουν προσοχή"},"mob.n_devices":{"one":"{n} συσκευή","other":"{n} συσκευές"},"mob.n_floors":{"one":"{n} όροφος","other":"{n} όροφοι"},"mob.n_home":{"one":"{n} άτομο στο σπίτι","other":"{n} άτομα στο σπίτι"},"mob.n_low":{"one":"{n} χαμηλή μπαταρία","other":"{n} χαμηλές μπαταρίες"},"mob.n_offline":{"one":"{n} εκτός σύνδεσης","other":"{n} εκτός σύνδεσης"},"mob.n_on":{"one":"{n} ενεργό","other":"{n} ενεργά"},"mob.n_rooms":{"one":"{n} δωμάτιο","other":"{n} δωμάτια"},"mob.n_shown":{"one":"{n} εμφανίζεται","other":"{n} εμφανίζονται"},"mob.n_warn":{"one":"{n} προειδοποίηση","other":"{n} προειδοποιήσεις"},"mob.need_att":{"one":"{n} θέλει προσοχή","other":"{n} θέλουν προσοχή"},"mob.needs_look":"Θέλει προσοχή","mob.next_room":"Επόμενο δωμάτιο","mob.no_people":"Κανένα άτομο","mob.no_plans":"Δεν υπάρχουν χάρτες ακόμη: σχεδιάστε έναν στον Floorplan Editor.","mob.no_room":"Χωρίς δωμάτιο","mob.nothing":"Τίποτα εδώ","mob.now_n":{"one":"{n} πράγμα σε εξέλιξη","other":"{n} πράγματα σε εξέλιξη"},"mob.offline":"Εκτός σύνδεσης","mob.open":"Ανοιχτό","mob.open_n":{"one":"{n} ανοιχτό","other":"{n} ανοιχτά"},"mob.openings":"Ανοίγματα","mob.order_active":"Πιο ενεργά πρώτα","mob.order_alpha":"Αλφαβητικά","mob.order_plan":"Σειρά του χάρτη","mob.outside":"έξω","mob.outside_l":"Έξω","mob.people":"Άτομα","mob.power":"Ισχύς","mob.prev_room":"Προηγούμενο δωμάτιο","mob.program":"Πρόγραμμα","mob.quiet":"Ήσυχα","mob.rooms":"Δωμάτια","mob.search":"Αναζήτηση συσκευών ή δωματίων","mob.sec_appliances":"Οικιακές συσκευές","mob.sec_cameras":"Κάμερες","mob.sec_control":"Έλεγχος σπιτιού","mob.sec_rooms":"Δωμάτια","mob.see_all":"Όλα","mob.show_plan":"Εμφάνιση χάρτη","mob.shutters":"Ρολά","mob.status":"Κατάσταση","mob.too_cold":"Πιο κρύο από το άνετο εύρος","mob.too_dry":"Πιο ξηρό από το άνετο εύρος","mob.too_humid":"Πιο υγρό από το άνετο εύρος","mob.too_warm":"Πιο ζεστό από το άνετο εύρος","mob.whole_home":"όλο το σπίτι","motion.clear":"Καμία κίνηση","motion.detected":"Κίνηση","mow.cleaned":"Κουρεύτηκε {t}.","mow.cleaned_by":"Κουρεύτηκε {t} από {by}.","mow.cleaning_l":"κουρεύεται","mow.cleaning_now":"Κουρεύεται τώρα","mow.last_cleaned":"Τελευταίο κούρεμα","mow.last_cleaning":"Τελευταίο κούρεμα","mow.last_time":"Κουρεύτηκε την τελευταία φορά","n_devices":{"one":"{n} συσκευή","other":"{n} συσκευές"},"net.ap":"Σημείο πρόσβασης","net.cable":"καλώδιο","net.cable_lan":"Καλώδιο (LAN)","net.connected_devices":"Συνδεδεμένες συσκευές ({n})","net.connected_here":"Συνδεδεμένες εδώ","net.connection":"Σύνδεση","net.connections":"Συνδέσεις","net.default":"Προεπιλογή","net.fair":"μέτριο","net.good":"καλό","net.hub_links":"Συνδέσεις μέσω hub / γέφυρας","net.includes":"Περιλαμβάνει","net.legend":"Υπόμνημα","net.link":"Σύνδεσμος","net.no_lqi":"Δεν είναι γνωστή ακόμα η ποιότητα σύνδεσης (τα δεδομένα Zigbee φορτώνονται για διαχειριστές).","net.no_signal":"Χωρίς τιμή σήματος: ενεργοποίησε τον αισθητήρα σήματος της συσκευής στο Home Assistant για να το δεις εδώ.","net.not_connected":"δεν είναι συνδεδεμένο","net.not_on_floor":"όχι σε αυτόν τον όροφο","net.on_floor":"σε αυτόν τον όροφο","net.path":"Διαδρομή","net.refresh":"Ανανέωση","net.rescan":"Νέα σάρωση του δικτύου Zigbee","net.role":"Ρόλος","net.router":"Router","net.scanning":"Σάρωση…","net.show_hide":"Εμφάνιση / απόκρυψη","net.show_hide_range":"Εμφάνιση / απόκρυψη συνδέσεων σε αυτό το εύρος","net.signal":"Σήμα","net.through":"Μέσω {d}","net.through_k":"Μέσω","net.via_hub":"μέσω hub / γέφυρας","net.weak":"αδύναμο","net.wifi_links":"Συνδέσεις Wi-Fi / LAN","net.wifi_net":"Δίκτυο Wi-Fi","net.zha_at":"Τα δεδομένα Zigbee ενημερώθηκαν στις {t}","net.z2m_first":"Πατήστε Ανανέωση για να διαβαστούν οι συνδέσεις","net.z2m_scan":"Το Zigbee2MQTT σαρώνει το δίκτυο. Μπορεί να πάρει μερικά λεπτά και στο μεταξύ οι συσκευές ίσως απαντούν πιο αργά.","net.z2m_failed":"Δεν ήρθε νέος χάρτης","net.zigbee_links":"Συνδέσεις Zigbee","newov.add":"Προσθήκη σε αυτή την κάρτα","newov.energy":". Μετά τοποθέτησε τους αισθητήρες ενέργειας στο Floorplan Editor (Βήμα 3, Σημεία ενέργειας) για τις γραμμές ροής.","newov.not_now":"Όχι τώρα","newov.text":"Νέο: επίπεδο {o}","offline":"Εκτός σύνδεσης","open_more":"Άνοιγμα ›","ov.cleaning":"Καθαρισμός","ov.comfort":"Άνεση","ov.custom":"Προσαρμοσμένο","ov.energy":"Ενέργεια","ov.health":"Υγεία","ov.lights":"Φώτα","ov.live":"Ζωντανά","ov.network":"Δίκτυο","ov.people":"Άτομα","ov.plan":"Κάτοψη","ov.security":"Ασφάλεια","people.home":"Σπίτι","people.home_unknown":"στο σπίτι, άγνωστο δωμάτιο","people.not_sure":"όχι σίγουρο","ph.average":"μέσος όρος","ph.highest":"υψηλότερη","ph.lowest":"χαμηλότερη","ph.one":"ένας αισθητήρας","phantom":"Εικονική","phantom.place_hint":"Τοποθέτησε αυτές τις συσκευές στην κάτοψη στο Floorplan Editor για να βλέπεις την καθεμία χωριστά.","press.do":"Πάτημα","press.q":"Πάτημα «{b}»;","robot.area":"Επιφάνεια","robot.charging":"Φορτίζει","robot.charging_l":"φορτίζει","robot.cleaning":"Καθαρίζει","robot.consumables":"Αναλώσιμα","robot.continue":"Συνέχεια","robot.dock":"Βάση","robot.docked":"Στη βάση","robot.error":"Σφάλμα","robot.idle":"Αδρανής","robot.last_cleaning":"Τελευταίος καθαρισμός","robot.pause":"Παύση","robot.paused":"Σε παύση","robot.returning":"Επιστρέφει","robot.settings":"Ρυθμίσεις","robot.start":"Έναρξη","robot.this_run":"Αυτός ο κύκλος","robot.took":"Διάρκεια","role.ap":"Router / σημείο πρόσβασης","role.btproxy":"Bluetooth proxy","role.coordinator":"Coordinator","role.device":"Συσκευή","role.end":"Τελική συσκευή","role.gp":"Χωρίς μπαταρία (Green Power)","role.hub":"Hub / γέφυρα","role.router":"Router / αναμεταδότης","role.unavailable":"Μη διαθέσιμη","role.unknown":"Άγνωστο","rp.avg_temp":"Μέση θερμοκρασία δωματίων ({u}), χαμηλότερη–υψηλότερη","rp.back_now":"Πίσω στο τώρα","rp.before":"Πριν από τις {n} ώρες που φορτώθηκαν: εμφανίζεται η αρχή τους","rp.close":"Κλείσιμο Home Replay","rp.day":"Ημέρα","rp.future":"Αυτή η ώρα δεν έχει έρθει ακόμα: εμφανίζεται το Τώρα","rp.go":"Μετάβαση","rp.goto":"Μετάβαση σε ημέρα και ώρα","rp.name":"Home Replay","rp.next":"Επόμενο συμβάν","rp.no_switch":"Αναπαραγωγή: πάτα ← Τώρα για να χειριστείς συσκευές","rp.now":"Τώρα","rp.overlay":"Επίπεδο για αναπαραγωγή","rp.pause":"Παύση","rp.play":"Αναπαραγωγή","rp.prev":"Προηγούμενο συμβάν","rp.range":"Εύρος","rp.short":"Αναπαραγωγή","rp.speed":"Ταχύτητα","rp.tap_goto":"Πάτα για να πας σε ημέρα και ώρα","rp.time":"Ώρα αναπαραγωγής","rp.time_input":"Ώρα (τα δευτερόλεπτα προαιρετικά)","rp.today":"Σήμερα","rp.yesterday":"Χθες","save.cam_failed":"Δεν ήταν δυνατή η αποθήκευση της θέσης της κάμερας.","scene.all_off":"Όλα σβηστά","scene.all_on":"Όλα αναμμένα","scene.bar":"Σκηνές φωτισμού","scene.n":"Σκηνή {n}","sec.all_closed":"Όλα κλειστά","sec.all_secure":"Όλα ασφαλή","sec.n_open":"{n} ανοιχτά","shortcut":"Συντόμευση","temperature":"Θερμοκρασία","temperature_details":"Λεπτομέρειες θερμοκρασίας","temperature_l":"θερμοκρασία","this_device":"Αυτή η συσκευή","time.ago":"πριν από {t}","time.just_now":"μόλις τώρα","time.now":"τώρα","tip.close":"Κλείσιμο συμβουλής","tip.go":"Δοκίμασέ τα","tip.new_in":"Νέο στην {v}","tip.text":"Πόρτες & παράθυρα ζωντανεύουν, εξυπνότερος φωτισμός και Editor με οδηγό","toast.cleaning_started":"Ο καθαρισμός ξεκίνησε","toast.no_shortcuts_editing":"Οι συντομεύσεις δεν εκτελούνται κατά την επεξεργασία","toast.pressed":"Πατήθηκε · {b}","toast.preview_not_run":"Προεπισκόπηση: το “{b}” δεν εκτελείται κατά την επεξεργασία","toast.unavailable":"{d}: μη διαθέσιμη","toast.gone":"Το {d} δεν παρέχεται πλέον από το Home Assistant. Αν το αφαιρέσατε, αφαιρέστε το από την κάτοψη στον Floorplan Editor.","toast.would_open":"Θα άνοιγε: {u}","toast.would_press":"Θα πατούσε: {b}","turn_off":"Σβήσιμο","turn_on":"Άναμμα","unavailable_l":"μη διαθέσιμο","unit.d":"{n} ημ.","unit.h":"{n} ώρ.","unit.min":"{n} λεπ.","yes":"ναι","mob.cfg_scope":"Τι περιλαμβάνει το dashboard","mob.cfg_scope_help":"Ολόκληρη η ιδιοκτησία ακολουθεί την ιδιοκτησία σας όταν προσθέτετε ή αλλάζετε ορόφους. Μόνο επιλεγμένες κατόψεις δείχνει ακριβώς τις κατόψεις παρακάτω.","mob.scope_property":"Ολόκληρη η ιδιοκτησία","mob.scope_selected":"Μόνο επιλεγμένες κατόψεις","mob.cfg_plans":"Κατόψεις","mob.cfg_plans_help":"Ισχύει με «Μόνο επιλεγμένες κατόψεις» (και όταν δεν υπάρχει ιδιοκτησία). Κενό: όλες οι κατόψεις.","mob.cfg_open_floor":"Ανοίγει στον","mob.cfg_open_floor_help":"Από πού ξεκινά η Αρχική σελίδα.","mob.open_main":"Κύριο όροφο","mob.open_card":"Όπως η κάρτα Floorplan","mob.open_devices":"Όροφο με τις περισσότερες συσκευές","people.on_plan":"{room}, στο {plan}","mob.site_floors":{"one":"Οικόπεδο + {n} όροφος","other":"Οικόπεδο + {n} όροφοι"},"mob.whole_property":"{name} (όλη η ιδιοκτησία)","zoom.fit":"Προσαρμογή","mob.cfg_zoom":"Ζουμ με δύο δάχτυλα","mob.cfg_zoom_help":"Οριζόντια: δύο δάχτυλα μεγεθύνουν την κάτοψη, ένα δάχτυλο τη μετακινεί όσο είναι μεγεθυμένη.","mob.zoom_on":"Ενεργό (προεπιλογή)","mob.zoom_off":"Ανενεργό","mob.close":"Κλείσιμο","act.title":"Δραστηριότητα σπιτιού","act.tab_just":"Μόλις έγιναν","act.tab_review":"Ανασκόπηση","act.live":"Ζωντανά · τελευταίες 2 ώρες","act.filter":"Εμφάνιση","act.f_all":"Όλη η δραστηριότητα","act.f_att":"Χρειάζονται προσοχή","act.h_hour":"Τελευταία ώρα","act.h_earlier":"Νωρίτερα","act.h_review":"Η σημερινή ανασκόπηση","act.h_notable":"Αξιοσημείωτα σήμερα","act.more":"Παλαιότερη δραστηριότητα","act.empty":"Τίποτα δεν έγινε τις τελευταίες 2 ώρες.","act.empty_att":"Τίποτα δεν χρειάστηκε προσοχή τις τελευταίες 2 ώρες.","act.loading":"Φόρτωση…","act.now":"μόλις τώρα","act.min_ago":"πριν {n} λεπ.","act.dur_m":"{m} λεπ.","act.dur_h":"{h} ώρ.","act.dur_hm":"{h} ώρ. {m} λεπ.","act.opened":"Άνοιξε: {n}","act.closed":"Έκλεισε: {n}","act.on":"Άναψε: {n}","act.off":"Έσβησε: {n}","act.openclose_opened":"Άνοιξε και έκλεισε: {n}","act.openclose_closed":"Έκλεισε και άνοιξε: {n}","act.onoff_on":"Άναψε και έσβησε: {n}","act.onoff_off":"Έσβησε και άναψε: {n}","act.lock_locked":"Κλείδωσε και ξεκλείδωσε: {n}","act.lock_unlocked":"Ξεκλείδωσε και κλείδωσε: {n}","act.times":"{n}: άλλαξε {k} φορές","act.locked":"Κλείδωσε: {n}","act.unlocked":"Ξεκλείδωσε: {n}","act.jammed":"Μπλοκαρισμένη κλειδαριά: {n}","act.leak_detected":"Εντοπίστηκε διαρροή","act.leak_cleared":"Η διαρροή σταμάτησε","act.smoke_detected":"Εντοπίστηκε καπνός","act.smoke_cleared":"Ο καπνός καθάρισε","act.gas_detected":"Εντοπίστηκε αέριο","act.gas_cleared":"Το αέριο καθάρισε","act.co_detected":"Εντοπίστηκε μονοξείδιο","act.co_cleared":"Το μονοξείδιο καθάρισε","act.heat_detected":"Εντοπίστηκε θερμότητα","act.heat_cleared":"Η θερμότητα έπεσε","act.safety_detected":"Ειδοποίηση ασφαλείας","act.safety_cleared":"Η ειδοποίηση ασφαλείας έληξε","act.clean_start":"{n}: ξεκίνησε καθαρισμό","act.mow_start":"{n}: ξεκίνησε κούρεμα","act.robot_finished":"{n}: τελείωσε","act.robot_stuck":"{n}: κόλλησε","act.finished":"{n}: τελείωσε","act.mode":"{n}: {s}","act.armed":"Ο συναγερμός οπλίστηκε ({s})","act.alarm_disarmed":"Ο συναγερμός αφοπλίστηκε","act.alarm_triggered":"Ο συναγερμός χτύπησε","act.arrived":"{n}: ήρθε σπίτι","act.left":"{n}: έφυγε από το σπίτι","act.zone":"{n}: {z}","act.offline":"{n}: εκτός σύνδεσης","act.online":"{n}: ξανά σε σύνδεση","act.air_good":"Η ποιότητα αέρα είναι ξανά καλή","act.air_mod":"Η ποιότητα αέρα έγινε μέτρια","act.air_poor":"Η ποιότητα αέρα έγινε κακή","act.t_low":"Πιο κρύο από το άνετο","act.t_high":"Πιο ζεστό από το άνετο","act.t_ok":"Ξανά άνετα","act.h_low":"Πιο ξηρό από το άνετο","act.h_high":"Πιο υγρό από το άνετο","act.h_ok":"Ξανά άνετα","act.g_light_on":"Άναψαν {k} φώτα","act.g_light_off":"Έσβησαν {k} φώτα","act.g_cover_opened":"Άνοιξαν {k} ρολά","act.g_cover_closed":"Έκλεισαν {k} ρολά","act.g_opening_opened":"Άνοιξαν {k} πόρτες και παράθυρα","act.g_opening_closed":"Έκλεισαν {k} πόρτες και παράθυρα","act.notifs":{"one":"{n} ειδοποίηση","other":"{n} ειδοποιήσεις"},"act.notifs_sub":"Από το Home Assistant","act.notif":"Ειδοποίηση","act.no_notifs":"Καμία ειδοποίηση.","act.dismiss":"Απόρριψη","act.dismiss_all":"Απόρριψη όλων","act.r_issues":"Τρέχοντα θέματα","act.r_issues_s":"Δες τι χρειάζεται προσοχή τώρα","act.r_air":"Αέρας: {r}","act.r_air_s":"Κακός για {d} σήμερα","act.r_open_s":"Ανοιχτό συνολικά {d}","act.r_resolved":"Σήμερα, λύθηκε μετά από {d}","act.r_active":"Σήμερα, ακόμα ενεργό","act.r_today":"Σήμερα","act.r_robot_done":"Ο καθαρισμός ολοκληρώθηκε","act.r_robot_stuck":"Κόλλησε σήμερα","act.r_robot_run":"Ξεκίνησε σήμερα","act.r_finished_at":"Τελείωσε στις {t}","act.r_family":"Αφίξεις οικογένειας","act.r_family_s":{"one":"{n} άτομο ήρθε σπίτι","other":"{n} άτομα ήρθαν σπίτι"},"act.r_offline_s":"Εκτός σύνδεσης {d} σήμερα","act.r_quiet":"Ήσυχη μέρα: τίποτα αξιοσημείωτο ακόμα.","ps.title":"Ρυθμίσεις εμφάνισης","ps.lead":"Μόνο εσύ βλέπεις αυτές τις αλλαγές, σε κάθε κινητό που χρησιμοποιείς.","ps.density":"Πυκνότητα","ps.density_compact":"Συμπαγής","ps.density_balanced":"Ισορροπημένη","ps.density_detailed":"Αναλυτική","ps.look":"Εμφάνιση","ps.look_light":"Φωτεινή","ps.look_dark":"Σκοτεινή","ps.look_auto":"Όπως το HA","ps.sections":"Ενότητες Αρχικής","ps.up":"Πάνω","ps.down":"Κάτω","ps.hide":"Απόκρυψη","ps.show":"Εμφάνιση","ps.reset":"Επαναφορά στις ρυθμίσεις του πίνακα","appl.since_restart":"Από την επανεκκίνηση του HA","act.ha_restart":"Επανεκκίνηση του Home Assistant","act.down":"εκτός για {d}","act.r_ha":{"one":"Επανεκκίνηση του Home Assistant","other":"{n} επανεκκινήσεις του Home Assistant"},"act.t_drop":"Η θερμοκρασία έπεσε {d}°","act.t_rise":"Η θερμοκρασία ανέβηκε {d}°","act.h_drop":"Η υγρασία έπεσε {d}%","act.h_rise":"Η υγρασία ανέβηκε {d}%","floor.views":"Όψεις","mob.no_issues":"Τίποτα δεν χρειάζεται προσοχή αυτή τη στιγμή.","op.leg":"Πόρτες & παράθυρα","op.leg_open":"Ανοιχτό","op.leg_alert":"Ανοιχτό, συναγερμός","op.leg_mis":"Ρολό κλειστό, επαφή ανοιχτή","op.leg_lock":"Κλειδωμένο / ξεκλείδωτο","op.left":"Αριστερά","op.right":"Δεξιά","op.shutter":"Ρολό","op.h_shs_open":"Ρολά ανοιχτά","op.h_shs_closed":"Ρολά κλειστά","op.h_shs_part":"Ρολά μισάνοιχτα","op.h_sh_open":"Ρολό ανοιχτό","op.h_sh_closed":"Ρολό κλειστό","op.h_sh_part":"Ρολό μισάνοιχτο","op.h_open":"Ανοιχτό","op.h_closed":"Κλειστό","op.h_x_locked":"{s} και κλειδωμένο","op.h_x_unlocked":"{s} και ξεκλείδωτο","op.h_locked":"Κλειδωμένο","op.h_unlocked":"Ξεκλείδωτο","op.s_all_closed":"Όλα κλειστά","op.s_n_open":"{n} από {m} ανοιχτά","op.sh_left":"Αριστερό ρολό","op.sh_right":"Δεξί ρολό","op.sh_one":"Ρολό","op.both":"Έλεγχος και των δύο","op.sens":"Παράθυρο & αισθητήρες","op.sens_n":"{n} αισθητήρες · {s}","op.lock":"Κλείδωμα","op.unlock":"Ξεκλείδωμα","op.w_open":"Παράθυρο ανοιχτό","op.w_closed":"Παράθυρο κλειστό","op.d_open":"Πόρτα ανοιχτή","op.d_closed":"Πόρτα κλειστή","op.sens_d":"Πόρτα & αισθητήρες","op.sh_sens_open":"Αισθητήρας ρολού ανοιχτός","op.sens_open":"Αισθητήρας ανοιχτός","op.cv_curtain":"Κουρτίνα","op.cv_curtains":"Κουρτίνες","op.cv_roller":"Στόρι","op.cv_rollers":"Στόρια","op.h_cv_open":"Κουρτίνα ανοιχτή","op.h_cv_closed":"Κουρτίνα κλειστή","op.h_cv_part":"Κουρτίνα μισάνοιχτη","op.h_cvs_open":"Κουρτίνες ανοιχτές","op.h_cvs_closed":"Κουρτίνες κλειστές","op.h_cvs_part":"Κουρτίνες μισάνοιχτες","op.h_rl_open":"Στόρι ανοιχτό","op.h_rl_closed":"Στόρι κλειστό","op.h_rl_part":"Στόρι μισάνοιχτο","op.h_rls_open":"Στόρια ανοιχτά","op.h_rls_closed":"Στόρια κλειστά","op.h_rls_part":"Στόρια μισάνοιχτα","mob.n_win_open":{"one":"{n} παράθυρο ανοιχτό","other":"{n} παράθυρα ανοιχτά"},"mob.n_door_open":{"one":"{n} πόρτα ανοιχτή","other":"{n} πόρτες ανοιχτές"},"mob.cap_lights":"lx = μετρημένο φως · Φως / Σκοτάδι = αισθητήρες φωτός","mob.cap_comfort":"θερμοκρασία · υγρασία · ποιότητα αέρα","mob.cap_security":"πόρτες, παράθυρα, κλειδαριές και ο συναγερμός","mob.cap_network":"η σύνδεση και το σήμα κάθε συσκευής","mob.cap_health":"μπαταρίες και συσκευές που θέλουν προσοχή","mob.cap_cleaning":"χρόνος από τον τελευταίο καθαρισμό κάθε δωματίου","mob.cap_energy":"ισχύς τώρα, ανά συσκευή","mob.k_of_n_on":"{k} από {n} αναμμένα","mob.n_issues":{"one":"{n} θέμα","other":"{n} θέματα"},"mob.k_of_n_online":"{k}/{n} συνδεδεμένα","mob.today":"{v} σήμερα","mob.w_house":"{w} σπίτι","mob.on_plan":"Στο σχέδιο · {w}","tb.thermal":"Θερμική συμπεριφορά","tb.cools_down":"Ψύχεται","tb.warms_up":"Θερμαίνεται","tb.cools_ac":"Ψύχεται με AC","tb.warms_no_ac":"Θερμαίνεται χωρίς AC","tb.what_d":"Σε 2 ώρες χωρίς θέρμανση","tb.what_w":"Σε 1 ώρα με θέρμανση","tb.what_c":"Σε 1 ώρα με AC","tb.what_u":"Σε 2 ώρες χωρίς AC","tb.t_d":"Πόσο ψύχεται σε 2 ώρες χωρίς θέρμανση","tb.t_w":"Πόσο θερμαίνεται σε 1 ώρα με θέρμανση","tb.t_c":"Πόσο ψύχεται σε 1 ώρα με AC","tb.t_u":"Πόσο θερμαίνεται σε 2 ώρες χωρίς AC","tb.t_o":"Πόσο ψύχθηκε με ανοιχτή πόρτα ή παράθυρο","tb.n_outside":"{r} έξω","tb.now_v":"τώρα {v}","tb.last_days":{"one":"Τελευταία {n} ημέρα","other":"Τελευταίες {n} ημέρες"},"tb.not_yet":"Δεν υπάρχουν ακόμη αρκετές μετρήσεις","tb.only_n":{"one":"Μόνο {n} φορά έως τώρα","other":"Μόνο {n} φορές έως τώρα"},"tb.reading":"Ανάγνωση του ιστορικού του Home Assistant…","tb.no_answer":"Δεν ήταν δυνατή η ανάγνωση τώρα. Δοκιμάστε ξανά αργότερα.","tb.room":"Δωμάτιο","tb.outside":"Έξω","tb.prev_day":"Προηγούμενη ημέρα","tb.next_day":"Επόμενη ημέρα","tb.heating":"Θέρμανση","tb.cooling":"Ψύξη","tb.central":"Κεντρική θέρμανση","tb.ac":"AC","tb.sunlight":"Ηλιακό φως","tb.doors":"Πόρτες & παράθυρα","tb.closed":"κλειστά","tb.not_on":"ανενεργή","tb.no_data":"χωρίς δεδομένα","tb.n_opened":"{n} άνοιξαν","tb.h_min":"{h} ώ {m} λεπ","tb.sliding":"Συρόμενη πόρτα","tb.door":"Πόρτα","tb.window":"Παράθυρο","tb.the_sliding":"η συρόμενη πόρτα","tb.the_door":"η πόρτα","tb.the_window":"το παράθυρο","tb.i_heat_open":"Η θέρμανση λειτούργησε {n} λεπτά ενώ ήταν ανοιχτά: {o}.","tb.i_cool_open":"Η ψύξη λειτούργησε {n} λεπτά ενώ ήταν ανοιχτά: {o}.","tb.i_fast":"Αυτό το δωμάτιο ψύχεται πιο γρήγορα από κάθε άλλο συγκρίσιμο δωμάτιο.","tb.i_slow":"Αυτό το δωμάτιο ψύχεται πιο αργά από κάθε άλλο συγκρίσιμο δωμάτιο.","tb.no_temp":"Δεν υπάρχει θερμοκρασία για αυτό το δωμάτιο: κανένα θερμόμετρό του δεν μπορεί να χρησιμοποιηθεί.","tb.show_health":"Εμφάνιση στην Υγεία","tb.stuck_at":"Κολλημένο στους {v}","tb.for_day":"για πάνω από μία ημέρα","tb.for_days":{"one":"εδώ και {n} ημέρα","other":"εδώ και {n} ημέρες"},"tb.more_10":"για πάνω από 10 ημέρες","tb.stuck_what":"Αυτή η ένδειξη δεν αλλάζει πια, γι' αυτό η Άνεση και η Θερμική συμπεριφορά δεν τη χρησιμοποιούν. Δοκιμάστε να ζευγοποιήσετε ξανά τη συσκευή.","tb.device_page":"Σελίδα συσκευής","tb.row_cools":"Ψύχεται {v}","tb.row_warms":"Θερμαίνεται {v}"},"en":{"action":"Action","actions":"Actions","admin.new_place":"{n} new · Place them","admin.new_short":"{n} new","admin.new_title":{"one":"{n} new device · only admins see this","other":"{n} new devices · only admins see this"},"alloff.n_on":{"one":"{n} light is on.","other":"{n} lights are on."},"alloff.none":"No light is on right now.","alloff.q":"Turn all lights off?","appl.appliances":"Appliances","appl.done_unload":"Done · tap to unload","appl.door_open":"Door open","appl.drying":"Drying","appl.error":"Error","appl.finished":"Finished","appl.idle":"Idle","appl.min_elapsed":"{n} min elapsed","appl.min_left":"{n} min remaining","appl.hm_left":"{h} h {m} min remaining","appl.hm_elapsed":"{h} h {m} min elapsed","appl.paused":"Paused","appl.pct_done":"{n}% done","appl.run_coffee":"Brewing","appl.run_oven":"Cooking","appl.run_printer":"Printing","appl.running":"Running","appl.unavailable":"Status unavailable","appl.unloaded":"Unloaded","bar.more":"More buttons","bar.overlays":"Overlays","bar.scroll_back":"Scroll back","battery":"Battery","bond":"Bond","cancel":"Cancel","card.choose_plan":"Choose a plan (plan: <plan id>)","card.description":"Your floorplan with live overlays: Live, Lights, Comfort, Security, Network, Health and your own.","card.plan_missing":"Plan “{p}” not found. Check the plan id, or open the Floorplan Editor in the sidebar.","chip.n_of_on":"{n} of {t} on","chip.n_of_open":"{n} of {t} open","chip.n_on":"{n} on","chip.n_open":"{n} open","chip.off":"Off","chip.on":"On","clean.cant_room":"Your robot can't clean a single room from Home Assistant (needs its room mapping, Home Assistant 2026.3+).","clean.clean_now":"Clean now","clean.cleaned":"Cleaned {t}.","clean.cleaned_by":"Cleaned {t} by {by}.","clean.cleaning_l":"cleaning","clean.cleaning_now":"Cleaning now","clean.due":"Due","room.size":"Room size","clean.every_d":"every {n} d","clean.in_d":"in {n} d","clean.last7":"Last 7 days","clean.last_cleaned":"Last cleaned","clean.last_time":"Cleaned last time","clean.leg_fresh":"Fresh","clean.leg_now":"Now","clean.map_hint":"Map this room to one of the robot's rooms in its settings (Map vacuum segments to areas) to clean it from here.","clean.never":"never","clean.none_yet":"No cleaning recorded here yet.","clean.not_cleaned":"not cleaned","clean.now":"now","clean.now_with":"Clean now with {r}","clean.robot_usually":"Robot usually cleans","clean.usually_takes":"Usually takes","climate.auto":"Auto","climate.cooling":"Cooling","climate.defrosting":"Defrosting","climate.dry":"Dry","climate.drying":"Drying","climate.fan":"Fan","climate.heating":"Heating","climate.idle":"Idle","climate.off":"Off","climate.preheating":"Preheating","close":"Close","conn.radio":"Wireless","cover.all":"All","cover.close":"Close","cover.close_all":"Close all","cover.open":"Open","cover.open_all":"Open all","cover.position":"Position","cover.stop":"Stop","cover.stop_all":"Stop all","details":"Details","details_more":"Details ›","edit.hide_here":"Hide it here (in this overlay only)","energy.grid":"Grid","energy.last24":"Last 24 h","energy.loading":"Loading energy…","energy.no_data":"Energy data not available","energy.none_yet":"No devices in Home Assistant's Energy settings yet. Add them under Settings → Dashboards → Energy, and they show here.","energy.not_on_plan":"Not on this plan","energy.now_live":"Now (live)","energy.on_plan":"On the plan","energy.panel":"Electrical panel","energy.place_panel":"Place the Electrical panel in the Floorplan Editor (Step 3, Energy points) to see the flow lines.","energy.rooms_darker":"Rooms: darker = more energy","energy.scrub":"Energy: the last 24 hours, hour by hour","energy.solar":"Solar","floor.change_a":"Floor {f}, change floor","floor.change_t":"{f}: change floor","floor.down":"Floor down","floor.floors":"Floors","floor.left":"Plan to the left","floor.right":"Plan to the right","floor.up":"Floor up","graphs_more":"Graphs ›","heat.estimated":"Estimated between sensors","heat.room_temp":"Room temperature","heat.strength":"Heatmap strength","hist.not_enough":"Not enough history yet","humidity":"Humidity","humidity_details":"Humidity details","humidity_l":"humidity","lay.air":"AC air flow","lay.heating":"Heating","lay.hc":"Heating & cooling","lay.hc_air":"Air conditioning","lay.hc_rads":"Radiators","lay.hc_ufh":"Underfloor heating","lay.all_sensors":"All sensors","lay.cams":"Cameras","lay.cams_not_replay":"Cameras (not in Replay)","lay.clim":"Climate devices","lay.fill":"Room shading","lay.flow":"Flow lines","lay.heat":"Heatmap","lay.house":"House plan","lay.night":"Night (this screen)","lay.sunpath":"Sun & Moon","sun.rise":"Sunrise","sun.set":"Sunset","sun.day":"Daylight","sun.elev":"Elev.","sun.az":"Az.","sun.north":"North","moon.rise":"Moonrise","moon.set":"Moonset","moon.phase":"Phase","moon.p0":"New moon","moon.p1":"Waxing crescent","moon.p2":"First quarter","moon.p3":"Waxing gibbous","moon.p4":"Full moon","moon.p5":"Waning gibbous","moon.p6":"Last quarter","moon.p7":"Waning crescent","lay.labels":"Temperature labels","lay.no_cam_replay":"No camera video in Replay","lay.pall":"Rings around all proxies","lay.path":"Cleaning path","lay.path_last":"Path of the last run","lay.pdist":"People distance","lay.reset":"Back to the card's defaults","lay.rooms":"Room names","lay.activity":"Room activity","lay.lmarkers":"Light markers","lay.lux":"Illuminance sensors","lay.levels":"Light levels","ll.live":"Live","ll.sim":"Night simulation","ll.dark":"Dark","ll.moderate":"Moderate","ll.bright":"Bright","ll.try":"Try a light here","ll.output":"Light output","ll.preview":"Preview","ll.sim_only":"Simulation only","ll.estimated":"Estimated, not measured","lux.light":"Light","lux.dark":"Dark","ll.one_virtual":"1 virtual light","ll.n_virtual":"{n} virtual lights","ll.reset_all":"Reset all","ll.remove":"Remove this light","ll.m_ceiling":"Ceiling","ll.m_wall":"Wall","ll.m_table":"Table","ll.m_floor":"Floor lamp","ll.rooms":"Room levels","ll.drag_hint":"Drag the virtual light to reposition it.","ll.sug":"Lighting suggestions","ll.live_what":"Current lighting, including natural light.","ll.sim_what":"All lights simulated on, with inside doors open and no daylight.","ll.back_live":"Back to Live light levels","ll.sim_note":"All lights on · Inside doors open","layers":"Layers","leg.colour_strength":"Colour strength","mob.afternoon":"Good afternoon","mob.air_good":"Air good","mob.air_l":"Air","mob.air_mod":"Air moderate","mob.air_poor":"Air poor","mob.alarm_panel":"Alarm","mob.alert":"Alert","mob.all_closed":"All closed","mob.all_devices":"All devices","mob.all_fine":"All fine","mob.all_good":"All good","mob.all_good_s":"all good","mob.all_off":"All off","mob.all_online":"All online","mob.appliances":"Appliances","mob.aq_0":"Good","mob.aq_1":"Moderate","mob.aq_2":"Poor","mob.as_grid":"Show as a grid","mob.as_row":"Show as a row","mob.away":"Away","mob.back":"Back","mob.battery":"Battery {n}%","mob.brightness":"Brightness","mob.cameras":"Cameras","mob.card_desc":"Your home on the phone: rooms, devices and overlays from the Floorplan.","mob.card_name":"Device Floorplan (mobile)","mob.cfg_hide_header":"Hide Home Assistant's top bar on phones","mob.cfg_hide_help":"Only on this dashboard and while it is open; ☰ at the bottom opens the menu. To edit the dashboard, add ?edit=1 to its address.","mob.cfg_layout":"Layout","mob.cfg_layout_help":"Automatic: the house explorer when a phone is turned sideways.","mob.cfg_people":"Household","mob.cfg_people_help":"The people counted as home / away. Empty: everyone in Home Assistant.","mob.cfg_room_order":"Room order","mob.cfg_sections":"Home page sections","mob.cfg_sections_help":"Which sections the Home page shows, in this order.","mob.cfg_source":"Settings from","mob.cfg_source_auto":"Automatic (the first Floorplan card found)","mob.cfg_source_help":"The Floorplan card whose overlays, devices, people, scenes and look the mobile card uses (never its layout).","mob.climate_to":"{s} to {t}°","mob.control":"Control","mob.details":"Details","mob.devices":"Devices","mob.door":"Door","mob.door_open":"Door open","mob.energy":"Energy","mob.evening":"Good evening","mob.floor_down":"Floor below","mob.floor_up":"Floor above","mob.floors":"Floors","mob.g_appl":"Appliances","mob.g_comfort":"Comfort","mob.g_lights":"Lights","mob.g_media":"Media","mob.g_other":"Other","mob.g_security":"Security","mob.hide":"Hide","mob.hint_land":"Tap a room to open it, or a device to control it","mob.hint_port":"Tap a room to open it","mob.home":"Home","mob.home_control":"Home control","mob.house_hint":"Tap a floor to open it","mob.in_room":"in {room}","mob.inside":"Inside","mob.k_of_n_home":"{k}/{n} home","mob.last":"Last run","mob.last_run":"Last run {t}","mob.layout_auto":"Automatic","mob.layout_landscape":"Always landscape","mob.layout_portrait":"Always portrait","mob.lights_on":{"one":"{n} light on","other":"{n} lights on"},"mob.measured":"now, from the devices with a power reading","mob.menu":"Home Assistant menu","mob.morning":"Good morning","mob.n_attention":{"one":"{n} needs a look","other":"{n} need a look"},"mob.n_devices":{"one":"{n} device","other":"{n} devices"},"mob.n_floors":{"one":"{n} floor","other":"{n} floors"},"mob.n_home":{"one":"{n} person home","other":"{n} people home"},"mob.n_low":{"one":"{n} low battery","other":"{n} low batteries"},"mob.n_offline":{"one":"{n} offline","other":"{n} offline"},"mob.n_on":{"one":"{n} on","other":"{n} on"},"mob.n_rooms":{"one":"{n} room","other":"{n} rooms"},"mob.n_shown":{"one":"{n} shown","other":"{n} shown"},"mob.n_warn":{"one":"{n} warning","other":"{n} warnings"},"mob.need_att":{"one":"{n} needs attention","other":"{n} need attention"},"mob.needs_look":"Needs a look","mob.next_room":"Next room","mob.no_people":"No people","mob.no_plans":"No Floorplan plans yet: draw one in the Floorplan Editor.","mob.no_room":"No room","mob.nothing":"Nothing here","mob.now_n":{"one":"{n} thing going on","other":"{n} things going on"},"mob.offline":"Offline","mob.open":"Open","mob.open_n":{"one":"{n} open","other":"{n} open"},"mob.openings":"Openings","mob.order_active":"Most active first","mob.order_alpha":"Alphabetical","mob.order_plan":"Plan order","mob.outside":"outside","mob.outside_l":"Outside","mob.people":"People","mob.power":"Power","mob.prev_room":"Previous room","mob.program":"Program","mob.quiet":"Quiet","mob.rooms":"Rooms","mob.search":"Search devices or rooms","mob.sec_appliances":"Appliances","mob.sec_cameras":"Cameras","mob.sec_control":"Home control","mob.sec_rooms":"Rooms","mob.see_all":"See all","mob.show_plan":"Show the plan","mob.shutters":"Shutters","mob.status":"Status","mob.too_cold":"Colder than the comfortable range","mob.too_dry":"Drier than the comfortable range","mob.too_humid":"More humid than the comfortable range","mob.too_warm":"Warmer than the comfortable range","mob.whole_home":"whole home","motion.clear":"Clear","motion.detected":"Detected","mow.cleaned":"Mowed {t}.","mow.cleaned_by":"Mowed {t} by {by}.","mow.cleaning_l":"mowing","mow.cleaning_now":"Mowing now","mow.last_cleaned":"Last mowed","mow.last_cleaning":"Last mowing","mow.last_time":"Mowed last time","n_devices":{"one":"{n} device","other":"{n} devices"},"net.ap":"Access point","net.cable":"cable","net.cable_lan":"Cable (LAN)","net.connected_devices":"Connected devices ({n})","net.connected_here":"Connected here","net.connection":"Connection","net.connections":"Connections","net.default":"Default","net.fair":"fair","net.good":"good","net.hub_links":"Hub / bridge links","net.includes":"Includes","net.legend":"Legend","net.link":"Link","net.no_lqi":"No link quality known yet (Zigbee data is loaded for admins).","net.no_signal":"No signal value: enable this device's signal sensor in Home Assistant to see it here.","net.not_connected":"not connected","net.not_on_floor":"not on this floor","net.on_floor":"on this floor","net.path":"Path","net.refresh":"Refresh","net.rescan":"Scan the Zigbee network again","net.role":"Role","net.router":"Router","net.scanning":"Scanning…","net.show_hide":"Show / hide","net.show_hide_range":"Show / hide links in this range","net.signal":"Signal","net.through":"Through {d}","net.through_k":"Through","net.via_hub":"through hub / bridge","net.weak":"weak","net.wifi_links":"Wi-Fi / LAN links","net.wifi_net":"Wi-Fi network","net.zha_at":"Zigbee data updated at {t}","net.z2m_first":"Press Refresh to read the links","net.z2m_scan":"Zigbee2MQTT scans the network. This can take a few minutes; devices may respond more slowly meanwhile.","net.z2m_failed":"No new map received","net.zigbee_links":"Zigbee links","newov.add":"Add to this card","newov.energy":". Then place your energy sensors in the Floorplan Editor (Step 3, Energy points) for the flow lines.","newov.not_now":"Not now","newov.text":"New: {o} overlay","offline":"Offline","open_more":"Open ›","ov.cleaning":"Cleaning","ov.comfort":"Comfort","ov.custom":"Custom","ov.energy":"Energy","ov.health":"Health","ov.lights":"Lights","ov.live":"Live","ov.network":"Network","ov.people":"People","ov.plan":"Plan","ov.security":"Security","people.home":"Home","people.home_unknown":"home, room unknown","people.not_sure":"not sure","ph.average":"average","ph.highest":"highest","ph.lowest":"lowest","ph.one":"one sensor","phantom":"Phantom","phantom.place_hint":"Place these devices on the plan in the Floorplan Editor to see each one on its own.","press.do":"Press","press.q":"Press “{b}”?","robot.area":"Area","robot.charging":"Charging","robot.charging_l":"charging","robot.cleaning":"Cleaning","robot.consumables":"Consumables","robot.continue":"Continue","robot.dock":"Dock","robot.docked":"Docked","robot.error":"Error","robot.idle":"Idle","robot.last_cleaning":"Last cleaning","robot.pause":"Pause","robot.paused":"Paused","robot.returning":"Returning","robot.settings":"Settings","robot.start":"Start","robot.this_run":"This run","robot.took":"Took","role.ap":"Router / access point","role.btproxy":"Bluetooth proxy","role.coordinator":"Coordinator","role.device":"Device","role.end":"End device","role.gp":"Battery-free (Green Power)","role.hub":"Hub / bridge","role.router":"Router / repeater","role.unavailable":"Unavailable","role.unknown":"Unknown","rp.avg_temp":"Average room temperature ({u}), lowest–highest","rp.back_now":"Back to now","rp.before":"Before the loaded {n} h: showing their start","rp.close":"Close Home Replay","rp.day":"Day","rp.future":"That time is still to come: showing Now","rp.go":"Go","rp.goto":"Go to a day and time","rp.name":"Home Replay","rp.next":"Next event","rp.no_switch":"Replay: tap ← Now to switch devices","rp.now":"Now","rp.overlay":"Overlay to replay","rp.pause":"Pause","rp.play":"Play","rp.prev":"Previous event","rp.range":"Range","rp.short":"Replay","rp.speed":"Speed","rp.tap_goto":"Tap to go to a day and time","rp.time":"Replay time","rp.time_input":"Time (seconds optional)","rp.today":"Today","rp.yesterday":"Yesterday","save.cam_failed":"Couldn't save the camera spot.","scene.all_off":"All off","scene.all_on":"All on","scene.bar":"Light scenes","scene.n":"Scene {n}","sec.all_closed":"All closed","sec.all_secure":"All secure","sec.n_open":"{n} open","shortcut":"Shortcut","temperature":"Temperature","temperature_details":"Temperature details","temperature_l":"temperature","this_device":"This device","time.ago":"{t} ago","time.just_now":"just now","time.now":"now","tip.close":"Close this tip","tip.go":"Try them","tip.new_in":"New in {v}","tip.text":"Doors & windows come to life, smarter lighting and a guided Editor","toast.cleaning_started":"Cleaning started","toast.no_shortcuts_editing":"Shortcuts aren't run while editing","toast.pressed":"Pressed · {b}","toast.preview_not_run":"Preview: “{b}” isn't run while editing","toast.unavailable":"{d} is unavailable","toast.gone":"{d} is no longer provided by Home Assistant. If you removed it, remove it from the plan in the Floorplan Editor.","toast.would_open":"Would open: {u}","toast.would_press":"Would press: {b}","turn_off":"Turn off","turn_on":"Turn on","unavailable_l":"unavailable","unit.d":"{n} d","unit.h":"{n} h","unit.min":"{n} min","yes":"yes","mob.cfg_scope":"What the dashboard includes","mob.cfg_scope_help":"The whole property follows your property when you add or change floors. Only selected plans shows exactly the floorplans below.","mob.scope_property":"The whole property","mob.scope_selected":"Only selected plans","mob.cfg_plans":"Floorplans","mob.cfg_plans_help":"Used with Only selected plans (and when there is no property). Empty: every floorplan.","mob.cfg_open_floor":"Opens on","mob.cfg_open_floor_help":"Where the Home page starts.","mob.open_main":"Main floor","mob.open_card":"Same as the Floorplan card","mob.open_devices":"Floor with the most devices","people.on_plan":"{room}, on {plan}","mob.site_floors":{"one":"Site + {n} floor","other":"Site + {n} floors"},"mob.whole_property":"{name} (whole property)","zoom.fit":"Fit","mob.cfg_zoom":"Pinch to zoom","mob.cfg_zoom_help":"Landscape: two fingers zoom the plan, one finger moves it while zoomed.","mob.zoom_on":"On (default)","mob.zoom_off":"Off","mob.close":"Close","act.title":"Home activity","act.tab_just":"Just happened","act.tab_review":"Home review","act.live":"Live · last 2 hours","act.filter":"Show","act.f_all":"All activity","act.f_att":"Needs attention","act.h_hour":"Last hour","act.h_earlier":"Earlier","act.h_review":"Today's home review","act.h_notable":"Notable events today","act.more":"Show earlier activity","act.empty":"Nothing happened in the last 2 hours.","act.empty_att":"Nothing needed attention in the last 2 hours.","act.loading":"Loading…","act.now":"just now","act.min_ago":"{n} min ago","act.dur_m":"{m} min","act.dur_h":"{h} h","act.dur_hm":"{h} h {m} min","act.opened":"{n} opened","act.closed":"{n} closed","act.on":"{n} turned on","act.off":"{n} turned off","act.openclose_opened":"{n} opened and closed","act.openclose_closed":"{n} closed and opened","act.onoff_on":"{n} turned on and off","act.onoff_off":"{n} turned off and on","act.lock_locked":"{n} locked and unlocked","act.lock_unlocked":"{n} unlocked and locked","act.times":"{n} switched {k} times","act.locked":"{n} locked","act.unlocked":"{n} unlocked","act.jammed":"{n} is jammed","act.leak_detected":"Leak detected","act.leak_cleared":"Leak cleared","act.smoke_detected":"Smoke detected","act.smoke_cleared":"Smoke cleared","act.gas_detected":"Gas detected","act.gas_cleared":"Gas cleared","act.co_detected":"Carbon monoxide detected","act.co_cleared":"Carbon monoxide cleared","act.heat_detected":"Heat detected","act.heat_cleared":"Heat cleared","act.safety_detected":"Safety alert","act.safety_cleared":"Safety alert cleared","act.clean_start":"{n} started cleaning","act.mow_start":"{n} started mowing","act.robot_finished":"{n} finished","act.robot_stuck":"{n} is stuck","act.finished":"{n} finished","act.mode":"{n} set to {s}","act.armed":"Alarm armed ({s})","act.alarm_disarmed":"Alarm disarmed","act.alarm_triggered":"Alarm triggered","act.arrived":"{n} arrived home","act.left":"{n} left home","act.zone":"{n} is at {z}","act.offline":"{n} went offline","act.online":"{n} is back online","act.air_good":"Air quality is good again","act.air_mod":"Air quality became moderate","act.air_poor":"Air quality became poor","act.t_low":"Colder than comfort","act.t_high":"Warmer than comfort","act.t_ok":"Back to comfort","act.h_low":"Drier than comfort","act.h_high":"More humid than comfort","act.h_ok":"Back to comfort","act.g_light_on":"{k} lights turned on","act.g_light_off":"{k} lights turned off","act.g_cover_opened":"{k} shutters opened","act.g_cover_closed":"{k} shutters closed","act.g_opening_opened":"{k} doors and windows opened","act.g_opening_closed":"{k} doors and windows closed","act.notifs":{"one":"{n} notification","other":"{n} notifications"},"act.notifs_sub":"From Home Assistant","act.notif":"Notification","act.no_notifs":"No notifications.","act.dismiss":"Dismiss","act.dismiss_all":"Dismiss all","act.r_issues":"Current issues","act.r_issues_s":"See what needs attention now","act.r_air":"{r} air quality","act.r_air_s":"Poor for {d} today","act.r_open_s":"Open for a total of {d}","act.r_resolved":"Today, resolved after {d}","act.r_active":"Today, still active","act.r_today":"Today","act.r_robot_done":"Cleaning completed","act.r_robot_stuck":"Got stuck today","act.r_robot_run":"Started today","act.r_finished_at":"Finished at {t}","act.r_family":"Family arrivals","act.r_family_s":{"one":"{n} person returned home","other":"{n} people returned home"},"act.r_offline_s":"Offline for {d} today","act.r_quiet":"A quiet day: nothing notable so far.","ps.title":"Display settings","ps.lead":"Only you see these changes, on every phone you use.","ps.density":"Density","ps.density_compact":"Compact","ps.density_balanced":"Balanced","ps.density_detailed":"Detailed","ps.look":"Look","ps.look_light":"Light","ps.look_dark":"Dark","ps.look_auto":"Follow HA","ps.sections":"Home sections","ps.up":"Move up","ps.down":"Move down","ps.hide":"Hide","ps.show":"Show","ps.reset":"Reset to the dashboard's settings","appl.since_restart":"Since HA restarted","act.ha_restart":"Home Assistant restarted","act.down":"down {d}","act.r_ha":{"one":"Home Assistant restarted","other":"Home Assistant restarted {n} times"},"act.t_drop":"Temperature dropped {d}°","act.t_rise":"Temperature rose {d}°","act.h_drop":"Humidity dropped {d}%","act.h_rise":"Humidity rose {d}%","floor.views":"Views","mob.no_issues":"Nothing needs a look right now.","op.leg":"Doors & windows","op.leg_open":"Open","op.leg_alert":"Open, alert","op.leg_mis":"Shutter closed, contact open","op.leg_lock":"Locked / unlocked","op.left":"Left","op.right":"Right","op.shutter":"Shutter","op.h_shs_open":"Shutters open","op.h_shs_closed":"Shutters closed","op.h_shs_part":"Shutters partly open","op.h_sh_open":"Shutter open","op.h_sh_closed":"Shutter closed","op.h_sh_part":"Shutter partly open","op.h_open":"Open","op.h_closed":"Closed","op.h_x_locked":"{s} and locked","op.h_x_unlocked":"{s} and unlocked","op.h_locked":"Locked","op.h_unlocked":"Unlocked","op.s_all_closed":"All closed","op.s_n_open":"{n} of {m} open","op.sh_left":"Left shutter","op.sh_right":"Right shutter","op.sh_one":"Shutter","op.both":"Control both","op.sens":"Window & sensors","op.sens_n":"{n} sensors · {s}","op.lock":"Lock","op.unlock":"Unlock","op.w_open":"Window open","op.w_closed":"Window closed","op.d_open":"Door open","op.d_closed":"Door closed","op.sens_d":"Door & sensors","op.sh_sens_open":"Shutter sensor open","op.sens_open":"Sensor open","op.cv_curtain":"Curtain","op.cv_curtains":"Curtains","op.cv_roller":"Roller","op.cv_rollers":"Rollers","op.h_cv_open":"Curtain open","op.h_cv_closed":"Curtain closed","op.h_cv_part":"Curtain partly open","op.h_cvs_open":"Curtains open","op.h_cvs_closed":"Curtains closed","op.h_cvs_part":"Curtains partly open","op.h_rl_open":"Roller open","op.h_rl_closed":"Roller closed","op.h_rl_part":"Roller partly open","op.h_rls_open":"Rollers open","op.h_rls_closed":"Rollers closed","op.h_rls_part":"Rollers partly open","mob.n_win_open":{"one":"{n} window open","other":"{n} windows open"},"mob.n_door_open":{"one":"{n} door open","other":"{n} doors open"},"mob.cap_lights":"lx = measured light · Light / Dark = light sensors","mob.cap_comfort":"temperature · humidity · air quality","mob.cap_security":"doors, windows, locks and the alarm","mob.cap_network":"each device's connection and signal","mob.cap_health":"batteries and devices that need attention","mob.cap_cleaning":"time since each room was last cleaned","mob.cap_energy":"power now, by device","mob.k_of_n_on":"{k} of {n} on","mob.n_issues":{"one":"{n} issue","other":"{n} issues"},"mob.k_of_n_online":"{k}/{n} online","mob.today":"{v} today","mob.w_house":"{w} house","mob.on_plan":"On the plan · {w}","tb.thermal":"Thermal behaviour","tb.cools_down":"Cools down","tb.warms_up":"Warms up","tb.cools_ac":"Cools with AC","tb.warms_no_ac":"Warms up without AC","tb.what_d":"In 2 hours without heating","tb.what_w":"In 1 hour with heating","tb.what_c":"In 1 hour with AC","tb.what_u":"In 2 hours without AC","tb.t_d":"How much it cools in 2 hours without heating","tb.t_w":"How much it warms in 1 hour with heating","tb.t_c":"How much it cools in 1 hour with AC","tb.t_u":"How much it warms up in 2 hours without AC","tb.t_o":"How much it cooled with a door or window open","tb.n_outside":"{r} outside","tb.now_v":"now {v}","tb.last_days":{"one":"Last {n} day","other":"Last {n} days"},"tb.not_yet":"Not enough measurements yet","tb.only_n":{"one":"Only {n} time so far","other":"Only {n} times so far"},"tb.reading":"Reading Home Assistant's history…","tb.no_answer":"Could not read it now. Try again later.","tb.room":"Room","tb.outside":"Outside","tb.prev_day":"Previous day","tb.next_day":"Next day","tb.heating":"Heating","tb.cooling":"Cooling","tb.central":"Central heating","tb.ac":"AC","tb.sunlight":"Sunlight","tb.doors":"Doors & windows","tb.closed":"closed","tb.not_on":"off","tb.no_data":"no data","tb.n_opened":"{n} opened","tb.h_min":"{h} h {m} min","tb.sliding":"Sliding door","tb.door":"Door","tb.window":"Window","tb.the_sliding":"the sliding door","tb.the_door":"the door","tb.the_window":"the window","tb.i_heat_open":"The heating ran for {n} minutes while {o} was open.","tb.i_cool_open":"The cooling ran for {n} minutes while {o} was open.","tb.i_fast":"This room cools down faster than any other comparable room.","tb.i_slow":"This room cools down slower than any other comparable room.","tb.no_temp":"No temperature for this room: none of its thermometers can be used.","tb.show_health":"Show in Health","tb.stuck_at":"Stuck at {v}","tb.for_day":"for more than a day","tb.for_days":{"one":"for {n} day","other":"for {n} days"},"tb.more_10":"for more than 10 days","tb.stuck_what":"This reading no longer changes, so Comfort and Thermal behaviour leave it out. Try pairing the device again.","tb.device_page":"Device page","tb.row_cools":"Cools {v}","tb.row_warms":"Warms {v}"},"uk":{"action":"Дія","actions":"Дії","admin.new_place":"{n} нових · Розмістити","admin.new_short":"{n} нових","admin.new_title":{"one":"{n} новий пристрій · лише для адміністраторів","few":"{n} нові пристрої · лише для адміністраторів","many":"{n} нових пристроїв · лише для адміністраторів","other":"{n} нового пристрою · лише для адміністраторів"},"alloff.n_on":{"one":"Увімкнено {n} світильник.","few":"Увімкнено {n} світильники.","many":"Увімкнено {n} світильників.","other":"Увімкнено {n} світильники."},"alloff.none":"Зараз усе освітлення вимкнене.","alloff.q":"Вимкнути все освітлення?","appl.appliances":"Побутова техніка","appl.done_unload":"Готово · торкніться, щоб вигрузити","appl.door_open":"Двері відчинені","appl.drying":"Сушіння","appl.error":"Помилка","appl.finished":"Завершено","appl.idle":"Очікування","appl.min_elapsed":"Минуло {n} хв","appl.min_left":"Залишилося {n} хв","appl.hm_left":"Залишилося {h} год {m} хв","appl.hm_elapsed":"Минуло {h} год {m} хв","appl.paused":"Призупинено","appl.pct_done":"Виконано {n}%","appl.run_coffee":"Варить каву","appl.run_oven":"Готує","appl.run_printer":"Друкує","appl.running":"Працює","appl.unavailable":"Статус недоступний","appl.unloaded":"Розвантажено","bar.more":"Ще","bar.overlays":"Шари","bar.scroll_back":"Прокрутити вгору","battery":"Батарея","bond":"Група","cancel":"Скасувати","card.choose_plan":"Виберіть план (plan: <plan id>)","card.description":"Твій план будинку з даними в реальному часі: «Зараз», «Освітлення», «Комфорт», «Безпека», «Мережа», «Стан» та інше.","card.plan_missing":"План «{p}» не знайдено. Перевірте його ID або відкрийте редактор плану будинку на бічній панелі.","chip.n_of_on":"Увімкнено {n} із {t}","chip.n_of_open":"Відчинено {n} із {t}","chip.n_on":"Увімкнено {n}","chip.n_open":"Відчинено {n}","chip.off":"Вимкнено","chip.on":"Увімкнено","clean.cant_room":"Home Assistant не може запустити прибирання окремої кімнати цим роботом (потрібне налаштування кімнат і Home Assistant 2026.3 або новіший).","clean.clean_now":"Прибрати зараз","clean.cleaned":"Прибрано {t}.","clean.cleaned_by":"Прибрано {t} · {by}.","clean.cleaning_l":"прибирання","clean.cleaning_now":"Прибирає зараз","clean.due":"Час прибирати","room.size":"Площа кімнати","clean.every_d":"кожні {n} дн.","clean.in_d":"через {n} дн.","clean.last7":"Останні 7 днів","clean.last_cleaned":"Останнє прибирання","clean.last_time":"Коли прибирали востаннє","clean.leg_fresh":"Нещодавно","clean.leg_now":"Зараз","clean.map_hint":"У налаштуваннях робота зіставте (налаштуйте) цю кімнату з однією з його кімнат, щоб запускати прибирання звідси.","clean.never":"ніколи","clean.none_yet":"Прибирань тут іще не зафіксовано.","clean.not_cleaned":"не прибрано","clean.now":"зараз","clean.now_with":"Прибрати зараз роботом {r}","clean.robot_usually":"Зазвичай робот прибирає","clean.usually_takes":"Зазвичай триває","climate.auto":"Автоматично","climate.cooling":"Охолодження","climate.defrosting":"Розморожування","climate.dry":"Осушення","climate.drying":"Осушення","climate.fan":"Вентилятор","climate.heating":"Обігрів","climate.idle":"Очікування","climate.off":"Вимкнено","climate.preheating":"Попередній нагрів","close":"Закрити","conn.radio":"Бездротове з’єднання","cover.all":"Усі","cover.close":"Закрити","cover.close_all":"Закрити все","cover.open":"Відкрити","cover.open_all":"Відкрити все","cover.position":"Положення","cover.stop":"Зупинити","cover.stop_all":"Зупинити все","details":"Докладніше","details_more":"Докладніше ›","edit.hide_here":"Приховати тут (лише для цього шару)","energy.grid":"Електромережа","energy.last24":"Останні 24 год","energy.loading":"Завантаження даних енергії…","energy.no_data":"Дані енергії недоступні","energy.none_yet":"У розділі «Енергія» Home Assistant ще немає пристроїв. Додайте їх у Налаштування → Панелі керування → Енергія — і вони з’являться тут.","energy.not_on_plan":"Немає на цьому плані","energy.now_live":"Зараз (у реальному часі)","energy.on_plan":"Є на плані","energy.panel":"Електрощит","energy.place_panel":"Розмістіть електрощит у редакторі плану будинку (крок 3, точки енергії), щоб побачити лінії потоків.","energy.rooms_darker":"Кімнати: темніший колір означає більше споживання","energy.scrub":"Енергія за останні 24 години, погодинно","energy.solar":"Сонячна енергія","floor.change_a":"Поверх {f}, змінити поверх","floor.change_t":"{f}: змінити поверх","floor.down":"Поверх нижче","floor.floors":"Поверхи","floor.left":"План ліворуч","floor.right":"План праворуч","floor.up":"Поверх вище","graphs_more":"Графіки ›","heat.estimated":"Оцінка між датчиками","heat.room_temp":"Температура в кімнаті","heat.strength":"Інтенсивність теплокарти","hist.not_enough":"Історії поки недостатньо","humidity":"Вологість","humidity_details":"Докладно про вологість","humidity_l":"вологість","lay.air":"Потік повітря від кондиціонера","lay.heating":"Опалення","lay.hc":"Опалення та охолодження","lay.hc_air":"Кондиціонування","lay.hc_rads":"Радіатори","lay.hc_ufh":"Тепла підлога","lay.all_sensors":"Усі датчики","lay.cams":"Камери","lay.cams_not_replay":"Камери (недоступні у відтворенні)","lay.clim":"Кліматичні пристрої","lay.fill":"Заливка кімнат","lay.flow":"Лінії потоків","lay.heat":"Теплокарта","lay.house":"План будинку","lay.night":"Ніч (цей екран)","lay.sunpath":"Сонце й Місяць","sun.rise":"Схід","sun.set":"Захід","sun.day":"Світловий день","sun.elev":"Висота","sun.az":"Азим.","sun.north":"Північ","moon.rise":"Схід місяця","moon.set":"Захід місяця","moon.phase":"Фаза","moon.p0":"Молодик","moon.p1":"Молодий місяць","moon.p2":"Перша чверть","moon.p3":"Прибуваючий місяць","moon.p4":"Повня","moon.p5":"Спадний місяць","moon.p6":"Остання чверть","moon.p7":"Старий місяць","lay.labels":"Підписи температури","lay.no_cam_replay":"Відео з камер недоступне у відтворенні","lay.pall":"Кільця навколо всіх проксі","lay.path":"Маршрут прибирання","lay.path_last":"Маршрут останнього прибирання","lay.pdist":"Відстань до людей","lay.reset":"Відновити стандартні налаштування картки","lay.rooms":"Назви кімнат","lay.activity":"Активність у кімнатах","lay.lmarkers":"Позначки світла","lay.lux":"Датчики освітленості","lay.levels":"Рівні освітлення","ll.live":"Наживо","ll.sim":"Нічна симуляція","ll.dark":"Темно","ll.moderate":"Помірно","ll.bright":"Яскраво","ll.try":"Спробувати світло тут","ll.output":"Світловий потік","ll.preview":"Попередній перегляд","ll.sim_only":"Лише симуляція","ll.estimated":"Оцінка, не вимірювання","lux.light":"Світло","lux.dark":"Темно","ll.one_virtual":"1 віртуальне світло","ll.n_virtual":"Віртуальних світел: {n}","ll.reset_all":"Скинути все","ll.remove":"Прибрати це світло","ll.m_ceiling":"Стеля","ll.m_wall":"Стіна","ll.m_table":"Стіл","ll.m_floor":"Торшер","ll.rooms":"Рівні кімнат","ll.drag_hint":"Перетягніть віртуальне світло, щоб перемістити його.","ll.sug":"Пропозиції освітлення","ll.live_what":"Поточне освітлення, разом із природним світлом.","ll.sim_what":"Усе світло ввімкнено в симуляції, внутрішні двері відчинені, без денного світла.","ll.back_live":"Назад до поточних рівнів світла","ll.sim_note":"Усе світло ввімкнено · Внутрішні двері відчинені","layers":"Шари","leg.colour_strength":"Інтенсивність кольору","mob.afternoon":"Добрий день","mob.air_good":"Якість повітря добра","mob.air_l":"Повітря","mob.air_mod":"Якість повітря середня","mob.air_poor":"Якість повітря погана","mob.alarm_panel":"Сигналізація","mob.alert":"Тривога","mob.all_closed":"Усе зачинено","mob.all_devices":"Усі пристрої","mob.all_fine":"Усе гаразд","mob.all_good":"Усе добре","mob.all_good_s":"усе гаразд","mob.all_off":"Усе вимкнено","mob.all_online":"Усі в мережі","mob.appliances":"Побутова техніка","mob.aq_0":"Добра","mob.aq_1":"Помірна","mob.aq_2":"Погана","mob.as_grid":"Показати сіткою","mob.as_row":"Показати в рядок","mob.away":"Не вдома","mob.back":"Назад","mob.battery":"Батарея: {n}%","mob.brightness":"Яскравість","mob.cameras":"Камери","mob.card_desc":"Дім у телефоні: кімнати, пристрої та шари з плану будинку.","mob.card_name":"План будинку — пристрої (мобільна версія)","mob.cfg_hide_header":"Приховувати верхню панель Home Assistant на телефоні","mob.cfg_hide_help":"Лише на цій панелі керування, поки вона відкрита; кнопка ☰ внизу відкриває меню. Щоб редагувати панель, додайте ?edit=1 до адреси.","mob.cfg_layout":"Розташування","mob.cfg_layout_help":"Автоматично: показувати огляд будинку, коли телефон повернуто горизонтально.","mob.cfg_people":"Домогосподарство","mob.cfg_people_help":"Кого враховувати як тих, хто вдома або пішов. Якщо поле порожнє — усіх у Home Assistant.","mob.cfg_room_order":"Порядок кімнат","mob.cfg_sections":"Розділи головної сторінки","mob.cfg_sections_help":"Які розділи показувати на головній сторінці та в якому порядку.","mob.cfg_source":"Взяти налаштування з","mob.cfg_source_auto":"Автоматично (з першої знайденої картки плану)","mob.cfg_source_help":"Картка плану будинку, з якої мобільна картка бере шари, пристрої, людей, сцени й оформлення (але не компонування).","mob.climate_to":"{s} до {t}°","mob.control":"Керування","mob.details":"Докладніше","mob.devices":"Пристрої","mob.door":"Двері","mob.door_open":"Двері відчинені","mob.energy":"Енергія","mob.evening":"Добрий вечір","mob.floor_down":"Поверх нижче","mob.floor_up":"Поверх вище","mob.floors":"Поверхи","mob.g_appl":"Техніка","mob.g_comfort":"Комфорт","mob.g_lights":"Освітлення","mob.g_media":"Медіа","mob.g_other":"Інше","mob.g_security":"Безпека","mob.hide":"Приховати","mob.hint_land":"Торкніться кімнати, щоб відкрити її, або пристрою, щоб керувати ним","mob.hint_port":"Торкніться кімнати, щоб відкрити її","mob.home":"Дім","mob.home_control":"Керування домом","mob.house_hint":"Торкніться поверху, щоб відкрити його","mob.in_room":"У кімнаті: {room}","mob.inside":"У приміщенні","mob.k_of_n_home":"Вдома: {k}/{n}","mob.last":"Останнє","mob.last_run":"Останній запуск: {t}","mob.layout_auto":"Автоматично","mob.layout_landscape":"Завжди горизонтально","mob.layout_portrait":"Завжди вертикально","mob.lights_on":{"one":"Увімкнено {n} світильник","few":"Увімкнено {n} світильники","many":"Увімкнено {n} світильників","other":"Увімкнено {n} світильника"},"mob.measured":"зараз, за показами пристроїв із вимірюванням потужності","mob.menu":"Меню Home Assistant","mob.morning":"Доброго ранку","mob.n_attention":{"one":"Потребує уваги: {n}","other":"Потребує уваги: {n}"},"mob.n_devices":{"one":"{n} пристрій","few":"{n} пристрої","many":"{n} пристроїв","other":"{n} пристрою"},"mob.n_floors":{"one":"{n} поверх","few":"{n} поверхи","many":"{n} поверхів","other":"{n} поверху"},"mob.n_home":{"one":"Вдома {n} людина","few":"Вдома {n} людини","many":"Вдома {n} людей","other":"Вдома {n} людини"},"mob.n_low":{"one":"Низький заряд: {n} пристрій","few":"Низький заряд: {n} пристрої","many":"Низький заряд: {n} пристроїв","other":"Низький заряд: {n} пристрою"},"mob.n_offline":{"one":"Не в мережі: {n}","other":"Не в мережі: {n}"},"mob.n_on":{"one":"Увімкнено: {n}","other":"Увімкнено: {n}"},"mob.n_rooms":{"one":"{n} кімната","few":"{n} кімнати","many":"{n} кімнат","other":"{n} кімнати"},"mob.n_shown":{"one":"Показано: {n}","other":"Показано: {n}"},"mob.n_warn":{"one":"Попередження: {n}","other":"Попередження: {n}"},"mob.need_att":{"one":"Потребує уваги: {n}","other":"Потребують уваги: {n}"},"mob.needs_look":"Потребує уваги","mob.next_room":"Наступна кімната","mob.no_people":"Немає людей","mob.no_plans":"Планів будинку ще немає: створіть план у редакторі.","mob.no_room":"Немає кімнати","mob.nothing":"Тут нічого немає","mob.now_n":{"one":"Активність: {n}","other":"Активності: {n}"},"mob.offline":"Не в мережі","mob.open":"Відчинено","mob.open_n":{"one":"Відчинено: {n}","other":"Відчинено: {n}"},"mob.openings":"Двері та вікна","mob.order_active":"Спочатку найактивніші","mob.order_alpha":"За абеткою","mob.order_plan":"У порядку на плані","mob.outside":"надворі","mob.outside_l":"Надворі","mob.people":"Люди","mob.power":"Потужність","mob.prev_room":"Попередня кімната","mob.program":"Програма","mob.quiet":"Без активності","mob.rooms":"Кімнати","mob.search":"Пошук пристроїв або кімнат","mob.sec_appliances":"Побутова техніка","mob.sec_cameras":"Камери","mob.sec_control":"Управління","mob.sec_rooms":"Кімнати","mob.see_all":"Показати всі","mob.show_plan":"Показати план","mob.shutters":"Ролети","mob.status":"Стан","mob.too_cold":"Холодніше за комфортний діапазон","mob.too_dry":"Вологість нижча за комфортний рівень","mob.too_humid":"Вологість вища за комфортний рівень","mob.too_warm":"Тепліше за комфортний діапазон","mob.whole_home":"увесь дім","motion.clear":"Немає руху","motion.detected":"Виявлено рух","mow.cleaned":"Скошено {t}.","mow.cleaned_by":"Скошено {t} · {by}.","mow.cleaning_l":"косіння","mow.cleaning_now":"Косить зараз","mow.last_cleaned":"Останнє косіння","mow.last_cleaning":"Останнє косіння","mow.last_time":"Косили востаннє","n_devices":{"one":"{n} пристрій","few":"{n} пристрої","many":"{n} пристроїв","other":"{n} пристрою"},"net.ap":"Точка доступу","net.cable":"кабель","net.cable_lan":"Кабель (LAN)","net.connected_devices":"Під’єднані пристрої ({n})","net.connected_here":"Під’єднано тут","net.connection":"З’єднання","net.connections":"З’єднання","net.default":"Типові","net.fair":"середній","net.good":"добрий","net.hub_links":"Зв’язки з хабами та мостами","net.includes":"Містить","net.legend":"Умовні позначення","net.link":"Зв’язок","net.no_lqi":"Якість зв’язку ще невідома (дані Zigbee завантажуються для адміністраторів).","net.no_signal":"Немає значення сигналу. Увімкніть датчик сигналу цього пристрою в Home Assistant, щоб побачити його тут.","net.not_connected":"не під’єднано","net.not_on_floor":"не на цьому поверсі","net.on_floor":"на цьому поверсі","net.path":"Маршрут","net.refresh":"Оновити","net.rescan":"Повторно сканувати мережу Zigbee","net.role":"Роль","net.router":"Маршрутизатор","net.scanning":"Сканування…","net.show_hide":"Показати / приховати","net.show_hide_range":"Показати / приховати зв’язки в цьому діапазоні","net.signal":"Сигнал","net.through":"Через {d}","net.through_k":"Через","net.via_hub":"через хаб або міст","net.weak":"слабкий","net.wifi_links":"Зв’язки Wi-Fi / LAN","net.wifi_net":"Мережа Wi-Fi","net.zha_at":"Дані Zigbee оновлено: {t}","net.z2m_first":"Натисніть «Оновити», щоб прочитати з’єднання","net.z2m_scan":"Zigbee2MQTT сканує мережу. Це може тривати кілька хвилин; пристрої тим часом можуть відповідати повільніше.","net.z2m_failed":"Нову карту не отримано","net.zigbee_links":"Зв’язки Zigbee","newov.add":"Додати до цієї картки","newov.energy":". Потім розмістіть датчики енергії в редакторі плану будинку (крок 3, точки енергії), щоб побачити лінії потоків.","newov.not_now":"Не зараз","newov.text":"Нове: шар «{o}»","offline":"Не в мережі","open_more":"Відкрити ›","ov.cleaning":"Прибирання","ov.comfort":"Комфорт","ov.custom":"Власна","ov.energy":"Енергія","ov.health":"Стан","ov.lights":"Освітлення","ov.live":"Зараз","ov.network":"Мережа","ov.people":"Люди","ov.plan":"План","ov.security":"Безпека","people.home":"Вдома","people.home_unknown":"вдома, кімната невідома","people.not_sure":"невідомо","ph.average":"середнє","ph.highest":"найвище","ph.lowest":"найнижче","ph.one":"один датчик","phantom":"Не розміщено","phantom.place_hint":"Розмістіть ці пристрої на плані в редакторі, щоб бачити їх окремо.","press.do":"Натиснути","press.q":"Натиснути «{b}»?","robot.area":"Зона","robot.charging":"Заряджається","robot.charging_l":"заряджається","robot.cleaning":"Прибирає","robot.consumables":"Витратні матеріали","robot.continue":"Продовжити","robot.dock":"База","robot.docked":"На базі","robot.error":"Помилка","robot.idle":"Очікує","robot.last_cleaning":"Останнє прибирання","robot.pause":"Призупинити","robot.paused":"Призупинено","robot.returning":"Повертається","robot.settings":"Налаштування","robot.start":"Запустити","robot.this_run":"Цей запуск","robot.took":"Тривалість","role.ap":"Маршрутизатор / точка доступу","role.btproxy":"Bluetooth проксі","role.coordinator":"Координатор","role.device":"Пристрій","role.end":"Кінцевий пристрій","role.gp":"Без батареї (Green Power)","role.hub":"Хаб / міст","role.router":"Маршрутизатор / ретранслятор","role.unavailable":"Недоступний","role.unknown":"Невідомо","rp.avg_temp":"Середня температура кімнат ({u}), від найнижчої до найвищої","rp.back_now":"Повернутися до поточного часу","rp.before":"До завантаженого періоду {n} год: показано його початок","rp.close":"Закрити історію дому","rp.day":"День","rp.future":"Цей час іще не настав: показано поточний момент","rp.go":"Перейти","rp.goto":"Перейти до дати й часу","rp.name":"Історія дому","rp.next":"Наступна подія","rp.no_switch":"Відтворення: торкніться «← Зараз», щоб перемкнути пристрої","rp.now":"Зараз","rp.overlay":"Шар для відтворення","rp.pause":"Призупинити","rp.play":"Відтворити","rp.prev":"Попередня подія","rp.range":"Проміжок","rp.short":"Відтворення","rp.speed":"Швидкість","rp.tap_goto":"Торкніться, щоб перейти до дати й часу","rp.time":"Час відтворення","rp.time_input":"Час (секунди необов’язкові)","rp.today":"Сьогодні","rp.yesterday":"Учора","save.cam_failed":"Не вдалося зберегти розташування камери.","scene.all_off":"Усе вимкнути","scene.all_on":"Усе ввімкнути","scene.bar":"Світлові сцени","scene.n":"Сцена {n}","sec.all_closed":"Усе зачинено","sec.all_secure":"Усе під охороною","sec.n_open":"Відчинено: {n}","shortcut":"Швидка дія","temperature":"Температура","temperature_details":"Докладно про температуру","temperature_l":"температура","this_device":"Цей пристрій","time.ago":"{t} тому","time.just_now":"щойно","time.now":"зараз","tip.close":"Закрити цю підказку","tip.go":"Спробувати","tip.new_in":"Нове у версії {v}","tip.text":"Двері й вікна оживають, розумніше світло та редактор із підказками","toast.cleaning_started":"Прибирання розпочато","toast.no_shortcuts_editing":"Швидкі дії не запускаються в режимі редагування","toast.pressed":"Натиснуто · {b}","toast.preview_not_run":"Попередній перегляд: «{b}» не запускається в режимі редагування","toast.unavailable":"{d} недоступний","toast.gone":"{d} більше не надається Home Assistant. Якщо ви його видалили, приберіть його з плану в Floorplan Editor.","toast.would_open":"Мало б відкритися: {u}","toast.would_press":"Мало б натиснутися: {b}","turn_off":"Вимкнути","turn_on":"Увімкнути","unavailable_l":"недоступний","unit.d":"{n} дн.","unit.h":"{n} год","unit.min":"{n} хв","yes":"так","mob.cfg_scope":"Що показувати на картці","mob.cfg_scope_help":"Режим «Увесь об’єкт» автоматично враховує додані або змінені поверхи. Режим «Лише вибрані плани» показує тільки плани поверхів, вибрані нижче.","mob.scope_property":"Увесь об’єкт","mob.scope_selected":"Лише вибрані плани","mob.cfg_plans":"Плани поверхів","mob.cfg_plans_help":"Для варіанта «Лише вибрані плани» та коли об’єкт не задано. Порожній список означає всі плани поверхів.","mob.cfg_open_floor":"Початковий поверх","mob.cfg_open_floor_help":"Поверх, із якого відкривається головна сторінка.","mob.open_main":"Головний поверх","mob.open_card":"Як у картці плану","mob.open_devices":"Поверх із найбільшою кількістю пристроїв","people.on_plan":"Кімната: {room}, план: {plan}","mob.site_floors":{"one":"Об’єкт · поверхів: {n}","other":"Об’єкт · поверхів: {n}"},"mob.whole_property":"{name} (увесь об’єкт)","zoom.fit":"Умістити","mob.cfg_zoom":"Масштабування двома пальцями","mob.cfg_zoom_help":"В альбомній орієнтації план масштабується двома пальцями; збільшений план можна пересувати одним пальцем.","mob.zoom_on":"Увімкнено (типово)","mob.zoom_off":"Вимкнено","mob.close":"Закрити","act.title":"Події вдома","act.tab_just":"Щойно","act.tab_review":"Огляд дому","act.live":"Наживо · останні 2 год","act.filter":"Показати","act.f_all":"Усі події","act.f_att":"Потребують уваги","act.h_hour":"За останню годину","act.h_earlier":"Раніше","act.h_review":"Огляд дому за сьогодні","act.h_notable":"Важливе за сьогодні","act.more":"Показати давніші події","act.empty":"За останні 2 год подій не було.","act.empty_att":"За останні 2 год нічого не потребувало уваги.","act.loading":"Завантаження…","act.now":"щойно","act.min_ago":"{n} хв тому","act.dur_m":"{m} хв","act.dur_h":"{h} год","act.dur_hm":"{h} год {m} хв","act.opened":"{n}: відчинено","act.closed":"{n}: зачинено","act.on":"{n}: увімкнено","act.off":"{n}: вимкнено","act.openclose_opened":"{n}: відчинено, потім зачинено","act.openclose_closed":"{n}: зачинено, потім відчинено","act.onoff_on":"{n}: увімкнено, потім вимкнено","act.onoff_off":"{n}: вимкнено, потім увімкнено","act.lock_locked":"{n}: замкнено й відімкнено","act.lock_unlocked":"{n}: відімкнено й замкнено","act.times":"{n}: стан змінювався {k} разів","act.locked":"{n}: замкнено","act.unlocked":"{n}: відімкнено","act.jammed":"{n}: заклинило","act.leak_detected":"Виявлено витік","act.leak_cleared":"Витік більше не виявляється","act.smoke_detected":"Виявлено дим","act.smoke_cleared":"Диму більше не виявлено","act.gas_detected":"Виявлено газ","act.gas_cleared":"Газу більше не виявлено","act.co_detected":"Виявлено чадний газ","act.co_cleared":"Чадного газу більше не виявлено","act.heat_detected":"Виявлено перегрівання","act.heat_cleared":"Перегрівання більше не виявлено","act.safety_detected":"Попередження про небезпеку","act.safety_cleared":"Попередження знято","act.clean_start":"{n}: розпочато прибирання","act.mow_start":"{n}: розпочато косіння","act.robot_finished":"{n}: роботу завершено","act.robot_stuck":"Застряг: {n}","act.finished":"{n}: завершено","act.mode":"{n}: встановлено режим «{s}»","act.armed":"Сигналізацію ввімкнено ({s})","act.alarm_disarmed":"Сигналізацію вимкнено","act.alarm_triggered":"Спрацювала сигналізація","act.arrived":"Повернення додому: {n}","act.left":"Вихід з дому: {n}","act.zone":"{n}: у зоні «{z}»","act.offline":"{n}: поза мережею","act.online":"{n}: знову в мережі","act.air_good":"Якість повітря знову добра","act.air_mod":"Якість повітря стала помірною","act.air_poor":"Якість повітря погіршилася","act.t_low":"Температура нижча за комфортний рівень","act.t_high":"Температура вища за комфортний рівень","act.t_ok":"Температура знову комфортна","act.h_low":"Вологість нижча за комфортний рівень","act.h_high":"Вологість вища за комфортний рівень","act.h_ok":"Вологість знову комфортна","act.g_light_on":"Світильників увімкнено: {k}","act.g_light_off":"Світильників вимкнено: {k}","act.g_cover_opened":"Ролет відкрито: {k}","act.g_cover_closed":"Ролет закрито: {k}","act.g_opening_opened":"Дверей і вікон відчинено: {k}","act.g_opening_closed":"Дверей і вікон зачинено: {k}","act.notifs":{"one":"Сповіщення: {n}","other":"Сповіщення: {n}"},"act.notifs_sub":"Від Home Assistant","act.notif":"Сповіщення","act.no_notifs":"Сповіщень немає.","act.dismiss":"Відхилити","act.dismiss_all":"Відхилити всі","act.r_issues":"Поточні проблеми","act.r_issues_s":"Перегляньте, що зараз потребує уваги","act.r_air":"Якість повітря: {r}","act.r_air_s":"Сьогодні повітря було поганим протягом {d}","act.r_open_s":"Загалом відчинено протягом {d}","act.r_resolved":"Сьогодні проблему усунуто за {d}","act.r_active":"Сьогодні досі не усунуто","act.r_today":"Сьогодні","act.r_robot_done":"Прибирання завершено","act.r_robot_stuck":"Застряг сьогодні","act.r_robot_run":"Початок роботи сьогодні","act.r_finished_at":"Завершено о {t}","act.r_family":"Повернення додому","act.r_family_s":{"one":"{n} людина повернулася додому","few":"{n} людини повернулися додому","many":"{n} людей повернулися додому","other":"{n} людини повернулося додому"},"act.r_offline_s":"Не було в мережі {d} сьогодні","act.r_quiet":"Спокійний день: поки без помітних подій.","ps.title":"Налаштування відображення","ps.lead":"Ці зміни бачите лише ви, на кожному вашому телефоні.","ps.density":"Щільність","ps.density_compact":"Компактна","ps.density_balanced":"Збалансована","ps.density_detailed":"Докладна","ps.look":"Тема","ps.look_light":"Світла","ps.look_dark":"Темна","ps.look_auto":"Як у Home Assistant","ps.sections":"Розділи головної сторінки","ps.up":"Перемістити вище","ps.down":"Перемістити нижче","ps.hide":"Приховати","ps.show":"Показати","ps.reset":"Скинути до налаштувань панелі","appl.since_restart":"Від останнього перезапуску Home Assistant","act.ha_restart":"Home Assistant перезапущено","act.down":"Не працював {d}","act.r_ha":{"one":"Home Assistant перезапустився","other":"Перезапусків Home Assistant: {n}"},"act.t_drop":"Температура знизилася на {d}°","act.t_rise":"Температура підвищилася на {d}°","act.h_drop":"Вологість знизилася на {d}%","act.h_rise":"Вологість підвищилася на {d}%","floor.views":"Ракурси","mob.no_issues":"Зараз нічого не потребує уваги.","op.leg":"Двері та вікна","op.leg_open":"Відчинено","op.leg_alert":"Відчинено, тривога","op.leg_mis":"Ролету закрито, контакт відчинено","op.leg_lock":"Замкнено / відімкнено","op.left":"Ліворуч","op.right":"Праворуч","op.shutter":"Ролета","op.h_shs_open":"Ролети відкриті","op.h_shs_closed":"Ролети закриті","op.h_shs_part":"Ролети частково відкриті","op.h_sh_open":"Ролета відкрита","op.h_sh_closed":"Ролета закрита","op.h_sh_part":"Ролета частково відкрита","op.h_open":"Відчинено","op.h_closed":"Зачинено","op.h_x_locked":"{s} і замкнено","op.h_x_unlocked":"{s} і відімкнено","op.h_locked":"Замкнено","op.h_unlocked":"Відімкнено","op.s_all_closed":"Усе зачинено","op.s_n_open":"{n} з {m} відчинено","op.sh_left":"Ліва ролета","op.sh_right":"Права ролета","op.sh_one":"Ролета","op.both":"Керувати обома","op.sens":"Вікно та датчики","op.sens_n":"{n} датчики · {s}","op.lock":"Замкнути","op.unlock":"Відімкнути","op.w_open":"Вікно відчинене","op.w_closed":"Вікно зачинене","op.d_open":"Двері відчинені","op.d_closed":"Двері зачинені","op.sens_d":"Двері та датчики","op.sh_sens_open":"Датчик ролети відкритий","op.sens_open":"Датчик відкритий","op.cv_curtain":"Штора","op.cv_curtains":"Штори","op.cv_roller":"Рулонна штора","op.cv_rollers":"Рулонні штори","op.h_cv_open":"Штора відкрита","op.h_cv_closed":"Штора закрита","op.h_cv_part":"Штора частково відкрита","op.h_cvs_open":"Штори відкриті","op.h_cvs_closed":"Штори закриті","op.h_cvs_part":"Штори частково відкриті","op.h_rl_open":"Рулонна штора відкрита","op.h_rl_closed":"Рулонна штора закрита","op.h_rl_part":"Рулонна штора частково відкрита","op.h_rls_open":"Рулонні штори відкриті","op.h_rls_closed":"Рулонні штори закриті","op.h_rls_part":"Рулонні штори частково відкриті","mob.n_win_open":{"one":"Відчинено {n} вікно","few":"Відчинено {n} вікна","many":"Відчинено {n} вікон","other":"Відчинено {n} вікна"},"mob.n_door_open":{"one":"Відчинено {n} двері","few":"Відчинено {n} двері","many":"Відчинено {n} дверей","other":"Відчинено {n} дверей"},"mob.cap_lights":"лк = виміряне світло · Світло / Темно = датчики світла","mob.cap_comfort":"температура · вологість · якість повітря","mob.cap_security":"двері, вікна, замки та сигналізація","mob.cap_network":"з’єднання та сигнал кожного пристрою","mob.cap_health":"батареї та пристрої, що потребують уваги","mob.cap_cleaning":"час від останнього прибирання кожної кімнати","mob.cap_energy":"потужність зараз, за пристроями","mob.k_of_n_on":"Увімкнено {k} з {n}","mob.n_issues":{"one":"{n} проблема","few":"{n} проблеми","many":"{n} проблем","other":"{n} проблеми"},"mob.k_of_n_online":"{k}/{n} у мережі","mob.today":"{v} сьогодні","mob.w_house":"{w} будинок","mob.on_plan":"На плані · {w}","tb.thermal":"Теплова поведінка","tb.cools_down":"Остигає","tb.warms_up":"Нагрівається","tb.cools_ac":"Охолоджується з кондиціонером","tb.warms_no_ac":"Нагрівається без кондиціонера","tb.what_d":"За 2 години без опалення","tb.what_w":"За 1 годину з опаленням","tb.what_c":"За 1 годину з кондиціонером","tb.what_u":"За 2 години без кондиціонера","tb.t_d":"Наскільки остигає за 2 години без опалення","tb.t_w":"Наскільки нагрівається за 1 годину з опаленням","tb.t_c":"Наскільки охолоджується за 1 годину з кондиціонером","tb.t_u":"Наскільки нагрівається за 2 години без кондиціонера","tb.t_o":"Наскільки охололо з відчиненими дверима чи вікном","tb.n_outside":"{r} надворі","tb.now_v":"зараз {v}","tb.last_days":{"one":"Останній {n} день","few":"Останні {n} дні","many":"Останні {n} днів","other":"Останні {n} дня"},"tb.not_yet":"Ще недостатньо вимірювань","tb.only_n":{"one":"Поки лише {n} раз","few":"Поки лише {n} рази","many":"Поки лише {n} разів","other":"Поки лише {n} раза"},"tb.reading":"Читання історії Home Assistant…","tb.no_answer":"Зараз не вдалося прочитати. Спробуйте пізніше.","tb.room":"Кімната","tb.outside":"Надворі","tb.prev_day":"Попередній день","tb.next_day":"Наступний день","tb.heating":"Опалення","tb.cooling":"Охолодження","tb.central":"Центральне опалення","tb.ac":"Кондиціонер","tb.sunlight":"Сонячне світло","tb.doors":"Двері та вікна","tb.closed":"зачинено","tb.not_on":"вимкнено","tb.no_data":"немає даних","tb.n_opened":"відчинялися: {n}","tb.h_min":"{h} год {m} хв","tb.sliding":"Розсувні двері","tb.door":"Двері","tb.window":"Вікно","tb.the_sliding":"розсувні двері","tb.the_door":"двері","tb.the_window":"вікно","tb.i_heat_open":"Опалення працювало {n} хв, поки було відчинено: {o}.","tb.i_cool_open":"Охолодження працювало {n} хв, поки було відчинено: {o}.","tb.i_fast":"Ця кімната остигає швидше за будь-яку іншу порівнянну кімнату.","tb.i_slow":"Ця кімната остигає повільніше за будь-яку іншу порівнянну кімнату.","tb.no_temp":"Немає температури для цієї кімнати: жоден її термометр не придатний.","tb.show_health":"Показати у «Стан»","tb.stuck_at":"Застрягло на {v}","tb.for_day":"понад добу","tb.for_days":{"one":"вже {n} день","few":"вже {n} дні","many":"вже {n} днів","other":"вже {n} дня"},"tb.more_10":"понад 10 днів","tb.stuck_what":"Це значення більше не змінюється, тому «Комфорт» і «Теплова поведінка» його не враховують. Спробуйте повторно під'єднати пристрій.","tb.device_page":"Сторінка пристрою","tb.row_cools":"Остигає на {v}","tb.row_warms":"Нагрівається на {v}"},"zh":{"action":"操作","actions":"操作","admin.new_place":"新增 {n} 个 · 放置它们","admin.new_short":"新增 {n} 个","admin.new_title":{"other":"新增 {n} 台设备 · 仅管理员可见"},"alloff.n_on":{"other":"有 {n} 盏灯亮着。"},"alloff.none":"当前没有灯亮着。","alloff.q":"关闭所有灯？","appl.appliances":"家电","appl.done_unload":"已完成 · 点按取出","appl.door_open":"舱门打开","appl.drying":"烘干中","appl.error":"错误","appl.finished":"已完成","appl.idle":"空闲","appl.min_elapsed":"已运行 {n} 分钟","appl.min_left":"剩余 {n} 分钟","appl.hm_left":"剩余 {h} 小时 {m} 分钟","appl.hm_elapsed":"已运行 {h} 小时 {m} 分钟","appl.paused":"已暂停","appl.pct_done":"已完成 {n}%","appl.run_coffee":"正在冲泡","appl.run_oven":"正在烹饪","appl.run_printer":"正在打印","appl.running":"运行中","appl.unavailable":"状态不可用","appl.unloaded":"已取出","bar.more":"更多按钮","bar.overlays":"叠加层","bar.scroll_back":"滚动到开头","battery":"电池","bond":"组合","cancel":"取消","card.choose_plan":"请选择平面图（plan: <plan id>）","card.description":"带实时叠加层的平面图：实时、灯光、舒适、安防、网络、健康及自定义叠加层。","card.plan_missing":"未找到平面图“{p}”。请检查平面图 ID，或在侧边栏中打开平面图编辑器。","chip.n_of_on":"{t} 个中有 {n} 个开启","chip.n_of_open":"{t} 个中有 {n} 个打开","chip.n_on":"{n} 个开启","chip.n_open":"{n} 个打开","chip.off":"关闭","chip.on":"开启","clean.cant_room":"您的扫地机器人无法从 Home Assistant 清洁单个房间（需要房间地图，Home Assistant 2026.3+）。","clean.clean_now":"立即清洁","clean.cleaned":"已于 {t} 清洁。","clean.cleaned_by":"已于 {t} 由 {by} 清洁。","clean.cleaning_l":"清洁中","clean.cleaning_now":"正在清洁","clean.due":"到期","room.size":"房间面积","clean.every_d":"每 {n} 天","clean.in_d":"{n} 天后","clean.last7":"最近 7 天","clean.last_cleaned":"上次清洁时间","clean.last_time":"上次清洁","clean.leg_fresh":"较新","clean.leg_now":"现在","clean.map_hint":"请在机器人设置中将此房间映射到机器人的某个房间（将扫地机分区映射到区域），以便从这里清洁。","clean.never":"从未","clean.none_yet":"此处尚无清洁记录。","clean.not_cleaned":"未清洁","clean.now":"现在","clean.now_with":"立即使用 {r} 清洁","clean.robot_usually":"机器人通常清洁","clean.usually_takes":"通常耗时","climate.auto":"自动","climate.cooling":"制冷","climate.defrosting":"除霜","climate.dry":"除湿","climate.drying":"干燥","climate.fan":"送风","climate.heating":"制热","climate.idle":"空闲","climate.off":"关闭","climate.preheating":"预热","close":"关闭","conn.radio":"无线","cover.all":"全部","cover.close":"关闭","cover.close_all":"全部关闭","cover.open":"打开","cover.open_all":"全部打开","cover.position":"位置","cover.stop":"停止","cover.stop_all":"全部停止","details":"详情","details_more":"详情 ›","edit.hide_here":"在此处隐藏（仅当前叠加层）","energy.grid":"电网","energy.last24":"最近 24 小时","energy.loading":"正在加载能源数据…","energy.no_data":"能源数据不可用","energy.none_yet":"Home Assistant 的能源设置中还没有设备。请前往 设置 → 仪表盘 → 能源 添加设备，它们会显示在这里。","energy.not_on_plan":"不在此平面图上","energy.now_live":"现在（实时）","energy.on_plan":"已在平面图上","energy.panel":"配电箱","energy.place_panel":"请在平面图编辑器（第 3 步：能源点）中放置配电箱，以查看流向线。","energy.rooms_darker":"房间：颜色越深，能耗越高","energy.scrub":"能源：过去 24 小时，按小时查看","energy.solar":"太阳能","floor.change_a":"第 {f} 层，切换楼层","floor.change_t":"{f}：切换楼层","floor.down":"向下一层","floor.floors":"楼层","floor.left":"平面图向左","floor.right":"平面图向右","floor.up":"向上一层","graphs_more":"图表 ›","heat.estimated":"根据传感器估算","heat.room_temp":"室内温度","heat.strength":"热力图强度","hist.not_enough":"历史数据不足","humidity":"湿度","humidity_details":"湿度详情","humidity_l":"湿度","lay.air":"空调气流","lay.heating":"供暖","lay.hc":"供暖与制冷","lay.hc_air":"空调","lay.hc_rads":"暖气片","lay.hc_ufh":"地暖","lay.all_sensors":"所有传感器","lay.cams":"摄像头","lay.cams_not_replay":"摄像头（回放中不可用）","lay.clim":"温控设备","lay.fill":"房间底色","lay.flow":"流向线","lay.heat":"热力图","lay.house":"房屋平面图","lay.night":"夜间","lay.sunpath":"太阳与月亮","sun.rise":"日出","sun.set":"日落","sun.day":"日照","sun.elev":"高度","sun.az":"方位","sun.north":"北","moon.rise":"月出","moon.set":"月落","moon.phase":"月相","moon.p0":"新月","moon.p1":"蛾眉月","moon.p2":"上弦月","moon.p3":"盈凸月","moon.p4":"满月","moon.p5":"亏凸月","moon.p6":"下弦月","moon.p7":"残月","lay.labels":"温度标签","lay.no_cam_replay":"回放中没有摄像头视频","lay.pall":"所有代理外围圆环","lay.path":"清洁路径","lay.path_last":"上次运行的路径","lay.pdist":"人员间距","lay.reset":"恢复卡片的默认设置","lay.rooms":"房间名称","lay.activity":"房间活动","lay.lmarkers":"灯光标记","lay.lux":"照度传感器","lay.levels":"光照水平","ll.live":"实时","ll.sim":"夜间模拟","ll.dark":"暗","ll.moderate":"适中","ll.bright":"明亮","ll.try":"在此试放一盏灯","ll.output":"光通量","ll.preview":"预览","ll.sim_only":"仅为模拟","ll.estimated":"估算值，非测量值","lux.light":"明亮","lux.dark":"黑暗","ll.one_virtual":"1 盏虚拟灯","ll.n_virtual":"{n} 盏虚拟灯","ll.reset_all":"全部重置","ll.remove":"移除这盏灯","ll.m_ceiling":"吸顶","ll.m_wall":"壁挂","ll.m_table":"台灯","ll.m_floor":"落地灯","ll.rooms":"房间光照","ll.drag_hint":"拖动虚拟灯以调整位置。","ll.sug":"照明建议","ll.live_what":"当前照明，包括自然光。","ll.sim_what":"模拟全部灯开启，室内门打开，无日光。","ll.back_live":"返回实时光照水平","ll.sim_note":"全部灯开启 · 室内门打开","layers":"图层","leg.colour_strength":"颜色强度","mob.afternoon":"下午好","mob.air_good":"空气良好","mob.air_l":"空气","mob.air_mod":"空气一般","mob.air_poor":"空气较差","mob.alarm_panel":"警报","mob.alert":"提醒","mob.all_closed":"全部关闭","mob.all_devices":"所有设备","mob.all_fine":"一切正常","mob.all_good":"一切良好","mob.all_good_s":"一切良好","mob.all_off":"全部关闭","mob.all_online":"全部在线","mob.appliances":"家电","mob.aq_0":"良好","mob.aq_1":"一般","mob.aq_2":"较差","mob.as_grid":"以网格显示","mob.as_row":"以行显示","mob.away":"离家","mob.back":"返回","mob.battery":"电量 {n}%","mob.brightness":"亮度","mob.cameras":"摄像头","mob.card_desc":"手机上的家：来自平面图的房间、设备和叠加层。","mob.card_name":"Device Floorplan（移动端）","mob.cfg_hide_header":"在手机上隐藏 Home Assistant 顶栏","mob.cfg_hide_help":"仅在此仪表盘打开期间生效；底部的 ☰ 可打开菜单。要编辑仪表盘，请在地址后添加 ?edit=1。","mob.cfg_layout":"布局","mob.cfg_layout_help":"自动：手机横屏时显示房屋浏览器。","mob.cfg_people":"家庭成员","mob.cfg_people_help":"计为在家/离家的成员。留空则包含 Home Assistant 中的所有人。","mob.cfg_room_order":"房间顺序","mob.cfg_sections":"主页分区","mob.cfg_sections_help":"主页显示哪些分区，以及按此顺序显示。","mob.cfg_source":"设置来源","mob.cfg_source_auto":"自动（找到的第一张平面图卡片）","mob.cfg_source_help":"移动端卡片使用其叠加层、设备、人员、场景和外观的平面图卡片（不使用其布局）。","mob.climate_to":"{s} 调至 {t}°","mob.control":"控制","mob.details":"详情","mob.devices":"设备","mob.door":"门","mob.door_open":"门已打开","mob.energy":"能源","mob.evening":"晚上好","mob.floor_down":"下一层","mob.floor_up":"上一层","mob.floors":"楼层","mob.g_appl":"家电","mob.g_comfort":"舒适","mob.g_lights":"灯光","mob.g_media":"媒体","mob.g_other":"其他","mob.g_security":"安防","mob.hide":"隐藏","mob.hint_land":"点按房间将其打开，或点按设备进行控制","mob.hint_port":"点按房间将其打开","mob.home":"家","mob.home_control":"家居控制","mob.house_hint":"点按楼层将其打开","mob.in_room":"在 {room}","mob.inside":"室内","mob.k_of_n_home":"{k}/{n} 在家","mob.last":"上次运行","mob.last_run":"上次运行 {t}","mob.layout_auto":"自动","mob.layout_landscape":"始终横屏","mob.layout_portrait":"始终竖屏","mob.lights_on":{"other":"{n} 盏灯亮着"},"mob.measured":"现在，来自带功率读数的设备","mob.menu":"Home Assistant 菜单","mob.morning":"早上好","mob.n_attention":{"other":"{n} 项需要查看"},"mob.n_devices":{"other":"{n} 台设备"},"mob.n_floors":{"other":"{n} 个楼层"},"mob.n_home":{"other":"{n} 人在家"},"mob.n_low":{"other":"{n} 个电量低"},"mob.n_offline":{"other":"{n} 个离线"},"mob.n_on":{"other":"{n} 个开启"},"mob.n_rooms":{"other":"{n} 个房间"},"mob.n_shown":{"other":"显示 {n} 个"},"mob.n_warn":{"other":"{n} 条警告"},"mob.need_att":{"other":"{n} 项需要注意"},"mob.needs_look":"需要查看","mob.next_room":"下一个房间","mob.no_people":"无人员","mob.no_plans":"还没有平面图：请在平面图编辑器中绘制一张。","mob.no_room":"无房间","mob.nothing":"这里没有内容","mob.now_n":{"other":"有 {n} 项动态"},"mob.offline":"离线","mob.open":"打开","mob.open_n":{"other":"{n} 个打开"},"mob.openings":"门窗","mob.order_active":"最活跃优先","mob.order_alpha":"按字母顺序","mob.order_plan":"按平面图顺序","mob.outside":"室外","mob.outside_l":"室外","mob.people":"人员","mob.power":"功率","mob.prev_room":"上一个房间","mob.program":"程序","mob.quiet":"安静","mob.rooms":"房间","mob.search":"搜索设备或房间","mob.sec_appliances":"家电","mob.sec_cameras":"摄像头","mob.sec_control":"家居控制","mob.sec_rooms":"房间","mob.see_all":"查看全部","mob.show_plan":"显示平面图","mob.shutters":"遮阳帘","mob.status":"状态","mob.too_cold":"低于舒适范围","mob.too_dry":"比舒适范围更干燥","mob.too_humid":"比舒适范围更潮湿","mob.too_warm":"高于舒适范围","mob.whole_home":"全屋","motion.clear":"无人活动","motion.detected":"检测到活动","mow.cleaned":"已于 {t} 割草。","mow.cleaned_by":"已于 {t} 由 {by} 割草。","mow.cleaning_l":"割草中","mow.cleaning_now":"正在割草","mow.last_cleaned":"上次割草时间","mow.last_cleaning":"上次割草","mow.last_time":"上次割草","n_devices":{"other":"{n} 台设备"},"net.ap":"接入点","net.cable":"有线","net.cable_lan":"有线（LAN）","net.connected_devices":"已连接设备（{n}）","net.connected_here":"此处已连接","net.connection":"连接","net.connections":"连接","net.default":"默认","net.fair":"一般","net.good":"良好","net.hub_links":"集线器 / 网桥连接","net.includes":"包含","net.legend":"图例","net.link":"连接","net.no_lqi":"尚不清楚链路质量（Zigbee 数据仅对管理员加载）。","net.no_signal":"没有信号值：请在 Home Assistant 中启用此设备的信号传感器，以便在这里查看。","net.not_connected":"未连接","net.not_on_floor":"不在此楼层","net.on_floor":"在此楼层","net.path":"路径","net.refresh":"刷新","net.rescan":"重新扫描 Zigbee 网络","net.role":"角色","net.router":"路由器","net.scanning":"正在扫描…","net.show_hide":"显示 / 隐藏","net.show_hide_range":"显示 / 隐藏此范围内的连接","net.signal":"信号","net.through":"经由 {d}","net.through_k":"经由","net.via_hub":"经由集线器 / 网桥","net.weak":"较弱","net.wifi_links":"Wi-Fi / LAN 连接","net.wifi_net":"Wi-Fi 网络","net.zha_at":"Zigbee 数据更新于 {t}","net.z2m_first":"按“刷新”以读取链路","net.z2m_scan":"Zigbee2MQTT 会扫描网络，可能需要几分钟，期间设备响应可能变慢。","net.z2m_failed":"未收到新的网络图","net.zigbee_links":"Zigbee 连接","newov.add":"添加到此卡片","newov.energy":"。然后在平面图编辑器（第 3 步：能源点）中放置能源传感器，以显示流向线。","newov.not_now":"暂不","newov.text":"新功能：{o} 叠加层","offline":"离线","open_more":"打开 ›","ov.cleaning":"清洁","ov.comfort":"舒适","ov.custom":"自定义","ov.energy":"能源","ov.health":"健康","ov.lights":"灯光","ov.live":"实时","ov.network":"网络","ov.people":"人员","ov.plan":"平面图","ov.security":"安防","people.home":"在家","people.home_unknown":"在家，房间未知","people.not_sure":"不确定","ph.average":"平均值","ph.highest":"最高值","ph.lowest":"最低值","ph.one":"单个传感器","phantom":"虚拟设备","phantom.place_hint":"请在平面图编辑器中将此设备放置到平面图上，以便单独查看每个设备。","press.do":"按下","press.q":"按下“{b}”？","robot.area":"区域","robot.charging":"充电中","robot.charging_l":"充电中","robot.cleaning":"清洁中","robot.consumables":"耗材","robot.continue":"继续","robot.dock":"回充座","robot.docked":"已回充","robot.error":"错误","robot.idle":"空闲","robot.last_cleaning":"上次清洁","robot.pause":"暂停","robot.paused":"已暂停","robot.returning":"返回中","robot.settings":"设置","robot.start":"启动","robot.this_run":"本次运行","robot.took":"耗时","role.ap":"路由器 / 接入点","role.btproxy":"蓝牙代理","role.coordinator":"协调器","role.device":"设备","role.end":"终端设备","role.gp":"无电池（Green Power）","role.hub":"集线器 / 网桥","role.router":"路由器 / 中继器","role.unavailable":"不可用","role.unknown":"未知","rp.avg_temp":"房间平均温度（{u}），最低至最高","rp.back_now":"返回现在","rp.before":"在已加载的 {n} 小时之前：显示起始状态","rp.close":"关闭家庭回放","rp.day":"日期","rp.future":"该时间尚未到来：正在显示现在","rp.go":"前往","rp.goto":"前往指定日期和时间","rp.name":"家庭回放","rp.next":"下一个事件","rp.no_switch":"回放：点按 ← 现在 可切换设备","rp.now":"现在","rp.overlay":"要回放的叠加层","rp.pause":"暂停","rp.play":"播放","rp.prev":"上一个事件","rp.range":"范围","rp.short":"回放","rp.speed":"速度","rp.tap_goto":"点按以前往指定日期和时间","rp.time":"回放时间","rp.time_input":"时间（秒可选填）","rp.today":"今天","rp.yesterday":"昨天","save.cam_failed":"无法保存摄像头位置。","scene.all_off":"全部关闭","scene.all_on":"全部打开","scene.bar":"灯光场景","scene.n":"场景 {n}","sec.all_closed":"全部关闭","sec.all_secure":"全部安全","sec.n_open":"{n} 个打开","shortcut":"快捷方式","temperature":"温度","temperature_details":"温度详情","temperature_l":"温度","this_device":"此设备","time.ago":"{t}前","time.just_now":"刚刚","time.now":"现在","tip.close":"关闭此提示","tip.go":"试试看","tip.new_in":"{v} 新功能","tip.text":"门窗生动呈现、更智能的照明与引导式编辑器","toast.cleaning_started":"已开始清洁","toast.no_shortcuts_editing":"编辑时不会运行快捷方式","toast.pressed":"已按下 · {b}","toast.preview_not_run":"预览：编辑时不会运行“{b}”","toast.unavailable":"{d} 不可用","toast.gone":"Home Assistant 不再提供 {d}。如果您已将其移除，请在平面图编辑器中将其从平面图上移除。","toast.would_open":"将打开：{u}","toast.would_press":"将按下：{b}","turn_off":"关闭","turn_on":"开启","unavailable_l":"不可用","unit.d":"{n} 天","unit.h":"{n} 小时","unit.min":"{n} 分钟","yes":"是","mob.cfg_scope":"仪表盘包含的内容","mob.cfg_scope_help":"添加或更改楼层时，“整个物业”会跟随您的物业更新。“仅所选平面图”则只显示下方指定的平面图。","mob.scope_property":"整个物业","mob.scope_selected":"仅所选平面图","mob.cfg_plans":"平面图","mob.cfg_plans_help":"与“仅所选平面图”配合使用（在没有物业时也会使用）。留空则包含所有平面图。","mob.cfg_open_floor":"打开时显示","mob.cfg_open_floor_help":"主页的起始位置。","mob.open_main":"主楼层","mob.open_card":"与平面图卡片相同","mob.open_devices":"设备最多的楼层","people.on_plan":"{room}，位于 {plan}","mob.site_floors":{"other":"总平面图 + {n} 层"},"mob.whole_property":"{name}（整个物业）","zoom.fit":"适应窗口","mob.cfg_zoom":"双指缩放","mob.cfg_zoom_help":"横屏：双指缩放平面图，放大后单指可移动平面图。","mob.zoom_on":"开启（默认）","mob.zoom_off":"关闭","mob.close":"关闭","act.title":"家庭动态","act.tab_just":"刚刚发生","act.tab_review":"家庭回顾","act.live":"实时 · 最近 2 小时","act.filter":"显示","act.f_all":"全部动态","act.f_att":"需要关注","act.h_hour":"最近一小时","act.h_earlier":"更早","act.h_review":"今日家庭回顾","act.h_notable":"今日重要事件","act.more":"显示更早的动态","act.empty":"最近 2 小时内没有发生任何事。","act.empty_att":"最近 2 小时内没有需要关注的事项。","act.loading":"加载中…","act.now":"刚刚","act.min_ago":"{n} 分钟前","act.dur_m":"{m} 分钟","act.dur_h":"{h} 小时","act.dur_hm":"{h} 小时 {m} 分钟","act.opened":"{n} 已打开","act.closed":"{n} 已关闭","act.on":"{n} 已开启","act.off":"{n} 已关闭","act.openclose_opened":"{n} 已打开又关闭","act.openclose_closed":"{n} 已关闭又打开","act.onoff_on":"{n} 已开启又关闭","act.onoff_off":"{n} 已关闭又开启","act.lock_locked":"{n} 已上锁又解锁","act.lock_unlocked":"{n} 已解锁又上锁","act.times":"{n} 切换了 {k} 次","act.locked":"{n} 已上锁","act.unlocked":"{n} 已解锁","act.jammed":"{n} 卡住了","act.leak_detected":"检测到漏水","act.leak_cleared":"漏水已解除","act.smoke_detected":"检测到烟雾","act.smoke_cleared":"烟雾已解除","act.gas_detected":"检测到燃气","act.gas_cleared":"燃气已解除","act.co_detected":"检测到一氧化碳","act.co_cleared":"一氧化碳已解除","act.heat_detected":"检测到高温","act.heat_cleared":"高温已解除","act.safety_detected":"安全警报","act.safety_cleared":"安全警报已解除","act.clean_start":"{n} 开始清洁","act.mow_start":"{n} 开始割草","act.robot_finished":"{n} 已完成","act.robot_stuck":"{n} 被卡住","act.finished":"{n} 已完成","act.mode":"{n} 设为 {s}","act.armed":"警报已布防（{s}）","act.alarm_disarmed":"警报已撤防","act.alarm_triggered":"警报已触发","act.arrived":"{n} 已到家","act.left":"{n} 已离家","act.zone":"{n} 位于 {z}","act.offline":"{n} 已离线","act.online":"{n} 已重新在线","act.air_good":"空气质量恢复良好","act.air_mod":"空气质量变为一般","act.air_poor":"空气质量变差","act.t_low":"低于舒适温度","act.t_high":"高于舒适温度","act.t_ok":"恢复舒适","act.h_low":"比舒适范围更干燥","act.h_high":"比舒适范围更潮湿","act.h_ok":"恢复舒适","act.g_light_on":"{k} 盏灯已打开","act.g_light_off":"{k} 盏灯已关闭","act.g_cover_opened":"{k} 个遮阳帘已打开","act.g_cover_closed":"{k} 个遮阳帘已关闭","act.g_opening_opened":"{k} 扇门窗已打开","act.g_opening_closed":"{k} 扇门窗已关闭","act.notifs":{"other":"{n} 条通知"},"act.notifs_sub":"来自 Home Assistant","act.notif":"通知","act.no_notifs":"没有通知。","act.dismiss":"忽略","act.dismiss_all":"全部忽略","act.r_issues":"当前问题","act.r_issues_s":"查看现在需要关注的事项","act.r_air":"{r} 空气质量","act.r_air_s":"今日有 {d} 空气质量较差","act.r_open_s":"累计打开 {d}","act.r_resolved":"今日，在 {d} 后解决","act.r_active":"今日，仍处于活动状态","act.r_today":"今天","act.r_robot_done":"清洁完成","act.r_robot_stuck":"今日被卡住","act.r_robot_run":"今日开始","act.r_finished_at":"完成于 {t}","act.r_family":"家庭成员到家","act.r_family_s":{"other":"{n} 人回到家中"},"act.r_offline_s":"今日离线 {d}","act.r_quiet":"安静的一天：目前没有值得关注的事情。","ps.title":"显示设置","ps.lead":"只有您能看到这些更改，在您使用的每部手机上。","ps.density":"信息密度","ps.density_compact":"紧凑","ps.density_balanced":"均衡","ps.density_detailed":"详细","ps.look":"外观","ps.look_light":"浅色","ps.look_dark":"深色","ps.look_auto":"跟随 HA","ps.sections":"主页分区","ps.up":"上移","ps.down":"下移","ps.hide":"隐藏","ps.show":"显示","ps.reset":"恢复仪表盘的设置","appl.since_restart":"自 HA 重启以来","act.ha_restart":"Home Assistant 已重启","act.down":"停机 {d}","act.r_ha":{"other":"Home Assistant 已重启 {n} 次"},"act.t_drop":"温度下降 {d}°","act.t_rise":"温度上升 {d}°","act.h_drop":"湿度下降 {d}%","act.h_rise":"湿度上升 {d}%","floor.views":"视图","mob.no_issues":"目前没有需要关注的事项。","op.leg":"门窗","op.leg_open":"打开","op.leg_alert":"打开，警报","op.leg_mis":"遮阳帘关闭，门磁打开","op.leg_lock":"已上锁 / 已解锁","op.left":"左","op.right":"右","op.shutter":"遮阳帘","op.h_shs_open":"遮阳帘打开","op.h_shs_closed":"遮阳帘关闭","op.h_shs_part":"遮阳帘部分打开","op.h_sh_open":"遮阳帘打开","op.h_sh_closed":"遮阳帘关闭","op.h_sh_part":"遮阳帘部分打开","op.h_open":"打开","op.h_closed":"关闭","op.h_x_locked":"{s}并已上锁","op.h_x_unlocked":"{s}并已解锁","op.h_locked":"已上锁","op.h_unlocked":"已解锁","op.s_all_closed":"全部关闭","op.s_n_open":"{m} 个中有 {n} 个打开","op.sh_left":"左遮阳帘","op.sh_right":"右遮阳帘","op.sh_one":"遮阳帘","op.both":"同时控制两者","op.sens":"窗户与传感器","op.sens_n":"{n} 个传感器 · {s}","op.lock":"上锁","op.unlock":"解锁","op.w_open":"窗户打开","op.w_closed":"窗户关闭","op.d_open":"门打开","op.d_closed":"门关闭","op.sens_d":"门与传感器","op.sh_sens_open":"遮阳帘传感器打开","op.sens_open":"传感器打开","op.cv_curtain":"窗帘","op.cv_curtains":"窗帘","op.cv_roller":"卷帘","op.cv_rollers":"卷帘","op.h_cv_open":"窗帘打开","op.h_cv_closed":"窗帘关闭","op.h_cv_part":"窗帘部分打开","op.h_cvs_open":"窗帘打开","op.h_cvs_closed":"窗帘关闭","op.h_cvs_part":"窗帘部分打开","op.h_rl_open":"卷帘打开","op.h_rl_closed":"卷帘关闭","op.h_rl_part":"卷帘部分打开","op.h_rls_open":"卷帘打开","op.h_rls_closed":"卷帘关闭","op.h_rls_part":"卷帘部分打开","mob.n_win_open":{"other":"{n} 扇窗开着"},"mob.n_door_open":{"other":"{n} 扇门开着"},"mob.cap_lights":"lx = 实测光照 · 亮 / 暗 = 光线传感器","mob.cap_comfort":"温度 · 湿度 · 空气质量","mob.cap_security":"门、窗、锁和警报","mob.cap_network":"每台设备的连接和信号","mob.cap_health":"需要关注的电池和设备","mob.cap_cleaning":"每个房间距上次清洁的时间","mob.cap_energy":"当前功率，按设备","mob.k_of_n_on":"{n} 盏中 {k} 盏亮着","mob.n_issues":{"other":"{n} 个问题"},"mob.k_of_n_online":"{k}/{n} 在线","mob.today":"今天 {v}","mob.w_house":"全屋 {w}","mob.on_plan":"平面图上 · {w}","tb.thermal":"热特性","tb.cools_down":"降温","tb.warms_up":"升温","tb.cools_ac":"空调降温","tb.warms_no_ac":"无空调升温","tb.what_d":"2 小时无供暖","tb.what_w":"1 小时供暖","tb.what_c":"1 小时空调","tb.what_u":"2 小时无空调","tb.t_d":"无供暖 2 小时降温幅度","tb.t_w":"供暖 1 小时升温幅度","tb.t_c":"空调 1 小时降温幅度","tb.t_u":"无空调 2 小时升温幅度","tb.t_o":"门窗打开时的降温幅度","tb.n_outside":"室外 {r}","tb.now_v":"现在 {v}","tb.last_days":{"other":"最近 {n} 天"},"tb.not_yet":"测量数据还不够","tb.only_n":{"other":"目前仅 {n} 次"},"tb.reading":"正在读取 Home Assistant 历史记录…","tb.no_answer":"暂时无法读取，请稍后再试。","tb.room":"房间","tb.outside":"室外","tb.prev_day":"前一天","tb.next_day":"后一天","tb.heating":"供暖","tb.cooling":"制冷","tb.central":"集中供暖","tb.ac":"空调","tb.sunlight":"阳光","tb.doors":"门窗","tb.closed":"已关闭","tb.not_on":"关闭","tb.no_data":"无数据","tb.n_opened":"{n} 个打开过","tb.h_min":"{h} 小时 {m} 分钟","tb.sliding":"推拉门","tb.door":"门","tb.window":"窗户","tb.the_sliding":"推拉门","tb.the_door":"门","tb.the_window":"窗户","tb.i_heat_open":"{o}打开时，供暖运行了 {n} 分钟。","tb.i_cool_open":"{o}打开时，制冷运行了 {n} 分钟。","tb.i_fast":"该房间比其他可比房间降温更快。","tb.i_slow":"该房间比其他可比房间降温更慢。","tb.no_temp":"该房间没有温度：其温度计均不可用。","tb.show_health":"在健康中显示","tb.stuck_at":"停在 {v}","tb.for_day":"已超过一天","tb.for_days":{"other":"已 {n} 天"},"tb.more_10":"已超过 10 天","tb.stuck_what":"该读数不再变化，因此舒适度和热特性不再使用它。请尝试重新配对设备。","tb.device_page":"设备页面","tb.row_cools":"降温 {v}","tb.row_warms":"升温 {v}"}};
 let dfLang = "en";
 let dfLoc = "en";
 function dfSetLang(lang) {
@@ -3099,9 +3179,15 @@ let _zhaCache = null;
 async function zhaDevices(hass, maxAge = 120000) {
   if (_zhaCache && (_zhaCache.loading || Date.now() - _zhaCache.at < maxAge)) return _zhaCache.loading || _zhaCache.data;
   const prev = _zhaCache && _zhaCache.data;
-  const loading = hass
-    .callWS({ type: "zha/devices" })
-    .then((devs) => {
+  let zhaBad = false;
+  let z2m = null;
+  const loading = Promise.all([
+    hass.callWS({ type: "zha/devices" }).catch(() => ((zhaBad = true), [])),
+    hass.callWS({ type: "device_floorplan/zigbee2mqtt" }).then((r) => ((z2m = r.z2m), r.devices)).catch(() => []),
+  ])
+    .then(([za, zb]) => {
+      if (zhaBad && !z2m) throw new Error("no Zigbee data");
+      const devs = [...(za || []), ...zb];
       const byIeee = {};
       const links = [];
       for (const d of devs || []) {
@@ -3112,12 +3198,13 @@ async function zhaDevices(hass, maxAge = 120000) {
           role: /green|gpd/.test(type) || d.source_id != null || d.gpd_id != null ? "gp" : type.startsWith("coord") ? "coordinator" : type.startsWith("router") ? "router" : type.startsWith("end") ? "end" : null,
           lqi: num(d.lqi) ? Number(d.lqi) : null,
           rssi: num(d.rssi) ? Number(d.rssi) : null,
-          available: d.available !== false,
+          available: d.available === null ? null : d.available !== false,
+          parent: d.parent ? ieeeKey(d.parent) : null,
         };
         for (const n of d.neighbors || []) if (n.ieee && num(n.lqi)) links.push({ a: k, b: ieeeKey(n.ieee), lqi: Number(n.lqi) });
       }
       const gp = (k) => (byIeee[k] || {}).role === "gp";
-      _zhaCache = { at: Date.now(), data: { byIeee, links: links.filter((l) => !gp(l.a) && !gp(l.b)) } };
+      _zhaCache = { at: Date.now(), data: { byIeee, links: links.filter((l) => !gp(l.a) && !gp(l.b)), z2m, zha: !zhaBad } };
       return _zhaCache.data;
     })
     .catch(() => {
@@ -3160,6 +3247,21 @@ function kindOf(eid, st) {
   return "other";
 }
 
+function luxKind(eid, st) {
+  if (!st || !st.attributes) return null;
+  const d = domainOf(eid), at = st.attributes, dc = at.device_class;
+  if (d === "binary_sensor") return dc === "light" ? "state" : null;
+  if (d !== "sensor") return null;
+  if (dc === "illuminance") return "num";
+  if (dc === "enum" || Array.isArray(at.options)) {
+    const o = (at.options || []).map((x) => String(x).toLowerCase()).sort().join("|");
+    return o === "dark|light" ? "state" : null;
+  }
+  if (!dc && /illuminat/i.test(`${eid} ${at.friendly_name || ""}`) && (num(st.state) || !live(st))) return "num";
+  return null;
+}
+const luxLit = (eid, st) => (domainOf(eid) === "binary_sensor" ? st.state === "on" : String(st.state).toLowerCase() === "light");
+
 function powerW(st) {
   if (!st || !st.attributes || st.attributes.device_class !== "power" || !live(st) || !num(st.state)) return null;
   const u = String(st.attributes.unit_of_measurement || "W").toLowerCase();
@@ -3169,10 +3271,10 @@ function powerW(st) {
 const isPower = (st) => !!(st && st.attributes && st.attributes.device_class === "power");
 function fmtW(w) {
   const a = Math.abs(w);
-  return a >= 1000 ? `${(w / 1000).toFixed(a >= 10000 ? 1 : 2)} kW` : `${Math.round(w)} W`;
+  return a >= 1000 ? `${(w / 1000).toFixed(a >= 10000 ? 1 : 2)}\u00a0kW` : `${Math.round(w)}\u00a0W`;
 }
 function fmtKwh(v) {
-  return `${v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(2)} kWh`;
+  return `${v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(2)}\u00a0kWh`;
 }
 const E_COLORS = ["#4269d0", "#efb118", "#ff725c", "#6cc5b0", "#3ca951", "#ff8ab7", "#a463f2", "#97bbf5", "#9c6b4e", "#9498a0"];
 
@@ -3404,7 +3506,12 @@ svg.lines path.elbow { fill:none; stroke:#26a69a; stroke-width:2; }
 .escrub .etrack i.end { justify-content:center; text-align:center; line-height:1.1; padding:0 4px; font-size:11px; font-weight:600; overflow:hidden; border-radius:8px; background: var(--secondary-background-color, rgba(0,0,0,.05)); }
 .escrub .etrack i.end.on { background: var(--energy-grid-consumption-color, #488fc2); color:#fff; }
 .escrub .erange { position:absolute; left:0; top:0; width:100%; height:100%; margin:0; opacity:0; pointer-events:none; }
-.rpbar { margin: 10px 12px 2px; }
+.rpbar { margin: 0 12px; }
+/* CD56 (John 25 Dec 20:51): every row under the plan sits in this one area; the area alone sets the space above the
+   first row and between rows, the same in every overlay; no row brings vertical spacing of its own. */
+.below { display:flex; flex-direction:column; gap:6px; padding: 8px 0 2px; }
+.below > * { margin-top:0 !important; margin-bottom:0 !important; }
+.below > .bar, .below > .heatleg, .below > .llleg, .below > .legend { padding-top:0; padding-bottom:0; }
 .rpbar .rprail { border-radius:22px; background: color-mix(in srgb, var(--secondary-background-color, #eee) 80%, transparent); }
 .ovbar { --rpb: 34px; }
 .ovbar.sz-s { --rpb: 28px; }
@@ -3554,6 +3661,8 @@ svg.lines line.hub { stroke: var(--dfc-accent); stroke-width:1.6; stroke-dasharr
 /* 0.11 (#9): every marker is easy to hit: at least 44 px, invisible, also when it shows text only; its value label is tappable too. */
 .m::before { content:""; position:absolute; inset: min(-8px, calc(50% - 22px)); border-radius:50%; } /* 35: centred, at least 44 px and 8 px around */
 .m .val { pointer-events:auto; }
+/* mobile review #9 (23 Dec): on a touch screen every button of the card reaches at least 44 x 44 px under the finger */
+@media (pointer: coarse) { :where(button) { position: relative; } button:not(.m)::after { content:""; position:absolute; inset: min(0px, calc(50% - 22px)); border-radius: inherit; } }
 .m.on .ic { border-color: var(--dfc-c, var(--dfc-accent)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dfc-c, var(--dfc-accent)) 25%, transparent), 0 1px 6px rgba(0,0,0,.35); }
 .m.light.on .ic { background: color-mix(in srgb, var(--dfc-lc, #ffc107) 22%, var(--card-background-color, #fff)); color: color-mix(in srgb, var(--dfc-lc, #ffc107) 80%, #000 12%); box-shadow: 0 0 16px 2px color-mix(in srgb, var(--dfc-lc, #ffc107) 55%, transparent); border-color: var(--dfc-lc, #ffc107); }
 .m.glow .ic, .m.glow .val { opacity:0; }
@@ -3783,6 +3892,48 @@ ha-card.srail .dockrow.rail-dark .lslot button.layers { box-shadow:none; }
 .alist .nm { flex:1; display:flex; flex-direction:column; } .alist .nm small { color: var(--secondary-text-color); }
 .alist .mini { border:1px solid var(--divider-color); background:transparent; color:inherit; border-radius:8px; padding:4px 8px; cursor:pointer; font:inherit; font-size:12px; }
 canvas.heat { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+/* CD9-CD13: Light levels (Lights) */
+canvas.llev { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.llroom { position:absolute; transform: translate(-50%, 70%); pointer-events:none; display:flex; align-items:center; gap:5px; padding:2px 8px; border-radius:999px; background: var(--dfc-chipbg); color: var(--dfc-chipfg, var(--primary-text-color)); font-size: calc(var(--dfc-chipsize, 34px) * .32); white-space:nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.llroom i { width:9px; height:9px; border-radius:50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+.llspot { position:absolute; transform: translate(-50%, -50%); width: calc(var(--dfc-chipsize, 34px) * .95); height: calc(var(--dfc-chipsize, 34px) * .95); border-radius:50%; border: 2px dashed #f2a93b; background: rgba(30,34,48,.55); color:#f2a93b; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .55); z-index:3; }
+.llbar { box-sizing:border-box; width: calc(100% - 24px); max-width: 700px; margin: 0 auto; padding: 8px 12px; border-radius: 12px; background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--primary-text-color); display:flex; flex-direction:column; gap:6px; font-size:13px; }
+.llbar.slim { flex-direction:row; align-items:center; justify-content:center; gap:10px; padding: 6px 12px; }
+.llbar ha-icon { --mdc-icon-size:18px; flex:none; } .llbar > ha-icon, .llbar .llbh > ha-icon:first-child { color:#f2a93b; }
+.llbar .llbh { display:flex; align-items:center; gap:8px; } .llbar .llbh b { font-size:14px; } .llbar .sp { flex:1; }
+.llbar .llcnt { color: var(--secondary-text-color); font-size:12px; white-space:nowrap; } .llbar.slim .llcnt { font-size:13px; color: var(--primary-text-color); }
+.llbar .llreset { border:0; background:transparent; color: var(--dfc-accent, var(--primary-color)); font: inherit; font-size:12px; cursor:pointer; padding:2px 4px; white-space:nowrap; }
+.llbar .llx, .llbar .llrm { border:0; background:transparent; color: var(--secondary-text-color); cursor:pointer; padding:2px; display:flex; }
+.llbar .llbc { display:flex; align-items:center; gap:10px; }
+.llbar .llmt { display:grid; grid-template-columns: repeat(4, 1fr); gap:6px; }
+.llbar.row { flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px 10px; padding: 6px 10px; }
+.llbar.row .llmt { display:flex; gap:2px; padding:2px; border-radius:9px; background: var(--card-background-color, #fff); flex:none; }
+.llbar.row .llmt button { border:0; background:transparent; padding:4px 7px; border-radius:7px; }
+.llbar.row .llmt button.on { background: rgba(242,169,59,.18); }
+.llbar.row .lllm { min-width:0; font-size:16px; }
+.llbar.row input[type=range] { flex:1 1 90px; }
+.llbar.row .llsep { width:1px; align-self:stretch; background: var(--divider-color, rgba(127,127,127,.3)); }
+.llbar .llmt button { display:flex; flex-direction:row; align-items:center; justify-content:center; gap:5px; padding:4px 6px; white-space:nowrap; border-radius:9px; border:1px solid var(--divider-color, rgba(127,127,127,.3)); background: var(--card-background-color, #fff); color: var(--secondary-text-color); font: inherit; font-size:11.5px; cursor:pointer; }
+.llbar .llmt button ha-icon { color: inherit; --mdc-icon-size:16px; } .llbar .llmt button.on { border-color:#f2a93b; background: rgba(242,169,59,.16); color:#c77d12; } .llbar .llmt button.on ha-icon { color:#f2a93b; } .llbar .lllm { color:#f2a93b; font-size:18px; font-weight:600; min-width:78px; white-space:nowrap; }
+.llbar input[type=range] { flex:1; min-width:80px; margin:0; accent-color:#f2a93b; }
+.llbar .llp { display:flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap; } .llbar .lls { font-size:11.5px; color: var(--secondary-text-color); }
+.llspot.vl { border-style: solid; background: rgba(242,169,59,.22); cursor: grab; touch-action:none; }
+.llspot.vl.off { opacity:.5; background: rgba(30,34,48,.55); }
+.llspot.vl.sel { background:#f2a93b; color:#fff; box-shadow: 0 0 0 3px rgba(242,169,59,.35), 0 0 16px rgba(242,169,59,.7); }
+.lmenu .llpanel { margin: 0 4px 4px 30px; padding: 6px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.12)); display:flex; flex-direction:column; gap:2px; }
+.lmenu .llseg { display:flex; gap:2px; padding:2px; border-radius:9px; background: var(--card-background-color, #fff); margin-bottom:4px; }
+.lmenu .llseg button { flex: 1 1 auto; width:auto; justify-content:center; padding:5px 10px; border-radius:7px; font-size:13px; white-space:nowrap; color: var(--secondary-text-color); }
+.lmenu .llseg button.on { background: var(--dfc-accent, var(--primary-color)); color:#fff; }
+.lmenu .llpanel button.chk { padding: 4px 6px; }
+.lmenu .llpanel p { margin: 2px 6px 0; font-size:11.5px; line-height:1.35; color: var(--secondary-text-color); white-space:normal; }
+.llleg { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px 14px; padding: 6px 12px 2px; font-size:12.5px; color: var(--secondary-text-color); }
+.llleg .llt { display:flex; flex-direction:column; line-height:1.25; } .llleg .llt b { color: var(--primary-text-color); font-weight:600; } .llleg .llt i { font-style:normal; font-size:11.5px; }
+.llleg .llb { display:flex; flex-direction:column; gap:3px; width: min(260px, 60vw); } .llleg .bar { height:8px; border-radius:5px; }
+.llleg .tk { display:flex; justify-content:space-between; font-size:11.5px; }
+.llsimp { position:absolute; left:12px; top:12px; z-index:6; display:flex; align-items:center; gap:8px; padding:6px 6px 6px 10px; border-radius:12px; background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 2px 10px rgba(0,0,0,.25); --mdc-icon-size:20px; }
+.llsimp .llx { border:0; background:transparent; color: var(--secondary-text-color); cursor:pointer; padding:4px; --mdc-icon-size:18px; }
+ha-card.narrow .llsimp { left:6px; top:6px; padding:3px 4px 3px 8px; gap:6px; --mdc-icon-size:16px; } ha-card.narrow .llsimp i { display:none; } ha-card.narrow .llsimp b { font-size:12px; }
+.llsimp ha-icon { color:#8fa3e8; } .llsimp span { display:flex; flex-direction:column; line-height:1.25; } .llsimp b { font-size:13px; } .llsimp i { font-style:normal; font-size:11px; color: var(--secondary-text-color); }
 .heatleg { display:flex; align-items:center; gap:16px; padding: 8px 12px 2px; font-size:12px; color: var(--secondary-text-color); }
 .cleanleg .cl { display:flex; align-items:center; gap:5px; white-space:nowrap; } .cleanleg .cl i { width:12px; height:12px; border-radius:3px; display:inline-block; }
 .heatleg .ht { text-transform:uppercase; letter-spacing:1.2px; font-weight:600; color: var(--primary-text-color); white-space:nowrap; }
@@ -3909,6 +4060,17 @@ svg circle.md { fill:#263040; stroke:none; } svg .ml { fill:#e8eefa; stroke:none
 .kv { display:grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size:14px; }
 .kv span:nth-child(odd) { color: var(--secondary-text-color); }
 .kv span:nth-child(even) { text-align:right; }
+.kv .stk { color:#b8730a; font-weight:600; display:flex; flex-direction:column; } .kv .stk small { font-weight:500; font-size:12px; color: var(--secondary-text-color); }
+/* Thermal behaviour: the rooms' colours and labels, and the bar under the plan */
+svg.tbf { position:absolute; inset:0; width:100%; height:100%; } svg.tbf polygon { cursor:pointer; pointer-events:all; }
+.tbl { position:absolute; transform:translate(-50%,-50%); z-index:3; border:0; border-radius:9px; padding:4px 11px 5px; background:rgba(38,40,45,.86); color:#fff; font:inherit; display:flex; flex-direction:column; align-items:center; line-height:1.25; cursor:pointer; white-space:nowrap; box-shadow:0 1px 5px rgba(0,0,0,.25); } .tbl small { font-size:11px; opacity:.75; } .tbl b { font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; }
+.narrow .tbl { padding:2px 7px 3px; border-radius:7px; } .narrow .tbl small { font-size:9px; } .narrow .tbl b { font-size:12.5px; }
+.tbbar { box-sizing:border-box; display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:0 12px; padding:7px 12px 7px 9px; border-radius:10px; background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--primary-text-color); font-size:13.5px; }
+.tbbar .sg { display:flex; gap:2px; padding:2px; border-radius:9px; background: var(--card-background-color, #fff); } .tbbar button { font:inherit; color:inherit; border:0; background:transparent; cursor:pointer; } .tbbar .sg button { padding:5px 10px; border-radius:7px; white-space:nowrap; color: var(--secondary-text-color); display:flex; } .tbbar .sg button.on { background: var(--dfc-accent, var(--primary-color)); color:#fff; } .tbbar .sg ha-icon { --mdc-icon-size:18px; }
+.tbbar .rw { position:relative; } .tbbar .rg { border:1px solid var(--divider-color, rgba(127,127,127,.4)); border-radius:16px; padding:5px 12px; white-space:nowrap; } .tbbar .rg i { font-style:normal; font-size:11px; opacity:.7; }
+.tbbar .rm { position:absolute; left:0; bottom:calc(100% + 8px); z-index:9; min-width:210px; display:flex; flex-direction:column; gap:2px; padding:5px; border-radius:12px; background: var(--card-background-color, #fff); box-shadow:0 6px 24px rgba(0,0,0,.3); } .tbbar .rm button { display:flex; justify-content:space-between; gap:18px; padding:8px 10px; border-radius:8px; text-align:left; white-space:nowrap; } .tbbar .rm button.on { background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); } .tbbar .rm small { color: var(--secondary-text-color); font-size:12px; }
+.tbbar .sp { flex:1; } .tbbar .sc { display:flex; align-items:center; gap:7px; font-size:12px; color: var(--secondary-text-color); white-space:nowrap; } .tbbar .sc i { width:82px; height:7px; border-radius:4px; } .tbbar .dy { font-size:12px; color: var(--secondary-text-color); white-space:nowrap; }
+.popin.tbpop { width: min(400px, 100%); }
 .list button { display:flex; justify-content:space-between; gap:12px; width:100%; border:0; background:transparent; color:inherit; font: inherit; font-size:14px; padding: 10px 4px; border-bottom: 1px solid var(--divider-color); cursor:pointer; text-align:left; }
 .list button small { color: var(--secondary-text-color); }
 
@@ -3954,6 +4116,8 @@ svg circle.md { fill:#263040; stroke:none; } svg .ml { fill:#e8eefa; stroke:none
 .chip.rd { padding: 5px 9px; }
 .chip.rd .tc, .chip.cl2 .tc { display:flex; flex-direction:column; align-items:flex-end; line-height:1.15; }
 .chip.rd .tc { align-items:center; }
+.chip.rd .lxs { color:#f2a93b; margin-right:3px; } .chip.rd .lxs.dk { color:#8fa3e8; } /* CD3 / CD14: light readings in Lights */
+.chip.rd .lxu { font-size:.62em; font-weight:400; opacity:.75; margin-left:2px; align-self:flex-end; padding-bottom:.12em; }
 .chip.rd .t { font-size: calc(var(--dfc-chipsize, 34px) * .44); font-weight:500; white-space:nowrap; display:flex; align-items:center; gap:1px; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .38); }
 .chip.rd .h { font-size: calc(var(--dfc-chipsize, 34px) * .31); opacity:.8; white-space:nowrap; display:flex; align-items:center; gap:1px; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .32); }
 .narrow .chip.cl2 .mw { display:none; }
@@ -4131,6 +4295,7 @@ class DeviceFloorplanCard extends HTMLElement {
       this._zoomBind(root);
       root.addEventListener("click", (e) => this._onClick(e));
       root.addEventListener("input", (e) => this._onInput(e));
+      root.addEventListener("pointerdown", (e) => this._llDown(e), true);
       root.addEventListener("contextmenu", (e) => {
         const t = e.target.closest && e.target.closest(DF_TAPS);
         if (!t) return;
@@ -4507,11 +4672,15 @@ class DeviceFloorplanCard extends HTMLElement {
 
   _layerDefault(ov, name) {
     if (name === "sunpath") return this._config.sun_moon === true;
+    if (name === "rads" || name === "ufh") return this._layerOn(ov, "heating", true);
+    if (ov === "comfort" && name === "thermal") return false;
     if (ov === "comfort") return this._ov("comfort")[{ heat: "heatmap", labels: "readings", air: "airflow", clim: "climate_shown" }[name] || name] !== false;
     if (ov === "security" && name === "all") return this._ov("security").show_quiet === true;
     if (ov === "energy") return { fill: true, flow: this._ov("energy").flow !== false }[name] ?? true;
     if ((ov === "live" || ov === "security") && name === "cams") return false;
     if (ov === "security" && name === "opleg") return false;
+    if (name === "levels" || name === "llsim" || name === "llrooms") return false;
+    if (name === "llsug") return true;
     if (name === "replay") return false;
     if (ov === "network" && name === "pall") return false;
     return true;
@@ -4728,7 +4897,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         clearTimeout(this._armT);
         clearTimeout(this._holdT);
         this._xArm = false;
-      } else if (pts.size === 1 && this._zm.z > 1.001 && (e.pointerType !== "mouse" || !e.target.closest("[data-k],[data-person],.chip,.m"))) {
+      } else if (pts.size === 1 && this._zm.z > 1.001 && !e.target.closest(".llspot.vl") && (e.pointerType !== "mouse" || !e.target.closest("[data-k],[data-person],.chip,.m"))) {
         g = { b, x0: e.clientX, y0: e.clientY, zx: this._zm.x, zy: this._zm.y, moved: false };
       }
     }, true);
@@ -5240,10 +5409,37 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return pulse || air ? `<svg class="taps" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${pulse}${air}</svg>` : "";
   },
 
+  _hcOn(part) {
+    const ov = this._overlay;
+    if (this._tbOn()) return false;
+    return this._layerOn(ov, "hc", true) && this._layerOn(ov, part, this._layerDefault(ov, part));
+  },
+
+  _hcHas(a) {
+    const hass = this._hass, has = { air: false, rads: false, ufh: false };
+    for (const H of this._heaters(a)) {
+      if (H.rads.length) has.rads = true;
+      if (H.ufh.length) has.ufh = true;
+    }
+    for (const item of this._items(a)) {
+      if (item.phantom) continue;
+      const clim = [item.main_entity, ...(item.entities || [])].find((e) => e && domainOf(e) === "climate" && hass && hass.states[e]);
+      if (!clim) {
+        if (item.as === "heater" && !(item.heat && ((item.heat.rads || []).length || (item.heat.ufh || []).length))) has.rads = true;
+        continue;
+      }
+      const modes = (hass.states[clim].attributes || {}).hvac_modes || [];
+      if (modes.includes("cool") || modes.includes("heat_cool") || modes.includes("dry") || modes.includes("fan_only")) has.air = true;
+      else if (!(item.heat && ((item.heat.rads || []).length || (item.heat.ufh || []).length))) has.rads = true;
+    }
+    return has;
+  },
+
   _airHtml(a) {
     const ov = this._overlay;
     if (ov !== "live" && ov !== "comfort") return "";
-    if (ov === "comfort" && !this._layerOn("comfort", "air", this._layerDefault("comfort", "air"))) return "";
+    const airOn = this._hcOn("air"), radsOn = this._hcOn("rads");
+    if (!airOn && !radsOn) return "";
     const hass = this._hass;
     const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
     const areas = a.areas || {};
@@ -5256,12 +5452,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
     for (const item of this._items(a)) {
       if (item.phantom || this._hidden(item, ov)) continue;
       if (item.bond && !(item.main_entity && domainOf(item.main_entity) === "climate")) continue;
-      const clim = [item.main_entity, ...(item.entities || [])].find((e) => e && domainOf(e) === "climate" && hass.states[e]);
+      const clim = [item.main_entity, ...(item.entities || [])].find((e) => e && domainOf(e) === "climate" && hass.states[e]) || (item.as === "heater" && hass.states[item.main_entity] ? item.main_entity : null);
       if (!clim) continue;
       const st = hass.states[clim];
       const at = st.attributes || {};
       const act = at.hvac_action;
-      let mode = act ? { cooling: "cool", heating: "heat", drying: "dry", fan: "fan" }[act] : { cool: "cool", heat: "heat", dry: "dry", fan_only: "fan", heat_cool: "auto", auto: "auto" }[st.state];
+      const heatOnly = !(at.hvac_modes || []).some((x) => ["cool", "heat_cool", "dry", "fan_only"].includes(x));
+      let mode = heatOnly ? (dfHeatNow(hass, clim, item.heat).on ? "heat" : null) : act ? { cooling: "cool", heating: "heat", drying: "dry", fan: "fan" }[act] : { cool: "cool", heat: "heat", dry: "dry", fan_only: "fan", heat_cool: "auto", auto: "auto" }[st.state];
       if (!mode || !live(st)) continue;
       const modes = at.hvac_modes || [];
       const canCool = modes.includes("cool") || modes.includes("heat_cool") || modes.includes("dry") || modes.includes("fan_only");
@@ -5275,7 +5472,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (group) defs += `<clipPath id="ac${i}">${group.map((sh) => `<polygon points="${sh.map((q) => `${q[0]},${q[1]}`).join(" ")}"/>`).join("")}</clipPath>`;
       const c = COL[mode];
       const clip = group ? ` clip-path="url(#ac${i})"` : "";
+      if (canCool ? !airOn : !radsOn) continue;
       if (!canCool) {
+        if (item.heat && ((item.heat.rads || []).length || (item.heat.ufh || []).length)) continue;
         const r = W ? (1.5 / W) * 100 : 7;
         defs += `<radialGradient id="ag${i}"><stop offset="0" stop-color="rgb(${c})" stop-opacity=".62"/><stop offset="1" stop-color="rgb(${c})" stop-opacity="0"/></radialGradient>`;
         body += `<g${clip}><ellipse cx="${item.x}" cy="${item.y}" rx="${r}" ry="${r * ratio}" fill="url(#ag${i})">${still ? "" : `<animate attributeName="opacity" values=".7;1;.7" dur="4s" repeatCount="indefinite"/>`}</ellipse></g>`;
@@ -5299,6 +5498,131 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     if (!n) return "";
     return `<svg class="air" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
+  },
+
+  _heaters(a) {
+    if (this._htA === a) return this._ht;
+    const out = [];
+    for (const item of this._items(a)) {
+      const h = item.heat;
+      if (!h || item.phantom || h.own === false || !((h.rads || []).length || (h.ufh || []).length)) continue;
+      const ents = [item.main_entity, ...(item.entities || [])].filter(Boolean);
+      const main = ents.find((e) => domainOf(e) === "climate") || item.main_entity || null;
+      out.push({ id: item.id, name: item.name, main, heat: h, rads: h.rads || [], ufh: h.ufh || [], item });
+    }
+    for (const x of a.heating_ext || []) out.push({ id: x.id, name: x.name, main: x.main, heat: { src: x.src, ent: x.ent }, rads: x.rads || [], ufh: x.ufh || [] });
+    this._htA = a;
+    this._ht = out;
+    return out;
+  },
+
+  _radOutlineHtml(a) {
+    const rads = [];
+    for (const H of this._heaters(a)) for (const r of H.rads) if (r.outline) rads.push(r);
+    if (!rads.length) return "";
+    const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
+    const W = a.real_width_m || 0, m = (v) => (W ? (v / W) * 100 : v * 6), areas = a.areas || {}, f2 = (v) => v.toFixed(2);
+    let out = "";
+    for (const r of rads) {
+      const { nx, ny } = dfRadSide(r, ratio, (x, y) => Object.keys(areas).some((id) => areas[id].shape && inPoly(x, y, areas[id].shape)));
+      const o = dfRadOutline(r, nx, ny, ratio, m(0.1), m(0.06));
+      out += `<polygon points="${o.poly.map((q) => `${f2(q[0])},${f2(q[1])}`).join(" ")}" fill="rgba(245,243,238,.95)" stroke="rgba(110,110,110,.9)" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
+        + o.ribs.map((q) => `<line x1="${f2(q[0])}" y1="${f2(q[1])}" x2="${f2(q[2])}" y2="${f2(q[3])}" stroke="rgba(110,110,110,.7)" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join("");
+    }
+    return `<svg class="air radout" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${out}</svg>`;
+  },
+
+  _heatHtml(a) {
+    const ov = this._overlay;
+    if (ov !== "live" && ov !== "comfort") return "";
+    const hs = this._heaters(a);
+    const radsOn = this._hcOn("rads"), ufhOn = this._hcOn("ufh");
+    if (!hs.length || (!radsOn && !ufhOn)) return "";
+    const hass = this._hass;
+    const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
+    const W = a.real_width_m || 0;
+    const m = (v) => (W ? (v / W) * 100 : v * 6);
+    const areas = a.areas || {};
+    const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const RED = "232,74,52";
+    const f2 = (v) => v.toFixed(2);
+    let defs = "", glow = "", lines = "", n = 0;
+    const L = window.__dfcNight ? window.__dfcNight.links(a) : null;
+    for (const H of hs) {
+      const now = dfHeatNow(hass, H.main, H.heat);
+      for (const r of radsOn ? H.rads : []) {
+        const roomAt = (x, y) => Object.keys(areas).find((k) => areas[k].shape && inPoly(x, y, areas[k].shape)) || null;
+        const { ax, ay, bx, by, len, ux, uy, cx, cy, nx, ny } = dfRadSide(r, ratio, (x, y) => !!roomAt(x, y));
+        const aid = [0.5, 1.5, 3].map((k) => roomAt(cx + nx * k, (cy + ny * k) * ratio)).find(Boolean) || null;
+        if (!now.on) continue;
+        const reach = m(r.reach || 0.6);
+        const i = n++;
+        const group = aid ? shapeGroup(areas, aid) : null;
+        if (group) defs += `<clipPath id="hc${i}">${group.map((sh) => `<polygon points="${sh.map((q) => `${q[0]},${q[1]}`).join(" ")}"/>`).join("")}</clipPath>`;
+        const mx = cx + nx * reach * 0.35, my = cy + ny * reach * 0.35;
+        const rx = len / 2 + reach * 0.6, ry = reach * 0.95;
+        const ang = (Math.atan2(uy, ux) * 180) / Math.PI;
+        const op = now.assumed ? 0.32 : 0.62;
+        defs += `<radialGradient id="hg${i}"><stop offset="0" stop-color="rgb(255,128,64)" stop-opacity="${op}"/><stop offset=".55" stop-color="rgb(255,128,64)" stop-opacity="${(op * 0.55).toFixed(2)}"/><stop offset="1" stop-color="rgb(255,128,64)" stop-opacity="0"/></radialGradient>`;
+        const pulse = now.assumed || still ? "" : `<animate attributeName="opacity" values=".72;1;.72" dur="4s" repeatCount="indefinite"/>`;
+        const wave = (d) => {
+          const ix = ux * len * 0.08, iy = uy * len * 0.08, bow = reach * 0.18;
+          return `M${f2(ax + ix + nx * d)},${f2(ay + iy + ny * d)} Q${f2(cx + nx * (d + bow))},${f2(cy + ny * (d + bow))} ${f2(bx - ix + nx * d)},${f2(by - iy + ny * d)}`;
+        };
+        const ws = `fill="none" stroke="rgb(255,128,64)" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"`;
+        let waves = "";
+        if (now.assumed || still) {
+          for (const k of [1, 2, 3]) waves += `<path d="${wave((reach * k) / 4)}" ${ws} stroke-opacity="${now.assumed ? 0.3 : 0.6}"/>`;
+        } else {
+          const go = reach * 0.6, tx = f2(nx * go), ty = f2(ny * go);
+          for (const k of [0, 1, 2]) waves += `<g opacity="0"><path d="${wave(reach * 0.08)}" ${ws}/><animateTransform attributeName="transform" type="translate" from="0 0" to="${tx} ${ty}" dur="3s" begin="-${k}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.75;.45;0" dur="3s" begin="-${k}s" repeatCount="indefinite"/></g>`;
+        }
+        glow += `<g${group ? ` clip-path="url(#hc${i})"` : ""}><g transform="scale(1 ${ratio})"><ellipse cx="${f2(mx)}" cy="${f2(my)}" rx="${f2(rx)}" ry="${f2(ry)}" transform="rotate(${f2(ang)} ${f2(mx)} ${f2(my)})" fill="url(#hg${i})">${pulse}</ellipse>${waves}</g></g>`;
+      }
+      if (!now.on || !H.ufh.length || !ufhOn) continue;
+      const polys = [];
+      const whole = H.ufh.find((u) => u.all), skip = new Set((whole && whole.skip) || []);
+      const list = whole ? Object.keys(areas).filter((k) => areas[k].shape && !skip.has(k)).map((k) => ({ area: k })) : H.ufh;
+      for (const u of list) {
+        if (u.area && areas[u.area] && areas[u.area].shape) polys.push({ k: u.area, sh: areas[u.area].shape });
+        else if (Array.isArray(u.pts) && u.pts.length >= 3) polys.push({ k: u.id, sh: u.pts, drawn: true });
+      }
+      const w = (i, j) => (L && !polys[i].drawn && !polys[j].drawn ? L.w(polys[i].k, polys[j].k) : 0);
+      const seen = new Set(), groups = [], doors = [];
+      for (let i = 0; i < polys.length; i++) {
+        if (seen.has(i)) continue;
+        const g = [i];
+        seen.add(i);
+        for (let q = 0; q < g.length; q++) for (let j = 0; j < polys.length; j++) if (!seen.has(j) && w(g[q], j) >= 1) { seen.add(j); g.push(j); }
+        groups.push(g);
+      }
+      for (let i = 0; i < polys.length; i++) for (let j = i + 1; j < polys.length; j++) if (w(i, j) === 0.5 && L) for (const b of L.joints(polys[i].k, polys[j].k)) doors.push(b);
+      const sp = m(0.5), mg = m(0.25);
+      const paths = [];
+      for (const g of groups) {
+        const sh = g.map((i) => polys[i].sh);
+        if (L) for (const i of g) for (const j of g) if (i < j) for (const b of L.joints(polys[i].k, polys[j].k)) sh.push(b);
+        paths.push(...dfHeatLoops(sh, sp, mg, ratio));
+      }
+      for (const b of doors) {
+        const xs = b.map((p) => p[0]), ys = b.map((p) => p[1] / ratio);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        const across = x1 - x0 < y1 - y0;
+        const cxm = (x0 + x1) / 2, cym = ((y0 + y1) / 2) * ratio, e = mg + sp / 2;
+        paths.push(across ? [[x0 - e, cym], [x1 + e, cym]] : [[cxm, (y0 - e) * ratio], [cxm, (y1 + e) * ratio]]);
+      }
+      const op = now.assumed ? 0.5 : 1;
+      for (const pl of paths) {
+        const d = `M${pl.map((p) => `${f2(p[0])},${f2(p[1])}`).join("L")}`;
+        lines += `<path d="${d}" fill="none" stroke="rgba(${RED},${(0.22 * op).toFixed(2)})" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`
+          + `<path d="${d}" fill="none" stroke="rgba(${RED},${(0.75 * op).toFixed(2)})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+        if (!now.assumed && !still) {
+          lines += `<path d="${d}" fill="none" stroke="rgba(255,150,80,.9)" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke" pathLength="100" stroke-dasharray="6 94"><animate attributeName="stroke-dashoffset" from="100" to="0" dur="14s" repeatCount="indefinite"/></path>`;
+        }
+      }
+    }
+    if (!glow && !lines) return "";
+    return `<svg class="air heat" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}<filter id="hblur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".35"/></filter></defs>${glow}<g filter="url(#hblur)">${lines}</g></svg>`;
   },
 
   _openSpots(a) {
@@ -5462,6 +5786,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const opts = (this._config.live || {});
     if ((opts.motion_as || "pulse") === "icons") return "";
     if (!(opts.show || LIVE_DEFAULT).includes("motion")) return "";
+    if (!this._layerOn("live", "activity", true)) return "";
     const areas = a.areas || {};
     const now = this._now();
     this._pulseT = this._pulseT || {};
@@ -5586,6 +5911,56 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return v;
   },
 });
+function dfHeatLoops(polys, sp, mg, ar) {
+  if (!polys.length || !(sp > 0)) return [];
+  const Y = (p) => p[1] / ar;
+  const rings = polys.map((pl) => pl.map((p) => [p[0], Y(p)]));
+  let y0 = Infinity, y1 = -Infinity;
+  for (const r of rings) for (const p of r) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  const spansAt = (y) => {
+    const xs = [];
+    for (const r of rings) {
+      const ix = [];
+      for (let i = 0; i < r.length; i++) {
+        const a = r[i], b = r[(i + 1) % r.length];
+        if ((a[1] <= y && b[1] > y) || (b[1] <= y && a[1] > y)) ix.push(a[0] + ((y - a[1]) / (b[1] - a[1])) * (b[0] - a[0]));
+      }
+      ix.sort((p, q) => p - q);
+      for (let i = 0; i + 1 < ix.length; i += 2) xs.push([ix[i], ix[i + 1]]);
+    }
+    xs.sort((p, q) => p[0] - q[0]);
+    const out = [];
+    for (const s of xs) {
+      const last = out[out.length - 1];
+      if (last && s[0] <= last[1] + mg * 0.5) last[1] = Math.max(last[1], s[1]);
+      else out.push([...s]);
+    }
+    return out.map(([a, b]) => [a + mg, b - mg]).filter(([a, b]) => b - a > sp * 0.5);
+  };
+  const cut = (A, B) => {
+    const o = [];
+    for (const [a, b] of A) for (const [c, d] of B) if (Math.min(b, d) - Math.max(a, c) > sp * 0.5) o.push([Math.max(a, c), Math.min(b, d)]);
+    return o;
+  };
+  const rows = [];
+  for (let y = y0 + mg + sp / 2; y < y1 - mg; y += sp) rows.push({ y, s: cut(cut(spansAt(y), spansAt(y - mg)), spansAt(y + mg)) });
+  const paths = [];
+  let cur = null, side = 0;
+  for (const r of rows) {
+    for (const [a, b] of r.s) {
+      const pts = side ? [[b, r.y], [a, r.y]] : [[a, r.y], [b, r.y]];
+      const end = cur && cur[cur.length - 1];
+      if (end && Math.abs(end[0] - pts[0][0]) < sp * 0.9 && r.y - end[1] < sp * 1.2) cur.push(...pts);
+      else {
+        if (cur) paths.push(cur);
+        cur = pts;
+      }
+    }
+    side ^= 1;
+  }
+  if (cur) paths.push(cur);
+  return paths.map((pl) => pl.map((p) => [p[0], p[1] * ar]));
+}
 const LC_MAX = 2560;
 const _lcLamps = new Map();
 let _lcFilt = null;
@@ -5977,7 +6352,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (memo && memo.a === a.openings && memo.w === a.walls && memo.sig === sig) return memo.res;
     const I = 0.42 * (0.55 + 0.45 * m.f) * wx;
     const b = this._lcSunBuild(a, ops, { day: 1, e: m.e, az: m.az, wx: 1, pw, ph, scaled, mpp, north });
-    const items = b.items.filter((x) => x.t === "sun").map((x) => ({ ...x, rgb: "205,222,255", I: I * Math.min(1, x.I / 0.5), edge: (x.edge || []).map((ed) => ({ ...ed, a: (ed.a * I * Math.min(1, x.I / 0.5)) / (x.I || 1) })) }));
+    const items = ((b && b.items) || []).filter((x) => x.t === "sun").map((x) => ({ ...x, rgb: "205,222,255", I: I * Math.min(1, x.I / 0.5), edge: (x.edge || []).map((ed) => ({ ...ed, a: (ed.a * I * Math.min(1, x.I / 0.5)) / (x.I || 1) })) }));
     const res = items.length || m.f > 0.05 ? { items, pw, ph, lift: 0.1 * m.f * wx, key: `moon|${sig}` } : null;
     this._lcMoonMemo = { a: a.openings, w: a.walls, sig, res };
     return res;
@@ -6996,16 +7371,832 @@ Object.assign(DeviceFloorplanCard.prototype, {
     };
   },
 });
+const TB_KINDS = {
+  d: { season: "heat", col: "61,155,247", label: "tb.cools_down", what: "tb.what_d", title: "tb.t_d" },
+  w: { season: "heat", col: "255,126,62", label: "tb.warms_up", what: "tb.what_w", title: "tb.t_w" },
+  c: { season: "cool", col: "61,155,247", label: "tb.cools_ac", what: "tb.what_c", title: "tb.t_c" },
+  u: { season: "cool", col: "255,126,62", label: "tb.warms_no_ac", what: "tb.what_u", title: "tb.t_u" },
+};
+const TB_RANGED = { d: 1, u: 1 };
+
+function dfTbNum(v, { sign = false, coarse = false, dec = null } = {}) {
+  const n = coarse ? Math.round(v) : Math.round(v * 10) / 10;
+  const o = { minimumFractionDigits: dec ?? (coarse ? 0 : 1), maximumFractionDigits: dec ?? (coarse ? 0 : 1) };
+  let t = String(Math.abs(n));
+  try {
+    t = Math.abs(n).toLocaleString(dfLocale(), o);
+  } catch (_e) {
+  }
+  return `${n < 0 ? "−" : sign && n > 0 ? "+" : ""}${t}`;
+}
+function dfTbDur(sec) {
+  const m = Math.round(sec / 60), h = Math.floor(m / 60);
+  return h ? (m % 60 ? dfT("tb.h_min", { h, m: m % 60 }) : dfT("unit.h", { n: h })) : dfT("unit.min", { n: m });
+}
+const dfTbRange = (k, step) => `${dfTbNum(k, { dec: 0 })}–${dfTbNum(k + step, { dec: 0 })}`;
+const dfTbSrc = (s) => s.split("+").sort((a, b) => (a === "ac") - (b === "ac")).map((x) => (x === "ac" ? dfT("tb.ac") : x === "central" ? dfT("tb.central") : x.replace(/^n:/, "").replace(/#\w+$/, ""))).join(" + ");
+function dfTbOp(o, area, the) {
+  if (o.nm) return o.nm;
+  const kind = o.k === "window" ? "window" : o.k === "door" ? (o.mo === "sliding" ? "sliding" : "door") : null;
+  return kind && o.room === area ? dfT(`tb.${the ? "the_" : ""}${kind}`) : o.name || dfT("tb.door");
+}
+function dfTbPick(res, k, range) {
+  const rows = (res && res[k]) || [];
+  if (TB_RANGED[k]) return rows.find((x) => x.key === range) || null;
+  return rows.filter((x) => x.v != null).sort((a, b) => b.n - a.n)[0] || rows[0] || null;
+}
+function dfTbSeasons(rooms, outside, unit) {
+  const has = (ks, least) => rooms.some((r) => ks.some((k) => (r[k] || []).some((x) => (least ? x.v != null : x.n))));
+  const cool = has(["c"], true), heat = has(["d", "w"], false) || !cool;
+  const warm = outside != null && outside >= (/F/.test(unit) ? 72 : 22);
+  return { heat, cool, first: heat && cool ? (warm ? "cool" : "heat") : cool ? "cool" : "heat" };
+}
+
+function dfTbProfile(d) {
+  if (!d) return `<div class="tbwait">${dfT("tb.reading")}</div>`;
+  if (d.err) return `<div class="tbwait">${dfT("tb.no_answer")}</div>`;
+  const u = d.unit, out = d.outside || {};
+  const big = (v, cls, sub) => `<div class="tbnow ${cls}"><i></i><span><b>${v == null ? "—" : `${dfTbNum(v)} ${cesc(u)}`}</b><small>${cesc(sub)}</small></span></div>`;
+  const head = `<div class="tbtop">${big(d.now, "r", dfT("tb.room"))}${big(out.value, "o", [dfT("tb.outside"), out.name].filter(Boolean).join(" · "))}</div>`;
+  let day = d.day;
+  try {
+    day = new Date(`${d.day}T12:00:00`).toLocaleDateString(dfLocale(), { day: "numeric", month: "long" });
+  } catch (_e) {
+  }
+  const nav = `<div class="tbday"><button data-tbday="-1" ${d.day <= d.oldest ? "disabled" : ""} aria-label="${dfT("tb.prev_day")}">‹</button><b>${cesc(day)}</b><button data-tbday="1" ${d.day >= d.today ? "disabled" : ""} aria-label="${dfT("tb.next_day")}">›</button></div>`;
+  const noT = !d.room.length && d.now == null;
+  const bad = noT && d.bad.length ? `<div class="tbbad"><p>${dfT("tb.no_temp")}</p>${d.bad.map((b) => `<div class="tbr"><span>${cesc(b.name)}</span><b>${b.stuck ? cesc(dfT("tb.stuck_at", { v: `${dfTbNum(b.stuck.v)}°` })) : dfT("offline")}</b></div>`).join("")}<button class="more" data-tbhealth="1">${dfT("tb.show_health")} ›</button></div>` : "";
+  const chart = dfTbChart(d);
+  const ins = d.insight && dfTbInsight(d);
+  const tip = ins ? `<div class="tbins"><ha-icon icon="mdi:lightbulb"></ha-icon><span>${cesc(ins)}</span></div>` : "";
+  const res = dfTbResults(d);
+  return `${head}${bad}${chart ? nav + chart : ""}${tip && (d.insight.min ? tip : "")}<hr><h4 class="tbh">${dfT("tb.last_days", { n: d.days })}</h4>${tip && !d.insight.min ? tip : ""}${res}`;
+}
+
+function dfTbInsight(d) {
+  const i = d.insight;
+  if (i.min) return dfT(i.k === "cool_open" ? "tb.i_cool_open" : "tb.i_heat_open", { n: i.min, o: dfTbOp(i.op, d.area, true) });
+  return dfT(i.k === "fast" ? "tb.i_fast" : "tb.i_slow");
+}
+
+function dfTbChart(d) {
+  const all = [...d.room, ...d.out].map((p) => p[1]);
+  if (all.length < 2) return "";
+  const L = 40, R = 356, X = (s) => L + (Math.max(0, Math.min(d.len, s)) / d.len) * (R - L);
+  const hi = Math.max(...all) + 0.9, lo = Math.min(...all) - 0.9, T = 6, H = 123, Y = (v) => T + ((hi - v) / (hi - lo)) * H;
+  let s = "", y = T + H;
+  const f = (v) => v.toFixed(1);
+  for (const v of [hi, (hi + lo) / 2, lo]) s += `<line class="g" x1="${L}" x2="${R}" y1="${f(Y(v))}" y2="${f(Y(v))}"/><text x="${L - 5}" y="${f(Y(v) + 4)}" text-anchor="end">${dfTbNum(v)}°</text>`;
+  for (const [a, b] of d.open) s += `<rect class="op" x="${f(X(a))}" y="${T}" width="${f(Math.max(1, X(b) - X(a)))}" height="${H}"/>`;
+  const runs = (pts) => pts.reduce((o, p) => { const r = o[o.length - 1]; if (r && p[0] - r[r.length - 1][0] <= 3600) r.push(p); else o.push([p]); return o; }, []);
+  const path = (r) => r.map((p, i) => `${i ? "L" : "M"}${f(X(p[0]))},${f(Y(p[1]))}`).join("");
+  for (const r of runs(d.room)) s += `<path fill="url(#tbg)" d="${path(r)}L${f(X(r[r.length - 1][0]))},${T + H}L${f(X(r[0][0]))},${T + H}Z"/><path class="lr" d="${path(r)}"/>`;
+  for (const r of runs(d.out)) s += `<path class="lo" d="${path(r)}"/>`;
+  const sum = (sp) => sp.reduce((t, [a, b]) => t + b - a, 0);
+  const band = (name, spans, col, right, gaps = []) => {
+    y += 26;
+    s += `<text x="${L}" y="${y}">${cesc(name)}</text><text x="${R}" y="${y}" text-anchor="end">${cesc(right)}</text><rect class="tk" x="${L}" y="${y + 5}" width="${R - L}" height="9" rx="4.5"/>`;
+    for (const [a, b] of gaps) if (b - a > 1200) s += `<rect class="nd" x="${f(X(a))}" y="${y + 5}" width="${f(X(b) - X(a))}" height="9" rx="3"><title>${dfT("tb.no_data")}</title></rect>`;
+    for (const [a, b] of spans) s += `<rect x="${f(X(a))}" y="${y + 5}" width="${f(Math.max(1.5, X(b) - X(a)))}" height="9" rx="${Math.min(3, Math.max(0.7, (X(b) - X(a)) / 2)).toFixed(1)}" fill="${col}"/>`;
+    y += 8;
+  };
+  const tot = (h) => (sum(h.on) >= 60 ? dfTbDur(sum(h.on)) : sum(h.gap) > d.len / 2 ? dfT("tb.no_data") : dfT("tb.not_on"));
+  for (const h of d.heat) band(d.heat.length > 1 ? dfTbSrc(h.src) : dfT("tb.heating"), h.on, "#ff7e3e", tot(h), h.gap);
+  for (const h of d.cool) band(d.cool.length > 1 ? dfTbSrc(h.src) : dfT("tb.cooling"), h.on, "#3d9bf7", tot(h), h.gap);
+  if (d.sun.length) band(dfT("tb.sunlight"), d.sun, "#f2c14b", dfTbDur(sum(d.sun)));
+  if (d.has_openings) {
+    const n = d.opened.length;
+    band(dfT("tb.doors"), d.open, "#4fc3f7", !n ? dfT("tb.closed") : `${n === 1 ? dfTbOp(d.opened[0], d.area) : dfT("tb.n_opened", { n })} · ${dfTbDur(sum(d.open))}`);
+  }
+  let ax = "";
+  y += 24;
+  for (let h = 0; h <= 24; h += 6) {
+    const x = L + (h / 24) * (R - L);
+    if (h && h < 24) ax += `<line class="g v" x1="${f(x)}" x2="${f(x)}" y1="${T}" y2="${y - 12}"/>`;
+    ax += `<text class="ax" x="${f(x)}" y="${y}" text-anchor="${h ? (h === 24 ? "end" : "middle") : "start"}">${String(h).padStart(2, "0")}:00</text>`;
+  }
+  return `<svg class="tbc" viewBox="0 0 364 ${y + 4}" role="img" aria-label="${dfT("tb.room")}"><defs><linearGradient id="tbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f58b3c" stop-opacity=".34"/><stop offset="1" stop-color="#f58b3c" stop-opacity="0"/></linearGradient></defs>${ax}${s}</svg>`;
+}
+
+function dfTbResults(d) {
+  const row = (name, n, v, k, max) => {
+    const mid = v == null ? `<span class="few">${dfT("tb.only_n", { n })}</span>` : `<span class="tr"><i style="width:${Math.min(100, Math.max(3, (Math.abs(v) / max) * 100)).toFixed(0)}%;background:rgb(${TB_KINDS[k].col})"></i></span>`;
+    return `<div class="tbr"><span>${cesc(name)}${v != null && n ? ` <small>${n}×</small>` : ""}</span>${mid}<b>${v == null ? "" : `${dfTbNum(v, { sign: true, coarse: d.coarse })}°`}</b></div>`;
+  };
+  const S = dfTbSeasons([d.res], d.outside && d.outside.value, d.unit);
+  const order = S.first === "cool" ? ["c", "u", "d", "w"] : ["d", "w", "c", "u"];
+  let h = "";
+  for (const k of order) {
+    const rows = d.res[k] || [];
+    if (!rows.length || (k === "u" && !S.cool)) continue;
+    h += `<div class="tbg"><h5>${dfT(TB_KINDS[k].title)}</h5>${rows.map((x) => row(TB_RANGED[k] ? dfT("tb.n_outside", { r: `${dfTbRange(x.key, d.step)}°` }) : dfTbSrc(x.key), x.n, x.v, k, d.scale[k])).join("")}</div>`;
+  }
+  if (d.opens.length) {
+    const day = (t) => { try { return new Date(t * 1000).toLocaleDateString(dfLocale(), { day: "numeric", month: "short" }); } catch (_e) { return ""; } };
+    h += `<div class="tbg"><h5>${dfT("tb.t_o")}</h5>${d.opens.map((o) => row(`${day(o.t)} · ${dfTbDur(o.e - o.t)}`, 0, o.v, "d", d.scale.d)).join("")}</div>`;
+  }
+  return h || `<div class="tbwait">${dfT("tb.not_yet")}</div>`;
+}
+
+const TB_CSS = `
+.tbtop { display:flex; gap:18px; } .tbnow { display:flex; gap:6px; align-items:baseline; min-width:0; } .tbnow i { width:8px; height:8px; border-radius:50%; background:#f58b3c; flex:none; transform:translateY(-6px); } .tbnow.o i { background:#9aa5b1; }
+.tbnow span { display:flex; flex-direction:column; min-width:0; } .tbnow b { font-size:25px; font-weight:500; line-height:1.15; white-space:nowrap; } .tbnow small { font-size:12px; color: var(--secondary-text-color); }
+.tbday { display:flex; justify-content:center; align-items:center; gap:10px; margin-bottom:-6px; } .tbday b { font-size:14px; font-weight:500; min-width:110px; text-align:center; } .tbday button { border:0; background:transparent; color: var(--primary-text-color); font-size:20px; line-height:1; padding:4px 10px; cursor:pointer; } .tbday button:disabled { opacity:.3; cursor:default; }
+svg.tbc { width:100%; height:auto; display:block; flex:none; } .tbc text { font-size:11.5px; fill: var(--secondary-text-color); } .tbc .g { stroke: var(--divider-color, rgba(127,127,127,.25)); stroke-width:1; } .tbc .g.v { opacity:.6; } .tbc .lr { fill:none; stroke:#f58b3c; stroke-width:2.2; stroke-linejoin:round; } .tbc .lo { fill:none; stroke:#9aa5b1; stroke-width:2; stroke-linejoin:round; }
+.tbc .tk { fill: color-mix(in srgb, var(--primary-text-color) 9%, transparent); } .tbc .nd { fill: color-mix(in srgb, var(--primary-text-color) 22%, transparent); } .tbc .op { fill: rgba(61,155,247,.2); }
+.tbins { display:flex; gap:12px; align-items:flex-start; padding:10px 14px; border-radius:12px; background: color-mix(in srgb, var(--primary-text-color) 7%, transparent); font-size:14px; line-height:1.4; } .tbins ha-icon { --mdc-icon-size:19px; color: var(--secondary-text-color); flex:none; margin-top:1px; }
+.tbprof { display:flex; flex-direction:column; gap:14px; } .tbprof hr { width:100%; border:0; border-top:1px solid var(--divider-color, rgba(127,127,127,.3)); margin:2px 0 0; } .tbprof h4.tbh { margin:0; font-size:15px; font-weight:500; color: var(--primary-text-color); }
+.tbg { display:flex; flex-direction:column; gap:9px; margin-bottom:4px; } .tbg h5 { margin:0; font-size:13px; font-weight:500; color: var(--secondary-text-color); }
+.tbr { display:grid; grid-template-columns: minmax(0, 46%) 1fr 46px; gap:0 10px; align-items:center; font-size:14px; } .tbr > span:first-child { color: var(--primary-text-color); opacity:.85; } .tbr small { font-size:12px; color: var(--secondary-text-color); margin-left:4px; } .tbr b { font-weight:500; text-align:right; white-space:nowrap; font-variant-numeric: tabular-nums; }
+.tbr .tr { height:8px; border-radius:4px; background: color-mix(in srgb, var(--primary-text-color) 9%, transparent); overflow:hidden; } .tbr .tr i { display:block; height:100%; border-radius:4px; } .tbr .few { grid-column: 2 / 4; font-size:12px; color: var(--secondary-text-color); }
+.tbbad p { margin:0 0 8px; font-size:14px; } .tbbad .tbr { grid-template-columns: 1fr auto; } .tbbad .tbr b { color:#b8730a; } .tbbad .more { margin-top:8px; border:0; background:transparent; color: var(--dfc-accent, var(--primary-color)); font:inherit; font-size:13px; padding:0; cursor:pointer; } .tbwait { padding:14px 0; font-size:13.5px; color: var(--secondary-text-color); }
+`;
+
+function dfClimOn(st) {
+  if (!st || ["off", "unavailable", "unknown"].includes(st.state)) return false;
+  const act = (st.attributes || {}).hvac_action;
+  return act ? !["idle", "off"].includes(act) : true;
+}
+
+function dfStuckTxt(hass, e, k) {
+  const st = hass.states[e], dc = (st && st.attributes.device_class) || "", u = (st && st.attributes.unit_of_measurement) || "";
+  const v = Number(k.v);
+  let t = String(v);
+  try { t = v.toLocaleString(dfLocale(), { maximumFractionDigits: 2 }); } catch (_e) {  }
+  const label = dc === "temperature" ? dfT("temperature") : dc === "humidity" ? dfT("humidity") : entName(hass, e);
+  return { label, at: dfT("tb.stuck_at", { v: `${t}${dc === "temperature" ? "°" : u === "%" ? "%" : u ? ` ${u}` : ""}` }) };
+}
+
+Object.assign(DeviceFloorplanCard.prototype, {
+  _tbOn() {
+    return this._overlay === "comfort" && this._tbCan() && this._layerOn("comfort", "thermal", false) && !this._rpOn();
+  },
+
+  _tbCan() {
+    return !this._dfmMode && Object.values((this._a && this._a.areas) || {}).some((r) => Array.isArray(r.shape) && r.shape.length >= 3);
+  },
+
+  _tbData(a) {
+    const C = (this._tbC = this._tbC || {}), pid = a.plan_id, c = C[pid] || (C[pid] = { t: 0, d: null });
+    if (this._live && !c.busy && Date.now() - c.t > 600000) {
+      c.busy = true;
+      this._live.callWS({ type: "device_floorplan/thermal", plan_id: pid })
+        .then((d) => { c.d = d.busy ? null : d; c.err = false; if (d.busy) setTimeout(() => { c.t = 0; this._update(true); }, 4000); })
+        .catch(() => { c.err = true; })
+        .finally(() => { c.busy = false; c.t = Date.now(); this._update(true); });
+    }
+    return c;
+  },
+
+  _tbView(a) {
+    const c = this._tbData(a), d = c.d;
+    if (!d) return { c, d: null };
+    const V = (this._tbV = this._tbV || {}), rooms = Object.values(d.rooms), o = d.outside.value;
+    const S = dfTbSeasons(rooms, o, d.unit), season = V.season && S[V.season] ? V.season : S.first;
+    const kinds = season === "cool" ? ["c", "u"] : ["d", "w"], k = kinds.includes(V.k) ? V.k : kinds[0];
+    let ranges = [], range = null;
+    if (TB_RANGED[k]) {
+      const keys = (f) => [...new Set(rooms.flatMap((r) => (r[k] || []).filter(f).map((x) => x.key)))].sort((x, y) => x - y);
+      ranges = keys((x) => x.v != null);
+      if (!ranges.length) ranges = keys(() => true);
+      const now = o == null ? null : Math.floor(o / d.step) * d.step;
+      range = ranges.includes(V.range) ? V.range : now == null ? ranges[0] ?? null : ranges.slice().sort((x, y) => Math.abs(x - now) - Math.abs(y - now))[0] ?? null;
+      V.now = now;
+    }
+    return { c, d, S, season, kinds, k, ranges, range, now: V.now, open: !!V.open && ranges.length > 0 };
+  },
+
+  _tbHtml(a) {
+    if (!this._tbOn()) return "";
+    const v = this._tbView(a);
+    if (!v.d) return "";
+    const max = v.d.scale[v.k], col = TB_KINDS[v.k].col, names = (this._rooms() || {}).names || {};
+    let fill = "", lab = "";
+    for (const [id, r] of Object.entries(a.areas || {})) {
+      const res = v.d.rooms[id], hit = dfTbPick(res, v.k, v.range), x = hit && hit.v;
+      if (Array.isArray(r.shape) && r.shape.length >= 3) fill += `<polygon data-tbroom="${cesc(id)}" points="${r.shape.map((p) => p.join(",")).join(" ")}" fill="rgb(${col})" fill-opacity="${x == null ? 0 : (0.1 + 0.62 * Math.min(1, Math.abs(x) / max)).toFixed(2)}"/>`;
+      lab += `<button class="tbl" data-tbroom="${cesc(id)}" style="left:${r.x}%;top:${r.y}%"><small>${cesc(names[id] || r.name)}</small><b>${x == null ? "—" : `${dfTbNum(x, { sign: true, coarse: res.coarse })}°`}</b></button>`;
+    }
+    return `<svg class="tbf" viewBox="0 0 100 100" preserveAspectRatio="none">${fill}</svg>${lab}`;
+  },
+
+  _tbBarHtml() {
+    if (!this._tbOn() || !this._a) return "";
+    const v = this._tbView(this._a);
+    if (!v.d) return `<div class="tbbar"><span class="wh">${dfT(v.c.err ? "tb.no_answer" : "tb.reading")}</span></div>`;
+    const { d, k } = v, K = TB_KINDS[k], u = cesc(d.unit), max = d.scale[k], neg = k === "d" || k === "c";
+    const seg = (on, attr, html, label = "") => `<button class="${on ? "on" : ""}" ${attr} aria-pressed="${on}" ${label ? `title="${label}" aria-label="${label}"` : ""}>${html}</button>`;
+    const both = v.S.heat && v.S.cool ? `<span class="sg ic">${seg(v.season === "heat", 'data-tbs="heat"', '<ha-icon icon="mdi:fire"></ha-icon>', dfT("tb.heating"))}${seg(v.season === "cool", 'data-tbs="cool"', '<ha-icon icon="mdi:snowflake"></ha-icon>', dfT("tb.cooling"))}</span>` : "";
+    const kinds = `<span class="sg">${v.kinds.map((x) => seg(x === k, `data-tbk="${x}"`, dfT(TB_KINDS[x].label))).join("")}</span>`;
+    const rg = (x) => dfT("tb.n_outside", { r: `${dfTbRange(x, d.step)}${u}` });
+    const menu = v.open ? `<span class="rm" role="menu">${v.ranges.map((x) => `<button class="${x === v.range ? "on" : ""}" data-tbr="${x}">${rg(x)}${x === v.now ? `<small>${dfT("tb.now_v", { v: `${dfTbNum(d.outside.value)}${u}` })}</small>` : ""}</button>`).join("")}</span>` : "";
+    const range = v.range == null ? "" : `<span class="rw"><button class="rg" data-tbrm="1" aria-expanded="${v.open}">${rg(v.range)} <i>▾</i></button>${menu}</span>`;
+    const scale = `<span class="sc"><span>0${u}</span><i style="background:linear-gradient(90deg, rgba(${K.col},.12), rgba(${K.col},.85))"></i><span>${neg ? "−" : "+"}${max}${u}</span></span>`;
+    const any = Object.values(d.rooms).some((r) => (r[k] || []).some((x) => x.v != null));
+    return `<div class="tbbar">${both}${kinds}<span class="wh">${dfT(K.what)}</span>${range}<span class="sp"></span>${any ? scale : ""}<span class="dy">${any ? dfT("tb.last_days", { n: d.days }) : dfT("tb.not_yet")}</span></div>`;
+  },
+
+  _tbClick(t) {
+    const V = (this._tbV = this._tbV || {}), q = (n) => t.closest(`[data-${n}]`);
+    let e;
+    if ((e = q("tbs"))) Object.assign(V, { season: e.dataset.tbs, k: null, range: null, open: false });
+    else if ((e = q("tbk"))) Object.assign(V, { k: e.dataset.tbk, open: false });
+    else if ((e = q("tbr"))) Object.assign(V, { range: Number(e.dataset.tbr), open: false });
+    else if (q("tbrm")) V.open = !V.open;
+    else if ((e = q("tbday")) && this._popup) this._tbOpen(this._popup.area, Number(e.dataset.tbday));
+    else if (q("tbhealth")) { this._popup = null; this._setOverlay("health"); return true; }
+    else if (!this._popup && (e = q("tbroom"))) {
+      if (V.open) V.open = false;
+      else this._tbOpen(e.dataset.tbroom, 0);
+    } else {
+      if (V.open) { V.open = false; this._update(true); }
+      return false;
+    }
+    this._update(true);
+    return true;
+  },
+
+  _tbOpen(area, step) {
+    dfTbLoad(this, this._live, area, step, () => this._popup && this._popup.type === "thermal", () => this._update(true));
+    this._popup = { type: "thermal", area };
+  },
+
+  _tbPop(p, close) {
+    const r = this._tbR || {}, name = (r.d && r.d.name) || (((this._a || {}).areas || {})[p.area] || {}).name || "";
+    return `<div class="pop"><div class="popin tbpop" role="dialog" aria-label="${cesc(name)}"><h3>${cesc(name)}${close}</h3><div class="tbprof">${dfTbProfile(r.d)}</div></div></div>`;
+  },
+
+  _stuckPop(p, close) {
+    const hass = this._hass, item = this._items(this._a || {}).find((x) => x.id === p.id);
+    if (!item) return "";
+    const stuck = (this._a && this._a.stuck) || {}, name = this._dev(item.id).name || item.name;
+    const ents = [...new Set([...(item.entities || [])])].filter((e) => stuck[e] || ["temperature", "humidity", "battery"].includes(kindOf(e, hass.states[e])) || STUCK_AIR.test(((hass.states[e] || {}).attributes || {}).device_class || ""));
+    const rows = ents.map((e) => {
+      const k = stuck[e], x = dfStuckTxt(hass, e, k || { v: 0 });
+      if (!k) return `<span>${cesc(kindOf(e, hass.states[e]) === "battery" ? dfT("battery") : x.label)}</span><span>${cesc(this._fmt(e))}</span>`;
+      const days = Math.floor((Date.now() / 1000 - k.since) / 86400);
+      return `<span>${cesc(x.label)}</span><span class="stk">${cesc(x.at)}<small>${days >= 10 ? dfT("tb.more_10") : days >= 1 ? dfT("tb.for_days", { n: days }) : dfT("tb.for_day")}</small></span>`;
+    }).join("");
+    const dev = (hass.entities || {})[ents.find((e) => stuck[e])], admin = hass.user && hass.user.is_admin && dev && dev.device_id;
+    return `<div class="pop"><div class="popin" role="dialog" aria-label="${cesc(name)}"><h3>${cesc(name)}${close}</h3><div class="kv">${rows}</div><div>${dfT("tb.stuck_what")}</div>${admin ? `<button class="more" data-tbdev="${cesc(dev.device_id)}">${dfT("tb.device_page")} ›</button>` : ""}</div></div>`;
+  },
+});
+
+const STUCK_AIR = /^(carbon_dioxide|carbon_monoxide|pm1|pm25|pm4|pm10|volatile_organic_compounds(_parts)?|nitrogen_dioxide|ozone|aqi)$/;
+
+function dfTbLoad(host, hass, area, step, open, redraw) {
+  const was = host._tbR, same = was && was.area === area && was.d;
+  let day = null;
+  if (step && same && was.d.day) {
+    const x = new Date(`${was.d.day}T12:00:00Z`);
+    x.setUTCDate(x.getUTCDate() + step);
+    day = x.toISOString().slice(0, 10);
+    if (day < was.d.oldest || day > was.d.today) return;
+  }
+  const r = (host._tbR = { area, d: step && same ? was.d : null });
+  if (!hass) return;
+  hass.callWS({ type: "device_floorplan/thermal/room", area_id: area, ...(day ? { day } : {}) })
+    .then((d) => (r.d = d))
+    .catch(() => (r.d = { err: true }))
+    .finally(() => host._tbR === r && open() && redraw());
+}
+const LL_BOUNCE = 0.3;
+const LL_DAY = 300;
+const LL_WALL = 0.6;
+const LL_LAMP = 1.0;
+const LL_MOUNTS = { ceiling: { h: null, icon: "mdi:ceiling-light-outline" }, wall: { h: 1.8, icon: "mdi:wall-sconce-round-outline" }, table: { h: 1.0, icon: "mdi:lamp-outline" }, floor: { h: 1.5, icon: "mdi:floor-lamp-outline" } };
+function lmAt(type, lm, dv, rM) {
+  const d2 = dv * dv + rM * rM;
+  return ((lmK(type) * lm) / Math.PI) * (dv * dv) / (d2 * d2);
+}
+const LL_WORDS = [[50, "dark"], [200, "moderate"], [Infinity, "bright"]];
+const llWord = (E) => LL_WORDS.find(([t]) => E < t)[1];
+const llT = (E) => Math.max(0, Math.min(1, (Math.log10(Math.max(1, E)) - 1) / (Math.log10(500) - 1)));
+const LL_STOPS = [[0, [58, 66, 140]], [0.3, [70, 108, 168]], [0.52, [104, 178, 184]], [0.74, [152, 200, 122]], [1, [240, 222, 132]]];
+function llRgb(t) {
+  for (let i = 1; i < LL_STOPS.length; i++) {
+    const [t1, c1] = LL_STOPS[i], [t0, c0] = LL_STOPS[i - 1];
+    if (t <= t1) {
+      const f = (t - t0) / (t1 - t0 || 1);
+      return c0.map((v, k) => Math.round(v + (c1[k] - v) * f));
+    }
+  }
+  return LL_STOPS[LL_STOPS.length - 1][1];
+}
+
+Object.assign(DeviceFloorplanCard.prototype, {
+  _llOn() {
+    return this._overlay === "lights" && this._layerOn("lights", "levels", false) && !this._rpOn();
+  },
+
+  _llSimOn() {
+    return this._layerOn("lights", "llsim", false);
+  },
+
+  _llSimNow() {
+    return this._llOn() && this._llSimOn();
+  },
+
+  _llCeil(a) {
+    return Number(a.ceiling) > 0 ? Number(a.ceiling) : LM_CEIL;
+  },
+
+  _llH(item, a) {
+    if (Number.isFinite(Number(item.h)) && item.h !== null) return Number(item.h);
+    const m = { floor: 0, desk: 0.8, wall: 1.5, high: 2.2 }[item.mount];
+    return m != null ? m : this._llCeil(a);
+  },
+
+  _llSources(a, sim) {
+    const W = Number(a.real_width_m), ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
+    if (!(W > 0)) return [];
+    const out = [];
+    const lw = this._lightWalls(a).light, pass = lw ? (sim ? this._llPassSim(a) : this._lightPass(a)) : null, areas = a.areas || {};
+    for (const { item, src, chosen, lights, on } of this._lightSrcs(a)) {
+      const shape = chosen ? { ...defaultShape(src.light.type, a.real_width_m), ...src.light } : defaultShape("bulb", a.real_width_m);
+      if (!LM_TYPES.includes(shape.type)) continue;
+      if (!sim && !on.length) continue;
+      const cx = Number.isFinite(shape.cx) ? shape.cx : item.x, cy = Number.isFinite(shape.cy) ? shape.cy : item.y;
+      if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue;
+      const h = this._llH(item, a);
+      let lm;
+      if (shape.type === "panel") lm = lmPanel((shape.w * W) / 100, ((shape.h != null ? shape.h : shape.w * ratio) * W) / (100 * ratio));
+      else if (shape.type === "strip") lm = lmStrip(Math.hypot(((Number(shape.x2 ?? cx + 8) - cx) * W) / 100, ((Number(shape.y2 ?? cy) - cy) * W) / (100 * ratio)), (shape.r * W) / 100);
+      else lm = lmFromR(shape.type, (shape.r * W) / 100, h);
+      let b = 1;
+      if (!sim) {
+        const bs = on.map((s) => (s.attributes.brightness != null ? Number(s.attributes.brightness) / 255 : 1));
+        b = Math.max(0.05, bs.reduce((x, y) => x + y, 0) / bs.length) * (on.length / lights.length);
+      }
+      const ell = shapeEllipses(cx, cy, shape, ratio);
+      const reach = lw ? wallSight(lw, cx, cy, ell, pass) : null;
+      let shapes = null;
+      if (!reach) {
+        const under = Object.keys(areas).find((k) => Array.isArray(areas[k].shape) && areas[k].shape.length >= 3 && inPoly(cx, cy, areas[k].shape));
+        if (under) shapes = shapeGroup(areas, under, roomLinks(a));
+      }
+      out.push({ id: item.id, ents: lights, type: shape.type, lm: lm * b, h, pts: ell.map((e) => [e.x, e.y]), reach, shapes, x: cx, y: cy, key: `${item.id}:${Math.round(lm * b)}:${cx.toFixed(2)},${cy.toFixed(2)}:${reach ? lcKey(reach) : "-"}` });
+    }
+    return out;
+  },
+
+  _llShare() {
+    const live = this._live || this._hass;
+    if (this._llSh || this._dfmMode || !live || !live.user || !live.user.is_admin) return;
+    this._llSh = true;
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 50));
+    setTimeout(async () => {
+      for (const f of this._floors()) {
+        const a = f.sensor.attributes;
+        if (!(Number(a.real_width_m) > 0) || !Object.keys(a.areas || {}).length) continue;
+        try {
+          const cfg = [Number(a.real_width_m), a.ceiling, a.light_bounds, a.found_ops, a.openings, Object.entries(a.areas).map(([k, r]) => [k, r.shape]), this._lightSrcs(a).map(({ item, src, lights }) => [item.id, item.x, item.y, item.h, item.mount, src.light, lights])];
+          let h = 5381;
+          for (const c of JSON.stringify(cfg)) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0;
+          const ask = { type: "device_floorplan/light_levels", plan_id: f.id, sig: `1-${h.toString(36)}` };
+          if (!(await live.callWS(ask)).want) continue;
+          await new Promise((r) => idle(r));
+          const levels = this._llSummary(a);
+          if (levels) await live.callWS({ ...ask, levels });
+        } catch (_e) {
+          return;
+        }
+      }
+    }, 8000);
+  },
+
+  _llSummary(a) {
+    const F = this._lcDayField(a), W = Number(a.real_width_m);
+    if (!F || !F.ids || !F.ids.length) return null;
+    const { gw, gh } = F, N = gw * gh, H = (W * (Number(a.image_height) || 625)) / (Number(a.image_width) || 1000);
+    const g = { F, gw, gh, N, cell: W / gw, cellY: H / gh, W, H, floor: F.floor }, kept = this._llEc, r1 = (v) => Math.round(v * 10) / 10;
+    this._llEc = new Map();
+    const all = this._llSources(a, true), sum = new Float32Array(N);
+    const lamps = all.map((s) => {
+      const E = this._llE(a, g, [s], 0), t = F.ids.map(() => [0, 0]);
+      for (let i = 0; i < N; i++) {
+        sum[i] += E[i];
+        if (F.floor[i] && F.room[i]) { t[F.room[i] - 1][0] += E[i]; t[F.room[i] - 1][1]++; }
+      }
+      const rooms = {};
+      F.ids.forEach((id, k) => { const v = t[k][1] ? r1(t[k][0] / t[k][1]) : 0; if (v) rooms[id] = v; });
+      return { id: s.id, ents: s.ents, lm: Math.round(s.lm), rooms };
+    });
+    const rooms = {};
+    for (const r of this._llRooms(a, g, sum, sum, all, all, true)) rooms[r.id] = r.spot ? { x: r1(r.spot.x), y: r1(r.spot.y), lm: r.spot.lm } : null;
+    this._llEc = kept;
+    return { lamps, rooms };
+  },
+
+  _llPassSim(a) {
+    const lb = a.light_bounds === "both" ? "both" : "auto", all = this._lightOps(a).map((q) => (q.pass || (q.o.dr && q.o.dr.outer) ? q : { ...q, pass: true, sig: `${q.sig}:sim` }));
+    if (!all.length) return null;
+    const rooms = Object.values(a.areas || {}).map((x) => x.shape).filter((P) => Array.isArray(P) && P.length >= 3);
+    const seg = (q) => ({ x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2, t: q.t });
+    const key = `sim|${lb}|${all.map((q) => q.sig).join(",")}`;
+    if (!this._llPs || this._llPs.key !== key || this._llPs.a !== a) this._llPs = { key, a, v: { key, rooms, ops: rooms.length ? all.filter((q) => q.pass).map(seg) : [], block: all.filter((q) => !q.pass).map(seg) } };
+    return this._llPs.v;
+  },
+
+  _llTrySource(a, x, y, lm, id = "_try", mount = "ceiling") {
+    const W = Number(a.real_width_m), ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
+    const h = (LL_MOUNTS[mount] || LL_MOUNTS.ceiling).h ?? this._llCeil(a);
+    const r = (lmToR("bulb", lm, h) / W) * 100, ell = shapeEllipses(x, y, { type: "bulb", r: Math.max(0.5, r) }, ratio);
+    const lw = this._lightWalls(a).light, pass = this._llSimOn() ? this._llPassSim(a) : this._lightPass(a);
+    return { id, type: "bulb", lm, h, pts: [[x, y]], reach: lw ? wallSight(lw, x, y, ell, pass) : null, shapes: null, x, y, key: `${id}:${lm}:${mount}:${x.toFixed(2)},${y.toFixed(2)}:${this._llSimOn() ? 1 : 0}` };
+  },
+
+  _llVs() {
+    return this._llV || (this._llV = []);
+  },
+
+  _llField(a) {
+    const W = Number(a.real_width_m);
+    if (!(W > 0)) return null;
+    const sim = this._llSimOn();
+    const F = this._lcDayField(a);
+    const pw = Number(a.image_width) || 1000, ph = Number(a.image_height) || 625;
+    const gw = F ? F.gw : 120, gh = F ? F.gh : Math.max(16, Math.round((120 * ph) / pw)), H = (W * ph) / pw;
+    const g = { F, gw, gh, N: gw * gh, cell: W / gw, cellY: H / gh, W, H, floor: F ? F.floor : new Uint8Array(gw * gh).fill(1) };
+    const all = this._llSources(a, true), srcs = sim ? all.slice() : this._llSources(a, false);
+    let day = 0;
+    if (!sim) {
+      const n = this._night(), sun = this._hass.states["sun.sun"];
+      day = n.mode === "off" || !this._ns ? (sun && sun.state === "above_horizon" ? 1 : 0) : 1 - (this._ns.f || 0);
+      if (day > 0 && this._lcDayOn(a, n)) day *= 0.4 + 0.6 * this._lcWeather().f;
+    }
+    const vs = this._llVs().filter((x) => x.prev).map((x) => this._llTrySource(a, x.x, x.y, x.lm, x.id, x.mount));
+    const key = `${F ? F.key : gw}|${sim ? 1 : 0}|${day.toFixed(2)}|${srcs.map((s) => s.key).join(";")}|${vs.map((s) => s.key).join(";")}`;
+    if (this._llC && this._llC.key === key && this._llC.a === a) return this._llC.v;
+    const Eb = this._llE(a, g, srcs, day);
+    const Es = sim ? Eb : this._llE(a, g, all, 0);
+    let E = Eb;
+    if (vs.length) {
+      const Ev = this._llE(a, g, vs, 0);
+      E = new Float32Array(Eb.length);
+      for (let i = 0; i < E.length; i++) E[i] = Eb[i] + Ev[i];
+    }
+    const v = { ...g, E, sim, srcs, rooms: this._llRooms(a, g, Eb, Es, all, srcs, sim) };
+    this._llC = { key, a, v };
+    return v;
+  },
+
+  _llE(a, g, srcs, day) {
+    const { F, gw, gh, N, cell, cellY, W, H, floor } = g;
+    const key = `${F ? F.key : gw}|${day.toFixed(2)}|${srcs.map((s) => s.key).join(";")}`;
+    this._llEc = this._llEc || new Map();
+    if (this._llEc.has(key)) return this._llEc.get(key);
+    const useL = F && Array.isArray(a.found_ops);
+    const E = new Float32Array(N);
+    if (day > 0.01) for (let i = 0; i < N; i++) if (floor[i]) E[i] += LL_DAY * day * (useL ? F.L[i] : 0.5);
+    const mc = lcCanvas(gw, gh), mg = mc.getContext("2d");
+    for (const s of srcs) {
+      mg.setTransform(1, 0, 0, 1, 0, 0);
+      mg.clearRect(0, 0, gw, gh);
+      mg.fillStyle = "#fff";
+      let M = null;
+      if (s.reach || (s.shapes && s.shapes.length)) {
+        mg.scale(gw / 100, gh / 100);
+        if (s.reach) mg.fill(new Path2D(s.reach));
+        else for (const P of s.shapes) mg.fill(lcPolyPath(P, 1, 1));
+        M = mg.getImageData(0, 0, gw, gh).data;
+      }
+      const dv = lmDv(s.h), per = s.lm / s.pts.length;
+      let lit = 0;
+      for (let i = 0; i < N; i++) {
+        if (!floor[i] || (M && M[i * 4 + 3] < 128)) continue;
+        lit++;
+        const X = ((i % gw) + 0.5) * cell, Y = (Math.floor(i / gw) + 0.5) * cellY;
+        let e = 0;
+        for (const [px, py] of s.pts) e += lmAt(s.type, per, dv, Math.hypot(X - (px * W) / 100, Y - (py * H) / 100));
+        E[i] += e;
+      }
+      const bounce = (LL_BOUNCE * s.lm) / Math.max(4, lit * cell * cellY);
+      for (let i = 0; i < N; i++) if (floor[i] && !(M && M[i * 4 + 3] < 128)) E[i] += bounce;
+    }
+    if (this._llEc.size > 6) this._llEc.clear();
+    this._llEc.set(key, E);
+    return E;
+  },
+
+  _llRooms(a, g, E, Es, all, srcs, sim) {
+    const { F, gw, gh, N, cell, cellY } = g;
+    if (!F || !F.ids || !F.ids.length) return [];
+    const areas = a.areas || {};
+    const D = new Float32Array(N);
+    for (let i = 0; i < N; i++) D[i] = F.floor[i] && F.room[i] ? 1e6 : 0;
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+      const i = y * gw + x;
+      if (!D[i]) continue;
+      const l = x ? D[i - 1] : 0, u = y ? D[i - gw] : 0;
+      D[i] = Math.min(D[i], l + 1, u + 1);
+    }
+    for (let y = gh - 1; y >= 0; y--) for (let x = gw - 1; x >= 0; x--) {
+      const i = y * gw + x;
+      if (!D[i]) continue;
+      const r = x < gw - 1 ? D[i + 1] : 0, d = y < gh - 1 ? D[i + gw] : 0;
+      D[i] = Math.min(D[i], r + 1, d + 1);
+    }
+    const k = Math.max(1, Math.round(0.5 / cell));
+    const sat = (V) => {
+      const S = new Float64Array((gw + 1) * (gh + 1)), C = new Float64Array((gw + 1) * (gh + 1));
+      for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+        const i = y * gw + x, j = (y + 1) * (gw + 1) + x + 1, ok = F.floor[i] && F.room[i] ? 1 : 0;
+        S[j] = (ok ? V[i] : 0) + S[j - 1] + S[j - gw - 1] - S[j - gw - 2];
+        C[j] = ok + C[j - 1] + C[j - gw - 1] - C[j - gw - 2];
+      }
+      return [S, C];
+    };
+    const [S, C] = sat(E), [S2, C2] = Es === E ? [S, C] : sat(Es);
+    const box = (x, y, S, C) => {
+      const x0 = Math.max(0, x - k), y0 = Math.max(0, y - k), x1 = Math.min(gw, x + k + 1), y1 = Math.min(gh, y + k + 1);
+      const q = (X, Y) => Y * (gw + 1) + X, n = C[q(x1, y1)] - C[q(x0, y1)] - C[q(x1, y0)] + C[q(x0, y0)];
+      return n ? (S[q(x1, y1)] - S[q(x0, y1)] - S[q(x1, y0)] + S[q(x0, y0)]) / n : Infinity;
+    };
+    const minD = LL_WALL / cell;
+    const roomAt = (s) => F.room[Math.min(gh - 1, Math.floor((s.y / 100) * gh)) * gw + Math.min(gw - 1, Math.floor((s.x / 100) * gw))];
+    const lampRooms = new Set(all.map(roomAt).filter(Boolean)), onRooms = new Set(srcs.filter((s) => s.id !== "_try").map(roomAt).filter(Boolean));
+    const lamps = all.map((s) => [((s.x / 100) * gw - 0.5) * cell, ((s.y / 100) * gh - 0.5) * cellY]);
+    const nearLamp = (i) => lamps.some(([lx, ly]) => Math.hypot((i % gw) * cell - lx, Math.floor(i / gw) * cellY - ly) < LL_LAMP);
+    const out = [];
+    F.ids.forEach((id, ri) => {
+      const r = ri + 1;
+      let sum = 0, n = 0, best = Infinity, bi = -1, sx = 0, sy = 0;
+      for (let i = 0; i < N; i++) {
+        if (F.room[i] !== r || !F.floor[i]) continue;
+        sum += E[i]; n++; sx += i % gw; sy += Math.floor(i / gw);
+        if (D[i] >= minD && !nearLamp(i)) {
+          const b = box(i % gw, Math.floor(i / gw), S, C);
+          if (b < best) { best = b; bi = i; }
+        }
+      }
+      if (!n) return;
+      const avg = sum / n, area = n * cell * cellY, ar = areas[id] || {};
+      const lx = Number.isFinite(Number(ar.x)) ? Number(ar.x) : ((sx / n + 0.5) / gw) * 100, ly = Number.isFinite(Number(ar.y)) ? Number(ar.y) : ((sy / n + 0.5) / gh) * 100;
+      const room = { id, avg, word: llWord(avg), x: lx, y: ly };
+      const dark = LL_WORDS[0][0], ok = lampRooms.has(r) && (sim || (onRooms.has(r) && box(bi % gw, Math.floor(bi / gw), S2, C2) < dark));
+      if (bi >= 0 && area >= 3 && best < dark && ok) {
+        const target = Math.max(100, avg), dv = lmDv(this._llCeil(a));
+        room.spot = { x: (((bi % gw) + 0.5) / gw) * 100, y: ((Math.floor(bi / gw) + 0.5) / gh) * 100, lm: Math.min(3000, Math.max(200, lmRound(((target - best) * Math.PI * dv * dv) / lmK("bulb")))) };
+      }
+      out.push(room);
+    });
+    return out;
+  },
+
+  _llHtml(a) {
+    if (!this._llOn()) {
+      if (this._llV && this._llV.length) { this._llV = []; this._llSel = null; }
+      return "";
+    }
+    const v = this._llField(a);
+    if (!v) return "";
+    const rooms = !this._layerOn("lights", "llrooms", false) ? "" : v.rooms.map((r) => {
+      const c = llRgb(llT(r.avg)).join(",");
+      return `<span class="llroom" style="left:${r.x}%;top:${r.y}%"><i style="background:rgb(${c})"></i>${dfT(`ll.${r.word}`)}</span>`;
+    }).join("");
+    const vs = this._llVs(), used = new Set(vs.map((x) => x.k));
+    const sug = this._layerOn("lights", "llsug", true);
+    const spots = sug ? v.rooms.filter((r) => r.spot && !used.has(r.id)).map((r) => `<button class="llspot" style="left:${r.spot.x}%;top:${r.spot.y}%" data-llspot="${cesc(r.id)}" title="${dfT("ll.try")}" aria-label="${dfT("ll.try")}"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon></button>`).join("") : "";
+    const virt = vs.map((x) => `<button class="llspot vl ${x.id === this._llSel ? "sel" : ""} ${x.prev ? "" : "off"}" style="left:${x.x}%;top:${x.y}%" data-llv="${cesc(x.id)}" title="${dfT("ll.try")}" aria-label="${dfT("ll.try")}"><ha-icon icon="${(LL_MOUNTS[x.mount] || LL_MOUNTS.ceiling).icon}"></ha-icon></button>`).join("");
+    return `<canvas class="llev"></canvas>${rooms}${spots}${virt}`;
+  },
+
+  _llFloatHtml() {
+    if (!this._llOn() || !this._llSimOn()) return "";
+    return `<div class="llsimp"><ha-icon icon="mdi:weather-night"></ha-icon><span><b>${dfT("ll.sim")}</b><i>${dfT("ll.sim_note")}</i></span><button class="llx" data-llsimx="1" title="${dfT("ll.back_live")}" aria-label="${dfT("ll.back_live")}"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
+  },
+
+  _llBarHtml() {
+    const vs = this._llVs();
+    if (!vs.length) return "";
+    const sel = vs.find((x) => x.id === this._llSel);
+    const count = `<span class="llcnt">${dfT(vs.length === 1 ? "ll.one_virtual" : "ll.n_virtual").replace("{n}", vs.length)}</span><button class="llreset" data-llreset="1">${dfT("ll.reset_all")}</button>`;
+    if (!sel) return `<div class="llbar slim"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon>${count}</div>`;
+    const mounts = Object.entries(LL_MOUNTS).map(([k, m]) => { const on = (sel.mount || "ceiling") === k; return `<button class="${on ? "on" : ""}" data-llmount="${k}" title="${dfT(`ll.m_${k}`)}" aria-label="${dfT(`ll.m_${k}`)}"><ha-icon icon="${m.icon}"></ha-icon>${on ? `<span>${dfT(`ll.m_${k}`)}</span>` : ""}</button>`; }).join("");
+    return `<div class="llbar row" title="${dfT("ll.drag_hint")} · ${dfT("ll.sim_only")}"><div class="llmt">${mounts}</div><b class="lllm">${lmRound(sel.lm).toLocaleString()} lm</b><input type="range" min="100" max="3000" step="50" value="${sel.lm}" data-llrange="1" aria-label="${dfT("ll.output")}"><label class="llp"><input type="checkbox" data-llprev="1" ${sel.prev ? "checked" : ""}>${dfT("ll.preview")}</label><button class="llrm" data-llrm="1" title="${dfT("ll.remove")}" aria-label="${dfT("ll.remove")}"><ha-icon icon="mdi:trash-can-outline"></ha-icon></button><span class="llsep"></span>${count}<button class="llx" data-lldesel="1" aria-label="${dfT("close")}" title="${dfT("close")}"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
+  },
+
+  _llMenuHtml(sim, chk) {
+    const ro = this._layerOn("lights", "llrooms", false), sg = this._layerOn("lights", "llsug", true);
+    return `<div class="llpanel"><div class="llseg"><button class="${!sim ? "on" : ""}" data-llsim="0">${dfT("ll.live")}</button><button class="${sim ? "on" : ""}" data-llsim="1">${dfT("ll.sim")}</button></div>
+      <button class="chk ${ro ? "on" : ""}" data-lay="llrooms">${chk(ro)}${dfT("ll.rooms")}</button><button class="chk ${sg ? "on" : ""}" data-lay="llsug">${chk(sg)}${dfT("ll.sug")}</button>
+      <p>${dfT(sim ? "ll.sim_what" : "ll.live_what")}</p></div>`;
+  },
+
+  _llLegendHtml() {
+    if (!this._llOn()) return "";
+    const grad = LL_STOPS.map(([t, c]) => `rgb(${c.join(",")}) ${Math.round(t * 100)}%`).join(", ");
+    return `${this._llBarHtml()}<div class="llleg"><span class="llt"><b>${dfT("lay.levels")}${this._llSimOn() ? ` · ${dfT("ll.sim")}` : ""}</b><i>${dfT("ll.estimated")}</i></span><span class="llb"><span class="bar" style="background:linear-gradient(90deg, ${grad})"></span><span class="tk"><span>${dfT("ll.dark")}</span><span>${dfT("ll.moderate")}</span><span>${dfT("ll.bright")}</span></span></span></div>`;
+  },
+
+  _drawLl() {
+    const cv = this.shadowRoot && this.shadowRoot.querySelector("canvas.llev");
+    const v = this._llC && this._llC.v;
+    if (!cv || !v) return;
+    const W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    const ctx = cv.getContext("2d");
+    ctx.scale(dpr, dpr);
+    const { gw, gh, E, floor } = v, N = gw * gh;
+    let T = new Float32Array(N);
+    for (let i = 0; i < N; i++) T[i] = floor[i] ? llT(E[i]) : 0;
+    for (let pass = 0; pass < 2; pass++) {
+      const o = new Float32Array(N);
+      for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+        const i = y * gw + x;
+        if (!floor[i]) continue;
+        let s = 0, n = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const X = x + dx, Y = y + dy, k = Y * gw + X;
+          if (X >= 0 && Y >= 0 && X < gw && Y < gh && floor[k]) { s += T[k]; n++; }
+        }
+        o[i] = s / n;
+      }
+      T = o;
+    }
+    const col = lcCanvas(gw, gh), cg = col.getContext("2d"), img = cg.createImageData(gw, gh);
+    const msk = lcCanvas(gw, gh), mg = msk.getContext("2d"), mi = mg.createImageData(gw, gh);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+      const i = y * gw + x;
+      let t = T[i];
+      if (!floor[i]) {
+        let s = 0, n = 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const X = x + dx, Y = y + dy, k = Y * gw + X;
+          if (X >= 0 && Y >= 0 && X < gw && Y < gh && floor[k]) { s += T[k]; n++; }
+        }
+        if (!n) continue;
+        t = s / n;
+      } else mi.data[i * 4 + 3] = 255;
+      const [r, g, b] = llRgb(t);
+      img.data.set([r, g, b, 255], i * 4);
+    }
+    cg.putImageData(img, 0, 0);
+    mg.putImageData(mi, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.filter = `blur(${Math.max(1.5, W / 260).toFixed(1)}px)`;
+    ctx.drawImage(col, 0, 0, W, H);
+    ctx.filter = `blur(${Math.max(0.6, W / 900).toFixed(1)}px)`;
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(msk, 0, 0, W, H);
+    ctx.filter = "none";
+    ctx.globalCompositeOperation = "source-over";
+    cv.style.opacity = "0.66";
+  },
+
+  _llDown(e) {
+    const sp = e.target.closest && e.target.closest(".llspot.vl");
+    if (!sp) return;
+    const box = this.shadowRoot.querySelector(".box"), v = this._llVs().find((x) => x.id === sp.dataset.llv);
+    if (!box || !v) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const r0 = box.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+    let moved = false;
+    const mv = (ev) => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+      moved = true;
+      v.x = Math.max(0, Math.min(100, ((ev.clientX - r0.left) / r0.width) * 100));
+      v.y = Math.max(0, Math.min(100, ((ev.clientY - r0.top) / r0.height) * 100));
+      this._llSnap(v);
+      sp.style.left = `${v.x}%`;
+      sp.style.top = `${v.y}%`;
+      cancelAnimationFrame(this._llRaf);
+      this._llRaf = requestAnimationFrame(() => this._llPaintOnly());
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", mv);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      if (moved) {
+        this._llDragT = Date.now();
+        this._llSel = v.id;
+        this._update(true);
+      }
+    };
+    window.addEventListener("pointermove", mv);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  },
+
+  _llSnap(v) {
+    const g = this._llC && this._llC.v;
+    if (!v || v.mount !== "wall" || !g || !g.F) return;
+    const { gw, gh, floor, cell, cellY } = g, cx = (v.x / 100) * gw - 0.5, cy = (v.y / 100) * gh - 0.5;
+    const R = Math.ceil(2 / cell);
+    let best = null;
+    for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(gh - 1, Math.ceil(cy + R)); y++) {
+      for (let x = Math.max(0, Math.floor(cx - R)); x <= Math.min(gw - 1, Math.ceil(cx + R)); x++) {
+        if (floor[y * gw + x]) continue;
+        const d = Math.hypot((x - cx) * cell, (y - cy) * cellY);
+        if (!best || d < best.d) best = { x, y, d };
+      }
+    }
+    if (!best || best.d < 1e-6) return;
+    const ux = ((cx - best.x) * cell) / best.d, uy = ((cy - best.y) * cellY) / best.d, off = 0.2 + cell / 2;
+    v.x = Math.max(0, Math.min(100, (((best.x + 0.5) * cell + ux * off) / g.W) * 100));
+    v.y = Math.max(0, Math.min(100, (((best.y + 0.5) * cellY + uy * off) / g.H) * 100));
+  },
+
+  _llClick(t) {
+    if (Date.now() - (this._llDragT || 0) < 350) return true;
+    const sim = t.closest("[data-llsim],[data-llsimx]");
+    if (sim) {
+      this._setLayer("lights", "llsim", sim.dataset.llsim === "1", false);
+      if (sim.dataset.llsim === "1") this._menu = false;
+      this._update(true);
+      return true;
+    }
+    const sp = t.closest("[data-llspot]");
+    if (sp) {
+      const r = ((this._llC && this._llC.v && this._llC.v.rooms) || []).find((x) => x.id === sp.dataset.llspot);
+      if (r && r.spot) {
+        this._llN = (this._llN || 0) + 1;
+        const v = { id: `v${this._llN}`, k: r.id, x: r.spot.x, y: r.spot.y, lm: r.spot.lm, prev: true, mount: "ceiling" };
+        this._llVs().push(v);
+        this._llSel = v.id;
+      }
+      this._update(true);
+      return true;
+    }
+    const vl = t.closest("[data-llv]");
+    if (vl) {
+      this._llSel = vl.dataset.llv;
+      this._update(true);
+      return true;
+    }
+    const mt = t.closest("[data-llmount]");
+    if (mt) {
+      const v = this._llVs().find((x) => x.id === this._llSel);
+      if (v) {
+        v.mount = mt.dataset.llmount;
+        this._llSnap(v);
+      }
+      this._update(true);
+      return true;
+    }
+    if (t.closest("[data-lldesel]")) {
+      this._llSel = null;
+      this._update(true);
+      return true;
+    }
+    if (t.closest("[data-llrm]")) {
+      this._llV = this._llVs().filter((x) => x.id !== this._llSel);
+      this._llSel = null;
+      this._update(true);
+      return true;
+    }
+    if (t.closest("[data-llreset]")) {
+      this._llV = [];
+      this._llSel = null;
+      this._update(true);
+      return true;
+    }
+    return !!t.closest(".llbar");
+  },
+
+  _llInput(t) {
+    const v = this._llVs().find((x) => x.id === this._llSel);
+    if (!v) return false;
+    if (t.dataset.llrange) {
+      v.lm = Number(t.value);
+      const b = this.shadowRoot.querySelector(".llbar .lllm");
+      if (b) b.textContent = `${lmRound(v.lm).toLocaleString()} lm`;
+      cancelAnimationFrame(this._llRaf);
+      this._llRaf = requestAnimationFrame(() => this._a && this._llPaintOnly());
+      return true;
+    }
+    if (t.dataset.llprev) {
+      v.prev = !!t.checked;
+      this._update(true);
+      return true;
+    }
+    return false;
+  },
+
+  _llPaintOnly() {
+    const a = this._a;
+    if (!a) return;
+    this._llField(a);
+    this._drawLl();
+  },
+});
 Object.assign(DeviceFloorplanCard.prototype, {
 
   _people() {
     return Array.isArray(this._config.people) ? this._config.people.filter((p) => p && p.entity) : [];
   },
 
-  _peopleShown() {
+  _peopleShown(setting = false) {
     if (!this._people().length) return false;
     const ov = this._overlay;
-    return (ov === "live" ? this._config.people_live !== false : Array.isArray(this._config.people_in) && this._config.people_in.includes(ov)) || this._pdOn();
+    const set = ov === "live" ? this._config.people_live !== false : Array.isArray(this._config.people_in) && this._config.people_in.includes(ov);
+    if (setting) return set;
+    return (set && this._layerOn(ov, "people", true)) || this._pdOn();
   },
 
   _personRoom(p, a) {
@@ -7136,8 +8327,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const items = this._items(a).filter((i) => !i.phantom);
     if (!this._cx) this._cx = this._ctx(a);
     const lightItems = new Set(items.filter((i) => !this._hidden(i, "lights") && this._qualifies(i, "lights", a)).map((i) => i.id));
+    let lit = 0;
+    for (const it of items) {
+      if (!lightItems.has(it.id)) continue;
+      try {
+        if (this._specsFor(it, "lights", true).some((s) => s && s.on)) lit++;
+      } catch (_e) {
+      }
+    }
     const low = Number((this._config.health || {}).low ?? 20);
-    const litItems = new Set();
     let sec = false;
     let health = false;
     let net = false;
@@ -7156,7 +8354,6 @@ Object.assign(DeviceFloorplanCard.prototype, {
         if (!st) continue;
         const k = kindOf(e, st);
         if (domainOf(e) === "light" && st.state === "on") {
-          if (lightItems.has(it.id)) litItems.add(it.id);
         } else if (k === "opening" && st.state === "on" && !hasCover && ["door", "window", "garage_door"].includes(st.attributes.device_class)) sec = true;
         else if (domainOf(e) === "alarm_control_panel" && (/^armed/.test(st.state) || st.state === "triggered")) sec = true;
         else if (domainOf(e) === "lock" && st.state === "unlocked") sec = true;
@@ -7170,7 +8367,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (inf.err) clean = { dot: "var(--error-color, #db4437)" };
       else if (inf.attn && !clean) clean = { dot: "#ffa000" };
     }
-    const lights = litItems.size;
+    const lights = lit;
     return {
       cleaning: clean,
       lights: lights ? { badge: lights, color: "#F2B84B" } : null,
@@ -7274,7 +8471,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const zb = mem.find((d) => d.ieee);
       const rtr = (mem.find((d) => d.router) || {}).router;
       const lead = mem.find((d) => (d.entities || [d.main_entity]).includes((b.entities || [])[0])) || mem[0] || {};
-      out.push({ id: `bond:${bid}`, category: b.category || lead.category, appliance: b.appliance || (b.category ? undefined : lead.appliance), kind: b.kind, photo: (mem.find((d) => d.photo) || {}).photo, mobile_pic: (mem.find((d) => d.mobile_pic) || {}).mobile_pic, bond: true, same_device: !!b.same_device, ...(mem.length && mem.every((d) => d.linked) ? { linked: mem[0].linked } : {}), h: b.h, router: rtr, light: (mem.find((d) => d.light) || {}).light, air: lead.air, lights: b.lights || "", mlights: mem.map((d) => ({ light: d.light, ent: d.main_entity })), name: bondName(b), icon: b.icon, tap: b.tap, show: b.show, x: b.x, y: b.y, px: b.px, py: b.py, main_entity: (b.entities || [])[0], entities: b.entities || [], allEntities: all, members: b.members || [], pic: (mem.find((d) => d.pic) || {}).pic, touch: (mem.find((d) => d.touch) || {}).touch, names: b.names || [], conns, ieee: zb ? zb.ieee : null, area: (mem[0] || {}).area, domain: b.domain, group: groups.includes("lights") || b.domain === "light" ? "lights" : groups[0] || "lights" });
+      out.push({ id: `bond:${bid}`, category: b.category || lead.category, appliance: b.appliance || (b.category ? undefined : lead.appliance), kind: b.kind, photo: (mem.find((d) => d.photo) || {}).photo, mobile_pic: (mem.find((d) => d.mobile_pic) || {}).mobile_pic, bond: true, same_device: !!b.same_device, ...(mem.length && mem.every((d) => d.linked) ? { linked: mem[0].linked } : {}), h: b.h, router: rtr, light: (mem.find((d) => d.light) || {}).light, air: lead.air, heat: (mem.find((d) => d.heat) || {}).heat, lights: b.lights || "", mlights: mem.map((d) => ({ light: d.light, ent: d.main_entity })), name: bondName(b), icon: b.icon, tap: b.tap, show: b.show, x: b.x, y: b.y, px: b.px, py: b.py, main_entity: (b.entities || [])[0], entities: b.entities || [], allEntities: all, members: b.members || [], pic: (mem.find((d) => d.pic) || {}).pic, touch: (mem.find((d) => d.touch) || {}).touch, names: b.names || [], conns, ieee: zb ? zb.ieee : null, area: (mem[0] || {}).area, domain: b.domain, group: groups.includes("lights") || b.domain === "light" ? "lights" : groups[0] || "lights" });
     }
     this._hIndex = this._hIndex || new Map();
     for (const it of out) {
@@ -8261,6 +9458,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         const key = LIVE_KEY[kind];
         if (!key || !kinds.includes(key)) return [];
         if (kind === "climate" && !q) return [];
+        if (kind === "motion" && !q && !this._layerOn("live", "activity", true)) return [];
         const bs = this._liveSpec(item, name, item.main_entity, hass.states[item.main_entity], kind, opts);
         if (!q && !bs.on && this._undoFor([item.main_entity, ...(item.entities || [])])) return one({ ...bs, dim: true });
         if (!q && (this._per(item, ov).off || opts.show_off || "hidden") === "hidden" && !bs.on) return [];
@@ -8278,6 +9476,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const kind = kindOfE(lead);
       const hideOff = !q && (this._per(item, ov).off || (added ? "shown" : opts.show_off) || "hidden") === "hidden";
       if (!q && kind === "motion" && (opts.motion_as || "pulse") === "pulse" && this._roomOf(item)) return [];
+      if (!q && kind === "motion" && !this._layerOn("live", "activity", true)) return [];
       if (!q && this._barEnts().has(lead)) return [];
       if (!q && openKind(lead, hass.states[lead]) && guessOpenAs(lead, hass, item.name, item.as) === "shutter") {
         const st0 = hass.states[lead];
@@ -8304,8 +9503,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
         return k === "light" || (opts.switches !== false && (k === "switch" || k === "fan") && (item.actsAs ? item.actsAs === "light" : item.group === "lights"));
       };
       const lead = item.bond && !this._per(item, ov).lead ? (fits(item.main_entity) ? item.main_entity : null) : this._leadFor(item, ov, fits);
-      if (!lead) return [];
+      if (!lead) {
+        const lx = this._luxEnt(item);
+        if (!lx || (!q && (!this._layerOn("lights", "lux", true) || this._llSimNow()))) return [];
+        const lst = hass.states[lx], word = luxKind(lx, lst) === "state", u = (lst.attributes.unit_of_measurement || "").toLowerCase();
+        return one({ ...this._chipSpec(item, name, { lines: [this._fmtLux(lx)], ents: [lx], kind: "reading" }), rd: { lx: this._fmtLux(lx), unit: !word && (u === "lx" || u === "lux") ? "lx" : "", dark: word && live(lst) && !luxLit(lx, lst) } }, []);
+      }
+      if (!q && !this._layerOn("lights", "lmarkers", true)) return [];
       const spec = this._liveSpec(item, name, lead, hass.states[lead], "light", { quiet_small: false });
+      if (!q && this._llSimNow()) spec.on = true;
       if (!q && !spec.on && opts.off === "hidden") return [];
       spec.dim = !spec.on && opts.off !== "normal";
       spec.value = "";
@@ -8372,7 +9578,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const hass = this._hass;
     const temps = [];
     const hums = [];
+    const stuck = (this._a && this._a.stuck) || {};
     for (const eid of allowed) {
+      if (stuck[eid]) continue;
       const st = hass.states[eid];
       const k = kindOf(eid, st);
       if (k === "temperature" && (ambientTemp(eid, st, item) || this._dev(item.id).comfort === true)) temps.push(eid);
@@ -8433,7 +9641,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const pick = this._dev(item.id).icon || (item.icon && item.icon !== "dfp:phantom" ? item.icon : null);
     const icon = pick;
     if (ov === "comfort" || (custom && (custom.includes("temperature") || custom.includes("humidity")))) {
-      const allT = kindsOf(ents, ["temperature"]);
+      const stuck = (this._a && this._a.stuck) || {};
+      const allT = kindsOf(ents, ["temperature"]).filter((e) => !stuck[e]);
       const ownerOf = (e) => (item.members || []).find((m) => (item.byMember[m] || []).includes(e));
       const room = (e) => {
         const m = ownerOf(e);
@@ -8443,7 +9652,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const amb = allT.filter(room);
       const clim = ents.filter((e) => domainOf(e) === "climate" && hass.states[e]);
       const temps = [...amb, ...clim.filter((e) => hass.states[e].attributes.current_temperature != null)];
-      const hums = [...kindsOf(ents, ["humidity"]).filter((e) => !impossibleReading(e, hass.states[e])), ...clim.filter((e) => Number(hass.states[e].attributes.current_humidity) > 0).map((e) => `${e}#h`)];
+      const hums = [...kindsOf(ents, ["humidity"]).filter((e) => !stuck[e] && !impossibleReading(e, hass.states[e])), ...clim.filter((e) => Number(hass.states[e].attributes.current_humidity) > 0).map((e) => `${e}#h`)];
       if (!temps.length && !hums.length) return [];
       if (q) return [{ key: item.id }];
       const lines = [];
@@ -8545,6 +9754,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const unavailable = item.bond ? (item.same_device ? (item.entities || []).length > 0 && (item.entities || []).every(offE) : (item.entities || []).some(offE)) : item.main_entity && devOffline(hass, item, this._rpT() != null);
     const pos = item.box || item;
     if (!q && (unavailable || (this._rpT() == null && devGone(hass, item)))) return [this._offChip({ ...item, x: pos.x, y: pos.y }, name)];
+    const stk = this._rpT() == null ? (item.allEntities || item.entities || []).filter((e) => ((this._a && this._a.stuck) || {})[e]) : [];
+    if (stk.length) {
+      if (q) return [{ key: item.id }];
+      const at = dfStuckTxt(hass, stk[0], this._a.stuck[stk[0]]).at;
+      return [{ ...this._chipSpec({ ...item, x: pos.x, y: pos.y }, name, { lines: [name ? `${name} · ${at}` : at], icon: "mdi:alert-circle-outline", ents: stk, kind: "other", cls: "warn" }), stuck: true }];
+    }
     if (bat) {
       const st = hass.states[bat];
       const v = live(st) && num(st.state) ? Number(st.state) : null;
@@ -8813,7 +10028,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const line = (d, c, dur, back) => {
       const t = Number(dur);
       const phase = ((Date.now() / 1000 + n++ * 0.37 * t) % t).toFixed(2);
-      return `<path class="eln" d="${d}" style="stroke:${c}"/><circle r="4" style="fill:${c}"><animateMotion dur="${t}s" begin="${(t0 - phase).toFixed(2)}s" repeatCount="indefinite" path="${d}"${back ? ` keyPoints="1;0" keyTimes="0;1" calcMode="linear"` : ""}/></circle>`;
+      const b = (t0 - phase).toFixed(2);
+      return `<path class="eln" d="${d}" style="stroke:${c}"/><circle r="4" opacity="0" style="fill:${c}"><animateMotion dur="${t}s" begin="${b}s" repeatCount="indefinite" path="${d}"${back ? ` keyPoints="1;0" keyTimes="0;1" calcMode="linear"` : ""}/><set attributeName="opacity" to="1" begin="${b}s"/></circle>`;
     };
     const specs = [...(this._specs ? this._specs.values() : [])].filter((sp) => sp.energy > 0);
     const max = Math.max(...specs.map((sp) => sp.energy), 1e-9);
@@ -9517,8 +10733,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const conn = btp ? "bluetooth" : CONN_ORDER.find((c) => visible.includes(c));
     const past = this._rpT() != null;
     const z0 = conns.includes("zigbee") && item.ieee ? cx.zha[ieeeKey(item.ieee)] : null;
-    const z = z0 && past ? { ...z0, lqi: null, rssi: null, available: true } : z0;
-    const unavailable = (z && !z.available) || ((!z || past) && item.main_entity && devOffline(hass, item, past) && !item.bond);
+    let z = z0 && past ? { ...z0, lqi: null, rssi: null, available: true } : z0;
+    const unavailable = (z && z.available === false) || ((!z || z.available === null || past) && item.main_entity && devOffline(hass, item, past) && !item.bond);
     const isAp = Object.values((this._a && this._a.aps) || {}).includes(item.id);
     let role = z && z.role ? z.role : isAp ? "ap" : cx.hubs.has(item.id) ? "hub" : conns.includes("zigbee") ? "end" : "device";
     if (btp && !["coordinator", "router", "hub"].includes(role)) role = "btproxy";
@@ -9528,6 +10744,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (!z && conns.includes("zigbee") && !unavailable && !cx.hubs.has(item.id) && !isAp) role = Object.keys(cx.zha || {}).length ? "unknown" : "end";
     if ((this._net.roles || []).includes(role)) return [];
     const sigEid = [...(item.entities || [])].find((e) => kindOf(e, hass.states[e]) === "signal" && live(hass.states[e]));
+    if (z && z.available === null && sigEid) z = { ...z, lqi: null };
     let tone = "unknown";
     let ring = "";
     if (z && z.lqi != null) {
@@ -9805,12 +11022,20 @@ Object.assign(DeviceFloorplanCard.prototype, {
   _valueChip(item, name, e) {
     if (!e || item.bond || domainOf(e) !== "sensor") return null;
     if (!(item.group === "sensors" || (item.standalone && domainOf(item.main_entity || "") === "sensor"))) return null;
-    const line = this._fmtNum(e);
+    let line = this._fmtNum(e);
+    const st = this._hass.states[e];
+    if (st && live(st) && !st.attributes.unit_of_measurement && num(st.state)) {
+      const fn = String(st.attributes.friendly_name || "");
+      const own = String(name || item.name || "");
+      const short = (own && fn.toLowerCase().startsWith(own.toLowerCase()) ? fn.slice(own.length) : fn).replace(/^[\s·:-]+/, "").trim();
+      const lbl = short || String(st.attributes.device_class || "").replace(/_/g, " ");
+      if (lbl) line = `${lbl} ${line}`;
+    }
     return { ...this._chipSpec(item, name, { lines: [line], ents: [e], kind: "reading" }), rd: { t: line, h: "" } };
   },
 
   _offChip(item, name) {
-    return { ...this._chipSpec(item, name, { lines: [dfT("offline")], icon: "mdi:alert-circle-outline", ents: [item.main_entity], kind: "other", cls: "warn" }), offline: true };
+    return { ...this._chipSpec(item, name, { lines: [name ? `${name} · ${dfT("offline")}` : dfT("offline")], icon: "mdi:alert-circle-outline", ents: [item.main_entity], kind: "other", cls: "warn" }), offline: true };
   },
 
   _chipSpec(item, name, { lines, ents, kind, icon, cls = "" }) {
@@ -9825,6 +11050,25 @@ Object.assign(DeviceFloorplanCard.prototype, {
     } catch (_e) {
     }
     return `${st.state}${st.attributes.unit_of_measurement ? ` ${st.attributes.unit_of_measurement}` : ""}`;
+  },
+
+  _luxEnt(item) {
+    const hass = this._hass, all = this._allowed(item).filter((e) => hass.states[e] && dfcCat(e) !== "diagnostic");
+    const kind = (e) => luxKind(e, hass.states[e]);
+    return all.find((e) => kind(e) === "num") || all.find((e) => kind(e) === "state") || null;
+  },
+
+  _fmtLux(eid) {
+    const st = this._hass.states[eid];
+    if (!st || !live(st)) return "—";
+    const k = luxKind(eid, st);
+    if (k === "state") return luxLit(eid, st) ? dfT("lux.light") : dfT("lux.dark");
+    if (!num(st.state)) return "—";
+    try {
+      return Math.round(Number(st.state)).toLocaleString(this._hass.locale && this._hass.locale.language ? this._hass.locale.language : undefined);
+    } catch (_e) {
+      return String(Math.round(Number(st.state)));
+    }
   },
 
   _fmtNum(eid) {
@@ -9868,11 +11112,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 
   _belowHtml(ov, specs, dockShown, layersInBar) {
-    const scenes = ov === "lights" && !this._rpOn() ? this._sceneBarHtml(specs) : "";
+    const scenes = ov === "lights" && !this._rpOn() && !this._llSimNow() ? this._sceneBarHtml(specs) : "";
     const acts = this._ovActsHtml(ov);
     const rp = !dockShown && !RP_SKIP.has(ov) && this._config.replay !== false && (this._config.replay_global ? !!(this._rp && this._rp.mode) : this._layerOn(ov, "replay", false)) ? this._rpHtml() : "";
     const secOk = ov === "security" && !specs.some((sp) => sp.kind !== "camera") && !this._layerOn("security", "all", this._layerDefault("security", "all"));
-    const legends = () => `${this._heat ? this._heatLegendHtml() : ""}${this._cleanLegendHtml()}${this._eLegendHtml()}${this._opLegendHtml()}`;
+    const legends = () => `${this._heat ? this._heatLegendHtml() : ""}${this._tbBarHtml()}${this._llLegendHtml()}${this._cleanLegendHtml()}${this._eLegendHtml()}${this._opLegendHtml()}`;
     if (this._config.tools !== "side") {
       return `${scenes}${acts}${legends()}${rp}${secOk ? `<div class="heatleg secok"><span class="cl"><ha-icon icon="mdi:shield-check-outline"></ha-icon>${dfT("sec.all_secure")}</span></div>` : ""}${ov === "network" ? this._legendHtml(specs, layersInBar && !dockShown) : ""}`;
     }
@@ -9991,7 +11235,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (rgb) chipVars = `--dfc-chipbg: rgba(${rgb.join(",")},${((bgPct ?? 85) / 100).toFixed(2)}); --dfc-chipfg: ${lum > 0.6 ? "#1c1c1c" : "#fff"}; --dfc-chipborder: ${lum > 0.6 ? "rgba(0,0,0,.15)" : "rgba(255,255,255,.25)"};`;
     chipVars += ` --dfc-chipsize: ${{ s: 30, l: 40, xl: 48 }[look.chip_size] || 34}px;`;
     const roomVars = dark ? "--dfc-roomfg:#fff; --dfc-roomhalo: rgba(0,0,0,.85);" : "--dfc-roomfg:#263238; --dfc-roomhalo: rgba(255,255,255,.95);";
-    const style = `<style>${CARD_CSS}</style>`;
+    const style = `<style>${CARD_CSS}${TB_CSS}</style>`;
     if (!sensor) {
       setShadow(this, `${style}<ha-card><div class="msg">${dfT("card.plan_missing", { p: cesc(this._floor || c.plan) })}</div></ha-card>`);
       return;
@@ -10024,6 +11268,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!this._layerOn("comfort", "labels", this._layerDefault("comfort", "labels"))) specs = specs.filter((sp) => sp.kind !== "reading");
       if (!this._layerOn("comfort", "clim", this._layerDefault("comfort", "clim"))) specs = specs.filter((sp) => sp.kind !== "climate");
     }
+    if (this._tbOn()) {
+      this._heat = null;
+      specs = specs.filter((sp) => sp.kind !== "reading" && sp.kind !== "climate");
+    }
     if (ov === "energy") specs = specs.concat(this._eRoomSpecs(a));
     if (this._rpOn()) specs = specs.filter((sp) => !sp.cam);
     this._specs = new Map(specs.map((s) => [s.key, s]));
@@ -10037,6 +11285,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (ov === "network") for (const s of specs) if (s.rt) watch.add(s.rt.eid);
     if (ov === "live" || ov === "lights") for (const item of this._items(a)) for (const e of [item.main_entity, ...(item.entities || [])]) if (e && domainOf(e) === "media_player") watch.add(e);
     if (ov !== "plan") for (const item of this._items(a)) if (!this._hidden(item, ov)) for (const e of this._reads(item, ov)) watch.add(e);
+    if (ov === "live" || ov === "comfort") for (const H of this._heaters(a)) for (const e of [H.main, H.heat.ent]) if (e) watch.add(e);
     for (const s of specs) for (const e of s.ents || []) watch.add(e);
     if (ov === "lights") for (const sc of this._lights().scenes || []) for (const e of sc.lights || []) watch.add(e);
     if (ov === "lights" || ((this._ns || {}).f > 0 && (this._night().overlays || []).includes(ov))) {
@@ -10085,7 +11334,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const lCorner = grpOn && !(layersInBar && dockShown) && !touch;
     const notes = `${this._newOvHtml()}${this._tipHtml()}`;
     const pulseH = this._pulseHtml(a);
-    const airH = this._airHtml(a);
+    const airH = this._airHtml(a) + this._heatHtml(a);
     const cornerPos = ["top-left", "bottom-right", "bottom-left"].includes(lpos) ? lpos : "top-right";
     const lg = () => {
       const parts = [rpPos === "layers" ? this._rpRoundBtn() : this._rpOvBtn(), layersOn ? this._layersBtn(true) : "", multi ? `<span class="fwrap">${this._floorHtml(floors)}</span>` : ""].filter(Boolean);
@@ -10123,12 +11372,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
       <div class="main">${title}${admin}
         <div class="wrap ${names}"><div class="fr ${fr.crop ? "crop" : ""} ${this._zoomOn() ? "zoomable" : ""} ${this._zoomStyle() ? "zd" : ""}" style="--fratio:${fr.ratio}"><div class="box ${boxCls}" style="--ratio:${ratio};${fr.style};${this._zoomStyle()}">
           ${this._img ? `<img class="plan" src="${cesc(this._img)}" alt="${cesc(a.plan_name || "")}" draggable="false">` : ""}${this._houseHtml(a)}${this._robotHtml("path")}
-          ${this._tapLayer(pulseH, airH)}${this._picHtml(a)}${this._opsMaskHtml(a)}${this._heat ? `<canvas class="heat"></canvas>` : ""}${this._lightHtml(a)}${pulseH}${this._xmasHtml(a)}${this._picHtml(a, "hl")}${this._focusHtml(a)}${this._touchHtml(a)}${this._tvHtml(a)}${airH}${this._barsHtml(a)}${this._opsHtml(a)}${this._applHtml(a)}${this._sunPathHtml(a)}
+          ${this._tapLayer(pulseH, airH)}${this._picHtml(a)}${this._radOutlineHtml(a)}${this._opsMaskHtml(a)}${this._heat ? `<canvas class="heat"></canvas>` : ""}${this._lightHtml(a)}${pulseH}${this._xmasHtml(a)}${this._llHtml(a)}${this._picHtml(a, "hl")}${this._focusHtml(a)}${this._touchHtml(a)}${this._tvHtml(a)}${airH}${this._barsHtml(a)}${this._opsHtml(a)}${this._applHtml(a)}${this._sunPathHtml(a)}${this._tbHtml(a)}
           ${this._roomsHtml(a)}
           ${this._freshHtml(a)}${this._eFillHtml(a)}${this._eFlowHtml(a)}${this._robotHtml()}<svg class="lines"></svg>${this._winHtml()}
           ${this._olRoomSvg(a)}${specs.map((s) => (s.type === "chip" ? this._chipHtml(s) : s.type === "robot" ? this._robotMarker(s) : this._markerHtml(s))).join("")}${this._ghosts.map((g) => `<div class="gdev" data-ghost="1" style="left:${g.x}%;top:${g.y}%" aria-label="${cesc(`${g.name} · ${g.floor}`)}"><ha-icon icon="${cesc(g.icon)}"></ha-icon></div>`).join("")}${people.plan}${emptyMsg}${lCorner ? "" : this._rpPill()}
-        </div>${this._zoomFitHtml()}${!sunIn.lc.box ? sunC.box : ""}${!sunIn.lc.cmp && !sunIn.fc ? sunC.cmp : ""}${lCorner ? `<div class="lcorner ${cornerPos}">${this._rpPill()}${lg()}${sunIn.lc.box ? sunC.box : ""}${sunIn.lc.cmp ? sunC.cmp : ""}</div>` : ""}${notes ? `<div class="notes">${notes}</div>` : ""}</div></div>${people.row}
-        ${this._belowHtml(ov, specs, dockShown, layersInBar)}
+        </div>${this._zoomFitHtml()}${this._llFloatHtml()}${!sunIn.lc.box ? sunC.box : ""}${!sunIn.lc.cmp && !sunIn.fc ? sunC.cmp : ""}${lCorner ? `<div class="lcorner ${cornerPos}">${this._rpPill()}${lg()}${sunIn.lc.box ? sunC.box : ""}${sunIn.lc.cmp ? sunC.cmp : ""}</div>` : ""}${notes ? `<div class="notes">${notes}</div>` : ""}</div></div>${people.row}
+        ${((h) => (h.trim() ? `<div class="below">${h}</div>` : ""))(this._belowHtml(ov, specs, dockShown, layersInBar))}
       </div>${dockHtml}${layersOn && this._menu ? this._layersMenu(a) : ""}${multi && !lgShown() ? `<div class="fcorner"><span class="fwrap">${this._floorHtml(floors)}</span>${sunIn.fc ? sunC.cmp : ""}</div>` : ""}${this._popupHtml()}${rpRail && vertical ? '<div class="rpbub" hidden></div>' : ""}</ha-card>`);
     if (rpRail && vertical) {
       this._rpBub();
@@ -10171,6 +11420,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._layoutSoon();
     requestAnimationFrame(() => this._alignFloor());
     if (this._heat) requestAnimationFrame(() => this._drawHeat());
+    if (this._llOn()) requestAnimationFrame(() => this._drawLl());
+    this._llShare();
     requestAnimationFrame(() => this._lcPaint());
     if (this._menu) requestAnimationFrame(() => this._placeMenu());
     if (this._pillUntil && this._pillUntil > Date.now()) {
@@ -10266,10 +11517,16 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (this._scanning) return;
     this._scanning = true;
     this._update(true);
-    try {
-      await this._hass.callWS({ type: "zha/topology/update" });
-    } catch (_e) {
+    const both = this._zha || {};
+    const zha = this._hass.callWS({ type: "zha/topology/update" }).catch(() => {});
+    if (both.z2m) {
+      await this._hass.callWS({ type: "device_floorplan/zigbee2mqtt", scan: true }).catch(() => {});
+      if (!both.zha) {
+        this._zhaBusy = this._scanning = false;
+        return this._loadZha(true);
+      }
     }
+    await zha;
     await new Promise((r) => setTimeout(r, 6000));
     this._zhaBusy = false;
     this._loadZha(true);
@@ -10387,9 +11644,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const spotOf = {};
     for (const d of Object.values(a.devices || {})) if (d.x != null) for (const e of d.entities || []) if (!spotOf[e]) spotOf[e] = d;
     for (const [e, d] of Object.entries(a.entities || {})) if (d && d.x != null) spotOf[e] = d;
+    const stuck = a.stuck || {};
     const tempOf = (e) => {
       const st = hass.states[e];
-      if (!live(st)) return null;
+      if (!live(st) || stuck[e]) return null;
       if (domainOf(e) === "climate") return num(st.attributes.current_temperature) ? Number(st.attributes.current_temperature) : null;
       return kindOf(e, st) === "temperature" && num(st.state) ? Number(st.state) : null;
     };
@@ -10495,9 +11753,45 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
     }
     if (!lit.some(Boolean)) return null;
+    const ops = this._heatOps(a, ratio);
+    if (ops.length) {
+      for (let pass = 0; pass < 3; pass++) {
+        const src = val.slice();
+        for (let j = 0; j < GH; j++) {
+          for (let i = 0; i < GW; i++) {
+            if (!Number.isNaN(src[j * GW + i])) continue;
+            let n = 0;
+            let t = 0;
+            for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+              const ii = i + di;
+              const jj = j + dj;
+              if (ii < 0 || jj < 0 || ii >= GW || jj >= GH) continue;
+              const v = src[jj * GW + ii];
+              if (!Number.isNaN(v)) {
+                n++;
+                t += v;
+              }
+            }
+            if (n) val[j * GW + i] = t / n;
+          }
+        }
+      }
+    }
     const range = hi - lo;
     const step = range <= 2 ? 0.25 : range <= 4 ? 0.5 : 1;
-    return { GW, GH, val, est, lo, hi, step, rooms: rooms.map(([, r], k) => (lit[k] ? r.shape : null)).filter(Boolean) };
+    return { GW, GH, val, est, lo, hi, step, ops, rooms: rooms.map(([, r], k) => (lit[k] ? r.shape : null)).filter(Boolean) };
+  },
+
+  _heatOps(a, ratio) {
+    return this._opList(a).map((o) => {
+      const t = (Number(o.dr.wt) || 1.2) / 2 + 0.3;
+      const dx = o.x2 - o.x1;
+      const dy = (o.y2 - o.y1) / ratio;
+      const L = Math.hypot(dx, dy) || 1;
+      const nx = (-dy / L) * t;
+      const ny = (dx / L) * t * ratio;
+      return [[o.x1 + nx, o.y1 + ny], [o.x2 + nx, o.y2 + ny], [o.x2 - nx, o.y2 - ny], [o.x1 - nx, o.y1 - ny]];
+    }).filter((q) => q.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)));
   },
 
   _drawHeat() {
@@ -10525,6 +11819,36 @@ Object.assign(DeviceFloorplanCard.prototype, {
       img.data.set([r, g, b, est && est[k] ? 165 : 255], k * 4);
     }
     sx.putImageData(img, 0, 0);
+    if (h.ops && h.ops.length) {
+      const oc = document.createElement("canvas");
+      oc.width = cv.width;
+      oc.height = cv.height;
+      const ox = oc.getContext("2d");
+      ox.scale(dpr, dpr);
+      ox.imageSmoothingEnabled = true;
+      ox.filter = `blur(${Math.max(4, W / 90).toFixed(1)}px)`;
+      ox.drawImage(small, 0, 0, W, H);
+      ox.filter = "none";
+      const poly = (pts) => pts.forEach(([x, y], i) => (i ? ox.lineTo((x / 100) * W, (y / 100) * H) : ox.moveTo((x / 100) * W, (y / 100) * H)));
+      ox.globalCompositeOperation = "destination-in";
+      ox.beginPath();
+      for (const q of h.ops) {
+        poly(q);
+        ox.closePath();
+      }
+      ox.fill();
+      ox.globalCompositeOperation = "destination-out";
+      for (const sh of h.rooms) {
+        ox.beginPath();
+        poly(sh);
+        ox.closePath();
+        ox.fill();
+      }
+      ctx.save();
+      ctx.globalAlpha = this._heatOp() / 100;
+      ctx.drawImage(oc, 0, 0, W, H);
+      ctx.restore();
+    }
     ctx.save();
     ctx.beginPath();
     for (const sh of h.rooms) {
@@ -10601,6 +11925,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 
   _roomsHtml(a) {
+    if (this._tbOn()) return "";
     const r = this._rooms();
     const names = this._layerOn(this._overlay, "rooms", this._roomsDefault(this._overlay));
     const ages = this._overlay === "cleaning" && this._layerOn("cleaning", "fresh", true);
@@ -10635,6 +11960,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   _roomVals(a) {
     const S = this._hass.states;
+    const stuck = a.stuck || {};
     const acc = {};
     for (const item of this._items(a)) {
       const id = this._roomOf(item, a) || item.area_id;
@@ -10644,7 +11970,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
         const s = S[e];
         if (r.seen.has(e)) continue;
         r.seen.add(e);
-        if (!live(s)) continue;
+        if (stuck[e]) r.stuck = true;
+        if (!live(s) || stuck[e]) continue;
         const k = kindOf(e, s);
         if (dfcCat(e) === "diagnostic" || impossibleReading(e, s)) continue;
         const aq = typeof dfmAir === "function" ? dfmAir(e, s) : null;
@@ -10661,8 +11988,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const out = {};
     for (const [id, r] of Object.entries(acc)) {
       const p = [];
-      const at = areaSensor(this._hass, id, "t");
-      const ah = areaSensor(this._hass, id, "h");
+      const at = r.stuck ? null : areaSensor(this._hass, id, "t");
+      const ah = r.stuck ? null : areaSensor(this._hass, id, "h");
       if (at != null || r.t.length) p.push(`${Math.round((at ?? avg(r.t)) * 10) / 10}°`);
       if (ah != null || r.h.length) p.push(`${Math.round(ah ?? avg(r.h))}%`);
       if (p.length || r.air.length) out[id] = { t: p.join(" · "), air: r.air.length ? Math.max(...r.air) : null };
@@ -10729,7 +12056,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (s.rd && !s.icon) {
       const t = s.rd.t ? `<span class="t">${cesc(s.rd.t.replace(/\s?°C|\s?°F/, "°"))}</span>` : "";
       const h = s.rd.h ? `<span class="${t ? "h" : "t"}"><ha-icon icon="mdi:water"></ha-icon>${cesc(s.rd.h)}</span>` : "";
-      return `<button class="chip rd ${s.cls} ${this._hl === s.key ? "hl" : ""} ${this._pick && this._selId === s.item.id ? "sel" : ""} ${s.ghost ? "ghost" : ""}" style="left:${s.x}%;top:${s.y}%;${s.color ? `--dfc-c:${s.color}` : ""}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name}: ${s.lines.join(", ")}`)}"><span class="tc">${t}${h}</span>${xl}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}</span></button>`;
+      const lx = s.rd.lx ? `<span class="t"><ha-icon class="lxs ${s.rd.dark ? "dk" : ""}" icon="${s.rd.dark ? "mdi:weather-night" : "mdi:white-balance-sunny"}"></ha-icon>${cesc(s.rd.lx)}${s.rd.lx !== "—" && s.rd.unit ? `<span class="lxu">${cesc(s.rd.unit)}</span>` : ""}</span>` : "";
+      return `<button class="chip rd ${s.cls} ${this._hl === s.key ? "hl" : ""} ${this._pick && this._selId === s.item.id ? "sel" : ""} ${s.ghost ? "ghost" : ""}" style="left:${s.x}%;top:${s.y}%;${s.color ? `--dfc-c:${s.color}` : ""}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name}: ${s.lines.join(", ")}`)}"><span class="tc">${t}${h}${lx}</span>${xl}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}</span></button>`;
     }
     const first = s.icon ? `<span class="ico"><ha-icon icon="${cesc(s.icon)}"></ha-icon>${cesc(s.lines[0] || "")}</span>` : `<span class="l1">${cesc(s.lines[0] || "")}</span>`;
     return `<button class="chip ${s.cls} ${this._hl === s.key ? "hl" : ""} ${this._pick && this._selId === s.item.id ? "sel" : ""} ${s.ghost ? "ghost" : ""}" style="left:${s.x}%;top:${s.y}%;${s.color ? `--dfc-c:${s.color}` : ""}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name}: ${s.lines.join(", ")}`)}">${first}${s.lines[1] ? `<span class="l2">${cesc(s.lines[1])}</span>` : ""}${xl}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}</span></button>`;
@@ -10763,7 +12091,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       return `<button class="${on ? "on" : ""}" data-lay="${name}">${tick(on)}<ha-icon icon="${icon}"></ha-icon>${label}</button>`;
     };
     const sunp = (ov === "live" || ov === "comfort") && a && a.north != null && this._sunLoc() ? lay("sunpath", "mdi:white-balance-sunny", dfT("lay.sunpath")) : "";
-    const comfort = ov === "comfort" ? `${lay("heat", "mdi:thermometer-lines", dfT("lay.heat"))}${lay("labels", "mdi:thermometer", dfT("lay.labels"))}${lay("clim", "mdi:air-conditioner", dfT("lay.clim"))}${lay("air", "mdi:weather-windy", dfT("lay.air"))}` : "";
+    const comfort = ov === "comfort" ? `${lay("heat", "mdi:thermometer-lines", dfT("lay.heat"))}${lay("labels", "mdi:thermometer", dfT("lay.labels"))}${lay("clim", "mdi:air-conditioner", dfT("lay.clim"))}${this._tbCan() ? lay("thermal", "mdi:home-thermometer-outline", dfT("tb.thermal")) : ""}` : "";
     const reset = this._lay[ov] || ((this._lay._all || {}).night) || (ov === "network" && Object.keys(lsGet(`dfc_net_${this._lsKey()}`) || {}).length) ? `<hr><button data-layreset="1"><ha-icon icon="mdi:restore"></ha-icon>${dfT("lay.reset")}</button>` : "";
     const running = (this._rb || []).some((r) => r.active);
     const rpath = (ov === "live" && (this._rb || []).length) || ov === "cleaning" ? lay("rpath", "mdi:vector-polyline", ov === "cleaning" && !running ? dfT("lay.path_last") : dfT("lay.path")) : "";
@@ -10776,9 +12104,24 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const elec = ov === "energy" ? `${lay("fill", "mdi:texture-box", dfT("lay.fill"))}${lay("flow", "mdi:transit-connection-variant", dfT("lay.flow"))}` : "";
     const hOn = a && a.house_plan ? this._layerOn("_all", "house", this._houseDefault(a)) : null;
     const house = hOn == null ? "" : `<button class="${hOn ? "on" : ""}" data-lay="house">${tick(hOn)}<ha-icon icon="mdi:home-outline"></ha-icon>${dfT("lay.house")}</button>`;
-    const nn = this._night(), nOn = (this._ns || { f: 0 }).f > 0 && (nn.overlays || []).includes(ov);
+    const nn = this._night(), nOn = (this._ns || { f: 0 }).f > 0 && (nn.overlays || []).includes(ov) && !this._llOn();
     const night = nOn ? `<label class="lnight"><ha-icon icon="mdi:weather-night"></ha-icon><span>${dfT("lay.night")}</span><input type="range" min="20" max="100" step="5" value="${this._nightPct()}" data-nightop="1" aria-label="${dfT("lay.night")}"></label>` : "";
-    const general = `<h4>${dfT("layers")}</h4><button class="${rooms ? "on" : ""}" data-lay="rooms">${tick(rooms)}<ha-icon icon="mdi:label-outline"></ha-icon>${dfT("lay.rooms")}</button>${house}${sunp}${comfort}${rpath}${fresh}${secAll}${opLeg}${night}${snaps}${elec}`;
+    const act = ov === "live" && (this._ov("live").show || LIVE_DEFAULT).includes("motion") ? lay("activity", "mdi:pulse", dfT("lay.activity")) : "";
+    const ppl = this._peopleShown(true) ? lay("people", "mdi:account-multiple-outline", dfT("ov.people")) : "";
+    const lmk = ov === "lights" ? lay("lmarkers", "mdi:lightbulb-outline", dfT("lay.lmarkers")) : "";
+    const lux = ov === "lights" && a && this._items(a).some((it) => !it.phantom && this._luxEnt(it)) ? lay("lux", "mdi:white-balance-sunny", dfT("lay.lux")) : "";
+    const llOn = ov === "lights" && a && Number(a.real_width_m) > 0 && this._layerOn("lights", "levels", false), llSim = this._llSimOn();
+    const lev = ov === "lights" && a && Number(a.real_width_m) > 0 ? `${lay("levels", "mdi:crop-free", dfT("lay.levels"))}${llOn ? this._llMenuHtml(llSim, chk) : ""}` : "";
+    let heatL = "";
+    if ((ov === "live" || ov === "comfort") && a) {
+      const has = this._hcHas(a);
+      if (has.air || has.rads || has.ufh) {
+        const hcOn = this._layerOn(ov, "hc", true);
+        const part = (k, icon, label) => { const on = this._layerOn(ov, k, this._layerDefault(ov, k)); return `<button class="chk ${on ? "on" : ""}" data-lay="${k}">${chk(on)}<ha-icon icon="${icon}"></ha-icon>${label}</button>`; };
+        heatL = lay("hc", "mdi:thermometer", dfT("lay.hc")) + (hcOn ? `<div class="llpanel">${has.air ? part("air", "mdi:air-conditioner", dfT("lay.hc_air")) : ""}${has.rads ? part("rads", "mdi:radiator", dfT("lay.hc_rads")) : ""}${has.ufh ? part("ufh", "mdi:heating-coil", dfT("lay.hc_ufh")) : ""}</div>` : "");
+      }
+    }
+    const general = `<h4>${dfT("layers")}</h4><button class="${rooms ? "on" : ""}" data-lay="rooms">${tick(rooms)}<ha-icon icon="mdi:label-outline"></ha-icon>${dfT("lay.rooms")}</button>${act}${ppl}${lmk}${lux}${lev}${house}${sunp}${comfort}${heatL}${rpath}${fresh}${secAll}${opLeg}${night}${snaps}${elec}`;
     if (ov !== "network") return `<div class="lmenu" role="menu" style="visibility:hidden">${general}${reset}</div>`;
     return `<div class="lmenu" role="menu" style="visibility:hidden">${general}<hr><h4>${dfT("net.connections")}</h4>
       <button class="chk ${!custom ? "on" : ""}" data-conn="__default">${chk(!custom)}<ha-icon icon="mdi:star-outline"></ha-icon>${dfT("net.default")}</button>
@@ -10843,8 +12186,12 @@ ${reset}
     }
     const isAdmin = this._hass.user && this._hass.user.is_admin;
     if (isAdmin && this._netShow().includes("zigbee") && (this._zha || (this._a && Object.values(this._a.devices || {}).some((d) => (d.conns || []).includes("zigbee"))))) {
-      const t = this._zhaAt ? new Date(this._zhaAt).toLocaleTimeString(dfLocale(), { hour: "2-digit", minute: "2-digit" }) : "–";
-      groups.push(`<span class="upd" title="${dfT("net.zha_at", { t })}"><button class="rf ${this._scanning ? "busy" : ""}" data-refresh="1" title="${dfT("net.rescan")}"><ha-icon icon="mdi:refresh"></ha-icon>${this._scanning ? dfT("net.scanning") : dfT("net.refresh")}</button>${t}</span>`);
+      const zm = this._zha && this._zha.z2m;
+      const at = zm ? zm.at && zm.at * 1000 : this._zhaAt;
+      const day = zm && at && new Date(at).toDateString() !== new Date().toDateString() ? { day: "numeric", month: "short" } : {};
+      const busy = this._scanning || (zm && zm.scanning);
+      const t = at ? new Date(at).toLocaleString(dfLocale(), { ...day, hour: "2-digit", minute: "2-digit" }) : !zm ? "–" : busy ? "" : dfT("net.z2m_first");
+      groups.push(`<span class="upd" title="${at ? dfT("net.zha_at", { t }) : ""}"><button class="rf ${busy ? "busy" : ""}" data-refresh="1" title="${dfT(zm ? "net.z2m_scan" : "net.rescan")}"><ha-icon icon="mdi:refresh"></ha-icon>${busy ? dfT("net.scanning") : dfT("net.refresh")}</button>${zm && zm.failed && !busy ? `${dfT("net.z2m_failed")} · ` : ""}${t}</span>`);
     }
     if (withLayers) groups.push(this._layersBtn());
     return groups.length ? `<div class="legend">${groups.map((g) => `<span class="lgrp">${g}</span>`).join("")}</div>` : "";
@@ -11101,7 +12448,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const cs = getComputedStyle(wrap);
     const padV = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
     let others = 0;
-    for (const c of main.children) if (c !== wrap && getComputedStyle(c).position !== "absolute") others += c.offsetHeight;
+    for (const c of main.children) {
+      if (c === wrap) continue;
+      const st = getComputedStyle(c);
+      if (st.position !== "absolute") others += c.offsetHeight + (parseFloat(st.marginTop) || 0) + (parseFloat(st.marginBottom) || 0);
+    }
     const dock = sr.querySelector(".dockrow");
     if (dock && (card.classList.contains("dock-top") || card.classList.contains("dock-bottom")) && getComputedStyle(dock).position !== "absolute") others += dock.offsetHeight;
     const natural = others + padV + fr.offsetHeight;
@@ -11117,7 +12468,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const h = Math.max(120, cardH - others - padV - 2);
     const cur = parseFloat(this.style.getPropertyValue("--dfc-fit-h")) || 0;
     const last = this._fitLast;
-    if (last && last.d > 1 && Math.abs(cardH - last.cardH - last.d) <= 3) this._fitFollows = true;
+    if (last && last.d > 1 && cardH - last.cardH > 1 && Math.abs(cardH - last.cardH - last.d) <= 3) this._fitFollows = true;
     if (this._fitFollows && h > cur) return;
     if (Math.abs(cur - h) > 1) {
       this._fitLast = { cardH, d: cur ? h - cur : 0 };
@@ -11332,6 +12683,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const act = taps[k] || "more-info";
     if (act === "toggle" && !s.ents.some((e) => TOGGLE_DOMAINS.has(domainOf(e)))) return "more-info";
     if (act === "toggle" && this._overlay === "health") return "more-info";
+    if (act === "toggle" && this._llSimNow()) return "more-info";
     return act;
   },
 
@@ -11352,6 +12704,20 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   _xb(s) {
     return this._pick && s.item && this._selId === s.item.id ? `<span class="xb" data-xb="1" title="${dfT("edit.hide_here")}">✕</span>` : "";
+  },
+
+  _nearK(e, k) {
+    if (!k || !k.classList || !k.classList.contains("m") || !e || e.clientX == null) return k;
+    const box = k.closest(".box") || k.parentNode;
+    let best = k;
+    let bd = Infinity;
+    for (const el of box.querySelectorAll(".m[data-k]")) {
+      const r = el.getBoundingClientRect();
+      if (!r.width) continue;
+      const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      if (d <= Math.max(22, r.width / 2 + 8, r.height / 2 + 8) && d < bd) [best, bd] = [el, d];
+    }
+    return best;
   },
 
   _onClick(e) {
@@ -11583,6 +12949,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
       return this._update(true);
     }
+    if (this._llClick(t)) return;
+    if (!this._swiped && !this._held && this._tbClick(t)) return;
+    const tdv = t.closest("[data-tbdev]");
+    if (tdv) {
+      window.history.pushState(null, "", `/config/devices/device/${tdv.dataset.tbdev}`);
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      return;
+    }
     const ly = t.closest("[data-lay]");
     if (ly) {
       const name = ly.dataset.lay;
@@ -11677,7 +13051,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (st0) this._camX = { ...(this._camX || {}), [cx.dataset.camx]: domainOf(cx.dataset.camx) === "event" ? st0.state : st0.last_changed };
       return this._update(true);
     }
-    const k = t.closest("[data-k]");
+    const k = this._nearK(e, t.closest("[data-k]"));
     const tz = !k && t.closest("[data-touch]");
     if (!k && !tz) {
       if (!this._held && !this._swiped && t.closest(".box")) this._flashTouch();
@@ -11702,11 +13076,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
   _tapSpec(s) {
     if (!s) return;
     this._pickNote(s.item.id, s);
+    if (s.stuck) {
+      this._popup = { type: "stuck", id: s.item.id };
+      return this._update(true);
+    }
     if (s.elist) {
       this._popup = { type: "elist", key: s.key };
       return this._update(true);
     }
-    if (s.type !== "net" && this._lampBond(s.item) && !this._dev(s.item.id).tap && !this._per(s.item, this._overlay).tap) return this._toggle({ ...s, ents: this._parts(s.item) });
+    if (s.type !== "net" && !this._llSimNow() && this._lampBond(s.item) && !this._dev(s.item.id).tap && !this._per(s.item, this._overlay).tap) return this._toggle({ ...s, ents: this._parts(s.item) });
     if (s.type !== "net" && (s.phantom || s.item.bond || s.item.phantom) && !this._rdPhantom(s)) {
       this._popup = { type: "info", key: s.key };
       return this._update(true);
@@ -11762,6 +13140,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   _onInput(e) {
     const t = e.target;
+    if (t && t.dataset && this._llInput(t)) return;
     if (t && t.classList && t.classList.contains("erange")) {
       const i = Number(t.value);
       this._eAt = i <= 0 ? "day" : i >= 25 ? "now" : this._eHours()[i - 1].ts;
@@ -12336,7 +13715,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   _toggle(s) {
     const ents = s.ents.filter((e) => TOGGLE_DOMAINS.has(domainOf(e)));
-    if (!ents.length) return this._moreInfo(s.ents[0]);
+    if (!ents.length || this._llSimNow()) return this._moreInfo(s.ents[0]);
     this._markBusy(s.item, ents);
     if (ents.every((e) => domainOf(e) === "cover")) {
       const anyOpen = ents.some((e) => ["open", "opening"].includes((this._hass.states[e] || {}).state));
@@ -12381,6 +13760,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if ((by[l.a] || {}).role === "coordinator") continue;
       if (!out[l.a] || l.lqi > out[l.a].lqi) out[l.a] = { p: l.b, lqi: l.lqi };
     }
+    for (const [k, d] of Object.entries(by)) if (d.parent) out[k] = { p: d.parent, lqi: d.lqi, sure: true };
     return out;
   },
 
@@ -12392,7 +13772,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     let cur = s;
     for (let i = 0; i < 6; i++) {
       let up = null;
-      if (cur.item.via && this._specs.get(cur.item.via)) up = this._specs.get(cur.item.via);
+      const sure = cur.ieee && (parents[ieeeKey(cur.ieee)] || {}).sure;
+      if (!sure && cur.item.via && this._specs.get(cur.item.via)) up = this._specs.get(cur.item.via);
       else if (cur.ieee && parents[ieeeKey(cur.ieee)]) {
         const pk = parents[ieeeKey(cur.ieee)].p;
         up = specsByIeee[pk] || { name: (this._zha.byIeee[pk] || {}).role === "coordinator" ? dfT("role.coordinator") : dfT("net.router"), item: {}, last: true };
@@ -12411,7 +13792,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const me = s.ieee ? ieeeKey(s.ieee) : null;
     for (const x of this._specs.values()) {
       if (x === s || x.type !== "net") continue;
-      if (x.item.via === s.item.id) out.push(x);
+      const par = x.ieee && parents[ieeeKey(x.ieee)];
+      if (x.item.via === s.item.id && !(par && par.sure)) out.push(x);
       else if (me && x.ieee && parents[ieeeKey(x.ieee)] && parents[ieeeKey(x.ieee)].p === me) out.push(x);
     }
     const placed = new Set(out.map((x) => x.item.id));
@@ -12467,6 +13849,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (p.type === "robot") return this._robotPop(p);
     if (p.type === "opening") return this._opPopHtml(p, close);
     if (p.type === "room") return this._roomPop(p);
+    if (p.type === "thermal") return this._tbPop(p, close);
+    if (p.type === "stuck") return this._stuckPop(p, close);
     if (p.type === "appl") {
       const list = (this._appls || []).filter((o) => p.keys.includes(o.ap.item.id));
       if (!list.length) return "";
@@ -12515,7 +13899,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
         if (w + c) rows.push([dfT("net.connected_here"), [w ? `${w} Wi-Fi` : "", c ? `${c} ${dfT("net.cable")}` : ""].filter(Boolean).join(", ") + ` (${dfT("net.on_floor")})`]);
       }
       if (s.item.parts && s.item.parts.length) rows.push([dfT("net.includes"), s.item.parts.join(", ")]);
-      const parent = s.item.via && this._specs.get(s.item.via);
+      const sure = s.z && s.z.parent;
+      const parent = sure ? [...this._specs.values()].find((x) => x.ieee && ieeeKey(x.ieee) === sure) : s.item.via && this._specs.get(s.item.via);
       if (parent) rows.push([dfT("net.through_k"), parent.name]);
       const none = !(s.z && (s.z.lqi != null || s.z.rssi != null)) && !s.sigEid && !s.rt;
       const hint = none ? `<div style="font-size:12px;color:var(--secondary-text-color)">${s.conns.includes("zigbee") ? dfT("net.no_lqi") : dfT("net.no_signal")}</div>` : "";
@@ -13629,7 +15014,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       flow: "Flow lines shown by default (viewers can switch them under Layers)",
       open_alert: "Alert me when doors or windows are open", open_from: "From", open_to: "Until", alert_in: "Also show alerts in",
       show_quiet: "Show all sensors when Security opens", cameras: "Show cameras",
-      connections: "Connections shown by default", layers: "Layers button next to the overlay buttons (viewers can switch connections)", links: "Draw Zigbee links (ZHA)", min_lqi: "Hide Zigbee links below this LQI", hub_links: "Draw hub / bridge links (Matter bridges, hubs)", wifi_links: "Draw Wi-Fi / LAN links to the router / access point (needs router device tracking)", legend: "Legend under the plan", labels: "Connection names next to icons", only_weak: "Only weak and fair signals",
+      connections: "Connections shown by default", layers: "Layers button next to the overlay buttons (viewers can switch connections)", links: "Draw Zigbee links", min_lqi: "Hide Zigbee links below this LQI", hub_links: "Draw hub / bridge links (Matter bridges, hubs)", wifi_links: "Draw Wi-Fi / LAN links to the router / access point (needs router device tracking)", legend: "Legend under the plan", labels: "Connection names next to icons", only_weak: "Only weak and fair signals",
       low: "Battery is low below", only_problems: "Only low batteries and offline devices",
       size: "Marker size (icons in every overlay; chips have their own size below)", markers: "Values next to marker icons (overlays that show values)", chips: "Style", names: "Device names", card_id: "Card ID (lets other cards switch this card's overlay)",
       hide_admin_hint: "Hide the “N new · Place them” button (admins only see it)",
@@ -15914,7 +17299,7 @@ console.info(`%c DEVICE-FLOORPLAN-CARD %c ${CARD_VERSION} `, "background:#03a9f4
 
 const DFM_SECTIONS = ["rooms", "control", "appliances", "cameras"];
 const DFM_GROUPS = ["lights", "comfort", "security", "appl", "media", "other"];
-const DFM_GICON = { lights: "mdi:lightbulb-group-outline", comfort: "mdi:thermometer", security: "mdi:shield-home-outline", appl: "mdi:washing-machine", media: "mdi:television-classic", other: "mdi:dots-horizontal-circle-outline" };
+const DFM_GICON = { lights: "mdi:lightbulb-outline", comfort: "mdi:thermometer", security: "mdi:shield-home-outline", appl: "mdi:washing-machine", media: "mdi:television-classic", other: "mdi:dots-horizontal-circle-outline" };
 const DFM_GOV = { lights: "lights", comfort: "comfort", security: "security", appl: "live", media: "live", other: "live" };
 const DFM_TOGGLE = new Set(["light", "switch", "fan", "input_boolean", "humidifier", "media_player", "cover", "siren"]);
 const DFM_COPY = ["plans", "plan", "property", "default_floor", "card_id", "people", "people_in", "people_live", "rooms", "look", "live", "lights", "comfort", "security", "network", "health", "energy", "cleaning", "night", "custom_overlays", "overlays", "overlay_names", "devices", "markers", "overlay_actions"];
@@ -15988,7 +17373,6 @@ function dfmOpenOpts(hass) {
   ];
 }
 
-const DFM_BPRIO = { security: 0, network: 1, health: 1, lights: 2, comfort: 3, energy: 4 };
 const dfmGroupLabel = (g) => dfT(`mob.g_${g}`);
 
 const DFM_CAT = { lights: "lights", climate: "comfort", contacts: "security", motion: "security", cameras: "security", appliances: "appl", media: "media", computers: "other", network: "other", plugs_switches: "other", buttons: "other", covers: "other", energy: "other", moving: "other", sensors: null };
@@ -15999,6 +17383,7 @@ function dfmInfo(hass, item, opts = {}) {
   const S = hass.states;
   const ents = [...new Set([item.main_entity, ...(item.allEntities || item.entities || [])])].filter((e) => e && S[e] && (e === item.main_entity || !dfcHidden(e)));
   const roomOk = (e, k) => (k === "temperature" ? ambientTemp(e, S[e], item) || opts.comfort === true : k === "humidity" ? !impossibleReading(e, S[e]) && dfcCat(e) !== "diagnostic" : true);
+  const stuck = Object.fromEntries(ents.filter((e) => (opts.stuck || {})[e]).map((e) => [e, opts.stuck[e]]));
   const kinds = ents.map((e) => [e, kindOf(e, S[e])]).filter(([e, k]) => roomOk(e, k));
   const find = (...ks) => kinds.find((x) => ks.includes(x[1]));
   const mk = item.main_entity && S[item.main_entity] ? kindOf(item.main_entity, S[item.main_entity]) : null;
@@ -16053,7 +17438,7 @@ function dfmInfo(hass, item, opts = {}) {
     const s = S[e];
     if (!live(s)) return false;
     if (k === "media") return ["playing", "on", "paused"].includes(s.state);
-    if (k === "climate") return s.state !== "off";
+    if (k === "climate") return domainOf(e) === "climate" ? dfClimOn(s) : s.state !== "off";
     if (k === "appliance") return ["on", "cleaning", "running", "mowing", "returning"].includes(s.state);
     if (k === "cover") return s.state === "open" || s.state === "opening";
     return ["light", "switch", "fan"].includes(k) && s.state === "on";
@@ -16067,14 +17452,14 @@ function dfmInfo(hass, item, opts = {}) {
   const nOpen = house ? kinds.filter(([, k]) => k === "opening").length : 0;
   const doorOpen = !house && opens.length > 0;
   const alarm = kinds.filter(([e, k]) => (k === "safety" && DFM_ALARM_DC.has(dcOf(e)) && S[e].state === "on") || (k === "alarm" && S[e].state === "triggered")).map(([e]) => e);
-  const warn = kinds.filter(([e, k]) => S[e].state === "on" && ((k === "safety" && !DFM_ALARM_DC.has(dcOf(e))) || (k === "binary" && dcOf(e) === "problem"))).map(([e]) => e);
+  const warn = kinds.filter(([e, k]) => S[e].state === "on" && ((k === "safety" && !DFM_ALARM_DC.has(dcOf(e))) || (k === "binary" && dcOf(e) === "problem"))).map(([e]) => e).concat(Object.keys(stuck));
   const presence = kinds.some(([e, k]) => k === "motion" && S[e].state === "on");
-  const offline = !!(item.main_entity && S[item.main_entity] && S[item.main_entity].state === "unavailable");
+  const offline = devOffline(hass, item);
   const temps = [];
   const hums = [];
   for (const [e, k] of kinds) {
     const s = S[e];
-    if (!live(s)) continue;
+    if (!live(s) || stuck[e]) continue;
     if (k === "temperature" && num(s.state)) temps.push(Number(s.state));
     if (k === "humidity" && num(s.state)) hums.push(Number(s.state));
     if (k === "climate") {
@@ -16083,14 +17468,15 @@ function dfmInfo(hass, item, opts = {}) {
     }
   }
   const camOnly = ents.some((e) => domainOf(e) === "camera") && !kinds.some(([, k]) => ["opening", "lock", "alarm", "safety", "motion"].includes(k));
-  const air = ents.map((e) => dfmAir(e, S[e])).filter(Boolean);
+  const air = ents.filter((e) => !stuck[e]).map((e) => dfmAir(e, S[e])).filter(Boolean);
   const bat = kinds.find(([e, k]) => k === "battery" && num(S[e].state));
   const sig = kinds.find(([, k]) => k === "signal");
-  const pw = ents.map((e) => powerW(S[e])).filter((v) => v != null);
+  const pwRole = item.roles && item.roles.power && powerW(S[item.roles.power]) != null ? item.roles.power : null;
+  const pw = (pwRole ? [pwRole] : ents.filter((e) => S[e] && S[e].attributes.state_class === "measurement")).map((e) => powerW(S[e])).filter((v) => v != null);
   const alertOpen = opts.openAlert ? open.filter((e) => opts.openAlert(e, item)) : open;
   const attention = alertOpen.length + alarm.length;
   return {
-    item, g, cat, lead, st, lk, on, camOnly, nOpen, open, alertOpen, doorOpen, alarm, warn, presence, offline, temps, hums, ents, attention, air,
+    item, g, cat, lead, st, lk, on, camOnly, nOpen, open, alertOpen, doorOpen, alarm, warn, stuck, presence, offline, temps, hums, ents, attention, air,
     airR: air.length ? Math.max(...air.map((x) => x.r)) : null,
     battery: bat ? Number(S[bat[0]].state) : null, batEnt: bat ? bat[0] : null, sigEnt: sig ? sig[0] : null,
     power: pw.length ? pw.reduce((x, y) => x + y, 0) : null,
@@ -16134,6 +17520,10 @@ function dfmMorph(to, from) {
 }
 
 const dfmAvg = (arr) => (arr.length ? Math.round((arr.reduce((x, y) => x + y, 0) / arr.length) * 10) / 10 : null);
+
+function dfmKeep(html) {
+  return html.replace(/>([^<]+)</g, (all, t) => (/\d /.test(t) ? `>${t.replace(/(\d) (?=[^\s\d])/g, "$1\u00a0")}<` : all));
+}
 
 class DeviceFloorplanMobile extends HTMLElement {
   static getStubConfig() {
@@ -16225,8 +17615,14 @@ class DeviceFloorplanMobile extends HTMLElement {
     this._onScroll = this._onScroll || (() => {
       this._scrollAt = Date.now();
       if (!this._wasLand && Date.now() - (this._rotAt || 0) > 1500 && this._land() === this._wasLand) this._pY = window.scrollY || 0;
+      this._vvFix();
     });
     window.addEventListener("scroll", this._onScroll, { passive: true, capture: true });
+    this._onVv = this._onVv || (() => this._vvFix());
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", this._onVv);
+      window.visualViewport.addEventListener("scroll", this._onVv);
+    }
     this._onUp = this._onUp || (() => (this._ptr = null));
     window.addEventListener("pointerup", this._onUp, true);
     window.addEventListener("pointercancel", this._onUp, true);
@@ -16261,6 +17657,10 @@ class DeviceFloorplanMobile extends HTMLElement {
     clearTimeout(this._rotT);
     clearTimeout(this._rotT2);
     window.removeEventListener("scroll", this._onScroll, { capture: true });
+    if (window.visualViewport && this._onVv) {
+      window.visualViewport.removeEventListener("resize", this._onVv);
+      window.visualViewport.removeEventListener("scroll", this._onVv);
+    }
     window.removeEventListener("pointerup", this._onUp, true);
     window.removeEventListener("pointercancel", this._onUp, true);
     this._hideHdr(true);
@@ -16329,6 +17729,24 @@ class DeviceFloorplanMobile extends HTMLElement {
     const ic = this._ic;
     const now = Date.now();
     const watch = new Set(sens.map((s) => s.entity_id));
+    const owner = new Map();
+    for (const f of floors) {
+      const h = this._helper(f), areas = f.a.areas || {};
+      for (const item of h._items(f.a)) {
+        if (item.phantom) continue;
+        const key = item.id.startsWith("bond:") ? `${f.id}|${item.id}` : item.id;
+        let inRoom = false;
+        try {
+          inRoom = !!(h._roomOf(item, f.a) || (item.area_id && areas[item.area_id]));
+        } catch (_e) {
+          inRoom = false;
+        }
+        for (const k of [key, ...(item.bond ? item.members || [] : [])]) {
+          const cur = owner.get(k);
+          if (!cur || (!cur.room && inRoom)) owner.set(k, { f: f.id, room: inRoom });
+        }
+      }
+    }
     for (const f of floors) {
       const order = Object.keys(f.a.areas || {});
       const byRoom = new Map(order.map((id) => [id, []]));
@@ -16336,7 +17754,7 @@ class DeviceFloorplanMobile extends HTMLElement {
       for (const item of h._items(f.a)) {
         if (item.phantom) continue;
         const key = item.id.startsWith("bond:") ? `${f.id}|${item.id}` : item.id;
-        if (seen.has(key) && !item.x && !item.px) continue;
+        if (seen.has(key) || (owner.get(key) && owner.get(key).f !== f.id)) continue;
         seen.add(key);
         const ents = [item.main_entity, ...(item.allEntities || item.entities || [])].filter(Boolean);
         for (const e of ents) watch.add(e);
@@ -16349,7 +17767,7 @@ class DeviceFloorplanMobile extends HTMLElement {
           continue;
         }
         const akind = h._applKind(item) || h._robotKind(item);
-        const info = dfmInfo(hass, item, { comfort: h._dev(item.id).comfort === true, appl: !!akind, openAlert: (e, it) => h._openAlert(e, it) });
+        const info = dfmInfo(hass, item, { comfort: h._dev(item.id).comfort === true, appl: !!akind, stuck: f.a.stuck, openAlert: (e, it) => h._openAlert(e, it) });
         info.floor = f.id;
         if (akind || (item.category || item.group) === "appliances" || (item.light && ["drum", "line"].includes(item.light.type))) info.ap = h._applModel(item);
         if (info.ap) info.h = h;
@@ -16360,8 +17778,9 @@ class DeviceFloorplanMobile extends HTMLElement {
           let q = false;
           let n = false;
           try {
-            q = h._specsFor(item, o, true).length > 0;
-            n = q && h._specsFor(item, o, false).length > 0;
+            const mine = (sp) => (o === "lights" ? sp.filter((x) => x && !x.rd) : sp);
+            q = mine(h._specsFor(item, o, true)).length > 0;
+            n = q && mine(h._specsFor(item, o, false)).length > 0;
           } catch (_e) {
             q = false;
           }
@@ -16382,12 +17801,13 @@ class DeviceFloorplanMobile extends HTMLElement {
         const hidden = ((this._base || {}).rooms || {}).hidden || [];
         if (hidden.includes(id) && !list.length) return;
         const area = (hass.areas || {})[id];
+        const stk = list.some((x) => Object.keys(x.stuck).length);
         const r = {
           id, floor: f.id, ar, idx, name: names[id] || ar.name || (area && area.name) || id, icon: ar.icon || (area && area.icon) || dfRoomIcon(names[id] || ar.name || id), items: list,
           offline: list.filter((x) => x.offline).length, low: list.filter((x) => x.battery != null && x.battery <= 15).length, warns: list.filter((x) => x.warn.length).length,
           on: list.filter((x) => x.on).length, attention: list.reduce((n, x) => n + x.attention, 0), presence: list.some((x) => x.presence),
           lightsOn: list.filter((x) => x.g === "lights" && x.on).length,
-          temp: areaSensor(hass, id, "t") ?? dfmAvg(list.flatMap((x) => x.temps)), hum: areaSensor(hass, id, "h") ?? dfmAvg(list.flatMap((x) => x.hums)),
+          temp: (stk ? null : areaSensor(hass, id, "t")) ?? dfmAvg(list.flatMap((x) => x.temps)), hum: (stk ? null : areaSensor(hass, id, "h")) ?? dfmAvg(list.flatMap((x) => x.hums)),
           airR: list.some((x) => x.airR != null) ? Math.max(...list.filter((x) => x.airR != null).map((x) => x.airR)) : null,
           power: list.reduce((t, x) => t + (x.power || 0), 0),
         };
@@ -16398,6 +17818,7 @@ class DeviceFloorplanMobile extends HTMLElement {
     const ppl = this._peopleList();
     const wx = Object.keys(hass.states).find((e) => e.startsWith("weather."));
     if (wx) watch.add(wx);
+    for (const f of floors) if (f.a.outside) watch.add(f.a.outside);
     if (hass.states["sun.sun"]) watch.add("sun.sun");
     this._watch = watch;
     const people = ppl.map((p) => {
@@ -16434,7 +17855,8 @@ class DeviceFloorplanMobile extends HTMLElement {
   _peopleList() {
     const b = this._base || {};
     const conf = new Map((Array.isArray(b.people) ? b.people : []).filter((p) => p && p.entity).map((p) => [p.entity, p]));
-    const ids = Array.isArray(this._config.people) ? this._config.people.map((p) => (typeof p === "string" ? p : p && p.entity)).filter(Boolean) : Object.keys(this._hass.states).filter((e) => e.startsWith("person."));
+    const own = (list) => (Array.isArray(list) && list.length ? list.map((p) => (typeof p === "string" ? p : p && p.entity)).filter(Boolean) : null);
+    const ids = own(this._config.people) || own(b.people) || Object.keys(this._hass.states).filter((e) => e.startsWith("person."));
     return ids.map((entity) => conf.get(entity) || { entity });
   }
 
@@ -16476,7 +17898,8 @@ class DeviceFloorplanMobile extends HTMLElement {
   _ovIcon(o, f) {
     const h = this._helper(f);
     const d = h ? h._ovDef(o) : OVERLAYS[o];
-    return (d && d.icon) || "mdi:layers-outline";
+    const ic = (d && d.icon) || "mdi:layers-outline";
+    return o === "lights" && ic === (OVERLAYS.lights || {}).icon ? DFM_GICON.lights : ic;
   }
 
   _sortRooms(list) {
@@ -16524,7 +17947,7 @@ class DeviceFloorplanMobile extends HTMLElement {
     const m = (this._m = this._model());
     const s = this._s;
     const root = this.shadowRoot;
-    if (!root.querySelector("style#dfm")) root.innerHTML = `<style id="dfm">${DFM_CSS}</style><div class="dfm"></div>`;
+    if (!root.querySelector("style#dfm")) root.innerHTML = `<style id="dfm">${DFM_CSS}${TB_CSS}</style><div class="dfm"></div>`;
     const host = root.querySelector("div.dfm");
     this._hideHdr();
     if (!m.floors.length) {
@@ -16541,7 +17964,7 @@ class DeviceFloorplanMobile extends HTMLElement {
       this._hdrHidden = false;
     }
     this._layerHtml = "";
-    const html = land ? this._landHtml(m) : this._portHtml(m);
+    const html = dfmKeep(land ? this._landHtml(m) : this._portHtml(m));
     if (html !== this._html) {
       this._html = html;
       const tpl = document.createElement("div");
@@ -16581,11 +18004,24 @@ class DeviceFloorplanMobile extends HTMLElement {
     if (turned && !land) requestAnimationFrame(() => window.scrollTo(0, this._pY || 0));
     requestAnimationFrame(() => {
       this._bleed();
+      this._pageW();
       this._scaleAll();
       this._toolsTop();
       if (host.classList.contains("turning")) requestAnimationFrame(() => host.classList.remove("turning"));
     });
     if (dbg && this._tapAt) this._timeTap(land ? `landscape ${s.page}` : `portrait ${s.page}`);
+  }
+
+  _pageW() {
+    const host = this.shadowRoot && this.shadowRoot.querySelector("div.dfm");
+    const pg = host && host.querySelector(".pg");
+    if (!pg) return;
+    const cs = getComputedStyle(pg);
+    const w = Math.round(pg.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0));
+    if (w > 0 && w !== this._pw) {
+      this._pw = w;
+      host.style.setProperty("--dfm-pw", `${w}px`);
+    }
   }
 
   _bleed() {
@@ -16600,7 +18036,7 @@ class DeviceFloorplanMobile extends HTMLElement {
     const r = this.getBoundingClientRect();
     const gl = Math.round(r.left);
     const gr = Math.round(window.innerWidth - r.right);
-    if (gl < 0 || gr < 0 || gl > 80 || gr > 80) return;
+    if (gl < 0 || gr < 0 || gl > 40 || gr > 40) return;
     const ins = this._insets();
     const so = window.screen && window.screen.orientation;
     const ang = so && typeof so.angle === "number" ? so.angle : typeof window.orientation === "number" ? (window.orientation + 360) % 360 : null;
@@ -16693,6 +18129,28 @@ class DeviceFloorplanMobile extends HTMLElement {
       n = r.host;
     }
     return null;
+  }
+
+  _vvFix() {
+    if (this._vvRaf) return;
+    this._vvRaf = requestAnimationFrame(() => {
+      this._vvRaf = 0;
+      const vv = window.visualViewport;
+      if (!vv) return;
+      const roots = [this.shadowRoot, this._lay && this._lay.isConnected ? this._lay.shadowRoot : null].filter(Boolean);
+      const bar = roots.map((r) => r.querySelector(".barwrap")).find(Boolean);
+      if (!bar) return;
+      const now = this._vvB || 0;
+      const diff = Math.round(vv.offsetTop + vv.height - bar.getBoundingClientRect().bottom);
+      if (Math.abs(diff) < 2) return;
+      const next = Math.min(0, now - diff);
+      if (next === now) return;
+      this._vvB = next;
+      for (const r of roots) {
+        const host = r.querySelector("div.dfm");
+        if (host) host.style.setProperty("--dfm-vvb", `${next}px`);
+      }
+    });
   }
 
   _hideHdr(off = false) {
@@ -16840,7 +18298,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       if (path.find((n) => n && n.matches && n.matches(DF_TAPS))) return;
       this._stop(e);
     } else if (mode === "room") {
-      const k = path.find((n) => n && n.dataset && n.dataset.k);
+      const k = el._nearK(e, path.find((n) => n && n.dataset && n.dataset.k));
       this._stop(e);
       const sp = k && el._specs && el._specs.get(k.dataset.k);
       const eid = sp && (sp.eid || (sp.ents || [])[0] || (sp.item && sp.item.main_entity));
@@ -16937,7 +18395,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   _go(next) {
     if (next.page === "room" && !lsGet("dfm_hint_p")) lsSet("dfm_hint_p", 1);
     const s = this._s;
-    s.back.push({ page: s.page, floor: s.floor, room: s.room, ov: s.ov });
+    s.back.push({ page: s.page, floor: s.floor, room: s.room, ov: s.ov, y: window.scrollY || 0 });
     if (s.back.length > 30) s.back.shift();
     Object.assign(s, next);
     this._sheet = null;
@@ -16945,6 +18403,13 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     this._kick(true);
     const pg = this.shadowRoot && this.shadowRoot.querySelector("[data-scroll=pg]");
     if (pg) pg.scrollTop = 0;
+    if (!this._land()) requestAnimationFrame(() => this._toTop());
+  },
+
+  _toTop() {
+    const hv = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 56;
+    const r = this.getBoundingClientRect(), hdr = this._hdrOn ? 0 : hv;
+    if (r.top < hdr) window.scrollTo(0, Math.max(0, window.scrollY + r.top - hdr));
   },
 
   _back() {
@@ -16962,8 +18427,14 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       return;
     }
     const p = s.back.pop();
-    if (p) Object.assign(s, p);
-    else Object.assign(s, { page: "home", room: null });
+    if (p) {
+      const { y, ...rest } = p;
+      Object.assign(s, rest);
+      this._kick(true);
+      if (Number.isFinite(y)) for (const t of [60, 600]) setTimeout(() => window.scrollTo(0, y), t);
+      return;
+    }
+    Object.assign(s, { page: "home", room: null });
     this._kick(true);
   },
 
@@ -16993,6 +18464,12 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   },
 
   _click(e) {
+    const td = e.target.closest("[data-tbday],[data-tbhealth]");
+    if (td && this._sheet && this._sheet.step === "thermal") {
+      if (td.dataset.tbday) dfTbLoad(this, this._hass, this._tbR.area, Number(td.dataset.tbday), () => this._sheet && this._sheet.step === "thermal", () => this._kick(true));
+      else this._sheet = { step: "ov", ov: "health" };
+      return this._kick(true);
+    }
     const t = e.target.closest("[data-a]");
     if (!t) return;
     const a = t.dataset.a;
@@ -17127,6 +18604,14 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       }, 0));
       return;
     }
+    if (a === "ovinfo") {
+      for (const el of (this._plans || new Map()).values()) {
+        if (!el.isConnected || el._dfmMode !== "land") continue;
+        el._tinfo = !el._tinfo;
+        el._update(true);
+      }
+      return;
+    }
     if (a === "step") return this._step(Number(v), t.dataset.z);
     if (a === "fstep") return this._step(Number(v), "floor");
     if (a === "more") return this._more(v);
@@ -17140,6 +18625,10 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       t.classList.toggle("on");
       this._flash(v);
       return;
+    }
+    if (a === "tb") {
+      dfTbLoad(this, this._hass, v, 0, () => this._sheet && this._sheet.step === "thermal", () => { this._frozen = null; this._kick(true); });
+      return open({ step: "thermal", title: t.dataset.n });
     }
     if (a === "gfold") {
       const gf = lsGet("dfm_gfold") || {};
@@ -17324,7 +18813,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       case "humidity":
         return x.temps.length ? "mdi:thermometer" : "mdi:water-percent";
       case "safety":
-        return on ? "mdi:alert-circle" : "mdi:shield-check-outline";
+        return on ? "mdi:alert-outline" : "mdi:shield-check-outline";
       default:
         return x.air.length && !x.temps.length ? "mdi:air-filter" : null;
     }
@@ -17335,7 +18824,11 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (x.alertOpen.length) return "s-open";
     const st = x.st;
     if (!st || x.offline) return "";
-    if (x.lk === "climate" && st.state !== "off") return st.state === "heat" ? "s-warm" : st.state === "cool" ? "s-cool" : "s-act";
+    if (x.lk === "climate" && st.state !== "off") {
+      const act = st.attributes.hvac_action;
+      if (domainOf(x.lead) === "climate" && !dfClimOn(st)) return "";
+      return act === "heating" || act === "preheating" || (!act && st.state === "heat") ? "s-warm" : act === "cooling" || (!act && st.state === "cool") ? "s-cool" : "s-act";
+    }
     if (x.on) return ["light", "switch"].includes(x.lk) ? "s-on" : "s-act";
     if (["motion", "opening", "lock", "cover"].includes(x.lk) && ["on", "open", "opening", "unlocked"].includes(st.state)) return "s-act";
     return "";
@@ -17348,23 +18841,37 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const tog = st && DFM_TOGGLE.has(d) && !x.offline && !(d === "cover" && !["open", "closed"].includes(st.state));
     const dim = d === "light" && st && st.state === "on" && (st.attributes.supported_color_modes || []).some((c) => c !== "onoff");
     const badges = [];
-    if (x.offline) badges.push(`<b class="bd amber">${dfT("mob.offline")}</b>`);
-    if (x.open.length) badges.push(`<b class="bd ${x.alertOpen.length ? "red" : ""}">${x.open.includes(eid) ? dfT("mob.open") : dfT("mob.open_n", { n: x.open.length })}</b>`);
-    if (x.alarm.length) badges.push(`<b class="bd red">${cesc(this._fmtE(x.alarm[0]))}</b>`);
-    if (x.warn.length) badges.push(`<b class="bd amber">${cesc(this._fmtE(x.warn[0]))}</b>`);
+    const why = opts.why && x.warn.length;
+    if (x.offline && !(x.st && x.st.state === "unavailable")) badges.push(`<b class="bd amber">${dfT("mob.offline")}</b>`);
+    const openElse = x.open.filter((e) => e !== eid);
+    if (openElse.length) badges.push(`<b class="bd ${x.alertOpen.some((e) => e !== eid) ? "red" : ""}">${dfT("mob.open_n", { n: openElse.length })}</b>`);
+    if (x.alarm.some((e) => e !== eid)) badges.push(`<b class="bd red">${cesc(this._fmtE(x.alarm.find((e) => e !== eid)))}</b>`);
+    if (!why && x.warn.some((e) => e !== eid)) badges.push(`<b class="bd amber">${cesc(((e) => (x.stuck[e] ? dfStuckTxt(this._hass, e, x.stuck[e]).at : this._fmtE(e)))(x.warn.find((e) => e !== eid)))}</b>`);
     if (x.battery != null && x.battery <= 15) badges.push(`<b class="bd amber">${dfT("mob.battery", { n: Math.round(x.battery) })}</b>`);
     if (x.power != null && x.power >= 5 && !opts.noPower) badges.push(`<b class="bd">${cesc(fmtW(x.power))}</b>`);
     const extra = opts.value ? `<span class="val">${cesc(opts.value)}</span>` : "";
     const room = `${x.doorOpen ? ` · ${dfT("mob.door_open")}` : ""}${opts.room ? ` · ${cesc(opts.room)}` : ""}`;
-    return `<div class="row ${x.on ? "on" : ""} ${x.attention ? "att" : ""}" data-a="more" data-v="${cesc(eid || "")}">
-      <span class="tile ${this._stCls(x)}">${this._iconOf(x) ? `<ha-icon icon="${cesc(this._iconOf(x))}"></ha-icon>` : st ? `<ha-state-icon data-ent="${cesc(eid)}"></ha-state-icon>` : `<ha-icon icon="${DFM_GICON[x.g]}"></ha-icon>`}</span>
-      <span class="txt"><span class="nm"><span class="t">${cesc(x.name)}</span>${badges.join("")}</span><span class="sub">${this._rowVals(x)}${room}</span>
+    const whyTxt = why ? x.warn.map((e) => (x.stuck[e] ? Object.values(dfStuckTxt(this._hass, e, x.stuck[e])).join(" · ") : `${this._entShort(x, e)} · ${this._fmtE(e)}`)).join(" · ") : "";
+    const stk = opts.why && (x.offline || Object.keys(x.stuck).length > 0) && ["temperature", "humidity"].includes(x.lk);
+    return `<div class="row ${x.on ? "on" : ""} ${x.attention ? "att" : ""} ${stk ? "stk" : ""}" data-a="more" data-v="${cesc(why && x.stuck[x.warn[0]] ? x.warn[0] : eid || "")}">
+      <span class="tile ${this._stCls(x)}">${stk ? `<ha-icon icon="mdi:thermometer-alert"></ha-icon>` : this._iconOf(x) ? `<ha-icon icon="${cesc(this._iconOf(x))}"></ha-icon>` : st ? `<ha-state-icon data-ent="${cesc(eid)}"></ha-state-icon>` : `<ha-icon icon="${DFM_GICON[x.g]}"></ha-icon>`}</span>
+      <span class="txt"><span class="nm"><span class="t">${cesc(x.name)}</span>${badges.join("")}</span><span class="sub">${whyTxt ? cesc(whyTxt) : `${this._rowVals(x)}${room}`}</span>
       ${dim ? `<input type="range" class="bri" min="1" max="100" value="${Math.round((st.attributes.brightness || 255) / 2.55)}" data-a="bri" data-v="${cesc(eid)}" aria-label="${dfT("mob.brightness")}">` : ""}</span>
       ${extra}${tog ? `<button class="sw ${x.on || (st && st.state === "on") ? "on" : ""}" role="switch" aria-checked="${x.on}" data-a="tog" data-v="${cesc(eid)}" aria-label="${cesc(x.name)}"><i></i></button>` : ""}
     </div>`;
   },
 
+  _entShort(x, e) {
+    const hass = this._hass;
+    const ids = x.item.bond ? x.item.members || [] : [x.item.id];
+    const dns = ids.map((d) => (hass.devices || {})[d]).filter(Boolean).map((dv) => dv.name_by_user || dv.name).filter(Boolean).sort((p, q) => q.length - p.length);
+    let n = entName(hass, e);
+    for (const dn of dns) if (n.toLowerCase().startsWith(dn.toLowerCase())) n = n.slice(dn.length).replace(/^[\s\-_·:]+/, "");
+    return n || entName(hass, e);
+  },
+
   _rowVals(x) {
+    if (!x.offline && x.stuck[x.lead] && !x.temps.length) return cesc([dfStuckTxt(this._hass, x.lead, x.stuck[x.lead]).at, x.hums.length ? `${Math.round(x.hums[0])}%` : ""].filter(Boolean).join(" · "));
     if (!x.offline && (x.air.length || ["temperature", "humidity"].includes(x.lk))) {
       const p = [x.temps.length ? `${Math.round(x.temps[0] * 10) / 10}°` : "", x.hums.length ? `${Math.round(x.hums[0])}%` : "", ...x.air.map((q) => `${q.label} ${q.v}`)].filter(Boolean).join(" · ");
       if (p) return `${x.air.length ? this._airDot(x.airR) : ""}${cesc(p)}`;
@@ -17388,13 +18895,24 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return ((st && st.attributes.friendly_name) || p.entity).split(" ")[0];
   },
 
+  _outSrc() {
+    const f = this._m && (this._m.floors.find((q) => q.id === this._s.floor) || this._m.floors[0]), hs = this._hass.states;
+    const s = f && f.a.outside && hs[f.a.outside];
+    if (s && live(s)) {
+      const wx = domainOf(s.entity_id) === "weather", v = wx ? s.attributes.temperature : s.state;
+      if (num(v)) return { entity: s.entity_id, name: ((this._hass.devices || {})[((this._hass.entities || {})[s.entity_id] || {}).device_id] || {}).name_by_user || ((this._hass.devices || {})[((this._hass.entities || {})[s.entity_id] || {}).device_id] || {}).name || s.attributes.friendly_name || s.entity_id, v: `${Math.round(Number(v) * 10) / 10}${(wx ? s.attributes.temperature_unit : s.attributes.unit_of_measurement) || "°"}` };
+    }
+    const w = this._weather();
+    return w ? { entity: w.entity_id, name: w.attributes.friendly_name || w.entity_id, v: `${Math.round(Number(w.attributes.temperature) * 10) / 10}${w.attributes.temperature_unit || "°"}` } : null;
+  },
+
   _weather() {
     return Object.values(this._hass.states).find((s) => s.entity_id.startsWith("weather.") && num(s.attributes.temperature)) || null;
   },
 
   _outside() {
-    const w = this._weather();
-    return w ? `${Math.round(Number(w.attributes.temperature) * 10) / 10}${w.attributes.temperature_unit || "°"}` : null;
+    const o = this._outSrc();
+    return o ? o.v : null;
   },
 
   _comfortRange() {
@@ -17416,8 +18934,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       cf = this._mainFloor(m);
       cl = climOf(cf);
     }
-    const w = this._weather();
-    const out = this._outside();
+    const w = this._outSrc();
+    const out = w && w.v;
     const R = this._comfortRange();
     const tOff = cl.t != null && (cl.t < R.t0 || cl.t > R.t1);
     const hOff = cl.h != null && (cl.h < R.h0 || cl.h > R.h1);
@@ -17429,7 +18947,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const part = (cls, a, v, icon, label, val) => `<button class="cp ${cls}" data-a="${a}" data-v="${cesc(v)}"><span class="cpl"><ha-icon icon="${icon}"></ha-icon>${cesc(label)}</span><b>${val}</b></button>`;
     const parts = [
       cl.air != null && part(["", "warn", "bad"][cl.air], "ovs", "comfort", "mdi:air-filter", dfT("mob.air_l"), cesc(dfT(`mob.aq_${cl.air}`)) + (cl.air === 2 && cl.worst ? ` <small>${cesc(dfT("mob.in_room", { room: cl.worst.name }))}</small>` : "")),
-      out && part("", w ? "more" : "ovs", w ? w.entity_id : "comfort", "mdi:weather-partly-cloudy", dfT("mob.outside_l"), cesc(out)),
+      out && part("", w ? "more" : "ovs", w ? w.entity : "comfort", "mdi:weather-partly-cloudy", `${dfT("mob.outside_l")} · ${w.name}`, cesc(out)),
       inV && part(tOff || hOff ? "warn" : "", "ovs", "comfort", "mdi:home-thermometer-outline", cfName ? `${dfT("mob.inside")} · ${cfName}` : dfT("mob.inside"), inV),
     ].filter(Boolean);
     return parts.length ? `<div class="cstrip" style="--n:${parts.length}">${parts.join("")}</div>` : "";
@@ -17649,7 +19167,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const ast = acp.length ? this._hass.states[acp[0]] : null;
     const aTone = !ast ? "" : ast.state === "triggered" ? "att" : ["arming", "pending"].includes(ast.state) ? "warn" : ast.state.startsWith("armed") ? "act" : "";
     const bottom = this._segBar([
-      lightsAll.length && { a: "ovs", v: "lights", icon: lightsOn ? "mdi:lightbulb-group" : "mdi:lightbulb-group-off-outline", txt: lightsOn || dfT("scene.all_off"), label: dfT("mob.lights_on", { n: lightsOn }), tone: lightsOn ? "lt" : "" },
+      lightsAll.length && { a: "ovs", v: "lights", icon: "mdi:lightbulb-outline", txt: lightsOn || dfT("scene.all_off"), label: dfT("mob.lights_on", { n: lightsOn }), tone: lightsOn ? "lt" : "" },
       nAl && { a: "items", v: "alarm", icon: "mdi:alarm-light", txt: nAl, label: dfT("mob.alert"), tone: "att" },
       opDev.length && { a: "items", v: "open", icon: nOp ? "mdi:door-open" : "mdi:door-closed", txt: nOp ? dfT("mob.open_n", { n: nOp }) : dfT("mob.all_closed"), label: dfT("mob.openings"), tone: nOpA ? "att" : "" },
       covs.length && { a: "items", v: "cover", icon: nCv ? "mdi:roller-shade" : "mdi:roller-shade-closed", txt: nCv ? dfT("mob.open_n", { n: nCv }) : dfT("mob.all_closed"), label: dfT("mob.shutters"), tone: nCv ? "act" : "" },
@@ -17783,7 +19301,17 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const pic = this._applPic(x);
     const pct = this._applPct(x, st);
     const tone = ["done"].includes(st.phase) ? "done" : ["attention", "error"].includes(st.phase) ? "att" : st.active ? "run" : "";
-    return `<button class="apt ${tone}" data-a="appl" data-v="${cesc(`${x.floor}|${x.item.id}`)}"${pct != null ? ` style="--p:${pct}"` : ""}><span class="api ${pct != null ? "ring" : ""}">${pic ? this._applPicHtml(x) : this._applIco(x)}</span><b>${cesc(x.name)}</b><small>${cesc(this._applLine(x, st))}</small></button>`;
+    const dn = (this._ps || {}).density || "balanced";
+    const ring = dn !== "compact" && pct != null;
+    const line = dn === "compact" ? st.word : this._applLine(x, st);
+    let more = "";
+    if (dn === "detailed") {
+      const S = this._hass.states;
+      const prog = x.ap.program && live(S[x.ap.program]) ? this._fmtE(x.ap.program) : "";
+      const last = this._lastRun(x);
+      more = [prog, st.w, st.active || !last ? "" : dfT("mob.last_run", { t: this._ago(new Date(last).toISOString()) }), this._roomName(x)].filter(Boolean).map((v) => `<small>${cesc(v)}</small>`).join("");
+    }
+    return `<button class="apt ${tone} ${dn === "detailed" ? "dt" : ""}" data-a="appl" data-v="${cesc(`${x.floor}|${x.item.id}`)}"${ring ? ` style="--p:${pct}"` : ""}><span class="api ${ring ? "ring" : ""}">${pic ? this._applPicHtml(x) : this._applIco(x)}</span><b>${cesc(x.name)}</b><small>${cesc(line)}</small>${more}</button>`;
   },
 
   _placeName(m) {
@@ -17819,52 +19347,236 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   },
 
   _tile(m, r) {
-    const dn = (this._ps || {}).density;
-    const vals = [r.temp != null ? `${r.temp}°` : "", r.hum != null ? `${Math.round(r.hum)}%` : "", r.airR != null ? this._airTxt(r.airR) : ""];
-    if (dn === "detailed") vals.push(r.lightsOn ? dfT("mob.lights_on", { n: r.lightsOn }) : "", r.power >= 1 ? fmtW(r.power) : "", r.people.map((p) => p.name).join(", "), dfT("mob.n_devices", { n: r.items.length }));
-    const line = vals.filter(Boolean).join(" · ");
-    return `<button class="rt" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}"><span class="rti"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span><span class="bds">${this._badges(m, r, dn === "compact" ? 2 : dn === "detailed" ? 4 : 3)}</span><b>${cesc(r.name)}</b><small>${r.airR != null ? this._airDot(r.airR) : ""}${cesc(line || dfT("mob.n_devices", { n: r.items.length }))}</small></button>`;
+    const dn = (this._ps || {}).density || "balanced";
+    const fx = this._roomFacts(m, r);
+    const open = `<button class="rt ${dn === "detailed" ? "dt" : ""}" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}">`;
+    const icon = `<span class="rti"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span>`;
+    if (dn === "detailed") return `${open}${this._tileDetailed(r, fx, icon)}</button>`;
+    const bd = this._badgeCols(fx.badges.filter((x) => x.warn || dn !== "compact"), dn === "compact" ? 2 : 3);
+    const ppl = fx.people;
+    let line = "";
+    if (dn === "compact") line = ppl.length ? `<span class="pcnt"><ha-icon icon="mdi:account-group-outline"></ha-icon>${ppl.length}</span>` : "";
+    else {
+      const vals = [r.temp != null ? `${r.temp}°` : "", r.hum != null ? `${Math.round(r.hum)}%` : ""].filter(Boolean).join(" · ");
+      line = `${cesc(vals)}${ppl.length ? `<span class="avs">${this._avs(ppl, 3)}</span>` : ""}`;
+    }
+    return `${open}${icon}${bd}<b>${cesc(r.name)}</b>${line ? `<small>${line}</small>` : ""}</button>`;
   },
 
-  _badges(m, r, max = 3) {
+  _roomFacts(m, r) {
     const f = m.floors.find((q) => q.id === r.floor);
-    const bd = [];
-    for (const o of this._overlayList(f)) {
-      const mem = this._members(o, r.items);
-      let v = null;
-      if (o === "security") v = r.items.reduce((t, x) => t + x.alertOpen.length + x.alarm.length, 0) || null;
-      else if (o === "lights") v = mem.filter((x) => x.on).length || null;
-      else if (o === "comfort") v = mem.filter((x) => x.lk === "climate" && x.on).length || null;
-      else if (o === "energy") v = r.power >= 1 ? fmtW(r.power) : null;
-      else if (o === "network") v = r.offline || null;
-      else if (o === "health") v = r.low + r.warns || null;
-      else if (o === "cleaning") v = mem.filter((x) => x.on).length || null;
-      else if (o === "people") v = r.people.length || null;
-      else if (o !== "live" && o !== "plan") v = mem.filter((x) => x.now.has(o)).length || null;
-      if (v) bd.push([DFM_BPRIO[o] ?? 5, `<b class="tb2" style="--c:${DFM_OVC[o] || "#8a8f98"}"><ha-icon icon="${cesc(this._ovIcon(o, f))}"></ha-icon>${cesc(String(v))}</b>`]);
+    const S = this._hass.states;
+    const alertSet = new Set(r.items.flatMap((x) => x.alertOpen));
+    const opens = [...new Set(r.items.flatMap((x) => x.open))];
+    const alarm = r.items.reduce((t, x) => t + x.alarm.length, 0);
+    const lights = this._overlayList(f).includes("lights") ? this._members("lights", r.items).filter((x) => x.on).length : r.lightsOn;
+    const kind = (e) => {
+      const dc = ((S[e] || {}).attributes || {}).device_class || "";
+      return /window/.test(dc) ? "win" : /door|garage|gate/.test(dc) ? "door" : "other";
+    };
+    const C = DFM_OVC;
+    const red = "var(--dfm-red)";
+    const amber = "var(--dfm-amber)";
+    const badges = [];
+    const nAl = opens.filter((e) => alertSet.has(e)).length;
+    if (alarm) badges.push({ warn: true, c: red, icon: "mdi:alarm-light", v: alarm });
+    if (nAl) badges.push({ warn: true, c: red, icon: "mdi:door-open", v: nAl });
+    if (r.offline) badges.push({ warn: true, c: amber, icon: "mdi:lan-disconnect", v: r.offline });
+    if (r.low + r.warns) badges.push({ warn: true, c: amber, icon: r.low ? "mdi:battery-alert-variant-outline" : "mdi:alert-outline", v: r.low + r.warns });
+    if (r.airR) badges.push({ warn: true, c: r.airR > 1 ? red : amber, icon: "mdi:air-filter", v: "" });
+    if (lights) badges.push({ c: C.lights, icon: "mdi:lightbulb-outline", v: lights });
+    if (opens.length - nAl) badges.push({ c: C.security, icon: "mdi:door-open", v: opens.length - nAl });
+    const chips = [];
+    for (const k of ["win", "door", "other"]) {
+      const list = opens.filter((e) => kind(e) === k);
+      if (!list.length) continue;
+      const key = { win: "mob.n_win_open", door: "mob.n_door_open", other: "mob.open_n" }[k];
+      chips.push({ c: list.some((e) => alertSet.has(e)) ? red : C.security, icon: k === "win" ? "mdi:window-open-variant" : "mdi:door-open", t: dfT(key, { n: list.length }) });
     }
-    if (!bd.length && r.people.length) bd.push([6, `<b class="tb2" style="--c:${DFM_OVC.people}"><ha-icon icon="mdi:account"></ha-icon>${r.people.length}</b>`]);
-    return bd.sort((a, b) => a[0] - b[0]).slice(0, max).map((x) => x[1]).join("");
+    if (alarm) chips.unshift({ c: red, icon: "mdi:alarm-light", t: dfT("mob.alert") });
+    if (r.offline) chips.push({ c: amber, icon: "mdi:lan-disconnect", t: dfT("mob.n_offline", { n: r.offline }) });
+    if (r.low) chips.push({ c: amber, icon: "mdi:battery-alert-variant-outline", t: dfT("mob.n_low", { n: r.low }) });
+    if (r.warns) chips.push({ c: amber, icon: "mdi:alert-outline", t: dfT("mob.n_warn", { n: r.warns }) });
+    if (lights) chips.push({ c: C.lights, icon: "mdi:lightbulb-outline", t: dfT("mob.lights_on", { n: lights }) });
+    const people = r.people.map((p) => m.people.find((q) => q.entity === p.entity) || p);
+    return { badges, chips, people, appl: r.items.filter((x) => x.ap && x.on) };
+  },
+
+  _badgeCols(list, per) {
+    if (!list.length) return "";
+    const cols = [];
+    for (let i = 0; i < list.length; i += per) cols.push(`<span class="bcol">${list.slice(i, i + per).map((x) => this._badge1(x)).join("")}</span>`);
+    return `<span class="bds">${cols.join("")}</span>`;
+  },
+
+  _badge1(x) {
+    return `<b class="tb2" style="--c:${x.c}"><ha-icon icon="${x.icon}"></ha-icon>${x.v !== "" ? cesc(String(x.v)) : ""}</b>`;
+  },
+
+  _avs(ppl, max) {
+    const hue = (p) => [...String(p.entity || p.name || "")].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+    const one = (p) => `<i class="av1" style="background:hsl(${hue(p)} 55% 52%)">${p.pic ? `<img src="${cesc(p.pic)}" alt="">` : cesc(String(p.name || p.entity || "?").replace(/^person\./, "").slice(0, 1).toUpperCase())}</i>`;
+    return ppl.slice(0, max).map(one).join("") + (ppl.length > max ? `<i class="av1 more">+${ppl.length - max}</i>` : "");
+  },
+
+  _tileDetailed(r, fx, icon) {
+    const meta = [dfT("mob.n_devices", { n: r.items.length }), r.ar && r.ar.area_m2 ? `${r.ar.area_m2} m²` : ""].filter(Boolean).join(" · ");
+    const rd = [];
+    if (r.temp != null) rd.push(`<span><ha-icon icon="mdi:thermometer"></ha-icon>${r.temp}°</span>`);
+    if (r.hum != null) rd.push(`<span><ha-icon icon="mdi:water-percent"></ha-icon>${Math.round(r.hum)}%</span>`);
+    if (r.airR != null) rd.push(`<span class="chp" style="--c:${["#2e9d5b", "var(--dfm-amber)", "var(--dfm-red)"][r.airR]}"><ha-icon icon="mdi:air-filter"></ha-icon>${cesc(this._airTxt(r.airR))}</span>`);
+    if (r.power >= 1) rd.push(`<span><ha-icon icon="mdi:lightning-bolt"></ha-icon>${cesc(fmtW(r.power))}</span>`);
+    const chips = fx.chips.map((x) => `<span class="chp" style="--c:${x.c}"><ha-icon icon="${x.icon}"></ha-icon>${cesc(x.t)}</span>`).join("");
+    const ppl = fx.people.map((p) => `<span class="pn" title="${cesc(p.name || "")}">${this._avs([p], 1)}</span>`).join("");
+    const ap = fx.appl.map((x) => `<span class="pn"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${cesc(x.name)} · ${cesc(dfT("appl.running").toLowerCase())}</span>`).join("");
+    return `<span class="dth">${icon}<b>${cesc(r.name)}</b><small>${cesc(meta)}</small></span>${rd.length ? `<span class="dtr">${rd.join("")}</span>` : ""}${chips ? `<span class="dtc">${chips}</span>` : ""}${ppl || ap ? `<span class="dtp">${ppl}${ppl && ap ? '<i class="vsep"></i>' : ""}${ap}</span>` : ""}`;
   },
 
   _ovTiles(m) {
     const f = m.floors.find((q) => q.id === this._s.floor);
     const ovs = this._overlayList(f).filter((o) => o !== "live" && o !== "plan");
     if (m.people.length && !ovs.includes("people")) ovs.unshift("people");
+    const dn = (this._ps || {}).density || "balanced";
     const tiles = ovs.map((o) => {
-      const t = o === "people" ? dfT("mob.k_of_n_home", { k: m.people.filter((p) => p.home).length, n: m.people.length }) : this._sum(o, m.items, true);
-      let body = "";
-      if (o === "people") body = `<span class="pchips">${m.people.slice(0, 4).map((p) => `<span class="pc ${p.home ? "home" : ""}"><span class="av">${p.pic ? `<img src="${cesc(p.pic)}" alt="">` : cesc(p.name.slice(0, 1))}</span>${cesc(p.name.split(" ")[0])}</span>`).join("")}${m.people.length > 4 ? `<span class="pc">+${m.people.length - 4}</span>` : ""}</span>`;
-      if (o === "energy") {
+      const dt = this._ovDense(o, m, dn);
+      const t = dt ? dt.t : o === "people" ? dfT("mob.k_of_n_home", { k: m.people.filter((p) => p.home).length, n: m.people.length }) : this._sum(o, m.items, true);
+      let body = dt ? dt.body || "" : "";
+      if (!dt && o === "people") body = `<span class="pchips">${m.people.slice(0, 4).map((p) => `<span class="pc ${p.home ? "home" : ""}"><span class="av">${p.pic ? `<img src="${cesc(p.pic)}" alt="">` : cesc(p.name.slice(0, 1))}</span>${cesc(p.name.split(" ")[0])}</span>`).join("")}${m.people.length > 4 ? `<span class="pc">+${m.people.length - 4}</span>` : ""}</span>`;
+      if (o === "energy" && dn === "detailed") {
         const rs = m.rooms.filter((r) => r.power >= 1).sort((a, b) => b.power - a.power).slice(0, 3);
         const max = rs.length ? rs[0].power : 1;
-        body = `<span class="bars">${rs.map((r) => `<span class="bar1"><span>${cesc(r.name)}</span><small>${cesc(fmtW(r.power))}</small><i style="width:${Math.max(4, (r.power / max) * 100).toFixed(0)}%"></i></span>`).join("")}</span>`;
+        body += `<span class="bars">${rs.map((r) => `<span class="bar1"><span>${cesc(r.name)}</span><small>${cesc(fmtW(r.power))}</small><i style="width:${Math.max(4, (r.power / max) * 100).toFixed(0)}%"></i></span>`).join("")}</span>`;
       }
       const quiet = !t || [dfT("mob.all_off"), dfT("mob.all_closed"), dfT("mob.all_online"), dfT("mob.all_fine"), dfT("mob.quiet")].includes(t);
       const att = o === "security" && /\d/.test(t);
       return `<button class="ot ${quiet ? "quiet" : ""} ${att ? "att" : ""}" data-a="ovs" data-v="${cesc(o)}" style="--c:${DFM_OVC[o] || "#8a8f98"}"><span class="oti"><ha-icon icon="${cesc(o === "people" ? OVERLAYS.people.icon : this._ovIcon(o, f))}"></ha-icon></span><b>${cesc(o === "people" ? OVERLAYS.people.label : this._ovLabel(o, f))}</b><small>${cesc(t || "")}</small>${body}</button>`;
     });
     return tiles.sort((a, b) => Number(a.includes(" quiet ")) - Number(b.includes(" quiet "))).join("");
+  },
+
+  _ovDense(o, m, dn) {
+    const C = dn === "compact";
+    const D = dn === "detailed";
+    const mem = this._members(o, m.items);
+    const n = (f) => mem.filter(f).length;
+    const join = (...a) => a.filter(Boolean).join(" · ");
+    const lines = (a) => (a.length ? `<span class="otl">${a.map((x) => `<span>${cesc(x)}</span>`).join("")}</span>` : "");
+    if (o === "people") {
+      const home = m.people.filter((p) => p.home);
+      const t = dfT("mob.n_home", { n: home.length });
+      if (C) return { t };
+      if (!D) {
+        if (!home.length) return { t };
+        const shown = home.length > 6 ? home.slice(0, 5) : home;
+        const cells = shown.map((p) => this._avs([p], 1));
+        if (home.length > 6) cells.push(`<i class="av1 more">+${home.length - 5}</i>`);
+        const cols = [];
+        for (let i = 0; i < cells.length; i += 3) cols.push(`<span class="acol">${cells.slice(i, i + 3).join("")}</span>`);
+        return { t, body: `<span class="avs tr">${cols.join("")}</span>` };
+      }
+      return { t, body: `<span class="otl">${m.people.map((p) => `<span class="pn" title="${cesc(p.name)}">${this._avs([p], 1)}${cesc(p.room ? p.room.name : p.home ? dfT("mob.home") : dfT("mob.away"))}</span>`).join("")}</span>` };
+    }
+    if (o === "lights") {
+      const k = n((x) => x.on);
+      if (!mem.length) return null;
+      if (C) return { t: k ? dfT("mob.n_on", { n: k }) : dfT("mob.all_off") };
+      const t = dfT("mob.k_of_n_on", { k, n: mem.length });
+      if (!D) return { t };
+      const rs = m.rooms.map((r) => [r.name, this._members("lights", r.items).filter((x) => x.on).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
+      return { t, body: lines(rs.slice(0, 4).map(([nm, c]) => `${nm} · ${c}`)) };
+    }
+    if (o === "comfort") {
+      const ts = mem.flatMap((x) => x.temps);
+      const hs = mem.flatMap((x) => x.hums);
+      const t0 = dfmAvg(ts);
+      const h0 = dfmAvg(hs);
+      if (t0 == null && h0 == null) return null;
+      if (C) return { t: t0 != null ? `${t0}°` : `${Math.round(h0)}%` };
+      if (!D) return { t: join(t0 != null ? `${t0}°` : "", h0 != null ? `${Math.round(h0)}%` : "") };
+      const rng = (a, u, r) => (a.length ? (Math.min(...a) === Math.max(...a) ? `${r(a[0])}${u}` : `${r(Math.min(...a))}–${r(Math.max(...a))}${u}`) : "");
+      const one = (v) => Math.round(v * 10) / 10;
+      const ex = [...mem.filter((x) => x.lk === "climate" && x.on).map((x) => `${x.name} · ${this._stateTxt(x)}`), ...m.rooms.filter((r) => r.airR).map((r) => `${r.name} · ${this._airTxt(r.airR)}`)];
+      return { t: join(rng(ts, "°", one), rng(hs, "%", Math.round)), body: lines(ex.slice(0, 3)) };
+    }
+    if (o === "security") {
+      const opens = [...new Set(mem.flatMap((x) => x.open))];
+      const al = n((x) => x.alarm.length);
+      const acp = Object.keys(this._hass.states).find((e) => e.startsWith("alarm_control_panel.") && live(this._hass.states[e]));
+      const panel = acp ? this._fmtE(acp) : "";
+      const main = al ? dfT("mob.alert") : opens.length ? dfT("mob.open_n", { n: opens.length }) : dfT("mob.all_closed");
+      if (C) return { t: main };
+      if (!D) return { t: join(main, panel) };
+      const S = this._hass.states;
+      const dc = (e) => ((S[e] || {}).attributes || {}).device_class || "";
+      const w = opens.filter((e) => /window/.test(dc(e))).length;
+      const d = opens.filter((e) => /door|garage|gate/.test(dc(e))).length;
+      const by = [w ? dfT("mob.n_win_open", { n: w }) : "", d ? dfT("mob.n_door_open", { n: d }) : "", opens.length - w - d ? dfT("mob.open_n", { n: opens.length - w - d }) : ""].filter(Boolean);
+      return { t: al ? dfT("mob.alert") : by.length ? by.join(" · ") : dfT("mob.all_closed"), body: panel ? lines([`${dfT("mob.alarm_panel")} · ${panel}`]) : "" };
+    }
+    if (o === "health") {
+      const off = n((x) => x.offline);
+      const low = n((x) => x.battery != null && x.battery <= 15);
+      const wr = n((x) => x.warn.length);
+      const all = off + low + wr;
+      if (C) return { t: all ? dfT("mob.n_issues", { n: all }) : dfT("mob.all_fine") };
+      const parts = [off ? dfT("mob.n_offline", { n: off }) : "", low ? dfT("mob.n_low", { n: low }) : "", wr ? dfT("mob.n_warn", { n: wr }) : ""].filter(Boolean);
+      if (!D) return { t: parts.length ? parts.join(" · ") : dfT("mob.all_fine") };
+      return { t: all ? dfT("mob.n_issues", { n: all }) : dfT("mob.all_fine"), body: lines(parts) };
+    }
+    if (o === "network") {
+      if (!mem.length) return null;
+      const off = n((x) => x.offline);
+      if (C) return { t: off ? dfT("mob.n_offline", { n: off }) : dfT("mob.all_online") };
+      const t = dfT("mob.k_of_n_online", { k: mem.length - off, n: mem.length });
+      if (!D) return { t };
+      return { t, body: lines(mem.filter((x) => x.offline).slice(0, 3).map((x) => `${x.name} · ${dfT("mob.offline")}`)) };
+    }
+    if (o === "cleaning") {
+      const r = mem.find((x) => x.on) || mem[0];
+      if (!r) return null;
+      const st = this._stateTxt(r);
+      if (C) return { t: st };
+      const bat = r.battery != null ? dfT("mob.battery", { n: Math.round(r.battery) }) : "";
+      const at = r.st && r.st.attributes ? r.st.attributes.current_room || r.st.attributes.room || "" : "";
+      if (!D) return { t: join(st, r.on ? "" : bat) };
+      return { t: join(r.name, st), body: lines([at ? String(at) : "", bat].filter(Boolean)) };
+    }
+    if (o === "energy") {
+      const meas = m.items.filter((x) => x.power != null);
+      if (!meas.length) return null;
+      const w = meas.reduce((t, x) => t + (x.power || 0), 0);
+      const S = this._hass.states;
+      const day = [...new Set(meas.flatMap((x) => x.ents))].filter((e) => S[e] && /kwh/i.test(S[e].attributes.unit_of_measurement || "") && /today|daily|_day/.test(e) && num(S[e].state));
+      const kwh = day.reduce((t, e) => t + Number(S[e].state), 0);
+      const house = this._houseW();
+      if (C) return { t: fmtW(house != null ? house : w) };
+      const t = house != null ? dfT("mob.w_house", { w: fmtW(house) }) : fmtW(w);
+      const today = day.length ? dfT("mob.today", { v: fmtKwh(kwh) }) : "";
+      const top = meas.filter((x) => x.power >= 1).sort((a, b) => b.power - a.power);
+      if (D) return { t, body: lines([today, house != null ? dfT("mob.on_plan", { w: fmtW(w) }) : ""].filter(Boolean)) };
+      return { t, body: lines(top.slice(0, 2).map((x) => `${x.name} · ${fmtW(x.power)}`)) };
+    }
+    return null;
+  },
+
+  _houseW() {
+    const now = Date.now();
+    if (!this._ePrefsAt || now - this._ePrefsAt > 300000) {
+      this._ePrefsAt = now;
+      try {
+        this._hass.callWS({ type: "energy/get_prefs" }).then((p) => {
+          const rates = (p.energy_sources || []).filter((s) => s.type === "grid").flatMap((s) => [s.stat_rate, ...(s.flow_from || []).map((f) => f.stat_rate)]).filter((e) => e && String(e).includes("."));
+          const was = (this._eRates || []).join();
+          this._eRates = [...new Set(rates)];
+          if (this._eRates.join() !== was) this._kick(true);
+        }).catch(() => (this._eRates = []));
+      } catch (_e) {
+        this._eRates = [];
+      }
+    }
+    const vals = (this._eRates || []).map((e) => powerW(this._hass.states[e])).filter((v) => v != null);
+    if (this._watch) for (const e of this._eRates || []) this._watch.add(e);
+    return vals.length ? vals.reduce((a, b) => a + b, 0) : null;
   },
 
   _roomGroups(r) {
@@ -17880,8 +19592,27 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const onN = tg.filter((x) => x.on).length;
       const master = tg.length ? `<button class="rmaster ${onN ? "on" : ""}" data-a="rmaster" data-v="${cesc(tg.map((x) => x.lead).join(","))}" data-on="${onN ? 1 : 0}">${onN}/${tg.length}<i></i></button>` : "";
       const fo = !!gfold[g];
-      return `<section class="rcard gcard ${fo ? "folded" : ""}"><div class="rch" data-a="gfold" data-v="${g}"><span class="rtile gi g-${g}"><ha-icon icon="${DFM_GICON[g]}"></ha-icon></span><b>${dfmGroupLabel(g)}</b><span class="gs">${cesc(sum)}</span>${master}<span class="go"><ha-icon icon="mdi:chevron-${fo ? "right" : "down"}"></ha-icon></span></div>${fo ? "" : tiles + list.map((x) => this._row(x)).join("")}</section>`;
+      return `<section class="rcard gcard ${fo ? "folded" : ""}"><div class="rch" data-a="gfold" data-v="${g}"><span class="rtile gi g-${g}"><ha-icon icon="${DFM_GICON[g]}"></ha-icon></span><b>${dfmGroupLabel(g)}</b><span class="gs">${cesc(sum)}</span>${master}<span class="go"><ha-icon icon="mdi:chevron-${fo ? "right" : "down"}"></ha-icon></span></div>${fo ? "" : tiles + list.map((x) => this._row(x)).join("") + (g === "comfort" ? this._tbRow(r) : "")}</section>`;
     }).join("");
+  },
+
+  _tbRow(r) {
+    const f = this._m.floors.find((q) => q.id === r.floor);
+    if (!f) return "";
+    const C = (this._tbC = this._tbC || {}), c = C[f.id] || (C[f.id] = { t: 0, d: null });
+    if (!c.busy && Date.now() - c.t > 600000) {
+      c.busy = true;
+      this._hass.callWS({ type: "device_floorplan/thermal", plan_id: f.id }).then((d) => (c.d = d.busy ? null : d)).catch(() => {}).finally(() => { c.busy = false; c.t = Date.now() - (c.d ? 0 : 590000); this._kick(true); });
+    }
+    if (!c.d) return "";
+    const d = c.d, res = d.rooms[r.id] || {}, o = d.outside.value;
+    if (!res.can) return "";
+    const cool = dfTbSeasons([res], o, d.unit).first === "cool";
+    const near = (k) => { const q = (res[k] || []).filter((x) => x.v != null); return q.sort((x, y) => Math.abs(x.key + d.step / 2 - (o ?? 0)) - Math.abs(y.key + d.step / 2 - (o ?? 0)))[0]; };
+    const dn = cool ? dfTbPick(res, "c") : near("d"), up = cool ? near("u") : dfTbPick(res, "w");
+    const n = (x) => `${dfTbNum(Math.abs(x.v), { coarse: res.coarse })}°`;
+    const txt = [dn && dn.v != null ? dfT("tb.row_cools", { v: n(dn) }) : "", up && up.v != null ? dfT("tb.row_warms", { v: n(up) }) : ""].filter(Boolean).join(" · ") || dfT("tb.not_yet");
+    return `<div class="row" data-a="tb" data-v="${cesc(r.id)}" data-n="${cesc(r.name)}"><span class="tile"><ha-icon icon="mdi:home-thermometer-outline"></ha-icon></span><span class="txt"><span class="nm"><span class="t">${dfT("tb.thermal")}</span></span><span class="sub">${cesc(txt)}</span></span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></div>`;
   },
 
   _roomPage(m) {
@@ -17894,7 +19625,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const band = folded ? "" : `<div class="cut" data-swipe="room">${this._slot(f.id, "live", r.id, "room")}
         <button class="nav l" data-a="step" data-z="room" data-v="-1" aria-label="${dfT("mob.prev_room")}"><ha-icon icon="mdi:chevron-left"></ha-icon></button>
         <button class="nav r" data-a="step" data-z="room" data-v="1" aria-label="${dfT("mob.next_room")}"><ha-icon icon="mdi:chevron-right"></ha-icon></button>${foldBtn}</div>`;
-    return `<header class="hd room"><div class="grow"><div class="h1">${cesc(r.name)}</div><div class="sub">${r.airR != null ? this._airDot(r.airR) : ""}${cesc([this._vals(r), r.airR != null ? this._airTxt(r.airR) : "", r.ar && r.ar.area_m2 ? `${r.ar.area_m2} m²` : ""].filter(Boolean).join(" · "))}</div></div>${this._thumb(f, r.id)}${folded ? foldBtn : ""}</header>
+    return `<header class="hd room"><div class="grow"><div class="h1">${cesc(r.name)}</div><div class="sub">${r.airR != null ? this._airDot(r.airR) : ""}${cesc([this._vals(r), r.airR != null ? this._airTxt(r.airR) : "", r.ar && r.ar.area_m2 ? `${r.ar.area_m2}\u00a0m²` : ""].filter(Boolean).join(" · "))}</div></div>${this._thumb(f, r.id)}${folded ? foldBtn : ""}</header>
       ${band}
       ${groups || `<div class="none">${dfT("mob.nothing")}</div>`}`;
   },
@@ -17933,7 +19664,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const el = document.createElement("div");
       el.setAttribute("data-dfm-layer", "");
       const sr = el.attachShadow({ mode: "open" });
-      sr.innerHTML = `<style>${DFM_CSS}</style><div class="dfm lay"></div>`;
+      sr.innerHTML = `<style>${DFM_CSS}${TB_CSS}</style><div class="dfm lay"></div>`;
       this._bindRoot(sr);
       this._lay = el;
     }
@@ -17942,6 +19673,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   },
 
   _renderLayer(html) {
+    html = html && dfmKeep(html);
     if (!html) {
       if (this._lay) this._lay.remove();
       return;
@@ -17976,7 +19708,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       row("mdi:list-status", dfT("mob.status"), [st.word, st.time].filter(Boolean).join(" · "), ap.status || ap.running),
       ap.program ? row("mdi:format-list-bulleted", dfT("mob.program"), this._fmtE(ap.program), ap.program) : "",
       ap.door && S(ap.door) ? row(S(ap.door).state === "on" ? "mdi:door-open" : "mdi:door-closed", dfT("mob.door"), this._fmtE(ap.door), ap.door) : "",
-      st.w ? row("mdi:flash", dfT("mob.power"), st.w, ap.power) : "",
+      st.w ? row("mdi:lightning-bolt", dfT("mob.power"), st.w, ap.power) : "",
       ap.energy && S(ap.energy) ? row("mdi:lightning-bolt", dfT("mob.energy"), this._fmtE(ap.energy), ap.energy) : "",
       !st.active ? row("mdi:history", dfT("mob.last"), this._applLine(x, { ...st, active: false, phase: "idle" }), null) : "",
     ].join("");
@@ -18002,10 +19734,26 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const exp = !open && rs.length > 1;
       const head = m.floors.length > 1 || rs.length < 2 ? `<button class="nfloor ${curF && !["room", "house"].includes(s.page) ? "cur" : ""}" data-a="${exp ? "sheet-expand" : "sheet-floor"}" data-v="${cesc(f.id)}"><span>${cesc(f.name)}</span><small>${cesc(dfT("mob.n_rooms", { n: rs.length }))}</small><ha-icon icon="${exp ? "mdi:chevron-down" : "mdi:chevron-right"}"></ha-icon></button>` : "";
       const dn = (this._ps || {}).density;
-      const rows = open && rs.length > 1 ? rs.map((r) => `<button class="srow nroom ${s.page === "room" && s.room === r.id && curF ? "cur" : ""}" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}"><span class="rtile"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span><span class="txt"><span class="nm">${cesc(r.name)}</span>${dn === "compact" ? "" : `<span class="sub">${cesc(this._roomLine(r, dn))}</span>`}</span><span class="bds inl">${this._badges(m, r, dn === "compact" ? 2 : dn === "detailed" ? 4 : 3)}</span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`).join("") : "";
+      const rows = open && rs.length > 1 ? rs.map((r) => `<button class="srow nroom ${s.page === "room" && s.room === r.id && curF ? "cur" : ""}" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}"><span class="rtile"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span><span class="txt"><span class="nm">${cesc(r.name)}</span>${dn === "compact" ? "" : `<span class="sub">${cesc(this._roomLine(r, dn))}</span>`}</span><span class="bds inl">${this._roomFacts(m, r).badges.filter((x) => x.warn || dn !== "compact").map((x) => this._badge1(x)).join("")}</span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`).join("") : "";
       return `${cut ? `<div class="ncut">${cut === "—" ? "" : cesc(cut)}</div>` : ""}${head}${rows}`;
     }).join("");
     return `${homeRow}${floors}`;
+  },
+
+  _byRoomHtml(m, entries, head = () => "", rowOpts = {}) {
+    const byRoom = new Map();
+    for (const en of entries) {
+      const x = en.x || en;
+      const k = en.html ? `${en.room.floor}|${en.room.id}` : `${x.floor}|${x.room || ""}`;
+      if (!byRoom.has(k)) byRoom.set(k, []);
+      byRoom.get(k).push(en);
+    }
+    return [...byRoom.entries()].map(([k, es]) => {
+      const [fid, rid] = k.split("|");
+      const r = rid && m.rooms.find((q) => q.id === rid && q.floor === fid);
+      const rows = es.map((en) => (en.html ? en.html : this._row(en.x || en, rowOpts))).join("");
+      return `<div class="rcard"><div class="rch"><span class="rtile"><ha-icon icon="${cesc(r ? r.icon : "mdi:help-circle-outline")}"></ha-icon></span><b>${cesc(r ? r.name : dfT("mob.no_room"))}</b>${head(r, es.filter((en) => !en.html).map((en) => en.x || en))}</div>${rows}</div>`;
+    }).join("");
   },
 
   _sheetHtml(m) {
@@ -18014,21 +19762,25 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (sh.step === "nav") body = this._navSheet(m);
     else if (sh.step === "appl") body = this._applSheet(m, sh.key);
     else if (sh.step === "issues") {
-      body = `<h3>${dfT("mob.needs_look")}</h3>${this._issues(m).map((i) => i.x ? this._row(i.x, { room: this._roomName(i.x) }) : `<button class="srow" data-a="room" data-v="${cesc(`${i.room.floor}|${i.room.id}`)}"><span class="rtile"><ha-icon icon="mdi:air-filter"></ha-icon></span><span class="txt"><span class="nm">${cesc(`${i.txt} · ${i.room.name}`)}</span><span class="sub">${cesc(i.st)}</span></span></button>`).join("") || `<p class="empty">${dfT("mob.no_issues")}</p>`}`;
+      const iss = this._issues(m).map((i) => (i.x ? { x: i.x } : { room: i.room, html: `<button class="srow" data-a="room" data-v="${cesc(`${i.room.floor}|${i.room.id}`)}"><span class="rtile"><ha-icon icon="mdi:air-filter"></ha-icon></span><span class="txt"><span class="nm">${cesc(i.txt)}</span><span class="sub">${cesc(i.st)}</span></span></button>` }));
+      body = `<h3>${dfT("mob.needs_look")}</h3>${this._byRoomHtml(m, iss) || `<p class="empty">${dfT("mob.no_issues")}</p>`}`;
     } else if (sh.step === "act") {
       body = this._actSheet(m);
     } else if (sh.step === "notifs") {
       body = this._notifSheet();
     } else if (sh.step === "ps") {
       body = this._psSheet();
+    } else if (sh.step === "thermal") {
+      const r = this._tbR || {};
+      body = `<h3 class="sh">${cesc((r.d && r.d.name) || sh.title || "")}<button class="x" data-a="close" aria-label="${dfT("close")}"><ha-icon icon="mdi:close"></ha-icon></button></h3><div class="tbprof">${dfTbProfile(r.d)}</div>`;
     } else if (sh.step === "ov") {
       body = this._ovSheet(m, sh.ov);
     } else if (sh.step === "items") {
       const list = this._floorItems(m, sh.floor, sh.kind);
-      body = `<h3>${cesc(sh.title || "")}</h3>${list.map((x) => this._row(x, { room: this._roomName(x) })).join("") || `<p class="empty">${dfT("mob.nothing")}</p>`}`;
+      body = `<h3>${cesc(sh.title || "")}</h3>${this._byRoomHtml(m, list, undefined, { why: sh.kind === "warn" }) || `<p class="empty">${dfT("mob.nothing")}</p>`}`;
     }
     const nav = sh.step === "nav";
-    const tall = ["act", "notifs", "ps"].includes(sh.step) ? "tall" : "";
+    const tall = ["act", "notifs", "ps", "thermal"].includes(sh.step) ? "tall" : "";
     return `<div class="scrim" data-a="close"></div><div class="sheet ${nav ? "navp" : ""} ${tall}" data-scroll="sheet">${nav ? "" : '<i class="grab"></i>'}${body}</div>`;
   },
 
@@ -18061,20 +19813,12 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       }).join("")}`;
     } else {
       const mem = this._list(o, m.items);
-      const byRoom = new Map();
-      for (const x of mem) {
-        const k = `${x.floor}|${x.room || ""}`;
-        if (!byRoom.has(k)) byRoom.set(k, []);
-        byRoom.get(k).push(x);
-      }
-      list = [...byRoom.entries()].map(([k, xs]) => {
-        const [fid, rid] = k.split("|");
-        const r = rid && m.rooms.find((q) => q.id === rid && q.floor === fid);
+      list = this._byRoomHtml(m, mem, (r, xs) => {
+        if (o !== "lights") return "";
         const tg = xs.filter((x) => x.st && DFM_TOGGLE.has(domainOf(x.lead)) && !x.offline);
         const onN = tg.filter((x) => x.on).length;
-        const master = o === "lights" && tg.length > 1 ? `<button class="rmaster ${onN ? "on" : ""}" data-a="rmaster" data-v="${cesc(tg.map((x) => x.lead).join(","))}" data-on="${onN ? 1 : 0}">${onN}/${tg.length}<i></i></button>` : "";
-        return `<div class="rcard"><div class="rch"><span class="rtile"><ha-icon icon="${cesc(r ? r.icon : "mdi:help-circle-outline")}"></ha-icon></span><b>${cesc(r ? r.name : dfT("mob.no_room"))}</b>${master}</div>${xs.map((x) => this._row(x)).join("")}</div>`;
-      }).join("") || `<div class="none">${dfT("mob.nothing")}</div>`;
+        return o === "lights" && tg.length > 1 ? `<button class="rmaster ${onN ? "on" : ""}" data-a="rmaster" data-v="${cesc(tg.map((x) => x.lead).join(","))}" data-on="${onN ? 1 : 0}">${onN}/${tg.length}<i></i></button>` : "";
+      }, { why: o === "health" }) || `<div class="none">${dfT("mob.nothing")}</div>`;
     }
     return `<h3 class="sh"><span class="rtile" style="color:${DFM_OVC[o] || "inherit"}"><ha-icon icon="${cesc(icon)}"></ha-icon></span>${cesc(title)}<button class="x" data-a="close" aria-label="${dfT("close")}"><ha-icon icon="mdi:close"></ha-icon></button></h3>${top || acts ? `<div class="scenes">${top}${acts}</div>` : ""}${list}`;
   },
@@ -18371,8 +20115,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const p = m.people.find((q) => q.entity === r.eid);
       return p && p.pic ? `<img src="${cesc(p.pic)}" alt="">` : cesc(((p && p.name) || "?").charAt(0));
     }
-    if (r.k > 1) return `<ha-icon icon="${{ light: "mdi:lightbulb-group", cover: "mdi:roller-shade", opening: "mdi:door-open" }[r.fam] || "mdi:circle-small"}"></ha-icon>`;
-    if (r.fam.startsWith("rd-")) return `<ha-icon icon="${{ "rd-air": "mdi:weather-windy", "rd-t": "mdi:thermometer", "rd-h": "mdi:water-percent" }[r.fam]}"></ha-icon>`;
+    if (r.k > 1) return `<ha-icon icon="${{ light: "mdi:lightbulb-outline", cover: "mdi:roller-shade", opening: "mdi:door-open" }[r.fam] || "mdi:circle-small"}"></ha-icon>`;
+    if (r.fam.startsWith("rd-")) return `<ha-icon icon="${{ "rd-air": "mdi:air-filter", "rd-t": "mdi:thermometer", "rd-h": "mdi:water-percent" }[r.fam]}"></ha-icon>`;
     if (r.fam === "alarm") return `<ha-icon icon="mdi:shield-home-outline"></ha-icon>`;
     if (r.fam === "ha") return `<ha-icon icon="mdi:home-assistant"></ha-icon>`;
     const ic = r.x ? this._iconOf(r.x) : null;
@@ -18380,7 +20124,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const lead = r.x ? r.x.lead : r.eid;
     const st = this._hass.states[lead];
     const own = st && (st.attributes.icon || (["light", "switch", "fan", "cover", "lock", "climate", "vacuum", "lawn_mower", "binary_sensor", "sensor", "person", "media_player", "camera"].includes(domainOf(lead))));
-    const kind = { light: "mdi:lightbulb", switch: "mdi:toggle-switch-variant", opening: "mdi:door", cover: "mdi:roller-shade", lock: "mdi:lock", safe: "mdi:alert-circle-outline", robot: "mdi:robot-vacuum", appl: "mdi:washing-machine", climate: "mdi:thermostat", off: "mdi:lan-disconnect" }[r.fam] || "mdi:circle-medium";
+    const kind = { light: "mdi:lightbulb-outline", switch: "mdi:toggle-switch-variant", opening: "mdi:door", cover: "mdi:roller-shade", lock: "mdi:lock", safe: "mdi:alert-circle-outline", robot: "mdi:robot-vacuum", appl: "mdi:washing-machine", climate: "mdi:thermostat", off: "mdi:lan-disconnect" }[r.fam] || "mdi:circle-medium";
     return own ? `<ha-state-icon data-ent="${cesc(lead)}"></ha-state-icon>` : `<ha-icon icon="${kind}"></ha-icon>`;
   },
 
@@ -18471,7 +20215,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       for (const p of per.values()) if (p.at != null) p.ms += dfSpanLive(this._hass, p.at, Date.now());
       return [...per.values()];
     };
-    for (const p of dur(day.filter((e) => e.fam === "rd-air"), (e) => e.band === 2)) if (p.ms >= 10 * 60000) facts.push({ tone: "amber", icon: "mdi:weather-windy", t: dfT("act.r_air", { r: p.e.room || p.e.name }), s: dfT("act.r_air_s", { d: this._actDur(p.ms) }) });
+    for (const p of dur(day.filter((e) => e.fam === "rd-air"), (e) => e.band === 2)) if (p.ms >= 10 * 60000) facts.push({ tone: "amber", icon: "mdi:air-filter", t: dfT("act.r_air", { r: p.e.room || p.e.name }), s: dfT("act.r_air_s", { d: this._actDur(p.ms) }) });
     for (const p of dur(day.filter((e) => e.fam === "opening"), (e) => e.verb === "opened")) if (p.ms >= 30 * 60000) facts.push({ tone: "sec", x: p.e.x, eid: p.e.eid, t: p.e.name, s: dfT("act.r_open_s", { d: this._actDur(p.ms) }) });
     for (const e of day.filter((q) => q.fam === "safe" && q.verb === "detected")) {
       const end = day.find((q) => q.fam === "safe" && q.eid === e.eid && q.verb === "cleared" && q.t > e.t);
@@ -18617,9 +20361,16 @@ Object.assign(DeviceFloorplanMobile.prototype, {
         <div class="float hint ${gone}">${dfT("mob.house_hint")}</div>`;
     } else {
       const hint = !lsGet("dfm_hint_l") ? `<div class="float hint2">${dfT("mob.hint_land")}</div>` : "";
-      body = `${this._slot(f.id, "live", "", "land", "lplan")}${sel ? "" : hint}`;
+      body = `${this._slot(f.id, "live", "", "land", "lplan")}${sel ? "" : hint}${this._ovCap(f)}`;
     }
     return `<div class="land ${scope === "house" ? "norail" : ""}">${this._navHtml(m, f, scope)}<div class="left full" ${scope === "floor" ? 'data-swipe="floor"' : ""}>${body}</div>${scope === "house" ? "" : this._railHtml(m, f)}</div>`;
+  },
+
+  _ovCap(f) {
+    const o = this._lov;
+    const keys = ["lights", "comfort", "security", "network", "health", "cleaning", "energy"];
+    if (!keys.includes(o)) return "";
+    return `<button class="float ovcap" data-a="ovinfo"><b>${cesc(this._ovLabel(o, f))}</b> · ${cesc(dfT(`mob.cap_${o}`))}<ha-icon icon="mdi:information-outline"></ha-icon></button>`;
   },
 
   _landSel(m) {
@@ -18825,11 +20576,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .mini .nav.l { left: -4px; } .mini .nav.r { right: -4px; }
 /* #53: small pills that wrap: what is on above the plan, what needs a look under it */
 /* #64: the two segment bars (house above the plan, floor under it) */
-.segs { display: flex; gap: 0; margin: 2px 0 8px; border-radius: 14px; background: var(--dfm-card); box-shadow: 0 1px 4px rgba(0,0,0,.07); overflow: hidden; }
+.segs { display: flex; flex-wrap: wrap; gap: 0; margin: 2px 0 8px; border-radius: 14px; background: var(--dfm-card); box-shadow: 0 1px 4px rgba(0,0,0,.07); overflow: hidden; }
 .segs.below { margin: 6px 0 10px; }
-.seg { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 6px; font-size: 13px; font-weight: 650; color: var(--dfm-sub); white-space: nowrap; }
+.seg { flex: 1 1 auto; min-width: max-content; display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 6px; font-size: 13px; font-weight: 650; color: var(--dfm-sub); white-space: nowrap; }
 .seg + .seg { box-shadow: inset 1px 0 0 var(--dfm-div); }
-.seg span { overflow: hidden; text-overflow: ellipsis; }
+/* mobile review #9: every button reaches at least 44 x 44 px under the finger, centred; its look is unchanged */
+:where(.dfm button) { position: relative; }
+.dfm button::after { content: ""; position: absolute; inset: min(0px, calc(50% - 22px)); border-radius: inherit; }
+/* mobile review #19: each part as wide as its words; a second row rather than a cut word */
 .seg ha-icon { --mdc-icon-size: 18px; flex: none; }
 .seg.on { color: #e8b923; }
 /* #93: the landscape overlay rail: its own element, no background, labels whole */
@@ -18892,18 +20646,32 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Personal density.
    Compact: more on one screen: smaller room tiles with the name and two badges, device rows on one line.
    Detailed: larger room tiles with every reading, device rows with their full status and since when. */
-.dfm.d-compact { font-size: 13px; } .dfm.d-compact section { margin-top: 10px; }
+.dfm.d-compact :is(.pg, .land) { font-size: 13px; } /* the page only: sheets and settings keep one size (John 23 Dec 13:14) */ .dfm.d-compact section { margin-top: 10px; }
 .dfm.d-compact .rt { width: 116px; min-height: 104px; padding: 10px; }
-.dfm.d-compact .rt small { display: none; }
+.dfm.d-compact .rt .bcol { max-height: 48px; }
+.dfm.d-compact .rt { min-height: 116px; } /* John 12:54: 2 badges whole, one under the other */
+.dfm.d-compact .rt .bds { max-height: none; }
 .dfm.d-compact .rt .rti { left: 10px; top: 10px; --mdc-icon-size: 18px; }
 .dfm.d-compact .row { min-height: 34px; padding: 4px 6px; }
 .dfm.d-compact .row .txt .sub, .dfm.d-compact .row .bri { display: none; }
 .dfm.d-compact .rtile { transform: scale(.9); }
 .dfm.d-compact .srow.nroom { min-height: 0; padding: 6px 12px; }
 .dfm.d-compact .srow.nroom .rtile { width: 30px; height: 30px; --mdc-icon-size: 18px; transform: none; }
-.dfm.d-detailed { font-size: 15px; }
-.dfm.d-detailed .rt { width: 176px; min-height: 176px; }
-.dfm.d-detailed .rt small { white-space: normal; font-size: 12px; }
+.dfm.d-detailed :is(.pg, .land) { font-size: 15px; }
+/* CD29 Detailed (John's picture): one wide tile, everything in rows */
+.rt.dt { grid-column: 1 / -1; } .hs .rt.dt { grid-column: auto; } .rt.dt { min-height: 0; justify-content: flex-start; gap: 10px; padding: 14px; }
+.rt.dt .rti { position: static; flex: none; }
+.dt .dth { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dt .dth b { font-size: 18px; flex: 1 1 auto; }
+.dt .dth small { flex: none; }
+.dt .dtr, .dt .dtc, .dt .dtp { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; }
+.dt .dtr span { display: inline-flex; align-items: center; gap: 4px; }
+.dt .dtr ha-icon, .dt .dtc ha-icon, .dt .dtp ha-icon { --mdc-icon-size: 17px; color: var(--dfm-sub); }
+.dt .dtc { gap: 6px; padding-top: 10px; border-top: 1px solid var(--dfm-div); }
+.dt .chp { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 650; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.dt .chp ha-icon { color: inherit !important; }
+.dt .pn { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.dt .vsep { width: 1px; height: 18px; background: var(--dfm-div); }
 .dfm.d-detailed .txt .sub { white-space: normal; }
 .ncut { margin: 10px 4px 2px; padding-top: 8px; border-top: 1px solid var(--divider-color, rgba(0,0,0,.12)); font-size: 12px; color: var(--dfm-sub); }
 .lcap .fl { position: relative; }
@@ -18973,8 +20741,15 @@ section { margin: 14px 0 4px; }
 h2 { display:flex; align-items:center; gap:8px; font-size: 15px; font-weight: 650; margin: 0 0 8px; }
 h2 .gt { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; display:flex; align-items:center; justify-content:center; background: var(--dfm-card); color: var(--dfm-sub); }
 h2 .gt ha-icon { --mdc-icon-size: 18px; color: inherit; }
-.gridw { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.gridw > * { width: auto !important; min-width: 0; }
+/* CD38 (John 23 Dec 13:12): one tile width per density, the same in the sideways row and in the grid: Compact a
+   third of the page, Balanced half, Detailed half (its room tiles the whole width). The row reaches the screen's
+   edge, so the next tile peeks in. */
+.dfm { --tn: 2; }
+.hs, .gridw, .ctlgrid { --tw: calc((var(--dfm-pw, calc(100vw - 28px)) - 10px * (var(--tn) - 1)) / var(--tn)); }
+.dfm.d-compact { --tn: 3; }
+.dfm.d-detailed :is(.hs, .gridw):has(> .rt.dt) { --tn: 1; }
+.gridw, .ctlgrid { display: grid; grid-template-columns: repeat(var(--tn), var(--tw)) !important; gap: 10px; }
+.gridw > *, .hs > *, .ctlgrid > * { width: auto !important; min-width: 0; }
 h2 > ha-icon { --mdc-icon-size: 20px; color: var(--dfm-sub); }
 h2 .all, h3 .all { margin-left:auto; font-size: 13px; color: var(--dfm-acc); font-weight:500; }
 .gs { margin-left:auto; font-size: 13px; color: var(--dfm-sub); font-weight: 500; }
@@ -18989,7 +20764,7 @@ section.folded { margin-bottom: 0; }
 .g-security { color: #2e8b57; background: color-mix(in srgb, #2e8b57 15%, transparent) !important; }
 .g-media { color: #7e57c2; background: color-mix(in srgb, #7e57c2 15%, transparent) !important; }
 .g-other { color: var(--dfm-sub); background: color-mix(in srgb, var(--dfm-sub) 12%, transparent) !important; }
-.hs { display:flex; gap:10px; overflow-x:auto; padding: 2px 2px 6px; scrollbar-width:none; }
+.hs { display: grid; grid-auto-flow: column; grid-auto-columns: var(--tw); gap: 10px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
 .rcard .rcams { padding: 8px 12px 4px; } /* 0.15.9: the room's cameras as picture tiles */
 .rt, .pt, .cam, .ot { flex:none; width: 132px; padding: 12px; border-radius: 16px; background: var(--dfm-card); box-shadow: 0 1px 4px rgba(0,0,0,.07); display:flex; flex-direction:column; gap:4px; box-sizing: border-box; }
 /* #56 / #57: room tiles: icon, overlay badges (top right), name, values */
@@ -19031,7 +20806,28 @@ section.folded { margin-bottom: 0; }
 .big small { display: block; font-size: 12px; font-weight: 500; color: var(--dfm-sub); }
 .rti { width: 38px; height: 38px; border-radius: 12px; display:flex; align-items:center; justify-content:center; background: color-mix(in srgb, var(--dfm-acc) 14%, transparent); color: var(--dfm-acc); margin-bottom: 4px; }
 .rt ha-icon { --mdc-icon-size: 22px; }
-.rt .bds { display:flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.rt .bds { display:flex; flex-direction: row-reverse; align-items: flex-start; gap: 4px; max-width: calc(100% - 64px); } /* #11, CD24, John 12:12: columns from the right, never over the room's icon */
+.rt .bcol { display:flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.rt small .avs { display: inline-flex; vertical-align: middle; margin-left: 8px; }
+.av1 { width: 18px; height: 18px; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 9.5px; font-weight: 700; color: #fff; background: var(--dfm-acc); box-shadow: 0 0 0 2px var(--dfm-card); }
+.av1 + .av1 { margin-left: -5px; }
+.av1 img { width: 100%; height: 100%; object-fit: cover; }
+.av1.more { background: var(--dfm-sub); }
+.dt .av1 { width: 26px; height: 26px; font-size: 11px; }
+.ovcap { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 4; display: inline-flex; align-items: center; gap: 4px; max-width: calc(100% - 24px); padding: 6px 12px; border: 0; border-radius: 999px; font: inherit; font-size: 12px; color: var(--dfm-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--dfm-card) 92%, transparent); box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+.ovcap ha-icon { --mdc-icon-size: 14px; color: var(--dfm-sub); margin-left: 4px; flex: none; }
+.ot .otl { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: 12px; color: var(--dfm-sub); }
+.ot .otl .pn { display: inline-flex; align-items: center; gap: 6px; }
+.ot .avs { display: inline-flex; margin-top: 6px; }
+.ot { position: relative; }
+.ot .avs.tr { position: absolute; top: 12px; right: 12px; margin: 0; flex-direction: row-reverse; align-items: flex-start; gap: 4px; }
+.ot .avs.tr .acol { display: flex; flex-direction: column; gap: 4px; }
+.ot .avs.tr .av1 + .av1 { margin-left: 0; }
+.ot .avs.tr .av1 { width: 22px; height: 22px; font-size: 10.5px; }
+.dfm.d-compact .ot { width: 132px; min-height: 104px; }
+.dfm.d-compact .apt { width: 120px; }
+.pcnt { display: inline-flex; align-items: center; gap: 4px; font-weight: 650; }
+.pcnt ha-icon { --mdc-icon-size: 16px; }
 .rt.on .rti { color: #c99a00; background: color-mix(in srgb, #f6c445 22%, transparent); }
 .rt.att { box-shadow: inset 0 0 0 1.5px var(--dfm-red); }
 .rt.att .rti { color: var(--dfm-red); background: color-mix(in srgb, var(--dfm-red) 14%, transparent); }
@@ -19072,6 +20868,8 @@ section.folded { margin-bottom: 0; }
 .bd.amber { background: color-mix(in srgb, var(--dfm-amber) 22%, transparent); color: #9a6b00; }
 .val { font-size: 13.5px; color: var(--dfm-sub); font-variant-numeric: tabular-nums; }
 .chev { color: var(--dfm-sub); --mdc-icon-size: 20px; }
+.row.stk .tile, .row.stk .sub { color: #b8730a; }
+.sheet .tbprof { padding: 4px 4px 18px; } .sheet .tbprof button { font: inherit; } .sheet .tbday button { font-size: 20px; }
 .sw { }
 button.sw { width: 46px; height: 28px; border-radius: 999px; background: color-mix(in srgb, var(--dfm-sub) 28%, transparent); position:relative; flex:none; transition: background .2s; }
 button.sw i { position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .2s; }
@@ -19083,7 +20881,7 @@ button.sw.on i { left: 21px; }
 .search { display:flex; align-items:center; gap:8px; padding: 0 12px; border-radius: 14px; background: var(--dfm-card); box-shadow: 0 1px 3px rgba(0,0,0,.06); margin-bottom: 6px; }
 .search input { flex:1; border:0; outline:0; background:none; font: inherit; font-size: 15px; padding: 11px 0; color: inherit; }
 /* #34: the bar is its own layer, fixed to the bottom of the screen, with the page fading under it */
-.barwrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; padding: 28px 0 max(12px, env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--dfm-g2) 40%, color-mix(in srgb, var(--dfm-g2) 0%, transparent)); pointer-events: none; }
+.barwrap { position: fixed; left: 0; right: 0; bottom: var(--dfm-vvb, 0px); z-index: 6; padding: 28px 0 max(12px, env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--dfm-g2) 40%, color-mix(in srgb, var(--dfm-g2) 0%, transparent)); pointer-events: none; }
 .bar { display:grid; grid-template-columns: 48px 1fr 48px; align-items:center; gap: 10px; margin: 0 auto; padding: 0 14px; max-width: 560px; pointer-events: none; }
 .bar > * { pointer-events: auto; }
 /* 0.15 #20: three rounded squares; the middle one's width follows its text */
@@ -19100,7 +20898,7 @@ button.sw.on i { left: 21px; }
 .tb { width:48px; height:48px; border-radius:50%; background: color-mix(in srgb, var(--dfm-card) 92%, transparent); box-shadow: 0 4px 16px rgba(0,0,0,.14); display:flex; align-items:center; justify-content:center; }
 .tb.on { color: var(--dfm-acc); }
 .scrim { position: fixed; inset: 0; z-index: 8; touch-action: none; background: rgba(0,0,0,.25); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
-.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; max-height: 78vh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; background: var(--dfm-sheet); border-radius: 22px 22px 0 0; padding: 8px 14px calc(18px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:8px; box-shadow: 0 -6px 30px rgba(0,0,0,.18); }
+.sheet { position: fixed; left: 0; right: 0; bottom: var(--dfm-vvb, 0px); z-index: 9; max-height: 78vh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; background: var(--dfm-sheet); border-radius: 22px 22px 0 0; padding: 8px 14px calc(18px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:8px; box-shadow: 0 -6px 30px rgba(0,0,0,.18); }
 .sheet .grab { width: 38px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--dfm-sub) 40%, transparent); margin: 2px auto 6px; }
 .sheet h3 { display:flex; align-items:center; gap: 10px; margin: 4px 2px; font-size: 17px; }
 .sheet h3 .bk { width:34px; height:34px; font-size: 19px; }
@@ -19179,7 +20977,7 @@ button.sw.on i { left: 21px; }
 .nfloor ha-icon { --mdc-icon-size: 18px; color: var(--dfm-sub); }
 .srow.cur, .nfloor.cur { box-shadow: inset 3px 0 0 var(--dfm-acc), 0 1px 3px rgba(0,0,0,.06); }
 .srow .bell { display:inline-flex; align-items:center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, var(--dfm-red) 14%, transparent); color: var(--dfm-red); --mdc-icon-size: 16px; font-size: 12px; }
-.ctlgrid { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
 .ctlgrid .ot { width: auto; min-width: 0; }
 .pl .pt { margin-left: 6px; font-weight: 600; }
 .rcard.gcard { margin: 0 0 10px; }

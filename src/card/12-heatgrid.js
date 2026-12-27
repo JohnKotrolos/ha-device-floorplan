@@ -16,9 +16,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const spotOf = {};
     for (const d of Object.values(a.devices || {})) if (d.x != null) for (const e of d.entities || []) if (!spotOf[e]) spotOf[e] = d;
     for (const [e, d] of Object.entries(a.entities || {})) if (d && d.x != null) spotOf[e] = d;
+    const stuck = a.stuck || {}; // TB5
     const tempOf = (e) => {
       const st = hass.states[e];
-      if (!live(st)) return null;
+      if (!live(st) || stuck[e]) return null;
       if (domainOf(e) === "climate") return num(st.attributes.current_temperature) ? Number(st.attributes.current_temperature) : null;
       return kindOf(e, st) === "temperature" && num(st.state) ? Number(st.state) : null;
     };
@@ -126,9 +127,48 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
     }
     if (!lit.some(Boolean)) return null;
+    // John 23 Dec 14:00: the doors and windows belong to the picture (NL-1), so the colours lie over them too: the
+    // values reach a few cells past each room (into its doorways and windows), and the openings are painted with them.
+    const ops = this._heatOps(a, ratio);
+    if (ops.length) {
+      for (let pass = 0; pass < 3; pass++) {
+        const src = val.slice();
+        for (let j = 0; j < GH; j++) {
+          for (let i = 0; i < GW; i++) {
+            if (!Number.isNaN(src[j * GW + i])) continue;
+            let n = 0;
+            let t = 0;
+            for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+              const ii = i + di;
+              const jj = j + dj;
+              if (ii < 0 || jj < 0 || ii >= GW || jj >= GH) continue;
+              const v = src[jj * GW + ii];
+              if (!Number.isNaN(v)) {
+                n++;
+                t += v;
+              }
+            }
+            if (n) val[j * GW + i] = t / n;
+          }
+        }
+      }
+    }
     const range = hi - lo;
     const step = range <= 2 ? 0.25 : range <= 4 ? 0.5 : 1;
-    return { GW, GH, val, est, lo, hi, step, rooms: rooms.map(([, r], k) => (lit[k] ? r.shape : null)).filter(Boolean) };
+    return { GW, GH, val, est, lo, hi, step, ops, rooms: rooms.map(([, r], k) => (lit[k] ? r.shape : null)).filter(Boolean) };
+  },
+
+  /** Every door and window set up on the plan, as the band it fills in its wall (plan %). */
+  _heatOps(a, ratio) {
+    return this._opList(a).map((o) => {
+      const t = (Number(o.dr.wt) || 1.2) / 2 + 0.3;
+      const dx = o.x2 - o.x1;
+      const dy = (o.y2 - o.y1) / ratio;
+      const L = Math.hypot(dx, dy) || 1;
+      const nx = (-dy / L) * t;
+      const ny = (dx / L) * t * ratio;
+      return [[o.x1 + nx, o.y1 + ny], [o.x2 + nx, o.y2 + ny], [o.x2 - nx, o.y2 - ny], [o.x1 - nx, o.y1 - ny]];
+    }).filter((q) => q.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)));
   },
 
   _drawHeat() {
@@ -156,6 +196,38 @@ Object.assign(DeviceFloorplanCard.prototype, {
       img.data.set([r, g, b, est && est[k] ? 165 : 255], k * 4);
     }
     sx.putImageData(img, 0, 0);
+    // John 23 Dec 14:00: the doorways and windows next to the rooms, with the rooms' colours (only the part outside
+    // the rooms, so nothing is painted twice).
+    if (h.ops && h.ops.length) {
+      const oc = document.createElement("canvas");
+      oc.width = cv.width;
+      oc.height = cv.height;
+      const ox = oc.getContext("2d");
+      ox.scale(dpr, dpr);
+      ox.imageSmoothingEnabled = true;
+      ox.filter = `blur(${Math.max(4, W / 90).toFixed(1)}px)`;
+      ox.drawImage(small, 0, 0, W, H);
+      ox.filter = "none";
+      const poly = (pts) => pts.forEach(([x, y], i) => (i ? ox.lineTo((x / 100) * W, (y / 100) * H) : ox.moveTo((x / 100) * W, (y / 100) * H)));
+      ox.globalCompositeOperation = "destination-in";
+      ox.beginPath();
+      for (const q of h.ops) {
+        poly(q);
+        ox.closePath();
+      }
+      ox.fill();
+      ox.globalCompositeOperation = "destination-out";
+      for (const sh of h.rooms) {
+        ox.beginPath();
+        poly(sh);
+        ox.closePath();
+        ox.fill();
+      }
+      ctx.save();
+      ctx.globalAlpha = this._heatOp() / 100;
+      ctx.drawImage(oc, 0, 0, W, H);
+      ctx.restore();
+    }
     // Only inside the rooms that get a colour.
     ctx.save();
     ctx.beginPath();
@@ -238,6 +310,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   /** Rooms (#53): names at their spots, in the overlays chosen in the editor. */
   _roomsHtml(a) {
+    if (this._tbOn()) return ""; // Thermal behaviour names the rooms itself
     const r = this._rooms();
     const names = this._layerOn(this._overlay, "rooms", this._roomsDefault(this._overlay));
     // 0.10: how long ago each room was cleaned belongs to the Last cleaned layer (alone when names are off).
@@ -278,6 +351,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
   /** 0.13.9.15: each room's temperature · humidity (the average of all its readings, climate devices included). */
   _roomVals(a) {
     const S = this._hass.states;
+    const stuck = a.stuck || {}; // TB5: a stuck reading is left out; its room then doesn't take the area's own sensor
     const acc = {};
     for (const item of this._items(a)) {
       const id = this._roomOf(item, a) || item.area_id;
@@ -287,7 +361,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
         const s = S[e];
         if (r.seen.has(e)) continue;
         r.seen.add(e);
-        if (!live(s)) continue;
+        if (stuck[e]) r.stuck = true;
+        if (!live(s) || stuck[e]) continue;
         const k = kindOf(e, s);
         // 0.13.9.17 #70: the card's room-climate rule (no router / chip / diagnostic readings, no impossible zeros).
         if (dfcCat(e) === "diagnostic" || impossibleReading(e, s)) continue;
@@ -305,8 +380,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const out = {};
     for (const [id, r] of Object.entries(acc)) {
       const p = [];
-      const at = areaSensor(this._hass, id, "t");
-      const ah = areaSensor(this._hass, id, "h");
+      const at = r.stuck ? null : areaSensor(this._hass, id, "t");
+      const ah = r.stuck ? null : areaSensor(this._hass, id, "h");
       if (at != null || r.t.length) p.push(`${Math.round((at ?? avg(r.t)) * 10) / 10}°`);
       if (ah != null || r.h.length) p.push(`${Math.round(ah ?? avg(r.h))}%`);
       // #82: air as its coloured dot only (short labels stay inside the room)
@@ -380,7 +455,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
       // #94: readings in the AC chip style: temperature large, 💧 humidity small under it.
       const t = s.rd.t ? `<span class="t">${cesc(s.rd.t.replace(/\s?°C|\s?°F/, "°"))}</span>` : "";
       const h = s.rd.h ? `<span class="${t ? "h" : "t"}"><ha-icon icon="mdi:water"></ha-icon>${cesc(s.rd.h)}</span>` : "";
-      return `<button class="chip rd ${s.cls} ${this._hl === s.key ? "hl" : ""} ${this._pick && this._selId === s.item.id ? "sel" : ""} ${s.ghost ? "ghost" : ""}" style="left:${s.x}%;top:${s.y}%;${s.color ? `--dfc-c:${s.color}` : ""}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name}: ${s.lines.join(", ")}`)}"><span class="tc">${t}${h}</span>${xl}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}</span></button>`;
+      // CD3: an illuminance reading: amber sun, the number, a small "lx"
+      // CD14: a Light / Dark sensor: its word, a sun or a moon; CD15: "lx" only when the sensor says lx
+      const lx = s.rd.lx ? `<span class="t"><ha-icon class="lxs ${s.rd.dark ? "dk" : ""}" icon="${s.rd.dark ? "mdi:weather-night" : "mdi:white-balance-sunny"}"></ha-icon>${cesc(s.rd.lx)}${s.rd.lx !== "—" && s.rd.unit ? `<span class="lxu">${cesc(s.rd.unit)}</span>` : ""}</span>` : "";
+      return `<button class="chip rd ${s.cls} ${this._hl === s.key ? "hl" : ""} ${this._pick && this._selId === s.item.id ? "sel" : ""} ${s.ghost ? "ghost" : ""}" style="left:${s.x}%;top:${s.y}%;${s.color ? `--dfc-c:${s.color}` : ""}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name}: ${s.lines.join(", ")}`)}"><span class="tc">${t}${h}${lx}</span>${xl}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}</span></button>`;
     }
     const first = s.icon ? `<span class="ico"><ha-icon icon="${cesc(s.icon)}"></ha-icon>${cesc(s.lines[0] || "")}</span>` : `<span class="l1">${cesc(s.lines[0] || "")}</span>`;
     return `<button class="chip ${s.cls} ${this._hl === s.key ? "hl" : ""} ${this._pick && this._selId === s.item.id ? "sel" : ""} ${s.ghost ? "ghost" : ""}" style="left:${s.x}%;top:${s.y}%;${s.color ? `--dfc-c:${s.color}` : ""}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name}: ${s.lines.join(", ")}`)}">${first}${s.lines[1] ? `<span class="l2">${cesc(s.lines[1])}</span>` : ""}${xl}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}</span></button>`;
@@ -417,7 +495,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     };
     // SP-1 (John 17 Dec): the sun's path, Live and Comfort, once True North is set
     const sunp = (ov === "live" || ov === "comfort") && a && a.north != null && this._sunLoc() ? lay("sunpath", "mdi:white-balance-sunny", dfT("lay.sunpath")) : "";
-    const comfort = ov === "comfort" ? `${lay("heat", "mdi:thermometer-lines", dfT("lay.heat"))}${lay("labels", "mdi:thermometer", dfT("lay.labels"))}${lay("clim", "mdi:air-conditioner", dfT("lay.clim"))}${lay("air", "mdi:weather-windy", dfT("lay.air"))}` : "";
+    const comfort = ov === "comfort" ? `${lay("heat", "mdi:thermometer-lines", dfT("lay.heat"))}${lay("labels", "mdi:thermometer", dfT("lay.labels"))}${lay("clim", "mdi:air-conditioner", dfT("lay.clim"))}${this._tbCan() ? lay("thermal", "mdi:home-thermometer-outline", dfT("tb.thermal")) : ""}` : "";
     const reset = this._lay[ov] || ((this._lay._all || {}).night) || (ov === "network" && Object.keys(lsGet(`dfc_net_${this._lsKey()}`) || {}).length) ? `<hr><button data-layreset="1"><ha-icon icon="mdi:restore"></ha-icon>${dfT("lay.reset")}</button>` : "";
     const running = (this._rb || []).some((r) => r.active);
     const rpath = (ov === "live" && (this._rb || []).length) || ov === "cleaning" ? lay("rpath", "mdi:vector-polyline", ov === "cleaning" && !running ? dfT("lay.path_last") : dfT("lay.path")) : "";
@@ -434,9 +512,30 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const hOn = a && a.house_plan ? this._layerOn("_all", "house", this._houseDefault(a)) : null;
     const house = hOn == null ? "" : `<button class="${hOn ? "on" : ""}" data-lay="house">${tick(hOn)}<ha-icon icon="mdi:home-outline"></ha-icon>${dfT("lay.house")}</button>`;
     // F-7 (John 13 Dec 19:38): how dark the night gets, for this screen (only while the night look is on here)
-    const nn = this._night(), nOn = (this._ns || { f: 0 }).f > 0 && (nn.overlays || []).includes(ov);
+    // CD18: not while Light levels is on (the slider only darkens the picture; the levels don't use it)
+    const nn = this._night(), nOn = (this._ns || { f: 0 }).f > 0 && (nn.overlays || []).includes(ov) && !this._llOn();
     const night = nOn ? `<label class="lnight"><ha-icon icon="mdi:weather-night"></ha-icon><span>${dfT("lay.night")}</span><input type="range" min="20" max="100" step="5" value="${this._nightPct()}" data-nightop="1" aria-label="${dfT("lay.night")}"></label>` : "";
-    const general = `<h4>${dfT("layers")}</h4><button class="${rooms ? "on" : ""}" data-lay="rooms">${tick(rooms)}<ha-icon icon="mdi:label-outline"></ha-icon>${dfT("lay.rooms")}</button>${house}${sunp}${comfort}${rpath}${fresh}${secAll}${opLeg}${night}${snaps}${elec}`;
+    // CD1 / CD2 (John 22 Dec): Room activity (Live, while Live shows motion) and People (where the card shows people)
+    const act = ov === "live" && (this._ov("live").show || LIVE_DEFAULT).includes("motion") ? lay("activity", "mdi:pulse", dfT("lay.activity")) : "";
+    const ppl = this._peopleShown(true) ? lay("people", "mdi:account-multiple-outline", dfT("ov.people")) : "";
+    // CD3 / CD4: Lights: the lights' own markers (their light stays) and the illuminance sensors' readings
+    const lmk = ov === "lights" ? lay("lmarkers", "mdi:lightbulb-outline", dfT("lay.lmarkers")) : "";
+    const lux = ov === "lights" && a && this._items(a).some((it) => !it.phantom && this._luxEnt(it)) ? lay("lux", "mdi:white-balance-sunny", dfT("lay.lux")) : "";
+    // CD9 / CD13: Light levels (a measured plan), then its two views
+    const llOn = ov === "lights" && a && Number(a.real_width_m) > 0 && this._layerOn("lights", "levels", false), llSim = this._llSimOn();
+    const lev = ov === "lights" && a && Number(a.real_width_m) > 0 ? `${lay("levels", "mdi:crop-free", dfT("lay.levels"))}${llOn ? this._llMenuHtml(llSim, chk) : ""}` : "";
+    // HT5: Heating (radiators, underfloor), Live and Comfort, where the plan has heaters set up
+    // HT15: Heating & cooling, one row; its parts with DF's checkboxes (as Light levels), only those the plan has
+    let heatL = "";
+    if ((ov === "live" || ov === "comfort") && a) {
+      const has = this._hcHas(a);
+      if (has.air || has.rads || has.ufh) {
+        const hcOn = this._layerOn(ov, "hc", true);
+        const part = (k, icon, label) => { const on = this._layerOn(ov, k, this._layerDefault(ov, k)); return `<button class="chk ${on ? "on" : ""}" data-lay="${k}">${chk(on)}<ha-icon icon="${icon}"></ha-icon>${label}</button>`; };
+        heatL = lay("hc", "mdi:thermometer", dfT("lay.hc")) + (hcOn ? `<div class="llpanel">${has.air ? part("air", "mdi:air-conditioner", dfT("lay.hc_air")) : ""}${has.rads ? part("rads", "mdi:radiator", dfT("lay.hc_rads")) : ""}${has.ufh ? part("ufh", "mdi:heating-coil", dfT("lay.hc_ufh")) : ""}</div>` : "");
+      }
+    }
+    const general = `<h4>${dfT("layers")}</h4><button class="${rooms ? "on" : ""}" data-lay="rooms">${tick(rooms)}<ha-icon icon="mdi:label-outline"></ha-icon>${dfT("lay.rooms")}</button>${act}${ppl}${lmk}${lux}${lev}${house}${sunp}${comfort}${heatL}${rpath}${fresh}${secAll}${opLeg}${night}${snaps}${elec}`;
     if (ov !== "network") return `<div class="lmenu" role="menu" style="visibility:hidden">${general}${reset}</div>`;
     return `<div class="lmenu" role="menu" style="visibility:hidden">${general}<hr><h4>${dfT("net.connections")}</h4>
       <button class="chk ${!custom ? "on" : ""}" data-conn="__default">${chk(!custom)}<ha-icon icon="mdi:star-outline"></ha-icon>${dfT("net.default")}</button>
@@ -505,8 +604,13 @@ ${reset}
     }
     const isAdmin = this._hass.user && this._hass.user.is_admin;
     if (isAdmin && this._netShow().includes("zigbee") && (this._zha || (this._a && Object.values(this._a.devices || {}).some((d) => (d.conns || []).includes("zigbee"))))) {
-      const t = this._zhaAt ? new Date(this._zhaAt).toLocaleTimeString(dfLocale(), { hour: "2-digit", minute: "2-digit" }) : "–";
-      groups.push(`<span class="upd" title="${dfT("net.zha_at", { t })}"><button class="rf ${this._scanning ? "busy" : ""}" data-refresh="1" title="${dfT("net.rescan")}"><ha-icon icon="mdi:refresh"></ha-icon>${this._scanning ? dfT("net.scanning") : dfT("net.refresh")}</button>${t}</span>`);
+      // Zigbee2MQTT: the time of its last map (with the day when it's older), or what to do while there is none.
+      const zm = this._zha && this._zha.z2m;
+      const at = zm ? zm.at && zm.at * 1000 : this._zhaAt;
+      const day = zm && at && new Date(at).toDateString() !== new Date().toDateString() ? { day: "numeric", month: "short" } : {};
+      const busy = this._scanning || (zm && zm.scanning);
+      const t = at ? new Date(at).toLocaleString(dfLocale(), { ...day, hour: "2-digit", minute: "2-digit" }) : !zm ? "–" : busy ? "" : dfT("net.z2m_first");
+      groups.push(`<span class="upd" title="${at ? dfT("net.zha_at", { t }) : ""}"><button class="rf ${busy ? "busy" : ""}" data-refresh="1" title="${dfT(zm ? "net.z2m_scan" : "net.rescan")}"><ha-icon icon="mdi:refresh"></ha-icon>${busy ? dfT("net.scanning") : dfT("net.refresh")}</button>${zm && zm.failed && !busy ? `${dfT("net.z2m_failed")} · ` : ""}${t}</span>`);
     }
     if (withLayers) groups.push(this._layersBtn());
     return groups.length ? `<div class="legend">${groups.map((g) => `<span class="lgrp">${g}</span>`).join("")}</div>` : "";

@@ -13,7 +13,15 @@ from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN, TEMPLATES_DIR, VERSION
 from .devices import build_plan_payload, list_devices
-from .sextant import import_floor, sextant_positions, sync_get, sync_set
+from .sextant import (
+    follow_sextant,
+    import_floor,
+    sextant_positions,
+    sync_get,
+    sync_set,
+    sync_update,
+    undo_follow,
+)
 from .spatial import WALKABLE, Home
 from .store import IMAGE_KINDS, PLAN_KINDS, FloorplanData
 
@@ -27,10 +35,11 @@ _POSITION = {
     vol.Optional("h"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=10))),  # 0.13.9.8: mounting height in metres
     vol.Optional("light"): vol.Any(None, dict),
     vol.Optional("air"): vol.Any(None, dict),
+    vol.Optional("heat"): vol.Any(None, dict),  # heating on the plan (DESIGN-DF-HEATING-V1): radiators, heated rooms
     vol.Optional("touch"): vol.Any(None, dict),
     vol.Optional("pic"): vol.Any(None, dict),  # 0.12.2: the device's picture  # 0.12.1: touch area {w, h}
     vol.Optional("of"): vol.Any(None, str),  # split device (#91): entity spot of this device
-    vol.Optional("as"): vol.Any(None, vol.In(("light", "switch", "fan", "other", "door", "window", "shutter", "washer", "dryer", "dishwasher", "none_appl"))),
+    vol.Optional("as"): vol.Any(None, vol.In(("light", "switch", "fan", "other", "door", "window", "shutter", "washer", "dryer", "dishwasher", "none_appl", "heater"))),
     vol.Optional("opening"): vol.Any(None, dict),
     vol.Optional("label"): vol.Any(None, vol.All(str, vol.Length(max=60))),  # 0.8.0: name on the plan
     # 0.14.9.16: the Mobile card's own picture and choice (the store validates the picture's source)
@@ -84,6 +93,13 @@ def async_register(hass: HomeAssistant) -> None:
         ws_sextant,
         ws_sextant_sync,
         ws_sextant_import,
+        ws_outside,
+        ws_outside_set,
+        ws_thermal,
+        ws_thermal_room,
+        ws_thermal_lines,
+        ws_zigbee2mqtt,
+        ws_light_levels,
     ):
         websocket_api.async_register_command(hass, handler)
 
@@ -131,15 +147,42 @@ async def ws_sextant(hass: HomeAssistant, connection, msg: dict[str, Any]) -> No
         vol.Required("type"): "device_floorplan/sextant_sync",
         vol.Optional("backup"): vol.Any(None, dict),
         vol.Optional("sent"): {str: vol.Any(None, dict)},
+        vol.Optional("settings"): {str: vol.Any(None, dict)},
+        vol.Optional("last"): {str: vol.Any(None, dict)},
+        vol.Optional("names"): {str: vol.Any(None, dict)},
+        vol.Optional("dfbackup"): {str: vol.Any(None, dict)},
+        vol.Optional("agreed"): {str: vol.Any(None, dict)},
+        vol.Optional("waiting"): {str: vol.Any(None, dict)},
+        vol.Optional("hist"): {str: vol.Any(None, list)},
+        vol.Optional("follow"): bool,
+        vol.Optional("with_backup"): bool,
+        vol.Optional("undo_follow"): cv.string,
     }
 )
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_sextant_sync(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
-    """Send to Sextant: read, or keep / clear, the layout backup and what was last sent per plan."""
+    """Sextant sync: read, or keep / clear, the layout backup and what was last sent per plan; 0.16.10: the floors'
+    settings, their Last sync, the proxy names (slug → MAC); follow: Sextant → DF now; undo_follow: undo it."""
     if "backup" in msg or "sent" in msg:
         await sync_set(hass, msg.get("backup", ...), msg.get("sent"))
-    connection.send_result(msg["id"], await sync_get(hass))
+    if any(k in msg for k in ("settings", "last", "names", "dfbackup", "agreed", "waiting", "hist")):
+        await sync_update(hass, **{k: msg.get(k) for k in ("settings", "last", "names", "dfbackup", "agreed", "waiting", "hist")})
+        if "waiting" in msg:  # the user reviewed: the floor's notification goes when nothing waits any more
+            from homeassistant.components import persistent_notification
+
+            for pid, v in (msg.get("waiting") or {}).items():
+                if not v:
+                    persistent_notification.async_dismiss(hass, f"device_floorplan_sextant_{pid}")
+    data = hass.data.get(DOMAIN)
+    out = {k: v for k, v in (await sync_get(hass)).items() if k != "dfbackup" or "dfbackup" in msg or msg.get("with_backup")}
+    if data is not None and msg.get("undo_follow"):
+        out = {**out, "undone": await undo_follow(hass, data, msg["undo_follow"])}
+        out.update({k: v for k, v in (await sync_get(hass)).items() if k == "last"})
+    if data is not None and msg.get("follow"):
+        out = {**out, "followed": await follow_sextant(hass, data, "Sync pressed")}
+        out.update({k: v for k, v in (await sync_get(hass)).items() if k == "last"})
+    connection.send_result(msg["id"], out)
 
 @websocket_api.websocket_command(
     {
@@ -147,6 +190,8 @@ async def ws_sextant_sync(hass: HomeAssistant, connection, msg: dict[str, Any]) 
         vol.Required("plan_id"): cv.string,
         vol.Required("floor"): dict,
         vol.Optional("dry_run", default=True): bool,
+        # 24 Dec: the picture goes only when DF's floorplan goes to Sextant (option 1); never with proxies only.
+        vol.Optional("picture", default=False): bool,
     }
 )
 @websocket_api.require_admin
@@ -156,7 +201,7 @@ async def ws_sextant_import(hass: HomeAssistant, connection, msg: dict[str, Any]
     if (data := _data(hass, connection, msg)) is None:
         return
     try:
-        res = await import_floor(hass, data, msg["plan_id"], msg["floor"], msg["dry_run"])
+        res = await import_floor(hass, data, msg["plan_id"], msg["floor"], msg["dry_run"], msg["picture"])
     except Exception as err:  # noqa: BLE001 - Sextant refuses the whole call (duplicate names, a floor name rule …)
         connection.send_error(msg["id"], "sextant_refused", str(err) or type(err).__name__)
         return
@@ -229,6 +274,8 @@ def ws_plan_create(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
         vol.Optional("shapes"): {cv.string: [[vol.Coerce(float)]]},
         # 0.15.12: Doors & windows (checked in the store)
         vol.Optional("openings"): {cv.string: dict},
+        # HT10: radiators and heated rooms of heaters placed on another floor, per device (checked in the store)
+        vol.Optional("heat_ext"): {cv.string: vol.Any(None, dict)},
         vol.Optional("op_skip"): dict,
         vol.Optional("op_legacy"): dict,  # MG-1: old bars kept after Upgrade (support only)
         # 0.15.3: rooms from the picture (Floorplan Editor): which names are the middle of their room, and the
@@ -283,6 +330,7 @@ def ws_plan_create(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None
             },
         ),
         vol.Optional("ceiling"): vol.All(vol.Coerce(float), vol.Range(min=1.8, max=8)),
+        vol.Optional("outside"): vol.Any(None, cv.entity_id),  # TB2: the outside temperature's source
         vol.Optional("op_mask"): vol.In(("auto", "light", "dark", "off")),  # removed setting: older backups still restore
     }
 )
@@ -672,7 +720,6 @@ def ws_plan_readiness(hass: HomeAssistant, connection, msg: dict[str, Any]) -> N
             "measured": bool(P and P["measured"]),
             "unshaped": [r["name"] for r in rooms if not r["poly"]],
             "unconnected": alone,
-            "names": [r["name"] for r in sorted(shaped, key=lambda r: -r["size"])][:2],
         },
     )
 
@@ -735,6 +782,7 @@ def ws_property_check(hass: HomeAssistant, connection, msg: dict[str, Any]) -> N
             vol.Optional("house_opacity"): vol.All(vol.Coerce(int), vol.Range(min=10, max=100)),
             vol.Optional("done"): cv.boolean,
             vol.Optional("house_name"): vol.All(str, vol.Length(max=40)),  # Rename the House
+            vol.Optional("outside"): vol.Any(None, cv.entity_id),  # TB2: the outside temperature's source
         },
         vol.Optional("areas"): {cv.string: cv.string},
     }
@@ -759,3 +807,118 @@ def ws_property_delete(hass: HomeAssistant, connection, msg: dict[str, Any]) -> 
         return
     data.delete_property()
     connection.send_result(msg["id"], {"state": data.state_public()})
+
+
+# ---------------------------------------------------------------- outside temperature and Thermal behaviour (TB1-TB24)
+@websocket_api.websocket_command({vol.Required("type"): "device_floorplan/outside", vol.Optional("plan_id"): vol.Any(None, cv.string)})
+@callback
+def ws_outside(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """The outside temperature a plan uses, with its source."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    from .thermal import outside_source
+
+    pid = msg.get("plan_id") or (data.property or {}).get("main_plan")
+    connection.send_result(msg["id"], outside_source(hass, data, data.plans.get(pid)))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "device_floorplan/outside/set",
+        vol.Optional("plan_id"): vol.Any(None, cv.string),
+        vol.Required("entity_id"): vol.Any(None, cv.entity_id),
+    }
+)
+@callback
+def ws_outside_set(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    data.set_outside(msg.get("plan_id"), msg["entity_id"])
+    connection.send_result(msg["id"], {"property": data.property})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "device_floorplan/thermal", vol.Required("plan_id"): cv.string}
+)
+@callback
+def ws_thermal(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Every room of a plan with its results."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    plan = data.find_plan(msg["plan_id"])
+    if plan is None or data.thermal is None:
+        connection.send_error(msg["id"], "not_found", "No such plan")
+        return
+    connection.send_result(msg["id"], data.thermal.plan_view(plan["id"]))
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "device_floorplan/thermal/room", vol.Required("area_id"): cv.string, vol.Optional("day"): vol.Any(None, cv.string)}
+)
+@websocket_api.async_response
+async def ws_thermal_room(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """A room's profile: one day, and its results."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    res = await data.thermal.room_view(msg["area_id"], msg.get("day")) if data.thermal else None
+    if res is None:
+        connection.send_error(msg["id"], "not_found", "No such room")
+        return
+    connection.send_result(msg["id"], res)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "device_floorplan/thermal/lines", vol.Optional("areas"): [cv.string], vol.Optional("restore"): [dict]}
+)
+@callback
+def ws_thermal_lines(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """For the plan backup: the kept lines of these rooms; restore: add the ones that are missing."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    if data.thermal is None:
+        connection.send_result(msg["id"], {"lines": []})
+        return
+    n = data.thermal.restore(msg["restore"]) if msg.get("restore") else 0
+    connection.send_result(msg["id"], {"lines": data.thermal.export(msg.get("areas") or []), "restored": n})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "device_floorplan/zigbee2mqtt", vol.Optional("scan"): cv.boolean})
+@websocket_api.async_response
+async def ws_zigbee2mqtt(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """Network: Zigbee2MQTT's devices and the links of its last map; scan: ask for a new map first (takes minutes)."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    res = await (data.z2m.async_scan() if msg.get("scan") else data.z2m.async_devices())
+    connection.send_result(msg["id"], res)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "device_floorplan/light_levels",
+        vol.Required("plan_id"): cv.string,
+        vol.Required("sig"): vol.All(cv.string, vol.Length(max=64)),
+        vol.Optional("levels"): dict,
+    }
+)
+@callback
+def ws_light_levels(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    """From the card, for AI assistants: a floor's light levels. Without them: whether they are needed."""
+    if (data := _data(hass, connection, msg)) is None:
+        return
+    if data.find_plan(msg["plan_id"]) is None:
+        connection.send_error(msg["id"], "not_found", "No such plan")
+        return
+    if "levels" in msg:
+        from .light_levels import SCHEMA
+
+        try:
+            levels = SCHEMA(msg["levels"])
+        except vol.Invalid as err:
+            connection.send_error(msg["id"], "invalid_format", str(err))
+            return
+        data.levels.put(msg["plan_id"], msg["sig"], levels, set(data.plans))
+    connection.send_result(msg["id"], {"want": data.levels.wants(msg["plan_id"], msg["sig"])})

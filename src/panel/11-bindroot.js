@@ -8,7 +8,28 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (this._bound) return;
     this._bound = true;
     root.addEventListener("click", (e) => this._onClick(e));
-    root.addEventListener("change", (e) => this._onChange(e));
+    // A card's ⋮ menu in the Dashboards window (a <details>) closes on a tap anywhere outside it, and when another
+    // one opens (John 24 Dec 23:28).
+    root.addEventListener("pointerdown", (e) => {
+      const path = e.composedPath ? e.composedPath() : [];
+      for (const d of root.querySelectorAll("details.rdmore[open]")) if (!path.includes(d)) d.open = false;
+      // HT12: the rooms dropdown of Underfloor heating closes the same way (hidden here; the next render drops it)
+      if (this.s.htddOpen) for (const w of root.querySelectorAll(".htddw")) if (!path.includes(w)) {
+        this.s.htddOpen = null;
+        const m = w.querySelector(".htddm");
+        if (m) m.hidden = true;
+      }
+    }, true);
+    root.addEventListener("change", (e) => {
+      // FIELD RULE: a typed field's changes are told apart by its ID (one undo step per field while it is edited)
+      const t = e.target, typed = t && t.id && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !/^(checkbox|radio|range|file|color)$/.test(t.type)));
+      this._chgKey = typed ? t.id : null;
+      try {
+        return this._onChange(e);
+      } finally {
+        this._chgKey = null;
+      }
+    });
     root.addEventListener("dblclick", (e) => {
       const c = e.target.closest && e.target.closest("[data-shc]");
       const pts = c && this.s.shapeEdit && (this.work.shapes || {})[this.s.shapeEdit];
@@ -197,6 +218,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _onInput(e) {
     const t = e.target;
+    if (t.dataset && t.dataset.act === "htreach") { // the reach shown while sliding; saved on change
+      const out = this.shadowRoot.querySelector('[data-out="htreach"]');
+      if (out) out.textContent = `${Number(t.value).toFixed(1)} m`;
+      return;
+    }
     if ((t.id === "fnorthdeg" || t.id === "pnorthdeg") && t.value !== "") return this._northTyped(t, t.id[0]); // live while typing
     if (t.id === "scalek") return this._propScaleLive(Number(t.value) / 100, false);
     if (t.id === "rbpicop") return this._onChange(e);
@@ -320,6 +346,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _onChange(e) {
     const t = e.target;
     const act = t.dataset.act;
+    if (this._heatOnChange(t)) return; // Heating on the plan (07h-heating.js)
     if (act === "dashsrc") {
       if (this.s.dialog) this.s.dialog.src = t.value || "";
       return;
@@ -341,6 +368,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._render();
       return;
     }
+    if (t.id === "outsel") return this._outPick(t.value);
     if (t.id === "fnorth") {
       if (t.value !== "") this._northCompassTouch("f"); // aligned on the map: the compass replaces it
       const fn = this.shadowRoot.getElementById("fname");
@@ -545,6 +573,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       });
       return;
     }
+    if (t.id === "lightlm") {
+      const v = parseFloat(String(t.value).replace(/[\s,.]/g, ""));
+      return this._setLightLm(this._lightLead(this.s.sel), v);
+    }
     if (t.id === "lightr" || t.id === "lightw" || t.id === "lighth") {
       const lead = this._lightLead(this.s.sel);
       const pos = this.work.positions[lead];
@@ -601,6 +633,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     if (t.id === "pickfile") return this._formPickFile(t.files && t.files[0]);
     if (t.id === "importfile") return this._importPlan(t.files && t.files[0]);
+    if (act && act.startsWith("sx") && this.s.dialog && this.s.dialog.type === "sxsync") return void this._sxOnInput(act, t);
     if (act === "dashkey") return this._loadDashCfg(t.value);
     if (act === "dashplan") {
       const d = this.s.dialog;

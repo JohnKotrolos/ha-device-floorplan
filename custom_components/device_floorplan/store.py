@@ -109,6 +109,9 @@ class FloorplanData:
         self.split_glued = False
         # 0.15.6: appliance suggestions (bond / "Show as …") the user answered "Not together" / "Keep current".
         self.together_no: set[str] = set()
+        self.levels: Any = None  # light_levels.LightLevels (for AI assistants)
+        self.z2m: Any = None  # zigbee2mqtt.Zigbee2Mqtt (Network overlay)
+        self.thermal: Any = None  # thermal.Thermal, once it has started (stuck readings, Thermal behaviour)
         self._closed = False
         self._image_locks: dict[str, asyncio.Lock] = {}
         self.images_path = Path(hass.config.path(IMAGES_DIR))
@@ -243,6 +246,12 @@ class FloorplanData:
     def touch(self) -> None:
         """0.10: save data changed outside update_plan (rooms cleaned by a robot)."""
         self._save()
+
+    @callback
+    def touch_plan(self, plan_id: str) -> None:
+        """0.16.10: a plan changed outside update_plan (devices moved by a Sextant sync): save it and tell the cards."""
+        self._save()
+        async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, plan_id)
 
     def _data(self) -> dict[str, Any]:
         return {
@@ -427,6 +436,8 @@ class FloorplanData:
         for k in ("light", "air", "opening", "touch"):
             if isinstance(opos.get(k), dict):
                 res[k] = shape(opos[k])
+        if isinstance(opos.get("heat"), dict):  # radiators' ends and drawn heated areas move with the spot
+            res["heat"] = {**opos["heat"], **({"rads": [shape(r) for r in opos["heat"]["rads"]]} if opos["heat"].get("rads") else {}), **({"ufh": [shape(u) for u in opos["heat"]["ufh"]]} if opos["heat"].get("ufh") else {})}
         if isinstance(opos.get("box"), dict):
             res["box"] = shape(opos["box"]) | {k: v for k, v in opos["box"].items() if k == "h"}  # the box's h is metres
         if isinstance(opos.get("pic"), dict):
@@ -830,6 +841,8 @@ class FloorplanData:
             "house_overlay": prop.get("house_overlay") is not False,
             "house_opacity": int(prop.get("house_opacity") or 70),
             "done": bool(prop.get("done")),
+            # TB2: the outside temperature's source; kept when a save doesn't send it
+            **({"outside": o} if (o := prop["outside"] if "outside" in prop else (self.property or {}).get("outside")) else {}),
             # The house's own name (a building of the property); "House" by default.
             "house_name": (str(prop.get("house_name") or (self.property or {}).get("house_name") or "House").strip()[:40]) or "House",
         }
@@ -843,6 +856,33 @@ class FloorplanData:
         for pid in self.plans:
             async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, pid)
         return {"property": self.property, "moved": report}
+
+    def in_property(self, plan: dict[str, Any] | None) -> bool:
+        """A plan of the finished property: the site plan, a house floor, another building's plan or a side view."""
+        pr = self.property or {}
+        if not plan or not pr.get("done"):
+            return False
+        return plan["id"] in {pr.get("site_plan"), pr.get("main_plan"), *(pr.get("house") or []), *(pr.get("views") or [])} | self.linked_ids()
+
+    def outside_of(self, plan: dict[str, Any] | None) -> str | None:
+        """TB1 / TB2: the thermometer or weather service chosen for the outside temperature: the property's, else the
+        plan's own; None = not chosen."""
+        return (self.property or {}).get("outside") if self.in_property(plan) else (plan or {}).get("outside")
+
+    @callback
+    def set_outside(self, plan_id: str | None, entity_id: str | None) -> None:
+        """plan_id None, or a plan of the property: the property's setting."""
+        plan = self.plans.get(plan_id) if plan_id else None
+        rec = self.property if self.property and (plan is None or self.in_property(plan)) else plan
+        if rec is None:
+            return
+        if entity_id:
+            rec["outside"] = entity_id
+        else:
+            rec.pop("outside", None)
+        self._save()
+        for pid in self.plans:
+            async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, pid)
 
     def _house_list(self, prop: dict[str, Any], site: dict[str, Any], main: dict[str, Any]) -> list[str]:
         """The list sent, else the property's own, else the Editor's implicit house."""
@@ -861,6 +901,10 @@ class FloorplanData:
         the house (it stays a plan, with what is on it) and the main floor from before the property comes back.
         Plans, rooms and positions stay."""
         pre_ref = (self.property or {}).get("pre_ref")
+        if outside := (self.property or {}).get("outside"):  # each plan keeps the outside temperature it used
+            for p in self.plans.values():
+                if self.in_property(p):
+                    p["outside"] = outside
         self.property = None
         for p in self.plans.values():
             if p.get("cut_from"):
@@ -1125,12 +1169,14 @@ class FloorplanData:
             "shapes": plan.get("shapes", {}),
             "reader": plan.get("reader", {}),  # 0.15.3: rooms from the picture (Floorplan Editor only)
             "openings": plan.get("openings", {}),  # 0.15.12: Doors & windows (Floorplan Editor only, for now)
+            "heat_ext": plan.get("heat_ext", {}),  # HT10: radiators / heated rooms of heaters placed on another floor
             "op_skip": plan.get("op_skip", {}),
             "op_legacy": plan.get("op_legacy", {}),  # MG-1: old bars kept after Upgrade, for support only
             "north": plan.get("north"),  # 0.13.9.5: where north points on the image, ° clockwise from up
             "basemap": plan.get("basemap"),  # a live map behind the plan; its place and turn are geo and north
             "geo": plan.get("geo"),  # Align on map: the picture's centre on the map; its turn is −north, its size the measurements
             "light_bounds": plan.get("light_bounds"),  # Lighting boundaries; None: as before (the detected walls)
+            "outside": plan.get("outside"),  # TB2: a plan without a property: its outside temperature's source
             "ceiling": plan.get("ceiling") or 2.6,  # 0.14.9.14: the floor's ceiling height (m)
             "robots": plan.get("robots", {}),
             "cleaned": plan.get("cleaned", {}),
@@ -1320,12 +1366,19 @@ class FloorplanData:
                 plan["light_bounds"] = lb
             else:
                 plan.pop("light_bounds", None)
+        if "outside" in changes:  # TB2: the outside temperature's source (a thermometer or a weather service)
+            if changes["outside"]:
+                plan["outside"] = changes["outside"]
+            else:
+                plan.pop("outside", None)
         if "north" in changes:  # 0.13.9.5: compass words for AI assistants and actions
             plan["north"] = None if changes["north"] is None else round(float(changes["north"]) % 360.0, 1)
         if "positions" in changes:
             plan["positions"] = {
                 key: _clean_pos(pos) for key, pos in changes["positions"].items()
             }
+        if "heat_ext" in changes:  # HT10: radiators and heated rooms of heaters placed on another floor
+            plan["heat_ext"] = {str(k): h for k, v in (changes["heat_ext"] or {}).items() if (h := clean_heat(v, own=False))}
         if "anchors" in changes:
             plan["anchors"] = {
                 key: {"x": round(float(p["x"]), 3), "y": round(float(p["y"]), 3)}
@@ -2163,6 +2216,7 @@ def turn_plan(plan: dict[str, Any], quarters: int) -> None:
             op = pos.get("opening")
             if isinstance(op, dict):
                 pts_in(op, (("x1", "y1"), ("x2", "y2")))
+            heat_points(pos.get("heat"), pt)
             air = pos.get("air")
             if isinstance(air, dict) and air.get("type") != "none":
                 pts_in(air, (("x1", "y1"), ("x2", "y2")))
@@ -2171,6 +2225,8 @@ def turn_plan(plan: dict[str, Any], quarters: int) -> None:
                 if air.get("r") is not None:
                     air["r"] = round(float(air["r"]) * k, 2)
             turn_body(pos)
+        for hx in (plan.get("heat_ext") or {}).values():
+            heat_points(hx, pt)
         for a in (plan.get("anchors") or {}).values():
             pts_in(a, (("x", "y"),))
         for ph in (plan.get("phantoms") or {}).values():
@@ -2233,7 +2289,10 @@ def scale_plan(plan: dict[str, Any], sx: float, sy: float) -> None:
                 pts_in(pos[k], (("x1", "y1"), ("x2", "y2")))
         if isinstance(pos.get("air"), dict):
             mul(pos["air"], "r", sx)
+        heat_points(pos.get("heat"), lambda x, y: (round(float(x) * sx, 3), round(float(y) * sy, 3)))
         body(pos)
+    for hx in (plan.get("heat_ext") or {}).values():
+        heat_points(hx, lambda x, y: (round(float(x) * sx, 3), round(float(y) * sy, 3)))
     for a in (plan.get("anchors") or {}).values():
         pts_in(a, (("x", "y"),))
     for ph in (plan.get("phantoms") or {}).values():
@@ -2322,6 +2381,85 @@ def _clean_place(v: Any) -> dict[str, float] | None:
     return out
 
 
+def clean_heat(h: Any, own: bool) -> dict[str, Any] | None:
+    """Heating on the plan (DESIGN-DF-HEATING-V1, John 25 Dec): on the heater's own floor (own) the activity source and
+    the other floors it heats; on every floor its radiators (two ends on the wall, % of the picture; reach in metres)
+    and heated rooms (a room's area, or a drawn area in %)."""
+    if not isinstance(h, dict):
+        return None
+
+    def pct(v: Any) -> float:
+        return round(min(100.0, max(0.0, float(v))), 3)
+
+    out: dict[str, Any] = {}
+    if own:
+        if h.get("src") in ("auto", "reported", "entity"):
+            out["src"] = h["src"]
+        if isinstance(h.get("ent"), str) and "." in h["ent"]:
+            out["ent"] = h["ent"][:120]
+        fl = h.get("floors")
+        if fl == "house":
+            out["floors"] = "house"
+        elif isinstance(fl, list):
+            out["floors"] = [str(x)[:64] for x in fl if isinstance(x, str)][:20]
+        if h.get("own") is False:  # TB19: its own floor unticked in "Floors served"
+            out["own"] = False
+    rads = []
+    for r in (h.get("rads") or [])[:40]:
+        try:
+            q = {k: pct(r[k]) for k in ("x1", "y1", "x2", "y2")}
+        except (TypeError, ValueError, KeyError):
+            continue
+        q["id"] = str(r.get("id") or f"r{len(rads) + 1}")[:24]
+        if isinstance(r.get("name"), str) and r["name"].strip():
+            q["name"] = r["name"].strip()[:60]
+        try:
+            q["reach"] = round(min(5.0, max(0.1, float(r.get("reach", 0.6)))), 2)
+        except (TypeError, ValueError):
+            q["reach"] = 0.6
+        for k in ("flip", "outline", "wall"):
+            if r.get(k):
+                q[k] = True
+        if isinstance(r.get("sensor"), str) and "." in r["sensor"]:
+            q["sensor"] = r["sensor"][:120]
+        rads.append(q)
+    if rads:
+        out["rads"] = rads
+    ufh = []
+    for u in (h.get("ufh") or [])[:40]:
+        if not isinstance(u, dict):
+            continue
+        if u.get("all"):  # HT12: the whole floor (also rooms added later)
+            sk = [str(x)[:64] for x in (u.get("skip") or []) if isinstance(x, str)][:40]
+            ufh = [{"all": True, **({"skip": sk} if sk else {})}]
+            break
+        if isinstance(u.get("area"), str) and u["area"]:
+            ufh.append({"area": u["area"][:64]})
+        elif isinstance(u.get("pts"), list):
+            try:
+                pts = [[pct(p[0]), pct(p[1])] for p in u["pts"][:60]]
+            except (TypeError, ValueError, IndexError):
+                continue
+            if len(pts) >= 3:
+                ufh.append({"id": str(u.get("id") or f"u{len(ufh) + 1}")[:24], "pts": pts, **({"name": u["name"].strip()[:60]} if isinstance(u.get("name"), str) and u["name"].strip() else {})})
+    if ufh:
+        out["ufh"] = ufh
+    return out or None
+
+
+def heat_points(h: Any, fn: Any) -> None:
+    """Every point of a heat record through fn(x, y) -> (x, y), in place (turning or rescaling a plan)."""
+    if not isinstance(h, dict):
+        return
+    for r in h.get("rads") or []:
+        for kx, ky in (("x1", "y1"), ("x2", "y2")):
+            if r.get(kx) is not None and r.get(ky) is not None:
+                r[kx], r[ky] = fn(r[kx], r[ky])
+    for u in h.get("ufh") or []:
+        if isinstance(u.get("pts"), list):
+            u["pts"] = [list(fn(p[0], p[1])) for p in u["pts"]]
+
+
 def _clean_pos(pos: dict[str, Any]) -> dict[str, Any]:
     entry: dict[str, Any] = {
         "x": round(min(100.0, max(0.0, float(pos["x"]))), 3),
@@ -2374,7 +2512,7 @@ def _clean_pos(pos: dict[str, Any]) -> dict[str, Any]:
         entry["light"] = clean
     if pos.get("of"):
         entry["of"] = str(pos["of"])  # split device (#91): this entity acts here
-    if pos.get("as") in ("light", "switch", "fan", "other", "door", "window", "shutter", "washer", "dryer", "dishwasher", "none_appl"):
+    if pos.get("as") in ("light", "switch", "fan", "other", "door", "window", "shutter", "washer", "dryer", "dishwasher", "none_appl", "heater"):
         entry["as"] = pos["as"]  # #105: what a split spot acts as; 0.7.0: door / window / shutter
     op = pos.get("opening")
     if isinstance(op, dict) and all(op.get(k) is not None for k in ("x1", "y1", "x2", "y2")):
@@ -2389,6 +2527,8 @@ def _clean_pos(pos: dict[str, Any]) -> dict[str, Any]:
         entry["opening"] = {"link": str(op["link"]), "side": -1 if op.get("side") == -1 else 1}
         if op.get("merge"):
             entry["opening"]["merge"] = True  # 0.7.3: one combined bar (shutter + contact)
+    if isinstance(pos.get("heat"), dict) and (h := clean_heat(pos["heat"], own=True)):
+        entry["heat"] = h
     air = pos.get("air")
     if isinstance(air, dict):
         # #115: AC air flow: a = direction (deg), r = reach (% of width), s = spread (deg); type none = off.

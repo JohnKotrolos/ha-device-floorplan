@@ -187,7 +187,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   _toggle(s) {
     const ents = s.ents.filter((e) => TOGGLE_DOMAINS.has(domainOf(e)));
-    if (!ents.length) return this._moreInfo(s.ents[0]);
+    // CD18: the Night simulation never switches anything real (every way a tap can switch ends here)
+    if (!ents.length || this._llSimNow()) return this._moreInfo(s.ents[0]);
     this._markBusy(s.item, ents);
     if (ents.every((e) => domainOf(e) === "cover")) {
       const anyOpen = ents.some((e) => ["open", "opening"].includes((this._hass.states[e] || {}).state));

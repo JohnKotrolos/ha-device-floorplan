@@ -36,6 +36,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (el && this._geoAct(el.dataset.act, el)) return;
       if (!el || !String(el.dataset.act).startsWith("geo")) return;
     }
+    if (el && this._heatOnClick(el.dataset.act, el)) return; // Heating on the plan (07h-heating.js)
     if (el && el.dataset.act === "geoopen") return this._geoOpen(el.dataset.src, el.dataset.mode);
     if (el && el.dataset.act === "geoback") return this._geoBack();
     if (el && el.dataset.act === "geoclear") {
@@ -48,6 +49,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this.s.dialog = { type: "lightb", pid: this.s.planId };
       return this._render();
     }
+    if (el && /^out(side|sidego|open|save|use)$/.test(el.dataset.act)) return this._outClick(el.dataset.act, el); // Outside temperature
     if (el && el.dataset.act === "northopen") {
       this.s.form = { ...(this.s.form || {}), northOpen: !(this.s.form && this.s.form.northOpen) };
       return this._render();
@@ -83,7 +85,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!el) return;
     const act = el.dataset.act;
     if (this.s.menu && e.target.closest(".menu")) this.s.menu = null;
-    if (["colorby", "names", "groupby", "allfloors", "queue", "setupchk", "setupauto", "formimg", "dashkey", "dashwhere", "dashview", "dashplan", "dashscope", "dashside", "replacedev", "bondtap", "bondshow", "phvalue", "phone", "what", "lighttypes", "dashsrc", "aishare", "roomdev"].includes(act)) return;
+    if (["colorby", "names", "groupby", "allfloors", "queue", "setupchk", "setupauto", "formimg", "dashkey", "dashwhere", "dashview", "dashplan", "dashscope", "sxpick", "sxchoice", "sxrowtick", "sxkeep", "dashside", "replacedev", "bondtap", "bondshow", "phvalue", "phone", "what", "lighttypes", "dashsrc", "aishare", "roomdev"].includes(act)) return;
     if (act === "modalbg") {
       // Only a press that also started on the backdrop closes it (a drag from inside
       // the dialog, selecting text or moving a line, ends here too).
@@ -92,6 +94,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     const s = this.s;
     const id = el.dataset.id;
+    if (act && act.startsWith("sx") && act !== "sxopen" && (await this._sxOnClick(act, el))) return;
     switch (act) {
       case "menu":
         this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }));
@@ -973,6 +976,52 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         else await this._openAddDash(from, true, this._dashScope().plans.map((x) => x.id));
         break;
       }
+      // CD50: the Dashboards dialog manages the cards
+      case "dbedit":
+      case "dbremove": {
+        const ent = s.dialog && s.dialog.idx && s.dialog.idx[Number(el.dataset.i)];
+        if (ent && act === "dbedit") this._dashEditOpen(ent);
+        else if (ent) this._dashRemoveOpen(ent);
+        break;
+      }
+      case "dbsave":
+        await this._dashEditSave();
+        break;
+      // CD53: the dashboard's gear, and a mobile card's Settings from
+      case "dbset":
+        await this._dashSetOpen(el.dataset.k || "");
+        break;
+      case "dbsetsave":
+      case "dbsetdel": {
+        const d = s.dialog;
+        const q = (id) => this.shadowRoot.getElementById(id);
+        if (q("dbs_name")) Object.assign(d, { name: q("dbs_name").value, icon: q("dbs_icon").value.trim(), side: q("dbs_side").checked });
+        if (q("dbs_src")) d.pick = q("dbs_src").value;
+        if (act === "dbsetsave") await this._dashSetSave();
+        else await this._dashSetDelete();
+        break;
+      }
+      case "dbsrc": {
+        const ent = s.dialog && s.dialog.idx && s.dialog.idx[Number(el.dataset.i)];
+        if (ent) await this._dashSourceOpen(ent);
+        break;
+      }
+      case "dbsrcsave": {
+        const r = this.shadowRoot.querySelector('input[name="dbsrc"]:checked');
+        s.dialog.pick = r ? r.value : "";
+        await this._dashSourceSave();
+        break;
+      }
+      case "dbback":
+        s.dialog = (s.dialog && s.dialog.ret) || null;
+        this._render();
+        break;
+      case "dbmanage":
+        await this._openReady(false, "manage");
+        break;
+      case "dbdel":
+        await this._dashRemove();
+        break;
       case "dlgback":
         s.dialog = s.dialog && s.dialog.from ? s.dialog.from : null;
         this._render();
@@ -993,7 +1042,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._openTab(el.dataset.path); // LN-1: a new tab; the Editor and this window stay
         break;
       case "opendevice": {
-        const p = this._plan();
+        const p = (el.dataset.id && this.plans.find((x) => x.id === el.dataset.id)) || this._plan();
         if (p && p.device_id) this._openTab(`/config/devices/device/${p.device_id}`); // LN-1
         break;
       }
@@ -1112,22 +1161,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
         break;
       }
-      case "sxopen": // 0.15.11: Send to Sextant (Settings & tools, with Sextant 2026.12.8.1+)
-        await this._sxOpen();
-        break;
-      case "sxsend":
-        await this._sxSend();
-        break;
-      case "sxadopt":
-        await this._sxAdopt();
-        break;
-      case "sxroomstake":
-        s.dialog = null;
-        await this._sxRoomsTake();
-        this._render();
-        break;
-      case "sxundo":
-        await this._sxUndo();
+      case "sxopen": // 0.16.10: Sextant and Device Floorplan (Settings & tools, with Sextant installed)
+        await this._sxSyncOpen();
         break;
       case "closedlg":
         this._closeDialog();
@@ -1769,6 +1804,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         break;
       case "boxcancel":
         s.placingBox = null;
+        s.heatA = null;
         this._render();
         break;
       case "boxdel": {

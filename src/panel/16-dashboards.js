@@ -8,7 +8,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       list = [];
     }
     return [{ key: "", url_path: null, title: "Overview", mode: "storage" }]
-      .concat(list.map((d) => ({ key: d.url_path, url_path: d.url_path, title: d.title || d.url_path, mode: d.mode })))
+      .concat(list.map((d) => ({ key: d.url_path, url_path: d.url_path, title: d.title || d.url_path, mode: d.mode, icon: d.icon, id: d.id, side: d.show_in_sidebar !== false, admin: !!d.require_admin })))
       .concat([{ key: "__new", url_path: null, title: "+ New dashboard", mode: "new" }]);
   },
 
@@ -34,44 +34,52 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return { key: `prop_${site.id}`, name: onSite ? pr.name || site.name : p.name, sub: onSite ? "" : `In ${pr.name || site.name}`, icon: onSite ? "dfp:property" : this._linkedOf(p) ? "mdi:office-building-outline" : "mdi:home-outline", prop: true, plans, groups, focus: p.id };
   },
 
-  /** Every Floorplan card and mobile dashboard on the user's dashboards (cached a minute):
-   * {mobile, title, path, plans (ids or names; null = the mobile dashboard's own choice), whole (the card shows
-   * the whole property)}. */
+  /** Every Device Floorplan card on the user's dashboards (cached a minute), one entry each:
+   * {kind: "card" | "mobilecard" | "mobiledash" | "chip", mobile, dash {key, url_path, title, icon, id, mode}, title,
+   *  view (its title), vi, loc (the card's place in the view), path, plans (ids or names; null = the mobile card's own
+   *  choice), whole (the card follows the whole property), yaml (read only), cfg (the card as stored)}. */
   async _dashIndex(force = false) {
     if (!force && this._dIdx && Date.now() - this._dIdx.t < 60000) return this._dIdx.v;
+    const KIND = { "custom:device-floorplan-card": "card", "custom:device-floorplan-mobile": "mobilecard", "custom:device-floorplan-chip": "chip" };
     const out = [];
     for (const dash of await this._dashboards()) {
-      if (dash.mode === "yaml" || dash.mode === "new") continue;
+      if (dash.mode === "new") continue;
       const cfg = await this._hass.callWS({ type: "lovelace/config", ...(dash.url_path ? { url_path: dash.url_path } : {}) }).catch(() => null);
       if (!cfg) continue;
+      const yaml = dash.mode === "yaml";
+      const base = { dash, title: dash.title, yaml };
       if (cfg.strategy && cfg.strategy.type === "custom:device-floorplan-mobile") {
         const st = cfg.strategy;
-        out.push({ mobile: true, title: dash.title, path: `/${dash.url_path}/home`, plans: Array.isArray(st.plans) && st.plans.length ? st.plans : null, whole: st.property !== false });
+        out.push({ ...base, kind: "mobiledash", mobile: true, view: "", vi: 0, loc: null, path: `/${dash.url_path}/home`, plans: Array.isArray(st.plans) && st.plans.length ? st.plans : null, whole: st.property !== false && st.scope !== "selected", cfg: st });
         continue;
       }
       (cfg.views || []).forEach((v, i) => {
-        const walk = (x) => {
+        const walk = (x, loc) => {
           if (!x || typeof x !== "object") return;
-          if (Array.isArray(x)) return x.forEach(walk);
-          if (x.type === "custom:device-floorplan-card") {
-            out.push({ mobile: false, title: dash.title, path: this._dashPath(dash, v, i), plans: (Array.isArray(x.plans) && x.plans.length ? x.plans : [x.plan]).filter(Boolean), whole: x.property !== false });
+          if (Array.isArray(x)) return x.forEach((y, n) => walk(y, [...loc, n]));
+          const kind = KIND[x.type];
+          if (kind) {
+            const mob = kind === "mobilecard";
+            const plans = mob ? (Array.isArray(x.plans) && x.plans.length ? x.plans : null) : kind === "chip" ? [] : (Array.isArray(x.plans) && x.plans.length ? x.plans : [x.plan]).filter(Boolean);
+            out.push({ ...base, kind, mobile: mob, view: v.title || v.path || `View ${i + 1}`, vi: i, loc, path: this._dashPath(dash, v, i), plans, whole: x.property !== false && x.scope !== "selected", cfg: x });
             return;
           }
-          for (const y of Object.values(x)) if (y && typeof y === "object") walk(y);
+          for (const [k, y] of Object.entries(x)) if (y && typeof y === "object") walk(y, [...loc, k]);
         };
-        walk(v);
+        walk(v, []);
       });
     }
     this._dIdx = { t: Date.now(), v: out };
     return out;
   },
 
-  /** Does a dashboard entry show (part of) the scope? A property: a card on any of its plans that shows the whole
-   *  property; else the scope's plan itself. */
+  /** Does a dashboard entry show (part of) the scope? A property: a card with any of its plans (its buildings and
+   *  floors too); else the scope's plan itself. Chips show no plan. */
   _dashCovers(e, sc) {
+    if (e.kind === "chip") return false;
     if (!e.plans) return true;
     const has = (p) => e.plans.includes(p.id) || e.plans.includes(p.name);
-    if (sc.prop && e.whole) return sc.plans.some(has);
+    if (sc.prop) return sc.plans.some(has); // CD51: any plan of the property, whole or selected
     return sc.plans.some((p) => p.id === sc.focus && has(p));
   },
 
@@ -88,6 +96,142 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!this._dIdx) return false;
     const sc = this._dashScope();
     return this._dIdx.v.some((e) => this._dashCovers(e, sc));
+  },
+
+  /** The index entries of the scope (cards that show it, and the chips on those dashboards), as the window lists them. */
+  _dashMine(idx, sc = this._dashScope()) {
+    return idx.filter((e) => this._dashCovers(e, sc) || (e.kind === "chip" && idx.some((x) => x.dash.key === e.dash.key && this._dashCovers(x, sc))));
+  },
+
+  /** CD54: "N dashboards · N cards" of the scope, or null while the dashboards are being read. */
+  _dashCountText() {
+    if (!this._dIdx) {
+      this._dashHas();
+      return null;
+    }
+    const cards = this._dashMine(this._dIdx.v).filter((e) => e.kind !== "chip");
+    const nd = new Set(cards.map((e) => e.dash.key || "")).size;
+    return cards.length ? `${nd} dashboard${nd === 1 ? "" : "s"} · ${cards.length} card${cards.length === 1 ? "" : "s"}` : "Not on a dashboard yet";
+  },
+
+  // ---------------------------------------------------------------- CD53: a dashboard's gear
+  /** The dashboard's settings: name, icon, Show in HA sidebar, Delete dashboard. */
+  async _dashSetOpen(key) {
+    const dlg = this.s.dialog;
+    const e = ((dlg && dlg.idx) || []).find((x) => (x.dash.key || "") === key);
+    if (!e || !e.dash.id) return;
+    const dash = e.dash;
+    // John 24 Dec 23:50: a mobile dashboard's Settings from is in its gear (its only card is the dashboard).
+    const mob = e.kind === "mobiledash" ? e : null;
+    this.s.dialog = { type: "dbset", dash, name: dash.title, icon: dash.icon || "mdi:view-dashboard-outline", side: dash.side !== false, ret: dlg, others: null, mob, pick: mob ? (mob.cfg && mob.cfg.source) || "" : "", cards: mob ? (dlg && dlg.fpc) || null : null };
+    if (mob && !this.s.dialog.cards) {
+      const fpc = await this._floorplanCards(await this._dashboards()).catch(() => []);
+      if (dlg) dlg.fpc = fpc;
+      if (this.s.dialog && this.s.dialog.type === "dbset") this.s.dialog.cards = fpc;
+    }
+    this._render();
+    // How many cards that are not Device Floorplan's would go with the dashboard (said before deleting).
+    try {
+      const cfg = await this._hass.callWS({ type: "lovelace/config", url_path: dash.url_path });
+      let n = 0;
+      // Cards that are not Device Floorplan's; stacks, grids and sections are counted by what they hold.
+      const box = (t) => /(^|-)stack$|^grid$|^conditional$/.test(t);
+      const walk = (x) => {
+        if (!x || typeof x !== "object") return;
+        if (Array.isArray(x)) return x.forEach(walk);
+        const t = typeof x.type === "string" ? x.type : "";
+        if (t.startsWith("custom:device-floorplan")) return;
+        if (t && !box(t)) n++;
+        else for (const y of Object.values(x)) if (y && typeof y === "object") walk(y);
+      };
+      if (cfg && !cfg.strategy) (cfg.views || []).forEach((v) => walk(v.sections || v.cards || []));
+      if (this.s.dialog && this.s.dialog.type === "dbset") this.s.dialog.others = n;
+    } catch (_e) {
+      if (this.s.dialog && this.s.dialog.type === "dbset") this.s.dialog.others = 0;
+    }
+    this._render();
+  },
+
+  async _dashSetSave() {
+    const d = this.s.dialog;
+    const name = String(d.name || "").trim();
+    if (!name) {
+      d.err = "Give the dashboard a name.";
+      return this._render();
+    }
+    Object.assign(d, { busy: true, err: null });
+    this._render();
+    try {
+      await this._hass.callWS({ type: "lovelace/dashboards/update", dashboard_id: d.dash.id, title: name, icon: d.icon || null, show_in_sidebar: !!d.side, require_admin: !!d.dash.admin });
+      // Settings from is written only when another card was picked than the one it uses now.
+      const was = d.mob ? this._dashSrcKey((d.mob.cfg && d.mob.cfg.source) || "", d.cards) : "";
+      if (d.mob && d.pick && d.pick !== was) {
+        // Read again first: nothing is saved over a change made meanwhile (CD50).
+        const cfg = await this._hass.callWS({ type: "lovelace/config", url_path: d.dash.url_path });
+        if (!cfg || JSON.stringify(cfg.strategy) !== JSON.stringify(d.mob.cfg)) throw new Error("This dashboard changed since the list was read. The name, icon and sidebar were saved; Settings from was not.");
+        if (d.pick) cfg.strategy.source = d.pick;
+        else delete cfg.strategy.source;
+        await this._hass.callWS({ type: "lovelace/config/save", url_path: d.dash.url_path, config: cfg });
+      }
+      return this._dashBack(`${name}: saved`);
+    } catch (err) {
+      Object.assign(d, { busy: false, err: errText(err) });
+      return this._render();
+    }
+  },
+
+  async _dashSetDelete() {
+    const d = this.s.dialog;
+    if (!d.sure) {
+      d.sure = true;
+      return this._render();
+    }
+    Object.assign(d, { busy: true, err: null });
+    this._render();
+    try {
+      await this._hass.callWS({ type: "lovelace/dashboards/delete", dashboard_id: d.dash.id });
+      return this._dashBack(`${d.dash.title}: deleted`);
+    } catch (err) {
+      Object.assign(d, { busy: false, err: errText(err) });
+      return this._render();
+    }
+  },
+
+  // ---------------------------------------------------------------- CD53: a mobile card's "Settings from"
+  /** John 25 Dec 11:03: no "The first Floorplan card found" choice. The card a list starts on: the saved choice, else the
+   *  card the mobile uses now (the first one, as the mobile card finds it); "" when there is no Floorplan card. */
+  _dashSrcKey(want, cards) {
+    if (!cards || !cards.length) return "";
+    return want && cards.some((c) => c.key === want) ? want : cards[0].key;
+  },
+
+  /** The Floorplan card a mobile card or dashboard takes its settings from: its own choice, else the first found. */
+  _dashSource(e, fpc) {
+    if (!fpc) return null;
+    const want = (e.cfg && e.cfg.source) || "";
+    const hit = want ? fpc.find((c) => c.key === want) : null;
+    return { want, hit: hit || fpc[0] || null, first: !hit };
+  },
+
+  async _dashSourceOpen(e) {
+    const ret = this.s.dialog;
+    this.s.dialog = { type: "dbsrc", e, ret, pick: (e.cfg && e.cfg.source) || "", cards: (ret && ret.fpc) || null };
+    this._render();
+    if (!this.s.dialog.cards) {
+      const fpc = await this._floorplanCards(await this._dashboards()).catch(() => []);
+      if (ret) ret.fpc = fpc;
+      if (this.s.dialog && this.s.dialog.type === "dbsrc") this.s.dialog.cards = fpc;
+      this._render();
+    }
+  },
+
+  async _dashSourceSave() {
+    const d = this.s.dialog;
+    const v = d.pick || "";
+    await this._dashWrite(d.e, (cfg, parent, key, cur) => {
+      if (v) cur.source = v;
+      else delete cur.source;
+    });
   },
 
 
@@ -292,6 +436,128 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
   },
 
+  // ---------------------------------------------------------------- Dashboards dialog: manage the cards (CD50)
+  /** The words for a card's kind. */
+  _dashKind(e) {
+    return { card: "Floorplan card", mobilecard: "Mobile card", mobiledash: "Mobile dashboard", chip: "Chip" }[e.kind] || "Card";
+  },
+
+  /** What an entry shows, in words. A mobile card without plans: its own choice (the property, else every floor). */
+  _dashShows(e) {
+    if (e.kind === "card") return this._cardShows(e.cfg);
+    const P = this._dashProp();
+    if (!e.plans) return P && e.whole ? `${P.name} (whole property)` : "All floors";
+    const x = e.whole ? { ...e.cfg, plans: e.plans } : { ...e.cfg, plans: e.plans, property: false };
+    return this._cardShows(x);
+  },
+
+  /** Edit: which plans a card shows, with the same choice as Add to dashboard. */
+  _dashEditOpen(e) {
+    const P = this._dashProp();
+    const ids = (e.plans || this.plans.map((x) => x.id)).map((v) => (this.plans.find((q) => q.id === v || q.name === v) || {}).id).filter(Boolean);
+    const inP = P && ids.some((id) => P.ids.has(id));
+    this.s.dialog = { type: "dbedit", e, scope: P && e.whole && (inP || !e.plans) ? "prop" : "sel", plans: ids, ret: this.s.dialog };
+    this._render();
+  },
+
+  /** Reads the dashboard again, finds the card where the list saw it (unchanged), lets fn change the config, saves.
+   *  A dashboard changed meanwhile is never overwritten. */
+  async _dashWrite(e, fn) {
+    const d = this.s.dialog;
+    Object.assign(d, { busy: true, err: null });
+    this._render();
+    try {
+      const cfg = await this._hass.callWS({ type: "lovelace/config", ...(e.dash.url_path ? { url_path: e.dash.url_path } : {}) });
+      let parent = null;
+      let key = null;
+      let cur;
+      if (e.kind === "mobiledash") cur = cfg && cfg.strategy;
+      else {
+        cur = cfg && cfg.views && cfg.views[e.vi];
+        for (const k of e.loc) {
+          parent = cur;
+          key = k;
+          cur = cur && cur[k];
+        }
+      }
+      if (!cur || JSON.stringify(cur) !== JSON.stringify(e.cfg)) throw new Error("This dashboard changed since the list was read. Nothing was saved; the list is read again.");
+      fn(cfg, parent, key, cur);
+      await this._hass.callWS({ type: "lovelace/config/save", ...(e.dash.url_path ? { url_path: e.dash.url_path } : {}), config: cfg });
+      await this._dashBack(e.kind === "mobiledash" ? `${e.title}: saved` : `${e.title} › ${e.view}: saved`);
+    } catch (err) {
+      const stale = err && /changed since/.test(err.message || "");
+      Object.assign(d, { busy: false, err: errText(err) });
+      if (stale) this._dIdx = null;
+      this._render();
+    }
+  },
+
+  /** Back to the Dashboards dialog with the list read again. */
+  async _dashBack(msg) {
+    this._dIdx = null;
+    const ret = this.s.dialog && this.s.dialog.ret;
+    this.s.dialog = ret || null;
+    if (ret) ret.idx = undefined;
+    this._render();
+    if (msg) this._toast(msg, false);
+    const idx = await this._dashIndex(true).catch(() => []);
+    if (this.s.dialog && this.s.dialog.type === "ready") {
+      this.s.dialog.idx = idx;
+      this._render();
+    }
+  },
+
+  async _dashEditSave() {
+    const d = this.s.dialog;
+    const e = d.e;
+    const P = this._dashProp();
+    const ids = this.plans.map((x) => x.id).filter((id) => d.plans.includes(id));
+    if (!ids.length && d.scope !== "prop") {
+      d.err = "Tick at least one plan.";
+      return this._render();
+    }
+    const strip = (c) => {
+      for (const k of ["plan", "plans", "property", "scope"]) delete c[k];
+    };
+    await this._dashWrite(e, (cfg, parent, key, cur) => {
+      strip(cur);
+      if (e.kind === "card") Object.assign(cur, this._dashPlansCfg(d, ids));
+      else if (d.scope !== "prop") Object.assign(cur, { plans: ids, ...(P ? { scope: "selected" } : {}) });
+    });
+  },
+
+  /** Remove: a card leaves its view (a full-width view with nothing else goes with it); a mobile dashboard is deleted. */
+  _dashRemoveOpen(e) {
+    this.s.dialog = { type: "dbremove", e, ret: this.s.dialog };
+    this._render();
+  },
+
+  /** A full-width view that holds only this card. */
+  _dashLoneView(e) {
+    return e.kind !== "mobiledash" && e.loc && e.loc.length === 2 && e.loc[0] === "cards";
+  },
+
+  async _dashRemove() {
+    const d = this.s.dialog;
+    const e = d.e;
+    if (e.kind === "mobiledash") {
+      Object.assign(d, { busy: true, err: null });
+      this._render();
+      try {
+        await this._hass.callWS({ type: "lovelace/dashboards/delete", dashboard_id: e.dash.id });
+        return this._dashBack(`${e.title}: deleted`);
+      } catch (err) {
+        Object.assign(d, { busy: false, err: errText(err) });
+        return this._render();
+      }
+    }
+    await this._dashWrite(e, (cfg, parent, key) => {
+      parent.splice(key, 1);
+      const v = cfg.views[e.vi];
+      if (v.type === "panel" && !(v.cards || []).length && !(v.sections || []).length) cfg.views.splice(e.vi, 1);
+    });
+  },
+
   // ---------------------------------------------------------------- #98: ⋮ → Create a new (mobile) dashboard
   /** The Floorplan cards on the user's dashboards, keyed as the mobile card's "Settings from" (same format). */
   async _floorplanCards(dashboards) {
@@ -307,7 +573,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           if (x.type === "custom:device-floorplan-card") {
             const id = x.card_id ? `id:${x.card_id}` : `n:${n}`;
             n += 1;
-            out.push({ key: `${bd.url_path || ""}|${id}`, label: `${bd.title || bd.url_path || "Overview"} › ${v.title || v.path || vi + 1} · ${this._cardShows(x)}`, cfg: x });
+            out.push({ key: `${bd.url_path || ""}|${id}`, label: `${bd.title || bd.url_path || "Overview"} › ${v.title || v.path || vi + 1} · ${this._cardShows(x)}`, short: `${bd.title || bd.url_path || "Overview"} › ${v.title || v.path || vi + 1}`, path: `/${bd.url_path || "lovelace"}/${v.path || vi}`, cfg: x });
             return;
           }
           for (const y of Object.values(x)) if (y && typeof y === "object") walk(y);
@@ -437,6 +703,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       plan: { id: plan.id, name: plan.name, kind: plan.kind, floor_id: plan.floor_id, level: plan.level, width: plan.width, height: plan.height, ...Object.fromEntries(PLAN_SETTINGS.filter((k) => plan[k] !== undefined).map((k) => [k, clone(plan[k])])), work, devices, areas },
       image,
     };
+    // Thermal behaviour: the kept lines of the plan's rooms (release rule 2: a backup holds everything)
+    try {
+      const { lines } = await this._ws("thermal/lines", { areas: Object.keys(this.work.anchors || {}) });
+      if (lines && lines.length) out.thermal = lines;
+    } catch (_e) { /* a backup without them */ }
     return out;
   },
 
@@ -655,6 +926,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         return sw(v);
       };
       const body = { ...walk(P.work), ...Object.fromEntries(PLAN_SETTINGS.filter((k) => P[k] !== undefined && P[k] !== null).map((k) => [k, P[k]])) };
+      if (body.outside && !hs[body.outside]) delete body.outside; // the thermometer isn't on this Home Assistant
       return { body, matched, missing };
     }
       // Map devices: same id, else Zigbee IEEE, else MAC, else exact name.
@@ -755,6 +1027,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const { body, matched, missing } = this._backupBody(data.plan);
       const res = await this._ws("plan/update", { plan_id: p.id, ...body });
       Object.assign(p, res);
+      if (Array.isArray(data.thermal) && data.thermal.length) await this._ws("thermal/lines", { restore: data.thermal }).catch(() => {});
       this._openPlan(p.id);
       // build B: what the dashboard draws of each door and window is worked out at every save; save once now
       if (Object.keys(this.work.openings || {}).length) {

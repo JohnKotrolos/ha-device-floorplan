@@ -10,7 +10,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const el = document.createElement("div");
       el.setAttribute("data-dfm-layer", "");
       const sr = el.attachShadow({ mode: "open" });
-      sr.innerHTML = `<style>${DFM_CSS}</style><div class="dfm lay"></div>`;
+      sr.innerHTML = `<style>${DFM_CSS}${TB_CSS}</style><div class="dfm lay"></div>`;
       this._bindRoot(sr); // The same listeners (and the page hold) as the card's own root
       this._lay = el;
     }
@@ -19,6 +19,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   },
 
   _renderLayer(html) {
+    html = html && dfmKeep(html);
     if (!html) {
       if (this._lay) this._lay.remove();
       return;
@@ -55,7 +56,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       row("mdi:list-status", dfT("mob.status"), [st.word, st.time].filter(Boolean).join(" · "), ap.status || ap.running),
       ap.program ? row("mdi:format-list-bulleted", dfT("mob.program"), this._fmtE(ap.program), ap.program) : "",
       ap.door && S(ap.door) ? row(S(ap.door).state === "on" ? "mdi:door-open" : "mdi:door-closed", dfT("mob.door"), this._fmtE(ap.door), ap.door) : "",
-      st.w ? row("mdi:flash", dfT("mob.power"), st.w, ap.power) : "",
+      st.w ? row("mdi:lightning-bolt", dfT("mob.power"), st.w, ap.power) : "",
       ap.energy && S(ap.energy) ? row("mdi:lightning-bolt", dfT("mob.energy"), this._fmtE(ap.energy), ap.energy) : "",
       !st.active ? row("mdi:history", dfT("mob.last"), this._applLine(x, { ...st, active: false, phase: "idle" }), null) : "",
     ].join("");
@@ -86,10 +87,29 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const exp = !open && rs.length > 1;
       const head = m.floors.length > 1 || rs.length < 2 ? `<button class="nfloor ${curF && !["room", "house"].includes(s.page) ? "cur" : ""}" data-a="${exp ? "sheet-expand" : "sheet-floor"}" data-v="${cesc(f.id)}"><span>${cesc(f.name)}</span><small>${cesc(dfT("mob.n_rooms", { n: rs.length }))}</small><ha-icon icon="${exp ? "mdi:chevron-down" : "mdi:chevron-right"}"></ha-icon></button>` : "";
       const dn = (this._ps || {}).density; // personal density: compact = one line, detailed = everything
-      const rows = open && rs.length > 1 ? rs.map((r) => `<button class="srow nroom ${s.page === "room" && s.room === r.id && curF ? "cur" : ""}" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}"><span class="rtile"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span><span class="txt"><span class="nm">${cesc(r.name)}</span>${dn === "compact" ? "" : `<span class="sub">${cesc(this._roomLine(r, dn))}</span>`}</span><span class="bds inl">${this._badges(m, r, dn === "compact" ? 2 : dn === "detailed" ? 4 : 3)}</span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`).join("") : "";
+      const rows = open && rs.length > 1 ? rs.map((r) => `<button class="srow nroom ${s.page === "room" && s.room === r.id && curF ? "cur" : ""}" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}"><span class="rtile"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span><span class="txt"><span class="nm">${cesc(r.name)}</span>${dn === "compact" ? "" : `<span class="sub">${cesc(this._roomLine(r, dn))}</span>`}</span><span class="bds inl">${this._roomFacts(m, r).badges.filter((x) => x.warn || dn !== "compact").map((x) => this._badge1(x)).join("")}</span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></button>`).join("") : "";
       return `${cut ? `<div class="ncut">${cut === "—" ? "" : cesc(cut)}</div>` : ""}${head}${rows}`;
     }).join("");
     return `${homeRow}${floors}`;
+  },
+
+  /** John 23 Dec 14:13: a sheet's devices grouped by room, as Lights shows them (the room's card, its devices
+   *  under it). Rooms keep the order the list gives (its most important first); a room's own rows (poor air) go in its
+   *  card. `head(r, xs)` adds to a room's header (the Lights master switch). */
+  _byRoomHtml(m, entries, head = () => "", rowOpts = {}) {
+    const byRoom = new Map();
+    for (const en of entries) {
+      const x = en.x || en;
+      const k = en.html ? `${en.room.floor}|${en.room.id}` : `${x.floor}|${x.room || ""}`; // a room's own row, else a device
+      if (!byRoom.has(k)) byRoom.set(k, []);
+      byRoom.get(k).push(en);
+    }
+    return [...byRoom.entries()].map(([k, es]) => {
+      const [fid, rid] = k.split("|");
+      const r = rid && m.rooms.find((q) => q.id === rid && q.floor === fid);
+      const rows = es.map((en) => (en.html ? en.html : this._row(en.x || en, rowOpts))).join("");
+      return `<div class="rcard"><div class="rch"><span class="rtile"><ha-icon icon="${cesc(r ? r.icon : "mdi:help-circle-outline")}"></ha-icon></span><b>${cesc(r ? r.name : dfT("mob.no_room"))}</b>${head(r, es.filter((en) => !en.html).map((en) => en.x || en))}</div>${rows}</div>`;
+    }).join("");
   },
 
   _sheetHtml(m) {
@@ -98,23 +118,29 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (sh.step === "nav") body = this._navSheet(m);
     else if (sh.step === "appl") body = this._applSheet(m, sh.key);
     else if (sh.step === "issues") {
-      body = `<h3>${dfT("mob.needs_look")}</h3>${this._issues(m).map((i) => i.x ? this._row(i.x, { room: this._roomName(i.x) }) : `<button class="srow" data-a="room" data-v="${cesc(`${i.room.floor}|${i.room.id}`)}"><span class="rtile"><ha-icon icon="mdi:air-filter"></ha-icon></span><span class="txt"><span class="nm">${cesc(`${i.txt} · ${i.room.name}`)}</span><span class="sub">${cesc(i.st)}</span></span></button>`).join("") || `<p class="empty">${dfT("mob.no_issues")}</p>`}`;
+      // the room's air row keeps its own look; devices are their rows
+      const iss = this._issues(m).map((i) => (i.x ? { x: i.x } : { room: i.room, html: `<button class="srow" data-a="room" data-v="${cesc(`${i.room.floor}|${i.room.id}`)}"><span class="rtile"><ha-icon icon="mdi:air-filter"></ha-icon></span><span class="txt"><span class="nm">${cesc(i.txt)}</span><span class="sub">${cesc(i.st)}</span></span></button>` }));
+      body = `<h3>${dfT("mob.needs_look")}</h3>${this._byRoomHtml(m, iss) || `<p class="empty">${dfT("mob.no_issues")}</p>`}`;
     } else if (sh.step === "act") {
       body = this._actSheet(m);
     } else if (sh.step === "notifs") {
       body = this._notifSheet();
     } else if (sh.step === "ps") {
       body = this._psSheet();
+    } else if (sh.step === "thermal") {
+      // TB18: the room profile, as on the Floorplan card
+      const r = this._tbR || {};
+      body = `<h3 class="sh">${cesc((r.d && r.d.name) || sh.title || "")}<button class="x" data-a="close" aria-label="${dfT("close")}"><ha-icon icon="mdi:close"></ha-icon></button></h3><div class="tbprof">${dfTbProfile(r.d)}</div>`;
     } else if (sh.step === "ov") {
       body = this._ovSheet(m, sh.ov);
     } else if (sh.step === "items") {
       // #64: the floor's openings / shutters / alarms, from the bar under the plan.
       const list = this._floorItems(m, sh.floor, sh.kind);
-      body = `<h3>${cesc(sh.title || "")}</h3>${list.map((x) => this._row(x, { room: this._roomName(x) })).join("") || `<p class="empty">${dfT("mob.nothing")}</p>`}`;
+      body = `<h3>${cesc(sh.title || "")}</h3>${this._byRoomHtml(m, list, undefined, { why: sh.kind === "warn" }) || `<p class="empty">${dfT("mob.nothing")}</p>`}`;
     }
     // 0.15 #20: the rooms panel opens above the bar (the bar stays); other sheets come up from the bottom.
     const nav = sh.step === "nav";
-    const tall = ["act", "notifs", "ps"].includes(sh.step) ? "tall" : "";
+    const tall = ["act", "notifs", "ps", "thermal"].includes(sh.step) ? "tall" : "";
     return `<div class="scrim" data-a="close"></div><div class="sheet ${nav ? "navp" : ""} ${tall}" data-scroll="sheet">${nav ? "" : '<i class="grab"></i>'}${body}</div>`;
   },
 
@@ -148,20 +174,12 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       }).join("")}`;
     } else {
       const mem = this._list(o, m.items);
-      const byRoom = new Map();
-      for (const x of mem) {
-        const k = `${x.floor}|${x.room || ""}`;
-        if (!byRoom.has(k)) byRoom.set(k, []);
-        byRoom.get(k).push(x);
-      }
-      list = [...byRoom.entries()].map(([k, xs]) => {
-        const [fid, rid] = k.split("|");
-        const r = rid && m.rooms.find((q) => q.id === rid && q.floor === fid);
+      list = this._byRoomHtml(m, mem, (r, xs) => {
+        if (o !== "lights") return "";
         const tg = xs.filter((x) => x.st && DFM_TOGGLE.has(domainOf(x.lead)) && !x.offline);
         const onN = tg.filter((x) => x.on).length;
-        const master = o === "lights" && tg.length > 1 ? `<button class="rmaster ${onN ? "on" : ""}" data-a="rmaster" data-v="${cesc(tg.map((x) => x.lead).join(","))}" data-on="${onN ? 1 : 0}">${onN}/${tg.length}<i></i></button>` : "";
-        return `<div class="rcard"><div class="rch"><span class="rtile"><ha-icon icon="${cesc(r ? r.icon : "mdi:help-circle-outline")}"></ha-icon></span><b>${cesc(r ? r.name : dfT("mob.no_room"))}</b>${master}</div>${xs.map((x) => this._row(x)).join("")}</div>`;
-      }).join("") || `<div class="none">${dfT("mob.nothing")}</div>`;
+        return o === "lights" && tg.length > 1 ? `<button class="rmaster ${onN ? "on" : ""}" data-a="rmaster" data-v="${cesc(tg.map((x) => x.lead).join(","))}" data-on="${onN ? 1 : 0}">${onN}/${tg.length}<i></i></button>` : "";
+      }, { why: o === "health" }) || `<div class="none">${dfT("mob.nothing")}</div>`;
     }
     return `<h3 class="sh"><span class="rtile" style="color:${DFM_OVC[o] || "inherit"}"><ha-icon icon="${cesc(icon)}"></ha-icon></span>${cesc(title)}<button class="x" data-a="close" aria-label="${dfT("close")}"><ha-icon icon="mdi:close"></ha-icon></button></h3>${top || acts ? `<div class="scenes">${top}${acts}</div>` : ""}${list}`;
   },

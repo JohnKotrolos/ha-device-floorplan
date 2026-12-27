@@ -196,6 +196,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         const key = LIVE_KEY[kind];
         if (!key || !kinds.includes(key)) return [];
         if (kind === "climate" && !q) return [];
+        if (kind === "motion" && !q && !this._layerOn("live", "activity", true)) return []; // CD1
         const bs = this._liveSpec(item, name, item.main_entity, hass.states[item.main_entity], kind, opts);
         if (!q && !bs.on && this._undoFor([item.main_entity, ...(item.entities || [])])) return one({ ...bs, dim: true });
         if (!q && (this._per(item, ov).off || opts.show_off || "hidden") === "hidden" && !bs.on) return [];
@@ -216,6 +217,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const hideOff = !q && (this._per(item, ov).off || (added ? "shown" : opts.show_off) || "hidden") === "hidden";
       // 0.7.3: Room pulse: motion and presence in a room with a shape show as the room's glowing edges.
       if (!q && kind === "motion" && (opts.motion_as || "pulse") === "pulse" && this._roomOf(item)) return [];
+      // CD1: Layers → Room activity off hides the motion and occupancy sensors too (never people or alerts)
+      if (!q && kind === "motion" && !this._layerOn("live", "activity", true)) return [];
       // 0.7.0: a drawn opening is its own signal (the bar); shutters show only while moving.
       if (!q && this._barEnts().has(lead)) return [];
       if (!q && openKind(lead, hass.states[lead]) && guessOpenAs(lead, hass, item.name, item.as) === "shutter") {
@@ -249,8 +252,17 @@ Object.assign(DeviceFloorplanCard.prototype, {
         return k === "light" || (opts.switches !== false && (k === "switch" || k === "fan") && (item.actsAs ? item.actsAs === "light" : item.group === "lights"));
       };
       const lead = item.bond && !this._per(item, ov).lead ? (fits(item.main_entity) ? item.main_entity : null) : this._leadFor(item, ov, fits);
-      if (!lead) return [];
+      if (!lead) {
+        // CD3 (John 22 Dec): an illuminance sensor shows its lux here, in Comfort's reading card (Layers → Illuminance sensors)
+        const lx = this._luxEnt(item);
+        if (!lx || (!q && (!this._layerOn("lights", "lux", true) || this._llSimNow()))) return []; // CD16: no live readings in the simulation
+        const lst = hass.states[lx], word = luxKind(lx, lst) === "state", u = (lst.attributes.unit_of_measurement || "").toLowerCase();
+        return one({ ...this._chipSpec(item, name, { lines: [this._fmtLux(lx)], ents: [lx], kind: "reading" }), rd: { lx: this._fmtLux(lx), unit: !word && (u === "lx" || u === "lux") ? "lx" : "", dark: word && live(lst) && !luxLit(lx, lst) } }, []);
+      }
+      // CD4: Layers → Light markers off hides the lights' own markers; their light stays
+      if (!q && !this._layerOn("lights", "lmarkers", true)) return [];
       const spec = this._liveSpec(item, name, lead, hass.states[lead], "light", { quiet_small: false });
+      if (!q && this._llSimNow()) spec.on = true; // CD16: every lamp drawn on in the Night simulation (nothing switched)
       if (!q && !spec.on && opts.off === "hidden") return [];
       spec.dim = !spec.on && opts.off !== "normal";
       spec.value = "";
@@ -328,7 +340,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const hass = this._hass;
     const temps = [];
     const hums = [];
+    const stuck = (this._a && this._a.stuck) || {}; // TB5: Health shows it
     for (const eid of allowed) {
+      if (stuck[eid]) continue;
       const st = hass.states[eid];
       const k = kindOf(eid, st);
       if (k === "temperature" && (ambientTemp(eid, st, item) || this._dev(item.id).comfort === true)) temps.push(eid);
@@ -393,7 +407,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const pick = this._dev(item.id).icon || (item.icon && item.icon !== "dfp:phantom" ? item.icon : null);
     const icon = pick;
     if (ov === "comfort" || (custom && (custom.includes("temperature") || custom.includes("humidity")))) {
-      const allT = kindsOf(ents, ["temperature"]);
+      const stuck = (this._a && this._a.stuck) || {}; // TB5
+      const allT = kindsOf(ents, ["temperature"]).filter((e) => !stuck[e]);
       // 0.12.9: a room temperature by the rule of the device it comes from (no plug's or NAS's own temperature).
       const ownerOf = (e) => (item.members || []).find((m) => (item.byMember[m] || []).includes(e));
       const room = (e) => {
@@ -405,7 +420,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       // #98: ACs and thermostats count with the temperature / humidity they report themselves.
       const clim = ents.filter((e) => domainOf(e) === "climate" && hass.states[e]);
       const temps = [...amb, ...clim.filter((e) => hass.states[e].attributes.current_temperature != null)];
-      const hums = [...kindsOf(ents, ["humidity"]).filter((e) => !impossibleReading(e, hass.states[e])), ...clim.filter((e) => Number(hass.states[e].attributes.current_humidity) > 0).map((e) => `${e}#h`)];
+      const hums = [...kindsOf(ents, ["humidity"]).filter((e) => !stuck[e] && !impossibleReading(e, hass.states[e])), ...clim.filter((e) => Number(hass.states[e].attributes.current_humidity) > 0).map((e) => `${e}#h`)];
       if (!temps.length && !hums.length) return [];
       if (q) return [{ key: item.id }];
       const lines = [];
@@ -521,6 +536,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const pos = item.box || item;
     // GN-1 (John 12 Dec 14:38): offline (or no longer in Home Assistant) comes before the battery: an unknown battery says nothing
     if (!q && (unavailable || (this._rpT() == null && devGone(hass, item)))) return [this._offChip({ ...item, x: pos.x, y: pos.y }, name)];
+    // TB16: a reading that no longer changes: the offline device's chip, "<device> · Stuck at 17.4°"
+    const stk = this._rpT() == null ? (item.allEntities || item.entities || []).filter((e) => ((this._a && this._a.stuck) || {})[e]) : [];
+    if (stk.length) {
+      if (q) return [{ key: item.id }];
+      const at = dfStuckTxt(hass, stk[0], this._a.stuck[stk[0]]).at;
+      return [{ ...this._chipSpec({ ...item, x: pos.x, y: pos.y }, name, { lines: [name ? `${name} · ${at}` : at], icon: "mdi:alert-circle-outline", ents: stk, kind: "other", cls: "warn" }), stuck: true }];
+    }
     if (bat) {
       const st = hass.states[bat];
       const v = live(st) && num(st.state) ? Number(st.state) : null;

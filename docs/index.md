@@ -40,7 +40,7 @@ features:
     details: Plans for every floor, the garden or a single room. Your own overlays, the devices you choose, each with its own look and tap action. A complete home dashboard, or alongside your existing cards and chips – all set up visually.
   - icon: { src: /icons/unique.svg, width: 26, height: 26 }
     title: Unique, in one card
-    details: "Several floors with easy navigation · a Zigbee (ZHA) network map with links and signal quality at the devices' real locations · one device, two places: the ceiling lamp for light control, its wall relay for the network view · a night look where the lights that are on glow."
+    details: "Several floors with easy navigation · a Zigbee network map (ZHA and Zigbee2MQTT) with links and signal quality at the devices' real locations · one device, two places: the ceiling lamp for light control, its wall relay for the network view · a night look where the lights that are on glow."
 ---
 
 <p class="home-cta">Click <a href="./guide/what-is">Get started</a> and begin your Device Floorplan journey ✨</p>

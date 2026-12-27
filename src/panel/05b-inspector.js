@@ -241,6 +241,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const appl = !tv && this._glowKind(d.id);
       out.push(this._isec("light", { title: tv ? "TV glow on the plan" : appl ? "Machine glow on the plan" : "Light on the plan", sum: this._sumLight(d.id), icon: tv ? "mdi:television" : appl ? "mdi:washing-machine" : "mdi:lightbulb-on-outline", cls: "amber", body: L }));
     }
+    if (this._isHeater(d.id)) out.push(this._isec("heat", { title: "Heating on the plan", sum: this._heatSum(d.id), icon: "mdi:radiator", cls: "amber", body: () => this._heatSectionHtml(d) }));
     const A = this._airSectionHtml(d);
     if (A) out.push(this._isec("air", { title: "Air flow on the plan", sum: this._sumAir(d.id), icon: "mdi:air-conditioner", body: A }));
     if (lightOnly) return out.join(""); // a bond: light, and air flow when it is led by an AC (0.14.9.8)
@@ -357,18 +358,30 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (partsSec) secs.push(partsSec, `<div class="ilabel">Controller settings</div>`);
     if (kind === "split" && !ofPlan && this.byId.get(d.of)) secs.push(this._partsSecHtml(this.byId.get(d.of), d.id), `<div class="ilabel">Part settings</div>`);
     if (onPlan) {
+      secs.push(this._outDevHtml(d, pos)); // TB1: a thermometer placed outside
       secs.push(this._secPos(d, st, pos));
       if (!bnd) secs.push(this._secBody(d, pos, false, this._secEffects(d)));
       else secs.push(this._secEffects(d));
     }
+    // HT10: on another floor it heats, only this floor's radiators and heated rooms
+    if (st === "elsewhere" && this._heatHome(d.id)) secs.push(this._isec("heat", { title: "Heating on this floor", sum: this._heatSum(d.id), icon: "mdi:radiator", cls: "amber", body: () => this._heatSectionHtml(d) }));
     // Advanced (handover p. 22): only real settings; explanations live in the ⓘ.
     const adv = [];
     const advSum = [];
     if (kind === "split") {
       if (!d.entity_id.startsWith("light.")) {
-        adv.push(`<label class="fl">Acts as<select data-act="splitas"><option value="">${esc(d.entity_id.split(".")[0])} (as in Home Assistant)</option>${[["light", "Light"], ["switch", "Switch"], ["fan", "Fan"], ["other", "Other"]].map(([k, l]) => `<option value="${k}" ${d.as === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>`);
+        adv.push(`<label class="fl">Acts as<select data-act="splitas"><option value="">${esc(d.entity_id.split(".")[0])} (as in Home Assistant)</option>${[["light", "Light"], ["switch", "Switch"], ["fan", "Fan"], ["heater", "Heater"], ["other", "Other"]].map(([k, l]) => `<option value="${k}" ${d.as === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>`);
+        if (d.as === "heater") adv.push(`<div class="ihint">Heater adds Heating on the plan; its own on / off is the heating activity.</div>`);
         advSum.push(d.as ? `Acts as ${d.as}` : "Acts as in Home Assistant");
       }
+    }
+    // HT1: a switch / relay device that runs the heating is made a heater by the user
+    const asMain = kind === "device" && onPlan && String(this.mainEntity[d.id] || d.main_entity || "");
+    if (asMain && /^(switch|input_boolean)\./.test(asMain)) {
+      const cur = (pos && pos.as) || "";
+      adv.push(`<label class="fl">Acts as<select data-act="splitas"><option value="">${esc(asMain.split(".")[0])} (as in Home Assistant)</option><option value="heater" ${cur === "heater" ? "selected" : ""}>Heater</option></select></label>`);
+      if (cur === "heater") adv.push(`<div class="ihint">Heater adds Heating on the plan; its own on / off is the heating activity.</div>`);
+      advSum.push(cur === "heater" ? "Acts as heater" : "Acts as in Home Assistant");
     }
     if (kind === "device") {
       // 0.15.11 (John 9 Dec): bonds are one thing for the user; a bond DF made automatically shows in its own Bonded

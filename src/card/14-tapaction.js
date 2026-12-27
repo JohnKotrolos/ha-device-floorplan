@@ -16,6 +16,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (act === "toggle" && !s.ents.some((e) => TOGGLE_DOMAINS.has(domainOf(e)))) return "more-info";
     // 0.12.8: Health is for checking (batteries, connections): a tap there opens details, it never switches.
     if (act === "toggle" && this._overlay === "health") return "more-info";
+    // CD18: the Night simulation never switches anything real: a tap there opens details
+    if (act === "toggle" && this._llSimNow()) return "more-info";
     return act;
   },
 
@@ -38,6 +40,22 @@ Object.assign(DeviceFloorplanCard.prototype, {
   /** Marker editing: ✕ on the selected marker hides it in this overlay (#108). */
   _xb(s) {
     return this._pick && s.item && this._selId === s.item.id ? `<span class="xb" data-xb="1" title="${dfT("edit.hide_here")}">✕</span>` : "";
+  },
+
+  /** Mobile review #9 (23 Dec): the tap areas of markers close together overlap (each at least 44 px, .m::before);
+   *  the marker whose centre is nearest the finger wins, not the one drawn on top. */
+  _nearK(e, k) {
+    if (!k || !k.classList || !k.classList.contains("m") || !e || e.clientX == null) return k;
+    const box = k.closest(".box") || k.parentNode;
+    let best = k;
+    let bd = Infinity;
+    for (const el of box.querySelectorAll(".m[data-k]")) {
+      const r = el.getBoundingClientRect();
+      if (!r.width) continue;
+      const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      if (d <= Math.max(22, r.width / 2 + 8, r.height / 2 + 8) && d < bd) [best, bd] = [el, d];
+    }
+    return best;
   },
 
   _onClick(e) {
@@ -277,6 +295,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
       return this._update(true);
     }
+    if (this._llClick(t)) return; // CD9-CD13: Light levels
+    if (!this._swiped && !this._held && this._tbClick(t)) return; // Thermal behaviour
+    const tdv = t.closest("[data-tbdev]");
+    if (tdv) {
+      window.history.pushState(null, "", `/config/devices/device/${tdv.dataset.tbdev}`);
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      return;
+    }
     const ly = t.closest("[data-lay]");
     if (ly) {
       const name = ly.dataset.lay;
@@ -372,7 +398,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (st0) this._camX = { ...(this._camX || {}), [cx.dataset.camx]: domainOf(cx.dataset.camx) === "event" ? st0.state : st0.last_changed };
       return this._update(true);
     }
-    const k = t.closest("[data-k]");
+    const k = this._nearK(e, t.closest("[data-k]"));
     const tz = !k && t.closest("[data-touch]");
     if (!k && !tz) {
       if (!this._held && !this._swiped && t.closest(".box")) this._flashTouch();
@@ -399,12 +425,16 @@ Object.assign(DeviceFloorplanCard.prototype, {
   _tapSpec(s) {
     if (!s) return;
     this._pickNote(s.item.id, s); // marker editing (#87/#95): select, then act
+    if (s.stuck) { // TB16
+      this._popup = { type: "stuck", id: s.item.id };
+      return this._update(true);
+    }
     if (s.elist) {
       this._popup = { type: "elist", key: s.key };
       return this._update(true);
     }
     // 0.11.1: a bond of lights is one lamp: tap switches all its bulbs (unless a tap is set for it).
-    if (s.type !== "net" && this._lampBond(s.item) && !this._dev(s.item.id).tap && !this._per(s.item, this._overlay).tap) return this._toggle({ ...s, ents: this._parts(s.item) });
+    if (s.type !== "net" && !this._llSimNow() && this._lampBond(s.item) && !this._dev(s.item.id).tap && !this._per(s.item, this._overlay).tap) return this._toggle({ ...s, ents: this._parts(s.item) });
     // 0.7.5: bonds and phantoms (several things in one marker) open the info card; a single device does its tap action.
     // 0.12.10: a phantom of readings works like one thermometer: its tap opens the readings (the info card is the long press).
     if (s.type !== "net" && (s.phantom || s.item.bond || s.item.phantom) && !this._rdPhantom(s)) {
@@ -472,6 +502,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   _onInput(e) {
     const t = e.target;
+    if (t && t.dataset && this._llInput(t)) return; // CD11: Try a light here
     // test10 Energy: the hours by keyboard (the hidden slider over the bars).
     if (t && t.classList && t.classList.contains("erange")) {
       const i = Number(t.value);

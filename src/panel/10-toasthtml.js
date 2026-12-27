@@ -20,12 +20,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const wrap = (inner, width = 560, wiz = false) => `<div class="modal${wiz ? " wizm" : ""}" data-act="modalbg"><div class="dialog ${wiz ? "wiz" : "stickyacts"}" role="dialog" aria-modal="true" style="max-width:${dlgW(width)}px">${dfTermsP(inner)}</div></div>`; // TX-1: DF terms in its sentences
     if (dlg.type === "create" || dlg.type === "settings") return `<div class="modal" data-act="modalbg">${this._planFormHtml(dlg.type, false)}</div>`;
     if (dlg.type === "whatplan") return this._setupHtml(true);
-    if (dlg.type === "sextant") return this._sextantHtml(dlg, wrap);
+    if (dlg.type === "sxsync") return this._sxSyncHtml(dlg, wrap); // 0.16.10: Sextant and Device Floorplan
     if (dlg.type === "mkhelp") return this._mkHelpHtml();
     if (dlg.type === "ophelp") return this._opHelpHtml(); // 0.15.16 (D-33)
     const p = this._plan();
     // 0.14.9.6 (handover pp. 19, 29): a consequential bond action asks first, naming the target and the outcome.
-    if ((dlg.type === "prop" || dlg.type === "sitedisp") && dlg._snap == null) dlg._snap = this._dlgSig(dlg); // #3
+    if (["prop", "sitedisp", "outside"].includes(dlg.type) && dlg._snap == null) dlg._snap = this._dlgSig(dlg); // #3
     if (dlg.type === "confirm") {
       return wrap(`<h2>${esc(dlg.title)}</h2><p>${dlg.html || esc(dlg.text)}</p>${dlg.check ? `<label class="pachoice"><input type="checkbox" id="dlgck"><span><b>${esc(dlg.check.label)}</b></span></label>` : ""}
         <div class="acts" style="justify-content:flex-end"><button class="btn" data-act="dlgx">${esc(dlg.no || "Cancel")}</button><button class="btn ${dlg.safe ? "primary" : "danger"}" data-act="${esc(dlg.act)}" data-id="${esc(dlg.id || "")}"${dlg.q ? ` data-q="${dlg.q}"` : ""} data-ok="1">${esc(dlg.ok)}</button></div>`, 440);
@@ -57,6 +57,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (dlg.type === "align") return this._alignHtml(dlg, wrap);
     if (dlg.type === "prop") return this._propHtml(dlg, wrap);
     if (dlg.type === "sitedisp") return this._siteDispHtml(dlg, wrap);
+    if (dlg.type === "outside") return this._outDlgHtml(dlg, wrap);
     if (dlg.type === "lightb") return this._lightBoundsHtml(dlg, wrap);
     if (dlg.type === "props") return this.property && this.property.done ? this._propsHtml(wrap) : "";
     if (dlg.type === "propadd") return this._propAddHtml(dlg, wrap);
@@ -83,8 +84,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     if (dlg.type === "ready") return wrap(this._readyHtml(), 580);
     if (dlg.type === "added") return wrap(this._addedHtml(), 520);
+    if (dlg.type === "dbedit") return wrap(this._dbEditHtml(), 560);
+    if (dlg.type === "dbremove") return wrap(this._dbRemoveHtml(), 440);
     if (dlg.type === "adddash") return wrap(this._addDashHtml(), 560);
     if (dlg.type === "newdash") return wrap(this._newDashHtml(), 520);
+    if (dlg.type === "dbset") return wrap(this._dashSetHtml(), 460);
+    if (dlg.type === "dbsrc") return wrap(this._dashSrcHtml(), 520);
     if (dlg.type === "newdone") {
       return wrap(`<h2 class="okttl">${SVG.okcircle}“${esc(dlg.title)}” is ready</h2>
         <p>${dlg.mobile ? "Your mobile dashboard is in the sidebar. It shows your floorplans, rooms and devices, made for the phone." : "Your new dashboard is in the sidebar, with all your floorplans."} It updates by itself when you change things here.</p>
@@ -126,71 +131,125 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }).join("")}</div>`;
   },
 
-  /**.14.9.30 #2: "I'm ready" / "Dashboards": the scope (a plan, or the property with its
-   * plans), its devices (unique), the Floorplan Dashboard and the Mobile dashboard (Open / Create), facts only. */
+  /** CD50: "I'm ready" / "Dashboards": the scope (a plan, or the property with its plans) and every dashboard of
+   *  Home Assistant with a Device Floorplan card of it, each card with Open, Edit (its plans) and Remove; the other
+   *  dashboards with Device Floorplan folded below. No device counts (the Device Explorer has them). */
   _readyHtml() {
     const p = this._plan();
     const dlg = this.s.dialog;
     const sc = this._dashScope();
-    const ico = `<span class="asi big"><ha-icon icon="${sc.icon}"></ha-icon></span>`;
-    const title = dlg.fresh && sc.prop ? "Your property is ready" : esc(sc.name);
+    // CD51: the window is about dashboards; the plan or property is the context line under the title.
+    const ico = `<span class="asi big"><ha-icon icon="mdi:view-dashboard-outline"></ha-icon></span>`;
+    const title = dlg.fresh && sc.prop ? "Your property is ready" : "Dashboards";
     let sub;
     if (sc.prop) {
       const { nb, nf } = this._propCounts();
       sub = `${sc.sub ? `${esc(sc.sub)} · ` : ""}Property · ${nb} building${nb === 1 ? "" : "s"} · ${nf} floor${nf === 1 ? "" : "s"}`;
     } else sub = p.site || p.kind === "view" ? "Site plan" : "Floorplan";
-    // Unique devices: a device placed on two plans of the scope counts once.
-    const seen = new Set();
-    let approx = 0;
-    const per = new Map();
-    for (const pl of sc.plans) {
-      const pos = this._planPos(pl);
-      per.set(pl.id, Object.keys(pos).length);
-      for (const [id, x] of Object.entries(pos)) {
-        if (seen.has(id)) continue;
-        seen.add(id);
-        if (x.approx) approx++;
-      }
-    }
-    const placed = seen.size;
-    // To place: devices of the scope's floors and rooms, placed on none of its plans; skipped ones never count.
-    let left;
-    if (sc.prop) {
-      const fl = new Set(sc.plans.map((x) => x.floor_id).filter(Boolean));
-      const ar = new Set(sc.plans.flatMap((x) => Object.keys((x.id === this.s.planId ? this.work && this.work.shapes : x.shapes) || {})));
-      left = this.devices.filter((d) => !this.skipped.has(d.id) && !d.all_hidden && !seen.has(d.id) && (!d.loose || d.physical) && ((d.floor_id && fl.has(d.floor_id)) || (d.area_id && ar.has(d.area_id)))).length;
-    } else left = this.devices.filter((d) => this._inScope(d) && this._status(d) === "unplaced" && (!d.loose || d.physical)).length;
-    const total = placed + left;
-    const pc = (n) => (total ? (n / total) * 100 : 0);
-    const prog = `<div class="rdprog"><div class="prog"><span><span class="plk ok">${placed - approx} device${placed - approx === 1 ? "" : "s"} placed</span>${approx ? ` · <span class="plk ap">${approx} approximate</span>` : ""}</span><span class="plk rem">${left ? `${left} to place` : "all placed"}</span></div><div class="pbar"><i class="pok" style="width:${pc(placed - approx)}%"></i>${approx ? `<i class="pap" style="width:${pc(approx)}%"></i>` : ""}</div></div>`;
+    sub = `<ha-icon class="rdctx" icon="${sc.icon}"></ha-icon>${esc(sc.name)} · ${sub}`;
+    // Said only when something changed since the dialog was last opened.
     const df = dlg.diff;
-    let fact = "";
-    if (df) {
-      const parts = [df.added ? `${df.added} device${df.added === 1 ? "" : "s"} placed` : "", df.moved ? `${df.moved} moved` : "", df.removed ? `${df.removed} removed` : ""].filter(Boolean);
-      fact = parts.length ? `${parts.join(" · ")} since last time` : "No changes since last time";
-    }
+    const parts = df ? [df.added ? `${df.added} device${df.added === 1 ? "" : "s"} placed` : "", df.moved ? `${df.moved} moved` : "", df.removed ? `${df.removed} removed` : ""].filter(Boolean) : [];
+    const fact = parts.length ? `${parts.join(" · ")} since last time` : "";
     // A plan whose sensor is missing can't be shown by any card: say so, never "all is well".
     const st = (this._hass && this._hass.states) || {};
     const missing = sc.plans.filter((x) => x.sensor_entity && !st[x.sensor_entity]);
     const err = missing.length ? `<div class="err"><ha-icon icon="mdi:alert-outline"></ha-icon> ${missing.length === 1 ? `The sensor of ${esc(missing[0].name)} is missing in Home Assistant, so cards can't show it.` : `The sensors of ${missing.map((x) => esc(x.name)).join(", ")} are missing in Home Assistant, so cards can't show them.`} Restart Home Assistant; if it stays missing, check the log for Device Floorplan.</div>` : "";
-    const tree = sc.prop ? this._propTreeHtml(sc, per) : "";
+    const tree = sc.prop ? this._propTreeHtml(sc) : "";
     const idx = dlg.idx;
-    const dash = (mobile) => {
-      const hit = idx ? idx.find((e) => e.mobile === mobile && this._dashCovers(e, sc)) : null;
-      const kind = mobile ? "Portrait &amp; landscape" : "Desktop &amp; wall panels";
-      const end = idx === undefined ? `<span class="asst">Checking…</span>` : hit ? `<button class="btn primary" data-act="opendash" data-path="${esc(hit.path)}">Open<ha-icon icon="mdi:open-in-new"></ha-icon></button>` : `<button class="btn" data-act="dbcreate" data-m="${mobile ? 1 : 0}">Create</button>`;
-      return `<div class="rddash"><span class="asi big"><ha-icon icon="${mobile ? "mdi:cellphone" : "mdi:view-dashboard-outline"}"></ha-icon></span><span class="ast"><b>${mobile ? "Mobile dashboard" : "Floorplan Dashboard"}</b><small>${hit ? `${esc(hit.title)} · ` : ""}${kind}</small></span>${end}</div>`;
+    // One block per dashboard, its cards in the order they sit on it; chips are counted on the dashboard's line.
+    const blocks = (list) => {
+      const by = new Map();
+      for (const e of list) {
+        const k = e.dash.key || "";
+        if (!by.has(k)) by.set(k, { dash: e.dash, yaml: e.yaml, cards: [], chips: 0 });
+        if (e.kind === "chip") by.get(k).chips++;
+        else by.get(k).cards.push(e);
+      }
+      // CD53: names tell dashboards apart; the address only when two have the same name.
+      const names = {};
+      for (const b of by.values()) names[b.dash.title] = (names[b.dash.title] || 0) + 1;
+      const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+      return [...by.values()].filter((b) => b.cards.length).map((b) => {
+        const mob = b.cards.length === 1 && b.cards[0].kind === "mobiledash";
+        const nFp = b.cards.filter((e) => e.kind === "card").length, nMob = b.cards.filter((e) => e.kind === "mobilecard").length;
+        const meta = [
+          mob ? "Mobile dashboard" : [nFp ? pl(nFp, "Floorplan card") : "", nMob ? pl(nMob, "Mobile card") : ""].filter(Boolean).join(" · "),
+          b.chips ? pl(b.chips, "chip") : "",
+          names[b.dash.title] > 1 ? (b.dash.url_path ? `/${esc(b.dash.url_path)}` : "Overview") : "",
+          b.yaml ? `<span class="rdyaml" title="Managed in YAML: change it in its file">YAML</span>` : "",
+        ].filter(Boolean).join(" · ");
+        // CD53 (John 17:44 / 17:49): the title row with "In HA sidebar" / "Hidden from HA sidebar"; Open and the gear.
+        const pill = b.dash.url_path ? `<span class="rdside">${b.dash.side === false ? "Hidden from HA sidebar" : "In HA sidebar"}</span>` : "";
+        const gear = b.dash.id && !b.yaml ? `<button class="iconbtn rdgear" data-act="dbset" data-k="${esc(b.dash.key || "")}" title="Dashboard settings" aria-label="Dashboard settings"><ha-icon icon="mdi:cog-outline"></ha-icon></button>` : "";
+        const open = `<button class="btn" data-act="opendash" data-path="${esc(b.cards[0].path)}">Open<ha-icon icon="mdi:open-in-new"></ha-icon></button>`;
+        const rows = b.cards.map((e) => {
+          const at = idx.indexOf(e);
+          const ic = e.kind === "card" ? "mdi:floor-plan" : e.kind === "mobiledash" ? "dfp:mobile" : "mdi:cellphone";
+          const isMob = e.kind !== "card";
+          // CD53: the card's ⋮: Change plans, Settings from (mobile), Remove (a mobile dashboard: the gear deletes it).
+          const items = [`<button data-act="dbedit" data-i="${at}"><ha-icon icon="mdi:pencil-outline"></ha-icon>Change plans</button>`,
+            e.kind === "mobilecard" ? `<button data-act="dbsrc" data-i="${at}"><ha-icon icon="mdi:link-variant"></ha-icon>Settings from…</button>` : "",
+            e.kind !== "mobiledash" ? `<button class="danger" data-act="dbremove" data-i="${at}"><ha-icon icon="mdi:delete-outline"></ha-icon>Remove</button>` : ""].join("");
+          const more = e.yaml ? "" : `<details class="rdmore"><summary class="iconbtn" title="More"><ha-icon icon="mdi:dots-vertical"></ha-icon></summary><div class="rdmenu">${items}</div></details>`;
+          // John 24 Dec 16:52: a mobile card or dashboard says which Floorplan card it takes its settings from.
+          let from = "";
+          if (isMob && e.cfg && e.cfg.copy_settings !== false) {
+            const src = this._dashSource(e, dlg.fpc);
+            from = !src ? `<small>Settings from…</small>` : src.hit
+              ? `<small>Settings from <button class="link rdsrc" data-act="opendash" data-path="${esc(src.hit.path)}">${esc(src.hit.short)}</button></small>`
+              : `<small>Settings from: no Floorplan card found</small>`;
+          }
+          return `<div class="rdcard"><ha-icon class="rdci" icon="${ic}"></ha-icon><span class="ast"><b>${esc(e.kind === "mobiledash" ? this._dashKind(e) : e.view)}</b><small>${e.kind === "mobiledash" ? "" : `${this._dashKind(e)} · `}${esc(this._dashShows(e))}</small>${from}</span><span class="rdacts">${more}</span></div>`;
+        }).join("");
+        return `<div class="rdgrp"><div class="rdgh"><ha-icon icon="${esc(b.dash.icon || "mdi:view-dashboard-outline")}"></ha-icon><span class="ast"><b>${esc(b.dash.title)}${pill}</b><small>${meta}</small></span><span class="rdacts">${open}${gear}</span></div>${rows}</div>`;
+      }).join("");
     };
-    const haBox = `📍 <b>${esc(/plan$/i.test(p.name) ? p.name : `${p.name} plan`)}</b>: a device under Settings → Devices${[p.sensor_entity, p.image_entity].filter(Boolean).length ? `, with ${[p.sensor_entity, p.image_entity].filter(Boolean).map((e) => `<code>${esc(e)}</code>`).join(", ")}` : ""}. It holds your plan and the positions of your devices; deleting the plan removes it.
-        ${p.device_id ? `<br><button class="link" style="padding:4px 0" data-act="opendevice">Open device</button> · ` : "<br>"}<button class="link" style="padding:4px 0" data-act="export">Export…</button>`;
+    let dashes;
+    let count = "";
+    if (idx === undefined) dashes = `<p class="rdfact">Reading your dashboards…</p>`;
+    else {
+      const mine = this._dashMine(idx, sc);
+      const other = idx.filter((e) => !mine.includes(e));
+      const onMine = blocks(mine);
+      const cards = mine.filter((e) => e.kind !== "chip");
+      const nd = new Set(cards.map((e) => e.dash.key || "")).size;
+      count = cards.length ? `${nd} dashboard${nd === 1 ? "" : "s"} · ${cards.length} card${cards.length === 1 ? "" : "s"}` : "";
+      const onOther = blocks(other);
+      dashes = `${onMine || `<p class="rdfact">${sc.prop ? "The property isn't" : "This plan isn't"} on a dashboard yet.</p>`}
+        ${onOther ? `<details class="rdother"><summary>Other dashboards with Device Floorplan</summary><div class="rddashes">${onOther}</div></details>` : ""}`;
+    }
     return `<div class="ashd rdhd">${ico}<span class="ast"><b>${title}</b><small>${sub}</small></span></div>
-      ${prog}${tree}${fact ? `<p class="rdfact">${fact}</p>` : ""}${err}
-      <div class="ash">Your dashboards</div>
-      <div class="rddashes">${dash(false)}${dash(true)}</div>
-      <div class="rdbtns"><button class="btn" data-act="preview"><ha-icon icon="mdi:eye-outline"></ha-icon>Preview live view</button><button class="btn" data-act="toadddash"><ha-icon icon="mdi:plus"></ha-icon>Add to dashboard</button></div>
-      <details class="box"><summary style="cursor:pointer">What's in Home Assistant</summary>${haBox}</details>
+      ${tree}${fact ? `<p class="rdfact">${fact}</p>` : ""}${err}
+      <div class="ash rdcount">On your dashboards${count ? `<span>${count}</span>` : ""}</div>
+      <div class="rddashes">${dashes}</div>
+      <div class="rdbtns">${dlg.via === "manage" ? "" : `<button class="btn" data-act="dbcreate" data-m="0"><ha-icon icon="mdi:view-dashboard-outline"></ha-icon>New Floorplan dashboard</button><button class="btn" data-act="dbcreate" data-m="1"><ha-icon icon="mdi:cellphone"></ha-icon>New Mobile dashboard</button>`}<button class="btn" data-act="toadddash"><ha-icon icon="mdi:plus"></ha-icon>Add to dashboard</button><button class="btn" data-act="preview"><ha-icon icon="mdi:eye-outline"></ha-icon>Preview live view</button></div>
       <p class="rdfact">Changes in the Editor are saved automatically and your dashboards show them.</p>
       <div class="acts"><button class="btn" data-act="closedlg">Done</button></div>`;
+  },
+
+  /** CD50: Edit a card from the Dashboards dialog: which plans it shows. */
+  _dbEditHtml() {
+    const d = this.s.dialog;
+    const e = d.e;
+    return `<h2>Which plans does it show?</h2>
+      <p style="margin-top:0">${esc(e.title)}${e.kind === "mobiledash" ? "" : ` › ${esc(e.view)}`} · ${this._dashKind(e)}</p>
+      ${this._dashScopeHtml(d) || `<p>There is only one plan.</p>`}
+      ${d.err ? `<p class="err">${esc(d.err)}</p>` : ""}
+      <div class="acts"><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="dbsave" ${d.busy ? "disabled" : ""}>${d.busy ? "Saving…" : "Save"}</button></div>`;
+  },
+
+  /** CD50: Remove a card (or delete a mobile dashboard), asked first. */
+  _dbRemoveHtml() {
+    const d = this.s.dialog;
+    const e = d.e;
+    const md = e.kind === "mobiledash";
+    const text = md
+      ? `<p>The dashboard <b>${esc(e.title)}</b> is deleted from Home Assistant and its sidebar, on every phone. Your plans and devices stay as they are.</p>`
+      : `<p>The ${this._dashKind(e)} is removed from <b>${esc(e.title)} › ${esc(e.view)}</b>. Your plans and devices stay as they are.</p>${this._dashLoneView(e) ? `<p>The view “${esc(e.view)}” holds only this card, so the view goes too.</p>` : ""}`;
+    return `<h2>${md ? `Delete the dashboard “${esc(e.title)}”?` : "Remove this card?"}</h2>${text}
+      ${d.err ? `<p class="err">${esc(d.err)}</p>` : ""}
+      <div class="acts" style="justify-content:flex-end"><button class="btn" data-act="closedlg">Cancel</button><button class="btn danger" data-act="dbdel" ${d.busy ? "disabled" : ""}>${d.busy ? "Removing…" : md ? "Delete dashboard" : "Remove card"}</button></div>`;
   },
 
   _addedHtml() {
@@ -201,6 +260,32 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <div class="acts"><button class="btn" data-act="closedlg">Close</button><button class="btn primary" data-act="opendash" data-path="${esc(d.path)}">Open dashboard</button></div>`;
   },
 
+  /** CD53: a dashboard's gear: name, icon, Show in HA sidebar, Delete dashboard. */
+  _dashSetHtml() {
+    const d = this.s.dialog;
+    const others = d.others == null ? "" : d.others ? ` It also deletes the ${d.others} other card${d.others === 1 ? "" : "s"} on it.` : "";
+    return `<h2>${esc(d.dash.title)}</h2>
+      <label class="rdf"><span>Name</span><input id="dbs_name" value="${esc(d.name)}"></label>
+      <label class="rdf"><span>Icon <ha-icon icon="${esc(d.icon)}"></ha-icon></span><input id="dbs_icon" value="${esc(d.icon)}"></label>
+      <label class="rdf row"><input type="checkbox" id="dbs_side" ${d.side ? "checked" : ""}><span>Show in HA sidebar</span></label>
+      ${d.mob ? `<label class="rdf"><span>Settings from</span>${d.cards == null ? `<span class="rdfact">Looking for your Floorplan cards…</span>` : !d.cards.length ? `<span class="rdfact">No Floorplan card yet: each plan's own settings are used.</span>` : `<select id="dbs_src">${d.cards.map((c) => `<option value="${esc(c.key)}" ${c.key === this._dashSrcKey(d.pick, d.cards) ? "selected" : ""}>${esc(c.label)}</option>`).join("")}</select>`}</label>` : ""}
+      ${d.sure ? `<div class="err">Delete “${esc(d.dash.title)}”? This can't be undone.${others}</div>` : ""}
+      ${d.err ? `<div class="err">${esc(d.err)}</div>` : ""}
+      <div class="acts"><button class="btn danger" data-act="dbsetdel" ${d.busy ? "disabled" : ""}>${d.sure ? "Delete dashboard" : "Delete dashboard…"}</button><span style="flex:1"></span><button class="btn" data-act="dbback">Cancel</button><button class="btn primary" data-act="dbsetsave" ${d.busy ? "disabled" : ""}>${d.busy ? "Saving…" : "Save"}</button></div>`;
+  },
+
+  /** John 24 Dec 16:52: which Floorplan card a mobile card or dashboard takes its settings from. */
+  _dashSrcHtml() {
+    const d = this.s.dialog;
+    const list = d.cards == null ? `<p class="rdfact">Looking for your Floorplan cards…</p>`
+      : !d.cards.length ? `<p class="rdfact">No Floorplan card yet: each plan's own settings are used.</p>`
+      : d.cards.map((c) => `<label class="rdf row"><input type="radio" name="dbsrc" value="${esc(c.key)}" ${c.key === this._dashSrcKey(d.pick, d.cards) ? "checked" : ""}><span>${esc(c.label)}</span></label>`).join("");
+    return `<h2>Settings from</h2>
+      <p style="margin-top:0">${esc(d.e.title)} takes its overlays, devices, people and look from this Floorplan card.</p>
+      ${list}${d.err ? `<div class="err">${esc(d.err)}</div>` : ""}
+      <div class="acts"><button class="btn" data-act="dbback">Cancel</button><button class="btn primary" data-act="dbsrcsave" ${d.busy || !(d.cards && d.cards.length) ? "disabled" : ""}>${d.busy ? "Saving…" : "Save"}</button></div>`;
+  },
+
   /** #98: the window behind ⋮ → Create a new (mobile) dashboard: everything pre-filled. */
   _newDashHtml() {
     const d = this.s.dialog;
@@ -208,12 +293,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const inp = (id, v) => `<input id="${id}" value="${esc(v)}" style="padding:8px 10px;border-radius:8px;border:1px solid var(--df-line, #ccc);font:inherit;background:transparent;color:inherit">`;
     const src = d.cards == null
       ? `<span style="opacity:.7">Looking for your Floorplan cards…</span>`
-      : `<select id="nd_src" style="padding:8px 10px;border-radius:8px;font:inherit"><option value="">${d.cards.length ? "The first Floorplan card found" : "The plan's own settings"}</option>${d.cards.map((c) => `<option value="${esc(c.key)}">${esc(c.label)}</option>`).join("")}</select>`;
+      : `<select id="nd_src" style="padding:8px 10px;border-radius:8px;font:inherit">${d.cards.length ? d.cards.map((c) => `<option value="${esc(c.key)}">${esc(c.label)}</option>`).join("") : `<option value="">The plan's own settings</option>`}</select>`;
     return `<h2>${d.mobile ? "Create a new mobile dashboard" : "Create a new dashboard"}</h2>
       <p style="margin-top:0">${d.mobile ? "A dashboard made for the phone, built from your floorplans. It takes its look, overlays and people from the Floorplan card you pick below." : "A new dashboard with one Floorplan card showing all your floorplans."}</p>
       ${row("Name", inp("nd_name", d.name))}
       ${row(`Icon <ha-icon icon="${esc(d.icon)}" style="--mdc-icon-size:18px;vertical-align:middle"></ha-icon>`, inp("nd_icon", d.icon))}
-      ${d.mobile ? row(`Settings from ${this._tip("setfrom", ["Settings from", "The mobile dashboard has no Layer settings of its own. It uses one of your Floorplan cards: its overlays and what each one shows, device names, icons and what a tap does, people, light scenes and look (never its layout).\nTo change them, edit that Floorplan card; the phone picks them up the next time it opens.\nThe first Floorplan card found: whichever card comes first on your dashboards. With no Floorplan card yet, each plan's own defaults are used. Create a Floorplan dashboard first if you want to choose.\nYou can pick another card later in the mobile dashboard's settings."])}`, src) : ""}
+      ${d.mobile ? row(`Settings from ${this._tip("setfrom", ["Settings from", "The mobile dashboard has no Layer settings of its own. It uses one of your Floorplan cards: its overlays and what each one shows, device names, icons and what a tap does, people, light scenes and look (never its layout).\nTo change them, edit that Floorplan card; the phone picks them up the next time it opens.\nWith no Floorplan card yet, each plan's own defaults are used. Create a Floorplan dashboard first if you want to choose.\nYou can pick another card later in the mobile dashboard's settings."])}`, src) : ""}
       ${this._dashScopeHtml(d)}
       <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:12px 0"><input type="checkbox" id="nd_side" checked> Show in sidebar</label>
       ${d.err ? `<p style="color:var(--df-err, #c62828)">${esc(d.err)}</p>` : ""}
@@ -241,8 +326,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // 0.15 #8: the plans on the card, and a new dashboard's name / icon / sidebar.
     const plansBox = this._dashScopeHtml(d); 
     const isNewDash = (d.dashboards.find((x) => x.key === d.key) || {}).mode === "new";
-    const newBox = isNewDash ? `<label class="f">Name<input data-act="dashname" value="${esc(d.name || "")}"></label>
-      <div class="f"><span>Icon</span>${customElements.get("ha-icon-picker") ? `<ha-icon-picker data-dlgicon="1" style="display:block;margin-top:4px"></ha-icon-picker>` : `<input data-act="dashicon" value="${esc(d.icon)}">`}</div>
+    const newBox = isNewDash ? `<label class="f">Name<input id="dash_name" data-act="dashname" value="${esc(d.name || "")}"></label>
+      <div class="f"><span>Icon</span>${customElements.get("ha-icon-picker") ? `<ha-icon-picker data-dlgicon="1" style="display:block;margin-top:4px"></ha-icon-picker>` : `<input id="dash_icon" data-act="dashicon" value="${esc(d.icon)}">`}</div>
       <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0"><input type="checkbox" data-act="dashside" ${d.sidebar !== false ? "checked" : ""}> Show in sidebar</label>` : "";
     const srcBox = `<label class="f"><span>Look and settings from ${this._tip("dashsrc")}</span><select data-act="dashsrc"><option value="">${d.srcCards ? "Default settings" : "Loading your Floorplan cards…"}</option>${(d.srcCards || []).map((c) => `<option value="${esc(c.key)}" ${d.src === c.key ? "selected" : ""}>${esc(c.label)}</option>`).join("")}</select><span style="font-size:12px;color:var(--df-sec)">Copies its overlays, look, rooms and people. The plans come from above.</span></label>`;
     return `<h2>${d.from ? "Add to dashboard" : "Create a dashboard"}</h2><label class="f">Dashboard<select id="dkey" data-act="dashkey">${opts}</select></label>${newBox}${plansBox}${srcBox}${body}
@@ -311,7 +396,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       ${where === "level" ? `<small class="fhelp">Level: 0 = ground floor, 1 = first floor, −1 = basement.</small>` : ""}</div>
       <div class="fsec ${compact ? "fline" : ""}"><div class="fsh"><ha-icon icon="mdi:image-outline"></ha-icon><b>Floorplan image</b>${this._tip("imgbg", ["Floorplan image", imgTip])}</div>${imageBlock}
       ${f.opaque ? `<div class="imgtip warn"><b>This image has a solid background.</b> ${imgTip}</div>` : ""}</div>
-      ${typeBlock}${northBlock}${p ? this._basemapBlock(p, f) : ""}${importLink}<div class="err" id="formerr">${esc(f.err || "")}</div>
+      ${typeBlock}${northBlock}${p ? this._outBlock(p, f) : ""}${p ? this._basemapBlock(p, f) : ""}${importLink}<div class="err" id="formerr">${esc(f.err || "")}</div>
       <div class="acts">${inline ? "" : `<button class="btn" data-act="closedlg">Cancel</button>`}<button class="btn primary" data-act="saveform" ${f.busy ? "disabled" : ""}>${f.busy ? "Saving…" : p ? (f.image ? "Save with new image" : "Save") : "Create plan"}</button></div></div>`;
   },
 

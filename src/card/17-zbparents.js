@@ -11,6 +11,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if ((by[l.a] || {}).role === "coordinator") continue;
       if (!out[l.a] || l.lqi > out[l.a].lqi) out[l.a] = { p: l.b, lqi: l.lqi };
     }
+    for (const [k, d] of Object.entries(by)) if (d.parent) out[k] = { p: d.parent, lqi: d.lqi, sure: true };
     return out;
   },
 
@@ -23,7 +24,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     let cur = s;
     for (let i = 0; i < 6; i++) {
       let up = null;
-      if (cur.item.via && this._specs.get(cur.item.via)) up = this._specs.get(cur.item.via);
+      const sure = cur.ieee && (parents[ieeeKey(cur.ieee)] || {}).sure;
+      if (!sure && cur.item.via && this._specs.get(cur.item.via)) up = this._specs.get(cur.item.via);
       else if (cur.ieee && parents[ieeeKey(cur.ieee)]) {
         const pk = parents[ieeeKey(cur.ieee)].p;
         up = specsByIeee[pk] || { name: (this._zha.byIeee[pk] || {}).role === "coordinator" ? dfT("role.coordinator") : dfT("net.router"), item: {}, last: true };
@@ -43,7 +45,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const me = s.ieee ? ieeeKey(s.ieee) : null;
     for (const x of this._specs.values()) {
       if (x === s || x.type !== "net") continue;
-      if (x.item.via === s.item.id) out.push(x);
+      const par = x.ieee && parents[ieeeKey(x.ieee)];
+      if (x.item.via === s.item.id && !(par && par.sure)) out.push(x);
       else if (me && x.ieee && parents[ieeeKey(x.ieee)] && parents[ieeeKey(x.ieee)].p === me) out.push(x);
     }
     // Devices of this hub that aren't on the plan (or on another floor): names only.
@@ -102,6 +105,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (p.type === "robot") return this._robotPop(p);
     if (p.type === "opening") return this._opPopHtml(p, close); // 0.15.20 (build B)
     if (p.type === "room") return this._roomPop(p);
+    if (p.type === "thermal") return this._tbPop(p, close);
+    if (p.type === "stuck") return this._stuckPop(p, close);
     if (p.type === "appl") {
       const list = (this._appls || []).filter((o) => p.keys.includes(o.ap.item.id));
       if (!list.length) return "";
@@ -150,7 +155,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
         if (w + c) rows.push([dfT("net.connected_here"), [w ? `${w} Wi-Fi` : "", c ? `${c} ${dfT("net.cable")}` : ""].filter(Boolean).join(", ") + ` (${dfT("net.on_floor")})`]);
       }
       if (s.item.parts && s.item.parts.length) rows.push([dfT("net.includes"), s.item.parts.join(", ")]);
-      const parent = s.item.via && this._specs.get(s.item.via);
+      const sure = s.z && s.z.parent;
+      const parent = sure ? [...this._specs.values()].find((x) => x.ieee && ieeeKey(x.ieee) === sure) : s.item.via && this._specs.get(s.item.via);
       if (parent) rows.push([dfT("net.through_k"), parent.name]);
       const none = !(s.z && (s.z.lqi != null || s.z.rssi != null)) && !s.sigEid && !s.rt;
       const hint = none ? `<div style="font-size:12px;color:var(--secondary-text-color)">${s.conns.includes("zigbee") ? dfT("net.no_lqi") : dfT("net.no_signal")}</div>` : "";

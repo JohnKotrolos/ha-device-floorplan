@@ -432,6 +432,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         });
       }
     }
+    this._heatHydrate(); // the Heating section's HA entity pickers
     const prev = this.shadowRoot.querySelector("#cardprev > device-floorplan-card");
     if (prev) prev.hass = this._hass;
     const states = this._hass.states || {};

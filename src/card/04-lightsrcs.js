@@ -542,10 +542,41 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return pulse || air ? `<svg class="taps" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${pulse}${air}</svg>` : "";
   },
 
+  /** HT15 (John 25 Dec 20:19 / 20:23): one Layers row, Heating & cooling, in Live and Comfort; under it Air conditioning,
+   *  Radiators and Underfloor heating. A part shows when the row and its own tick are on. */
+  _hcOn(part) {
+    const ov = this._overlay;
+    if (this._tbOn()) return false; // TB13: no live effects under Thermal behaviour
+    return this._layerOn(ov, "hc", true) && this._layerOn(ov, part, this._layerDefault(ov, part));
+  },
+
+  /** What the plan has of them (the Layers row lists only these): air conditioners, radiators (also a heat-only climate's
+   *  own glow), underfloor heating. */
+  _hcHas(a) {
+    const hass = this._hass, has = { air: false, rads: false, ufh: false };
+    for (const H of this._heaters(a)) {
+      if (H.rads.length) has.rads = true;
+      if (H.ufh.length) has.ufh = true;
+    }
+    for (const item of this._items(a)) {
+      if (item.phantom) continue;
+      const clim = [item.main_entity, ...(item.entities || [])].find((e) => e && domainOf(e) === "climate" && hass && hass.states[e]);
+      if (!clim) {
+        if (item.as === "heater" && !(item.heat && ((item.heat.rads || []).length || (item.heat.ufh || []).length))) has.rads = true;
+        continue;
+      }
+      const modes = (hass.states[clim].attributes || {}).hvac_modes || [];
+      if (modes.includes("cool") || modes.includes("heat_cool") || modes.includes("dry") || modes.includes("fan_only")) has.air = true;
+      else if (!(item.heat && ((item.heat.rads || []).length || (item.heat.ufh || []).length))) has.rads = true;
+    }
+    return has;
+  },
+
   _airHtml(a) {
     const ov = this._overlay;
     if (ov !== "live" && ov !== "comfort") return "";
-    if (ov === "comfort" && !this._layerOn("comfort", "air", this._layerDefault("comfort", "air"))) return "";
+    const airOn = this._hcOn("air"), radsOn = this._hcOn("rads");
+    if (!airOn && !radsOn) return "";
     const hass = this._hass;
     const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
     const areas = a.areas || {};
@@ -559,12 +590,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (item.phantom || this._hidden(item, ov)) continue;
       // 0.14.9.8: a bond led by a climate (an IR air conditioner bonded with its remote and plug) has air flow too.
       if (item.bond && !(item.main_entity && domainOf(item.main_entity) === "climate")) continue;
-      const clim = [item.main_entity, ...(item.entities || [])].find((e) => e && domainOf(e) === "climate" && hass.states[e]);
+      // a climate device, or a switch set as a Heater (its warm glow while heating)
+      const clim = [item.main_entity, ...(item.entities || [])].find((e) => e && domainOf(e) === "climate" && hass.states[e]) || (item.as === "heater" && hass.states[item.main_entity] ? item.main_entity : null);
       if (!clim) continue;
       const st = hass.states[clim];
       const at = st.attributes || {};
       const act = at.hvac_action;
-      let mode = act ? { cooling: "cool", heating: "heat", drying: "dry", fan: "fan" }[act] : { cool: "cool", heat: "heat", dry: "dry", fan_only: "fan", heat_cool: "auto", auto: "auto" }[st.state];
+      const heatOnly = !(at.hvac_modes || []).some((x) => ["cool", "heat_cool", "dry", "fan_only"].includes(x));
+      // HT6: a heater heats by DF's one rule (its activity setting, preheating); an AC by what it reports, else its mode
+      let mode = heatOnly ? (dfHeatNow(hass, clim, item.heat).on ? "heat" : null) : act ? { cooling: "cool", heating: "heat", drying: "dry", fan: "fan" }[act] : { cool: "cool", heat: "heat", dry: "dry", fan_only: "fan", heat_cool: "auto", auto: "auto" }[st.state];
       if (!mode || !live(st)) continue;
       const modes = at.hvac_modes || [];
       const canCool = modes.includes("cool") || modes.includes("heat_cool") || modes.includes("dry") || modes.includes("fan_only");
@@ -578,7 +612,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (group) defs += `<clipPath id="ac${i}">${group.map((sh) => `<polygon points="${sh.map((q) => `${q[0]},${q[1]}`).join(" ")}"/>`).join("")}</clipPath>`;
       const c = COL[mode];
       const clip = group ? ` clip-path="url(#ac${i})"` : "";
+      if (canCool ? !airOn : !radsOn) continue; // HT15: Air conditioning, or Radiators for a heat-only climate's glow
       if (!canCool) {
+        // A heater with radiators or heated rooms set up draws them (_heatHtml), not this one glow (no-impact otherwise).
+        if (item.heat && ((item.heat.rads || []).length || (item.heat.ufh || []).length)) continue;
         // Radiator / underfloor: a soft warm glow while heating.
         const r = W ? (1.5 / W) * 100 : 7;
         defs += `<radialGradient id="ag${i}"><stop offset="0" stop-color="rgb(${c})" stop-opacity=".62"/><stop offset="1" stop-color="rgb(${c})" stop-opacity="0"/></radialGradient>`;
@@ -606,6 +643,147 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     if (!n) return "";
     return `<svg class="air" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
+  },
+
+  /** HT1 / HT10: the heaters of this plan with radiators or heated rooms: placed here (item.heat), and placed on another
+   *  floor that also heats this one (a.heating_ext). {id, name, main, heat, rads, ufh}. */
+  _heaters(a) {
+    if (this._htA === a) return this._ht;
+    const out = [];
+    for (const item of this._items(a)) {
+      const h = item.heat;
+      if (!h || item.phantom || h.own === false || !((h.rads || []).length || (h.ufh || []).length)) continue; // TB19: own floor not served
+      const ents = [item.main_entity, ...(item.entities || [])].filter(Boolean);
+      const main = ents.find((e) => domainOf(e) === "climate") || item.main_entity || null;
+      out.push({ id: item.id, name: item.name, main, heat: h, rads: h.rads || [], ufh: h.ufh || [], item });
+    }
+    for (const x of a.heating_ext || []) out.push({ id: x.id, name: x.name, main: x.main, heat: { src: x.src, ent: x.ent }, rads: x.rads || [], ufh: x.ufh || [] });
+    this._htA = a;
+    this._ht = out;
+    return out;
+  },
+
+  /** HT5-HT11: radiator glows and underfloor loops while a heater heats (Live and Comfort, Layers → Heating). */
+  /** John 25 Dec 13:28: a radiator with Show radiator outline is part of the floorplan picture: in every overlay, under
+   *  the layers, shaded by night and lights like the rest of the picture (drawn with the devices' own pictures). The
+   *  shape: John's picture 02:04, standing in the room against its wall. */
+  _radOutlineHtml(a) {
+    const rads = [];
+    for (const H of this._heaters(a)) for (const r of H.rads) if (r.outline) rads.push(r);
+    if (!rads.length) return "";
+    const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
+    const W = a.real_width_m || 0, m = (v) => (W ? (v / W) * 100 : v * 6), areas = a.areas || {}, f2 = (v) => v.toFixed(2);
+    let out = "";
+    for (const r of rads) {
+      const { nx, ny } = dfRadSide(r, ratio, (x, y) => Object.keys(areas).some((id) => areas[id].shape && inPoly(x, y, areas[id].shape)));
+      const o = dfRadOutline(r, nx, ny, ratio, m(0.1), m(0.06));
+      out += `<polygon points="${o.poly.map((q) => `${f2(q[0])},${f2(q[1])}`).join(" ")}" fill="rgba(245,243,238,.95)" stroke="rgba(110,110,110,.9)" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
+        + o.ribs.map((q) => `<line x1="${f2(q[0])}" y1="${f2(q[1])}" x2="${f2(q[2])}" y2="${f2(q[3])}" stroke="rgba(110,110,110,.7)" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join("");
+    }
+    return `<svg class="air radout" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${out}</svg>`;
+  },
+
+  _heatHtml(a) {
+    const ov = this._overlay;
+    if (ov !== "live" && ov !== "comfort") return "";
+    const hs = this._heaters(a);
+    const radsOn = this._hcOn("rads"), ufhOn = this._hcOn("ufh");
+    if (!hs.length || (!radsOn && !ufhOn)) return "";
+    const hass = this._hass;
+    const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
+    const W = a.real_width_m || 0;
+    const m = (v) => (W ? (v / W) * 100 : v * 6); // metres → % of the width
+    const areas = a.areas || {};
+    const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const RED = "232,74,52";
+    const f2 = (v) => v.toFixed(2);
+    let defs = "", glow = "", lines = "", n = 0;
+    const L = window.__dfcNight ? window.__dfcNight.links(a) : null;
+    for (const H of hs) {
+      const now = dfHeatNow(hass, H.main, H.heat);
+      // Radiators: the glow while heating (HT8 / HT9); their outline is part of the picture (_radOutlineHtml).
+      for (const r of radsOn ? H.rads : []) {
+        // In width units (y / ratio) so the glow keeps its shape on any picture.
+        const roomAt = (x, y) => Object.keys(areas).find((k) => areas[k].shape && inPoly(x, y, areas[k].shape)) || null;
+        const { ax, ay, bx, by, len, ux, uy, cx, cy, nx, ny } = dfRadSide(r, ratio, (x, y) => !!roomAt(x, y));
+        // its room (the glow stays inside it): the first room on the room side
+        const aid = [0.5, 1.5, 3].map((k) => roomAt(cx + nx * k, (cy + ny * k) * ratio)).find(Boolean) || null;
+        if (!now.on) continue;
+        const reach = m(r.reach || 0.6);
+        const i = n++;
+        const group = aid ? shapeGroup(areas, aid) : null;
+        if (group) defs += `<clipPath id="hc${i}">${group.map((sh) => `<polygon points="${sh.map((q) => `${q[0]},${q[1]}`).join(" ")}"/>`).join("")}</clipPath>`;
+        // A rounded band along the radiator, out into the room, blurred: an ellipse through the band's middle.
+        const mx = cx + nx * reach * 0.35, my = cy + ny * reach * 0.35;
+        const rx = len / 2 + reach * 0.6, ry = reach * 0.95;
+        const ang = (Math.atan2(uy, ux) * 180) / Math.PI;
+        const op = now.assumed ? 0.32 : 0.62;
+        defs += `<radialGradient id="hg${i}"><stop offset="0" stop-color="rgb(255,128,64)" stop-opacity="${op}"/><stop offset=".55" stop-color="rgb(255,128,64)" stop-opacity="${(op * 0.55).toFixed(2)}"/><stop offset="1" stop-color="rgb(255,128,64)" stop-opacity="0"/></radialGradient>`;
+        const pulse = now.assumed || still ? "" : `<animate attributeName="opacity" values=".72;1;.72" dur="4s" repeatCount="indefinite"/>`;
+        // HT16 (John 25 Dec 20:35 / 20:36): three thin heat waves with the glow, bowing into the room; they drift out
+        // slowly and fade; still with reduced motion, and faint and still while heating is only assumed.
+        const wave = (d) => {
+          const ix = ux * len * 0.08, iy = uy * len * 0.08, bow = reach * 0.18;
+          return `M${f2(ax + ix + nx * d)},${f2(ay + iy + ny * d)} Q${f2(cx + nx * (d + bow))},${f2(cy + ny * (d + bow))} ${f2(bx - ix + nx * d)},${f2(by - iy + ny * d)}`;
+        };
+        const ws = `fill="none" stroke="rgb(255,128,64)" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"`;
+        let waves = "";
+        if (now.assumed || still) {
+          for (const k of [1, 2, 3]) waves += `<path d="${wave((reach * k) / 4)}" ${ws} stroke-opacity="${now.assumed ? 0.3 : 0.6}"/>`;
+        } else {
+          const go = reach * 0.6, tx = f2(nx * go), ty = f2(ny * go);
+          for (const k of [0, 1, 2]) waves += `<g opacity="0"><path d="${wave(reach * 0.08)}" ${ws}/><animateTransform attributeName="transform" type="translate" from="0 0" to="${tx} ${ty}" dur="3s" begin="-${k}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.75;.45;0" dur="3s" begin="-${k}s" repeatCount="indefinite"/></g>`;
+        }
+        glow += `<g${group ? ` clip-path="url(#hc${i})"` : ""}><g transform="scale(1 ${ratio})"><ellipse cx="${f2(mx)}" cy="${f2(my)}" rx="${f2(rx)}" ry="${f2(ry)}" transform="rotate(${f2(ang)} ${f2(mx)} ${f2(my)})" fill="url(#hg${i})">${pulse}</ellipse>${waves}</g></g>`;
+      }
+      // Underfloor (HT7 / HT11): heated rooms joined where they open into each other, loops inside, a pipe through a door.
+      if (!now.on || !H.ufh.length || !ufhOn) continue;
+      const polys = [];
+      // HT12: the whole floor = every room of the plan with a shape
+      const whole = H.ufh.find((u) => u.all), skip = new Set((whole && whole.skip) || []); // outdoor rooms left out
+      const list = whole ? Object.keys(areas).filter((k) => areas[k].shape && !skip.has(k)).map((k) => ({ area: k })) : H.ufh;
+      for (const u of list) {
+        if (u.area && areas[u.area] && areas[u.area].shape) polys.push({ k: u.area, sh: areas[u.area].shape });
+        else if (Array.isArray(u.pts) && u.pts.length >= 3) polys.push({ k: u.id, sh: u.pts, drawn: true });
+      }
+      const w = (i, j) => (L && !polys[i].drawn && !polys[j].drawn ? L.w(polys[i].k, polys[j].k) : 0);
+      const seen = new Set(), groups = [], doors = [];
+      for (let i = 0; i < polys.length; i++) {
+        if (seen.has(i)) continue;
+        const g = [i];
+        seen.add(i);
+        for (let q = 0; q < g.length; q++) for (let j = 0; j < polys.length; j++) if (!seen.has(j) && w(g[q], j) >= 1) { seen.add(j); g.push(j); }
+        groups.push(g);
+      }
+      for (let i = 0; i < polys.length; i++) for (let j = i + 1; j < polys.length; j++) if (w(i, j) === 0.5 && L) for (const b of L.joints(polys[i].k, polys[j].k)) doors.push(b);
+      const sp = m(0.5), mg = m(0.25);
+      const paths = [];
+      for (const g of groups) {
+        const sh = g.map((i) => polys[i].sh);
+        // the joints between rooms of one open space count as floor too (no gap where there is no wall)
+        if (L) for (const i of g) for (const j of g) if (i < j) for (const b of L.joints(polys[i].k, polys[j].k)) sh.push(b);
+        paths.push(...dfHeatLoops(sh, sp, mg, ratio));
+      }
+      for (const b of doors) {
+        const xs = b.map((p) => p[0]), ys = b.map((p) => p[1] / ratio);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        const across = x1 - x0 < y1 - y0; // the pipe crosses the wall: along the box's short side
+        const cxm = (x0 + x1) / 2, cym = ((y0 + y1) / 2) * ratio, e = mg + sp / 2;
+        paths.push(across ? [[x0 - e, cym], [x1 + e, cym]] : [[cxm, (y0 - e) * ratio], [cxm, (y1 + e) * ratio]]);
+      }
+      const op = now.assumed ? 0.5 : 1;
+      for (const pl of paths) {
+        const d = `M${pl.map((p) => `${f2(p[0])},${f2(p[1])}`).join("L")}`;
+        lines += `<path d="${d}" fill="none" stroke="rgba(${RED},${(0.22 * op).toFixed(2)})" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`
+          + `<path d="${d}" fill="none" stroke="rgba(${RED},${(0.75 * op).toFixed(2)})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+        if (!now.assumed && !still) {
+          // C's pulse: a warm band running slowly along the pipe
+          lines += `<path d="${d}" fill="none" stroke="rgba(255,150,80,.9)" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke" pathLength="100" stroke-dasharray="6 94"><animate attributeName="stroke-dashoffset" from="100" to="0" dur="14s" repeatCount="indefinite"/></path>`;
+        }
+      }
+    }
+    if (!glow && !lines) return "";
+    return `<svg class="air heat" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}<filter id="hblur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".35"/></filter></defs>${glow}<g filter="url(#hblur)">${lines}</g></svg>`;
   },
 
   /** 0.7.0: every door / window / shutter spot on the plan (devices and entity spots, bonded too). */
@@ -796,6 +974,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if ((opts.motion_as || "pulse") === "icons") return "";
     // MP-1 (John 12 Dec 18:35): no room glow when Live doesn't show Motion & presence
     if (!(opts.show || LIVE_DEFAULT).includes("motion")) return "";
+    if (!this._layerOn("live", "activity", true)) return ""; // CD1: Layers → Room activity off
     const areas = a.areas || {};
     const now = this._now();
     this._pulseT = this._pulseT || {};

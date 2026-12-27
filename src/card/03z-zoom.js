@@ -135,7 +135,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         clearTimeout(this._armT);
         clearTimeout(this._holdT);
         this._xArm = false;
-      } else if (pts.size === 1 && this._zm.z > 1.001 && (e.pointerType !== "mouse" || !e.target.closest("[data-k],[data-person],.chip,.m"))) {
+      } else if (pts.size === 1 && this._zm.z > 1.001 && !e.target.closest(".llspot.vl") && (e.pointerType !== "mouse" || !e.target.closest("[data-k],[data-person],.chip,.m"))) { // CD20: a virtual light drags itself, not the plan
         g = { b, x0: e.clientX, y0: e.clientY, zx: this._zm.x, zy: this._zm.y, moved: false };
       }
     }, true);

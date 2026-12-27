@@ -1,8 +1,8 @@
-// Device Floorplan 0.16.2: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.16.3: the Floorplan Editor. Built from src/ by tools/build.mjs (comments are in the sources).
 // Includes Re-Shape (src/reshape), the floorplan geometry engine, Copyright 2026 John Kotrolos, licensed under the Apache License 2.0: see LICENSE-ReShape and NOTICE in custom_components/device_floorplan.
 
 const WS = "device_floorplan";
-const VERSION = "0.16.2";
+const VERSION = "0.16.3";
 
 function kelvinRgb(k) {
   const t = Math.max(1000, Math.min(12000, k)) / 100;
@@ -252,9 +252,9 @@ function screenPoly(x, y, x2, y2, r, a, ratio, tx, ty) {
   return { pts: P.map(([px, py]) => [px, py * ratio]), from: [mx, my * ratio], to: [mx + nx * r, (my + ny * r) * ratio] };
 }
 const clone = (o) => JSON.parse(JSON.stringify(o ?? null));
-const PLAN_WORK = { positions: {}, anchors: {}, refs: [], hidden_rooms: [], bonds: {}, bond_meta: {}, phantoms: {}, shapes: {}, reader: {}, openings: {}, op_skip: {}, op_legacy: {} };
+const PLAN_WORK = { positions: {}, anchors: {}, refs: [], hidden_rooms: [], bonds: {}, bond_meta: {}, phantoms: {}, shapes: {}, reader: {}, openings: {}, op_skip: {}, op_legacy: {}, heat_ext: {} };
 const SITE_COLOURS = [["#eeebe3", "Light ground"], ["#d7e3c8", "Grass"], ["#dcdcd8", "Paving"], ["#2b2f33", "Dark", true]];
-const PLAN_SETTINGS = ["image_type", "frame", "north", "geo", "basemap", "light_bounds", "ceiling", "robots", "pace", "pace_default", "anchors_centered"];
+const PLAN_SETTINGS = ["image_type", "frame", "north", "geo", "basemap", "light_bounds", "ceiling", "outside", "robots", "pace", "pace_default", "anchors_centered"];
 
 const dfInApp = () => /Home ?Assistant\//i.test(navigator.userAgent || "") || !!(window.externalApp || (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.getExternalAuth));
 const LAYERS_DEFAULT = { refs: true, rooms: true, devices: true };
@@ -887,6 +887,7 @@ header h1 .logo { width:32px; height:32px; }
 .ipop { position:fixed; top:-999px; left:-999px; width:260px; z-index:var(--z-tip); background: var(--df-card); color: var(--primary-text-color); border:1px solid var(--df-div); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.22); padding:10px 12px; font-size:12.5px; line-height:1.45; font-style:normal; font-weight:400; text-align:left; white-space:normal; }
 .ipop b { display:block; font-size:13px; margin-bottom:4px; }
 .ipop .ipb { white-space: pre-line; }
+.ipop .ipr { display:block; } .ipop .ipr .ipp { display:block; margin:0 0 6px; } .ipop .ipr .iph { display:block; font-weight:500; margin:8px 0 2px; } .ipop .ipr ul { margin:0 0 6px; padding-left:16px; } .ipop .ipr li { margin:2px 0; }
 .ipop a { color: var(--df-primary); }
 .ipop .x { position:absolute; top:4px; right:4px; border:0; background:transparent; color: var(--df-sec); cursor:pointer; font-size:13px; }
 .ovctl.layerctl { display:flex; gap:6px; align-items:flex-start; }
@@ -928,6 +929,40 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .tza { position:absolute; box-sizing:border-box; border:2px dashed #f59e0b; background: rgba(245,158,11,.12); border-radius:6px; pointer-events:none; z-index:5; }
 .lhd { position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; background:#f59e0b; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.4); cursor:grab; pointer-events:auto; touch-action:none; z-index:6; }
 .details .layerpop > * { flex:none; }
+.htsec { display:flex; flex-direction:column; gap:4px; font-size:13px; }
+.htsec .htl { font-size:12px; color: var(--df-sec); margin-top:8px; }
+.htsec .htl:first-child { margin-top:0; }
+.htsec .hth { font-size:12px; color: var(--df-sec); }
+.htsec .htnow { font-size:12px; }
+.htseg { display:flex; border:1px solid var(--df-div); border-radius:8px; overflow:hidden; }
+.htseg button { flex:1; border:0; border-right:1px solid var(--df-div); background:none; color:inherit; font:inherit; font-size:12px; padding:6px 4px; cursor:pointer; }
+.htseg button:last-child { border-right:0; }
+.htseg button.on { background: color-mix(in srgb, var(--df-primary) 14%, transparent); color: var(--df-primary); font-weight:500; }
+.htsec .htrow { display:flex; flex-direction:row; align-items:center; gap:8px; padding:6px 0; margin:0; border:0; border-bottom:1px solid var(--df-div); background:none; color:inherit; font:inherit; text-align:left; width:100%; cursor:pointer; }
+.htsec .htrow .htt { flex:1; min-width:0; }
+.htsec .htrow b { display:block; font-weight:500; }
+.htsec .htrow small { display:block; color: var(--df-sec); font-size:11px; }
+.htsec .htrow input[type=checkbox] { margin:0; flex:none; }
+.htsec .htrow ha-icon { --mdc-icon-size:18px; color: var(--df-sec); }
+.htsec .htlink { align-self:flex-start; background:none; border:0; padding:4px 0; color: var(--df-primary); font:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:4px; --mdc-icon-size:16px; }
+.htsec .htdanger { color: var(--error-color, #b3261e); }
+.htsec .htfield { display:flex; flex-direction:column; gap:3px; }
+.htsec .htfield input:not([type]), .htsec .htfield select { padding:6px 8px; border-radius:8px; border:1px solid var(--df-div); font:inherit; background:transparent; color:inherit; }
+.htsec .htlen { display:flex; justify-content:space-between; gap:8px; border:1px solid var(--df-div); border-radius:8px; padding:6px 8px; }
+.htsec .htlen small { color: var(--df-sec); }
+.htsec .htprev { border-radius:8px; overflow:hidden; background: var(--df-div); height:96px; }
+.htsec .htprev svg { display:block; width:100% !important; height:100% !important; max-width:none; }
+.htsec .htddw { position:relative; margin-top:6px; }
+.htsec .htdd { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; border:1px solid var(--df-div); border-radius:8px; padding:6px 8px; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; --mdc-icon-size:18px; }
+.htsec .htddm { border:1px solid var(--df-div); border-radius:8px; margin-top:4px; padding:0 8px; max-height:240px; overflow:auto; }
+.htsec .htddm .htrow:last-child { border-bottom:0; }
+.htgrab { pointer-events: stroke; cursor: move; }
+.htsec .htlen input { width:6em; border:0; padding:0; font:inherit; background:transparent; color:inherit; }
+.htsec .htlen > span:not(small) { margin-right:auto; }
+.htsec ha-entity-picker { display:block; }
+.htsec .htname b { display:block; font-weight:500; font-size:14px; }
+.htsec .htname small { color: var(--df-sec); font-size:12px; }
+.htsec .htacts { display:flex; justify-content:space-between; margin-top:6px; }
 .lsec { display:flex; flex-direction:column; gap:6px; border:1px solid color-mix(in srgb, #f59e0b 45%, transparent); background: color-mix(in srgb, #f59e0b 8%, var(--df-card)); border-radius:10px; padding:8px 10px; }
 .details .lsec .lh { display:flex; align-items:center; gap:6px; font-size:13px; font-weight:500; }
 .details .lsec .lh small { font-weight:400; color: var(--df-sec); margin-left:auto; }
@@ -1395,7 +1430,7 @@ span.lginfo { cursor:help; }
 .rdtree .rdh { display:flex; align-items:center; gap:8px; --mdc-icon-size:18px; color: var(--primary-text-color); font-size:14px; }
 .rdtree .rdh ~ .rdrow { padding-left:24px; }
 .rdtree .rdn small { display:block; font-size:12px; color: var(--df-sec); }
-.rdbtns { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.rdbtns { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
 .rdbtns .btn, .rddash .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; --mdc-icon-size:16px; }
 .okttl .rdt { display:flex; flex-direction:column; }
 .okttl .rdt small { font-size:13px; font-weight:400; color: var(--df-sec); }
@@ -1479,6 +1514,95 @@ span.lginfo { cursor:help; }
 .rddash .ast { flex:1; display:flex; flex-direction:column; }
 .rddash .ast small { font-size:12px; color: var(--df-sec); }
 .rddash .asi.big { --mdc-icon-size:22px; color: var(--df-primary); }
+.sxpick { display:flex; align-items:center; gap:8px; border:1px solid var(--df-div); border-radius:10px; padding:4px 10px; margin-top:12px; --mdc-icon-size:18px; }
+.sxpick select { flex:1; border:0; background:transparent; font:inherit; font-weight:500; color:inherit; padding:6px 0; }
+.sxhow { margin:4px 2px 8px; font-size:12px; color: var(--df-sec); }
+.sxst { display:flex; gap:8px; align-items:flex-start; border-radius:10px; padding:9px 12px; font-size:13px; line-height:1.45; margin:6px 0; --mdc-icon-size:18px; }
+.sxst.green { background: rgba(67,160,71,.12); color: var(--success-color, #2e7d32); }
+.sxst.amber { background: rgba(230,149,0,.13); color: var(--warning-color, #b26a00); }
+.sxst.red { background: rgba(229,57,53,.12); color: var(--error-color, #c62828); }
+.sxst.blue { background: var(--df-tint); color: var(--primary-text-color); }
+.sxsec { border:1px solid var(--df-div); border-radius:10px; margin:6px 0; }
+.sxsech { display:flex; align-items:center; gap:10px; width:100%; border:0; background:transparent; padding:9px 10px; font:inherit; color:inherit; cursor:pointer; --mdc-icon-size:18px; text-align:left; }
+.sxsech b { flex:1; font-weight:500; } .sxsech .chev { color: var(--df-sec); }
+.sxcmp { width:calc(100% - 20px); margin:0 10px; border-collapse:collapse; font-size:13px; }
+.sxcmp th, .sxcmp td { text-align:right; padding:5px 0; border-bottom:1px solid var(--df-div); font-weight:400; } .sxcmp th:first-child, .sxcmp td:first-child { text-align:left; } .sxcmp th { color: var(--df-sec); font-size:12px; }
+.sxtabs { display:flex; gap:4px; margin:10px 10px 4px; } .sxtabs button { border:0; background:transparent; padding:5px 10px; border-radius:8px; font:inherit; font-size:13px; color: var(--df-sec); cursor:pointer; } .sxtabs button.on { background: var(--df-hover); color: var(--primary-text-color); }
+.sxlist { margin:0 10px 8px; } .sxrow { display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--df-div); font-size:13px; --mdc-icon-size:18px; } .sxrow > span { flex:1; } .sxrow span small { display:block; color: var(--df-sec); font-size:12px; } .sxrow > small { color: var(--warning-color, #b26a00); }
+.asst.rev { color: var(--df-primary); }
+.asrow .ast:has(> b > .sxmdot) { position:relative; }
+.sxmdot { position:absolute; left:-9px; top:50%; width:8px; height:8px; margin-top:-4px; border-radius:50%; background: var(--df-primary); }
+.sxdot { position:absolute; top:6px; right:6px; width:8px; height:8px; border-radius:50%; background: var(--df-primary); } [data-act="appmenu"] { position:relative; }
+.sxhr { border:0; border-top:1px solid var(--df-div); margin:12px 0; }
+.sxhrow { display:flex; align-items:center; gap:10px; padding:6px 2px; font-size:13px; border-bottom:1px solid var(--df-div); } .sxhrow .sxwhen { width:110px; color: var(--df-sec); flex:none; } .sxhrow .sxwhat { flex:1; } .sxhrow.wait .sxwhen { color: var(--df-primary); font-weight:500; }
+.sxfoldb { border:0; background:transparent; color: var(--df-sec); cursor:pointer; padding:2px; --mdc-icon-size:18px; }
+.sxitems { display:flex; flex-direction:column; gap:2px; margin:2px 0 6px 122px; font-size:13px; color: var(--df-sec); }
+.sxamb { color: var(--warning-color, #b26a00); } .sxmuted { color: var(--df-sec); font-size:12px; }
+.sxkeep { display:flex; align-items:center; gap:10px; } .sxkeep > span { flex:1; display:flex; flex-direction:column; } .sxkeep small { font-size:12px; color: var(--df-sec); }
+.sxsw { position:relative; width:38px; height:22px; flex:none; } .sxsw input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; } .sxsw i { position:absolute; inset:0; border-radius:11px; background: var(--df-div); transition: background .15s; pointer-events:none; } .sxsw i::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; transition: left .15s; } .sxsw input:checked + i { background: var(--df-primary); } .sxsw input:checked + i::after { left:19px; }
+.sxkv > .sxseg { flex:none; margin-top:0; } .sxnote.sxind { margin:4px 0 8px 122px; }
+.sxpvbox { display:flex; flex-direction:column; gap:3px; border-radius:10px; padding:8px 12px; margin:6px 0; font-size:13px; line-height:1.4; } .sxpvbox b { display:flex; align-items:center; gap:6px; font-weight:500; --mdc-icon-size:16px; } .sxpvbox.info { background: var(--df-tint); } .sxpvbox.amber { border:1px solid rgba(230,149,0,.45); background: rgba(230,149,0,.08); } .sxpvbox.amber b { color: var(--warning-color, #b26a00); }
+.dialog p.sxpvh { margin:8px 2px 3px; font-weight:500; font-size:15px; color: var(--primary-text-color); }
+.sxpvlist { border:1px solid var(--df-div); border-radius:10px; } .sxpvrow { padding:6px 10px; border-bottom:1px solid var(--df-div); } .sxpvrow:last-child { border-bottom:0; } .sxpvrow > div { display:flex; align-items:center; gap:8px; font-size:13px; --mdc-icon-size:16px; } .sxpvrow b { font-weight:500; flex:1; } .sxpvrow small { display:block; margin:2px 0 0 24px; font-size:12px; color: var(--df-sec); }
+.sxchips { display:flex; gap:4px; } .sxchip { font-size:11px; padding:1px 7px; border-radius:8px; } .sxchip.blue { background: var(--df-tint); color: var(--df-primary); } .sxchip.green { background: rgba(67,160,71,.14); color: var(--success-color, #2e7d32); } .sxchip.amber { background: rgba(230,149,0,.14); color: var(--warning-color, #b26a00); }
+.dialog .sxpvul { margin:0 0 4px; padding-left:20px; font-size:13px; line-height:1.4; } .dialog .sxpvul li { margin:0; }
+.sxpvok { display:flex; flex-direction:column; gap:2px; margin:8px 2px 0; font-size:13px; } .sxpvok b { display:flex; align-items:center; gap:6px; font-weight:500; --mdc-icon-size:16px; } .sxpvok b ha-icon { color: var(--success-color, #2e7d32); } .sxpvok span { margin-left:22px; color: var(--df-sec); }
+.dialog p.sxpvfoot { margin:8px 2px 0; font-size:12px; color: var(--df-sec); }
+.sxpvdet { padding:0 10px 6px; }
+.sxpvkv { display:flex; justify-content:space-between; gap:12px; padding:7px 0; font-size:13px; color: var(--df-sec); }
+.sxpvkv > b { color: var(--primary-text-color); font-weight:600; text-align:right; }
+.dialog .sxpvdet p.sxpvkvn { margin:8px 0 4px; padding:10px 0 0; border-top:1px solid var(--divider-color); font-size:13px; line-height:1.45; color: var(--df-sec); }
+.dialog .sxpvdet p.sxpvkvn.top { border-top:0; padding-top:0; } .dialog .sxpvdet p, .dialog .sxpvdet p.sxnote { margin:2px 0 4px; padding:0; font-size:13px; line-height:1.45; color: var(--df-sec); }
+.sxpvsub { display:block; font-weight:400; font-size:12px; color: var(--df-sec); }
+.sxpvul.cols { columns:2; column-gap:18px; margin:2px 0; } .sxpvul.cols li { break-inside:avoid; }
+.sxpvchk { display:grid; grid-template-columns:1fr 1fr; gap:2px 12px; font-size:13px; margin:0 2px 6px; } .sxpvchk span { display:flex; align-items:center; gap:6px; --mdc-icon-size:15px; } .sxpvchk ha-icon { color: var(--success-color, #2e7d32); flex:none; }
+.sxsame { display:flex; align-items:center; gap:4px; border:0; background:transparent; padding:8px 0 4px; font:inherit; font-size:13px; color: var(--df-sec); cursor:pointer; --mdc-icon-size:16px; }
+.sxnote { margin:6px 2px; font-size:13px; color: var(--df-sec); } .sxsec .sxnote { margin:6px 10px; }
+.sxsync .link.danger, .link.danger { color: var(--error-color, #c62828); }
+.sxq { margin:14px 2px 6px; font-size:13px; color: var(--df-sec); }
+.sxopt { display:flex; align-items:flex-start; gap:10px; border:1px solid var(--df-div); border-radius:10px; padding:9px 10px; margin:6px 0; cursor:pointer; }
+.sxopt.on { border-color: var(--df-primary); box-shadow: 0 0 0 1px var(--df-primary) inset; } .sxopt.off { opacity:.55; cursor:default; }
+.sxopt > span { flex:1; display:flex; flex-direction:column; } .sxopt small { font-size:12px; color: var(--df-sec); }
+.sxseg { display:inline-flex; margin-top:8px; border:1px solid var(--df-div); border-radius:8px; overflow:hidden; width:max-content; } .sxseg button { border:0; background:transparent; padding:5px 12px; font:inherit; font-size:13px; color:inherit; cursor:pointer; } .sxseg button.on { background: var(--df-tint); color: var(--df-primary); }
+.sxkv { display:flex; align-items:center; gap:10px; margin:10px 2px; font-size:13px; } .sxkv > span:first-child { width:110px; color: var(--df-sec); flex:none; } .sxkv > span:nth-child(2) { flex:1; }
+.sxul { margin:4px 0 8px; padding-left:20px; line-height:1.5; font-size:13px; } .sxul small { color: var(--df-sec); }
+.rdgrp { border:1px solid var(--df-div); border-radius:12px; padding:6px 8px; display:flex; flex-direction:column; }
+.rdgh { display:flex; align-items:center; gap:10px; padding:4px 4px 6px; --mdc-icon-size:22px; color: var(--df-primary); }
+.rdgh .ast, .rdcard .ast { flex:1; min-width:0; display:flex; flex-direction:column; color: var(--primary-text-color); }
+.rdgh .ast small, .rdcard .ast small { font-size:12px; color: var(--df-sec); }
+.rdcard { display:flex; align-items:center; gap:10px; padding:6px 4px 6px 36px; border-top:1px solid var(--df-div); }
+.rdcard .ast b { font-weight:500; font-size:14px; }
+.rdcard .rdci { --mdc-icon-size:18px; color: var(--df-sec); flex:none; }
+.rdacts { display:flex; align-items:center; gap:2px; flex:none; }
+.rdacts .btn { display:inline-flex; align-items:center; gap:6px; --mdc-icon-size:16px; margin-right:4px; }
+.rdacts .iconbtn { width:34px; height:34px; --mdc-icon-size:20px; color: var(--df-sec); }
+.rdside { font-size:11px; font-weight:400; color: var(--df-sec); border:1px solid var(--df-div); border-radius:6px; padding:1px 6px; margin-left:8px; white-space:nowrap; vertical-align:2px; }
+.rdgh .rdacts .btn { margin-right:2px; }
+.rdgh .rdgear { width:34px; height:34px; --mdc-icon-size:20px; color: var(--df-sec); }
+.rdsrc { padding:0; font-size:12px; }
+.dialog .rdf { display:flex; flex-direction:column; gap:4px; margin:10px 0; font-size:13px; }
+.dialog .rdf > span { opacity:.8; display:flex; align-items:center; gap:6px; --mdc-icon-size:18px; }
+.dialog .rdf select { padding:8px 10px; border-radius:8px; font:inherit; }
+.dialog .rdf input:not([type]) { padding:8px 10px; border-radius:8px; border:1px solid var(--df-line, #ccc); font:inherit; background:transparent; color:inherit; }
+.dialog .rdf.row { flex-direction:row; align-items:center; gap:8px; }
+.dialog .rdf.row > span { opacity:1; }
+.ascard.okc { background: color-mix(in srgb, var(--df-ok) 12%, transparent); }
+.ascard.okc:hover { background: color-mix(in srgb, var(--df-ok) 18%, transparent); }
+.ascard.okc .asi { color: var(--df-ok); background: color-mix(in srgb, var(--df-ok) 16%, transparent); }
+.rdbtns { grid-template-columns:repeat(2, minmax(0, 1fr)) !important; }
+.rdyaml { font-size:11px; font-weight:600; border:1px solid var(--df-div); border-radius:4px; padding:0 4px; }
+.rdctx { --mdc-icon-size:15px; vertical-align:-2px; margin-right:4px; }
+.rdcount { display:flex; justify-content:space-between; align-items:baseline; }
+.rdcount span { text-transform:none; letter-spacing:0; font-weight:400; }
+.rdmore { position:relative; }
+.rdmore > summary { list-style:none; }
+.rdmore > summary::-webkit-details-marker { display:none; }
+.rdmenu { position:absolute; right:0; top:36px; z-index:5; min-width:180px; background: var(--card-background-color, #fff); border:1px solid var(--df-div); border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,.18); padding:4px; display:flex; flex-direction:column; }
+.rdmenu button { display:flex; align-items:center; gap:10px; border:0; background:transparent; padding:9px 10px; border-radius:6px; font:inherit; font-size:14px; color: var(--primary-text-color); cursor:pointer; text-align:left; --mdc-icon-size:18px; }
+.rdmenu button:hover { background: var(--df-hover); }
+.rdmenu button.danger { color: var(--error-color, #b3261e); }
+.rdother > summary { cursor:pointer; font-size:14px; padding:4px 0; color: var(--df-sec); }
+.rdother .rddashes { margin-top:8px; }
 .ready ha-icon { --mdc-icon-size:16px; }
 .live { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; letter-spacing:.06em; color:#fff; background:#e53935; border-radius:12px; padding:3px 10px 3px 8px; }
 .live i { width:8px; height:8px; border-radius:50%; background:#fff; animation: livepulse 1.4s ease-in-out infinite; }
@@ -2072,6 +2196,7 @@ button.lgchip:hover { border-color: var(--df-primary); }
 .fmenu .fsel { gap:12px; align-items:center; }
 .fmenu .fsel .incn { font-size:12.5px; }
 .ipop .ipb { white-space: pre-line; }
+.ipop .ipr { display:block; } .ipop .ipr .ipp { display:block; margin:0 0 6px; } .ipop .ipr .iph { display:block; font-weight:500; margin:8px 0 2px; } .ipop .ipr ul { margin:0 0 6px; padding-left:16px; } .ipop .ipr li { margin:2px 0; }
 .incn { font-size:13px; color: var(--df-sec); }
 .inch .link { font-size:13px; }
 .incgrid { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:6px; }
@@ -2235,6 +2360,7 @@ button.bldrow[disabled] { opacity:.55; cursor:default; }
 .pocard .nmini { width:72px; height:72px; }
 .pocv { display:flex; flex-direction:column; gap:2px; }
 .pocv small { color: var(--df-sec); font-size:13px; }
+.outc { margin:4px 0 14px; } .outpick ha-entity-picker { display:block; } .insp .outsec .ish { cursor:default; } .insp .outsec .ish:hover { background:transparent; }
 .pocv small.nok { color: var(--df-green, #43A047); }
 .pov { font-size:30px; font-weight:600; line-height:1.15; }
 .ponote { margin-top:4px; }
@@ -3079,6 +3205,86 @@ class DfBasemap {
 .dfbm-attr { position:absolute; right:0; bottom:0; padding:1px 5px; font-size:10px; line-height:14px; background:rgba(255,255,255,.75); color:#333; }
 .dfbm-attr:empty { display:none; }`;
   }
+}
+const LM_PLANE = 0.8;
+const LM_CEIL = 2.6;
+const LM_EDGE = (800 / Math.PI) * (1.8 * 1.8) / ((1.8 * 1.8 + 1.5 * 1.5) ** 2);
+const LM_TYPES = ["bulb", "spot", "wall", "panel", "strip"];
+const lmK = (type) => (type === "spot" ? 1.15 : 1);
+const lmDv = (h) => Math.max(0.5, (Number.isFinite(h) ? h : LM_CEIL) - LM_PLANE);
+function lmFromR(type, rM, h) {
+  const d2 = lmDv(h) ** 2;
+  return (Math.PI * LM_EDGE * (d2 + rM * rM) ** 2) / (lmK(type) * d2);
+}
+function lmToR(type, lm, h) {
+  const d2 = lmDv(h) ** 2, s = Math.sqrt((lmK(type) * Math.max(0, lm) * d2) / (Math.PI * LM_EDGE));
+  return Math.sqrt(Math.max(0, s - d2));
+}
+const lmPanel = (wM, hM) => 2500 * wM * hM;
+const lmStrip = (lenM, glowM) => 600 * lenM * (glowM / 0.5);
+function lmRound(lm) {
+  if (!(lm > 0)) return 0;
+  const st = lm < 100 ? 10 : lm < 1000 ? 50 : 100;
+  return Math.max(st, Math.round(lm / st) * st);
+}
+function dfHeatNow(hass, main, heat) {
+  const st = (hass && hass.states) || {};
+  const h = heat || {};
+  const live = (s) => s && !["unavailable", "unknown"].includes(s.state);
+  const fromClimate = (s, reportedOnly) => {
+    if (!live(s)) return { on: false, assumed: false, why: "Unavailable" };
+    const a = s.attributes || {};
+    if (a.hvac_action) {
+      const on = a.hvac_action === "heating" || a.hvac_action === "preheating";
+      return { on, assumed: false, why: on ? "Heating" : a.hvac_action === "idle" ? "Idle" : a.hvac_action === "off" ? "Off" : a.hvac_action };
+    }
+    if (reportedOnly) return { on: false, assumed: false, why: "Not reported" };
+    const modes = a.hvac_modes || [];
+    const heatOnly = !modes.some((m) => ["cool", "heat_cool", "dry", "fan_only"].includes(m));
+    const on = s.state === "heat" || (s.state === "auto" && heatOnly);
+    return { on, assumed: on, why: on ? `Assumed heating (${s.state} mode)` : s.state === "off" ? "Off" : "Not heating" };
+  };
+  const onOff = (s) => (!live(s) ? { on: false, assumed: false, why: "Unavailable" } : { on: s.state === "on", assumed: false, why: s.state === "on" ? "Heating" : "Off" });
+  if (h.src === "entity" && h.ent) {
+    const s = st[h.ent];
+    return h.ent.startsWith("climate.") ? fromClimate(s, true) : onOff(s);
+  }
+  const s = main && st[main];
+  if (!main) return { on: false, assumed: false, why: "No entity" };
+  if (main.startsWith("climate.")) return fromClimate(s, h.src === "reported");
+  return onOff(s);
+}
+
+function dfRadOutline(r, nx, ny, ar, depth, rib) {
+  const ax = r.x1, ay = r.y1 / ar, bx = r.x2, by = r.y2 / ar;
+  const len = Math.hypot(bx - ax, by - ay) || 0.01, ux = (bx - ax) / len, uy = (by - ay) / len;
+  depth = Math.max(depth, len / 10);
+  rib = Math.max(rib, len / 16);
+  const P = (x, y) => [x, y * ar];
+  const poly = [P(ax, ay), P(bx, by), P(bx + nx * depth, by + ny * depth), P(ax + nx * depth, ay + ny * depth)];
+  const n = Math.max(3, Math.min(60, Math.round(len / rib)));
+  const ribs = [];
+  for (let i = 1; i < n; i++) {
+    const px = ax + ux * (len * i) / n, py = ay + uy * (len * i) / n;
+    ribs.push([...P(px + nx * depth * 0.2, py + ny * depth * 0.2), ...P(px + nx * depth * 0.8, py + ny * depth * 0.8)]);
+  }
+  return { poly, ribs };
+}
+
+function dfRadSide(r, ar, inside) {
+  const ax = r.x1, ay = r.y1 / ar, bx = r.x2, by = r.y2 / ar;
+  const len = Math.hypot(bx - ax, by - ay) || 0.01, ux = (bx - ax) / len, uy = (by - ay) / len;
+  const cx = (ax + bx) / 2, cy = (ay + by) / 2;
+  let nx = -uy, ny = ux;
+  for (const k of [0.5, 1.5, 3]) {
+    const f = inside(cx + nx * k, (cy + ny * k) * ar), b = inside(cx - nx * k, (cy - ny * k) * ar);
+    if (f !== b) {
+      if (b) { nx = -nx; ny = -ny; }
+      break;
+    }
+  }
+  if (r.flip) { nx = -nx; ny = -ny; }
+  return { ax, ay, bx, by, len, ux, uy, cx, cy, nx, ny };
 }
 function dfRoomIcon(name) {
   const n = String(name || "").toLowerCase();
@@ -4464,6 +4670,8 @@ class DeviceFloorplanPanel extends HTMLElement {
     window.addEventListener("keydown", this._onKey);
     if (!this._onVis) this._onVis = () => document.visibilityState === "visible" && this._freshInput();
     document.addEventListener("visibilitychange", this._onVis);
+    if (!this._onLoc) this._onLoc = () => this.work && this._sxFromUrl();
+    window.addEventListener("location-changed", this._onLoc);
     this._freshInput();
     if (!window.__dfcPic) import(`${STATIC}/device-floorplan-card.js?v=${VERSION}`).then(() => this._render && this.work && this._render()).catch(() => {});
     if (this._vp && this._ro) this._ro.observe(this._vp.parentElement);
@@ -4526,6 +4734,7 @@ class DeviceFloorplanPanel extends HTMLElement {
     this._unwatchConn();
     window.removeEventListener("keydown", this._onKey);
     if (this._onVis) document.removeEventListener("visibilitychange", this._onVis);
+    if (this._onLoc) window.removeEventListener("location-changed", this._onLoc);
     if (this._ro) this._ro.disconnect();
     this._flushSave();
   }
@@ -4562,6 +4771,7 @@ class DeviceFloorplanPanel extends HTMLElement {
         if (pid && this.plans.some((p) => p.id === pid) && pid !== this.s.planId) this._openPlan(pid);
         this._northGo = true;
       }
+      this._sxFromUrl();
     } catch (err) {
       this.s.error = errText(err);
     }
@@ -4750,7 +4960,7 @@ class DeviceFloorplanPanel extends HTMLElement {
     }
     const f = this._scopeFloor();
     if (!f) return true;
-    return !d.area_id || !d.floor_id || d.floor_id === f;
+    return !d.area_id || !d.floor_id || d.floor_id === f || !!this._heatHome(d.id);
   }
 
   _otherFloorPlan(d) {
@@ -5045,7 +5255,9 @@ class DeviceFloorplanPanel extends HTMLElement {
 
   _change(fn, snap) {
     if (!this.work) return;
-    this._pushUndo(snap);
+    const k = this._chgKey, now = Date.now(), last = this._chgLast;
+    if (!(k && last && last.k === k && now - last.t < 2500)) this._pushUndo(snap);
+    this._chgLast = k ? { k, t: now } : null;
     fn();
     this._scheduleSave();
     this._render();
@@ -5082,6 +5294,7 @@ class DeviceFloorplanPanel extends HTMLElement {
       const res = await this._ws("plan/update", body);
       Object.assign(plan, Object.fromEntries(Object.keys(PLAN_WORK).map((k) => [k, res[k] ?? PLAN_WORK[k]])), { frame_eff: res.frame_eff || {} });
       if (this._saveT === null && this.s.save === "busy") this.s.save = "ok";
+      if (this._sxAfterSave) this._sxAfterSave(plan.id);
     } catch (err) {
       this._saveError(err);
     }
@@ -5590,6 +5803,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         });
       }
     }
+    this._heatHydrate();
     const prev = this.shadowRoot.querySelector("#cardprev > device-floorplan-card");
     if (prev) prev.hass = this._hass;
     const states = this._hass.states || {};
@@ -5703,7 +5917,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _headerHtml(bare) {
     const menu = this._narrow ? `<button class="menu-btn" data-act="menu" aria-label="Menu"><ha-icon icon="mdi:menu"></ha-icon></button>` : `<span style="width:8px"></span>`;
-    const more = `<button class="iconbtn ${this.s.menu && this.s.menu.type === "app" ? "on" : ""}" data-act="appmenu" aria-label="Settings & tools" title="Settings & tools">${SVG.gear}</button>`;
+    const more = `<button class="iconbtn ${this.s.menu && this.s.menu.type === "app" ? "on" : ""}" data-act="appmenu" aria-label="Settings & tools" title="Settings & tools">${SVG.gear}${this._sxWaitN ? `<i class="sxdot" title="Changes in Sextant are waiting"></i>` : ""}</button>`;
     const title = `<h1><img class="logo" src="${STATIC}/logo.png" alt="" onerror="this.remove()"><span class="dfnv">${dfName()}<small class="ver" title="Device Floorplan version">v${VERSION}</small></span></h1>`;
     if (bare) return `<header>${menu}${title}<div class="hdr-right">${more}</div></header>`;
     const house = this._houseFloors();
@@ -5787,8 +6001,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const editor = propRow
       + (has && this.setupDone ? item("whatplan", "mdi:filter-outline", "Device inclusion", (({ all, inc }) => `${inc} of ${all} devices included · ${all - inc} skipped`)(this._inclCounts())) : "")
       + (has ? item("aidlg", "mdi:robot-outline", "AI assistants", "Spatial information and AI access", `${chip(this.aiShare, "Enabled", "Off")}${chev}`) : "")
-      + (has && this._sxAvailable() && (this._plan() || {}).kind === "floor" && !(this._plan() || {}).site ? item("sxopen", "mdi:map-marker-radius-outline", "Send to Sextant", `${esc((this._plan() || {}).name || "")} · rooms, anchors and Bluetooth proxies`) : "");
-    const dash = has ? card("newdash", "mdi:view-dashboard-outline", "Floorplan Dashboard", "For desktops and wall panels") + card("newmob", "mdi:cellphone", "Mobile dashboard", "Portrait & landscape experience") : "";
+      + (has && this._sxAvailable() ? item("sxopen", "mdi:map-marker-radius-outline", `${this._sxWaitN ? '<i class="sxmdot" aria-hidden="true"></i>' : ""}Sextant and Device Floorplan`, "Connect your floors with Sextant", this._sxWaitN ? `<span class="asst rev">Review</span>${chev}` : chev) : "");
+    const dCount = has ? this._dashCountText() : null;
+    const manage = has ? `<button class="ascard${this._dashHas() ? " okc" : ""}" data-act="dbmanage" role="menuitem"><span class="asi big"><ha-icon icon="mdi:view-dashboard-outline"></ha-icon></span><span class="ast"><b>Manage dashboards</b><small>${esc(dCount || "Where your floorplans are used")}</small></span><span class="ase">${chev}</span></button>` : "";
+    const dash = has ? manage + card("newdash", "mdi:view-dashboard-outline", "New Floorplan dashboard", "For desktops and wall panels") + card("newmob", "mdi:cellphone", "New Mobile dashboard", "For phones · Portrait and landscape") : "";
     const newsDot = lsGet("qgNews", "") !== QG_NEWS ? '<i class="asdot" aria-label="New"></i>' : "";
     const help = (has ? item("whatsnew", "mdi:creation", "What's New", "Discover the latest improvements", `${newsDot}${chev}`) : "")
       + item("showintro", "mdi:play-circle-outline", "Show introduction", "")
@@ -5798,7 +6014,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       + `<a class="asrow" href="${DOCS}" target="_blank" rel="noopener" role="menuitem"><span class="asi"><ha-icon icon="mdi:book-open-variant"></ha-icon></span><span class="ast"><b>Documentation</b></span><span class="ase"><ha-icon icon="mdi:open-in-new"></ha-icon></span></a>`;
     return `<div class="menu appset" style="${style}" role="menu" aria-label="Settings & tools">
       <div class="ashd"><span class="asi big"><ha-icon icon="mdi:cog-outline"></ha-icon></span><span class="ast"><b>${dfName()}</b><small>Settings & tools</small></span><button class="small" data-act="menux" aria-label="Close">✕</button></div>
-      ${sec("Editor settings", editor)}${sec("Create a dashboard", dash)}${sec("Discover & Learn", help)}
+      ${sec("Editor settings", editor)}${sec("Dashboards", dash)}${sec("Discover & Learn", help)}
       <div class="asft"><ha-icon icon="mdi:information-outline"></ha-icon><span>Device Floorplan v${VERSION}</span><a href="https://github.com/JohnKotrolos/ha-device-floorplan" target="_blank" rel="noopener" title="GitHub" aria-label="Device Floorplan on GitHub"><ha-icon icon="mdi:github"></ha-icon></a></div></div>`;
   },
 
@@ -5881,6 +6097,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return (p.image_url && this._rbVacuums().length ? `<button class="ascard" data-act="robotdlg" role="menuitem"><span class="asi"><ha-icon icon="mdi:robot-outline"></ha-icon></span><span class="ast"><b>Robots</b><small>Map alignment, operating areas &amp; activity</small></span><span class="ase">${chev}</span></button>` : "")
       + (p.image_url ? item("dupchoice", "mdi:content-copy", `Duplicate ${what}`, `Copy the entire ${what} or a selected region`) : "")
       + (p.image_url ? item("restore", "mdi:backup-restore", `Restore ${what} from a backup`, `Replace this ${what} with a plan backup (.json)`) : "")
+      + (p.device_id ? item("opendevice", "mdi:home-assistant", "Plan in Home Assistant", "Its device and entities · Settings → Devices").replace('data-act="opendevice"', `data-act="opendevice" data-id="${esc(p.id)}"`) : "")
       + item("export", "mdi:download-outline", `Export ${what}`, p.site ? "Site plan or the complete property · image, JSON, CSV or AI description" : "Image, JSON, CSV or AI description");
   },
 
@@ -5900,6 +6117,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return item("propstep", "mdi:cog-outline", "Property settings", "Name and location", 'data-k="name"')
       + item("propstep", "mdi:office-building-outline", "Buildings &amp; floors", "Manage buildings and their floorplans", 'data-k="floors"')
       + item("propstep", "mdi:compass-outline", "Property orientation", "True North · Shared across all plans", 'data-k="north"', (() => { const v = this._propNorthVal(); return v != null ? `<span class="asval">${v}°</span>` : ""; })())
+      + this._outRowHtml(item)
       + item("propstep", "mdi:crop-free", "Building alignment", (() => { const m = this.plans.find((x) => x.id === (this.property || {}).main_plan); return m && m.cut_from && m.cut_from === (this.property || {}).site_plan ? `<span class="okt">Cut from ${esc(this._siteName())} · lined up automatically</span>` : "Position and align the house on the site plan"; })(), 'data-k="align"')
       + (this._propCut() ? (this.property.manage === "move" ? item("sitedisp", "mdi:layers-outline", "Site plan display", "The house devices on the site plan") : "") : item("sitedisp", "mdi:layers-outline", "Site plan display", "House overlay and the house devices on the site plan"));
   },
@@ -6649,7 +6867,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   _svgOverlay() {
-    const parts = [this._nightOn() ? "" : this._workSvg(), this._dwSvg()];
+    const parts = [this._nightOn() ? "" : this._workSvg(), this._dwSvg(), this._heatSvg()];
     const lr = this._layer("refs");
     if (this.work && lr !== "off") {
       this.work.refs.forEach((r, i) => {
@@ -6917,7 +7135,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if ((s.placing || s.placingRoom || s.placingBox) && s.hover) {
       const pb = s.placingBox ? s.placingBox.split("|") : null;
       const d = (s.placing || pb) && this.byId.get(s.placing || pb[0]);
-      const name = d ? (pb ? `${d.name} · ${pb[1] || "box / radio"}` : d.name) : (this.areaById.get(s.placingRoom) || {}).name || (EPTS[s.placingRoom] || [])[0];
+      const name = s.placingBox && s.placingBox.startsWith("heat:") ? (s.heatA ? "Radiator · other end" : "Radiator · one end") : d ? (pb ? `${d.name} · ${pb[1] || "box / radio"}` : d.name) : (this.areaById.get(s.placingRoom) || {}).name || (EPTS[s.placingRoom] || [])[0];
       if (s.placingRoom && !EPTS[s.placingRoom]) parts.push(`<span class="ghost gpin" id="ghost" data-x="${s.hover.x}" data-y="${s.hover.y}">${SVG.pin}${esc(name)}</span>`);
       else parts.push(`<span class="ghost" id="ghost" data-x="${s.hover.x}" data-y="${s.hover.y}"><span class="c"></span><span class="n">${esc(name)}</span></span>`);
     }
@@ -6945,6 +7163,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       parts.push(`<div class="mbox" id="mbox" data-x="${(s.m1.x + end.x) / 2}" data-y="${(s.m1.y + end.y) / 2}">${this._mboxInner()}</div>`);
     }
     parts.push(this._dwLayerHtml());
+    parts.push(this._heatLayerHtml());
     parts.push(this._fxHtml());
     return parts.join("");
   },
@@ -8313,6 +8532,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const appl = !tv && this._glowKind(d.id);
       out.push(this._isec("light", { title: tv ? "TV glow on the plan" : appl ? "Machine glow on the plan" : "Light on the plan", sum: this._sumLight(d.id), icon: tv ? "mdi:television" : appl ? "mdi:washing-machine" : "mdi:lightbulb-on-outline", cls: "amber", body: L }));
     }
+    if (this._isHeater(d.id)) out.push(this._isec("heat", { title: "Heating on the plan", sum: this._heatSum(d.id), icon: "mdi:radiator", cls: "amber", body: () => this._heatSectionHtml(d) }));
     const A = this._airSectionHtml(d);
     if (A) out.push(this._isec("air", { title: "Air flow on the plan", sum: this._sumAir(d.id), icon: "mdi:air-conditioner", body: A }));
     if (lightOnly) return out.join("");
@@ -8411,17 +8631,27 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (partsSec) secs.push(partsSec, `<div class="ilabel">Controller settings</div>`);
     if (kind === "split" && !ofPlan && this.byId.get(d.of)) secs.push(this._partsSecHtml(this.byId.get(d.of), d.id), `<div class="ilabel">Part settings</div>`);
     if (onPlan) {
+      secs.push(this._outDevHtml(d, pos));
       secs.push(this._secPos(d, st, pos));
       if (!bnd) secs.push(this._secBody(d, pos, false, this._secEffects(d)));
       else secs.push(this._secEffects(d));
     }
+    if (st === "elsewhere" && this._heatHome(d.id)) secs.push(this._isec("heat", { title: "Heating on this floor", sum: this._heatSum(d.id), icon: "mdi:radiator", cls: "amber", body: () => this._heatSectionHtml(d) }));
     const adv = [];
     const advSum = [];
     if (kind === "split") {
       if (!d.entity_id.startsWith("light.")) {
-        adv.push(`<label class="fl">Acts as<select data-act="splitas"><option value="">${esc(d.entity_id.split(".")[0])} (as in Home Assistant)</option>${[["light", "Light"], ["switch", "Switch"], ["fan", "Fan"], ["other", "Other"]].map(([k, l]) => `<option value="${k}" ${d.as === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>`);
+        adv.push(`<label class="fl">Acts as<select data-act="splitas"><option value="">${esc(d.entity_id.split(".")[0])} (as in Home Assistant)</option>${[["light", "Light"], ["switch", "Switch"], ["fan", "Fan"], ["heater", "Heater"], ["other", "Other"]].map(([k, l]) => `<option value="${k}" ${d.as === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>`);
+        if (d.as === "heater") adv.push(`<div class="ihint">Heater adds Heating on the plan; its own on / off is the heating activity.</div>`);
         advSum.push(d.as ? `Acts as ${d.as}` : "Acts as in Home Assistant");
       }
+    }
+    const asMain = kind === "device" && onPlan && String(this.mainEntity[d.id] || d.main_entity || "");
+    if (asMain && /^(switch|input_boolean)\./.test(asMain)) {
+      const cur = (pos && pos.as) || "";
+      adv.push(`<label class="fl">Acts as<select data-act="splitas"><option value="">${esc(asMain.split(".")[0])} (as in Home Assistant)</option><option value="heater" ${cur === "heater" ? "selected" : ""}>Heater</option></select></label>`);
+      if (cur === "heater") adv.push(`<div class="ihint">Heater adds Heating on the plan; its own on / off is the heating activity.</div>`);
+      advSum.push(cur === "heater" ? "Acts as heater" : "Acts as in Home Assistant");
     }
     if (kind === "device") {
       if (onPlan && !partsSec) {
@@ -9281,7 +9511,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const row = (which, v, label, tip) => {
       const known = v != null && presets.some(([pv]) => Number(pv) === v);
       const auto = which === "pos" && am && v == null && !pos.h_off;
-      return `<label class="fl"><span>${label} ${this._tip(tip)}</span><span style="display:flex;gap:6px;align-items:center"><select data-hfor="${which}" style="flex:1">${which === "pos" && am ? `<option value="auto" ${auto ? "selected" : ""}>${am[1]} (${am[0]} m) · automatic</option>` : ""}<option value="" ${v == null && !auto ? "selected" : ""}>Not set</option>${presets.map(([pv, pl]) => `<option value="${pv}" ${known && Number(pv) === v ? "selected" : ""}>${pl} (${pv} m)</option>`).join("")}${v != null && !known ? `<option value="${v}" selected>Other (${v} m)</option>` : ""}</select><input type="number" data-hfor="${which}" min="0" max="10" step="0.1" value="${v == null ? "" : v}" placeholder="${which === "pos" && am && !pos.h_off ? am[0] : ""}" style="width:70px" aria-label="${esc(label)} in metres"> m</span></label>`;
+      return `<label class="fl"><span>${label} ${this._tip(tip)}</span><span style="display:flex;gap:6px;align-items:center"><select data-hfor="${which}" style="flex:1">${which === "pos" && am ? `<option value="auto" ${auto ? "selected" : ""}>${am[1]} (${am[0]} m) · automatic</option>` : ""}<option value="" ${v == null && !auto ? "selected" : ""}>Not set</option>${presets.map(([pv, pl]) => `<option value="${pv}" ${known && Number(pv) === v ? "selected" : ""}>${pl} (${pv} m)</option>`).join("")}${v != null && !known ? `<option value="${v}" selected>Other (${v} m)</option>` : ""}</select><input type="number" id="hin_${which}" data-hfor="${which}" min="0" max="10" step="0.1" value="${v == null ? "" : v}" placeholder="${which === "pos" && am && !pos.h_off ? am[0] : ""}" style="width:70px" aria-label="${esc(label)} in metres"> m</span></label>`;
     };
     const bond = this._bondOf(d.id);
     return `<div class="fl" style="display:flex;flex-direction:column;gap:4px">${row("pos", pos.h, bond ? "Mounting height of the bond" : "Mounting height", "height")}${pos.box ? row("box", pos.box.h, "Height of its box", "box") : ""}</div>`;
@@ -9290,7 +9520,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _airSectionHtml(d) {
     const eid = this.work.positions[d.id] && this._climateEnt(d.id);
     if (!eid) return "";
-    if (!this._canCool(eid)) return `<div class="lsec air"><div class="lh">🔥 Heating on the plan</div><div style="font-size:12px;color:var(--df-sec)">Heat only (radiator, underfloor): the card shows a soft warm glow here while it heats.</div></div>`;
+    if (!this._canCool(eid)) return "";
     const c = this._air(d.id);
     const W = this._realW();
     const v = (pct) => (W ? ((pct * W) / 100).toFixed(1) : pct.toFixed(1));
@@ -12306,7 +12536,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const g = this._frameGeom(d);
     const v = (k) => `${d[k] > 0 ? "+" : ""}${Math.round(d[k])} %`;
     const lab = (k, st) => `<span class="frlab" data-frlab="${k}" style="${st}">${v(k)}</span>`;
-    const inp = (k, name) => `<label class="f">${name} (%)<input type="number" data-frin="${k}" value="${Math.round(d[k])}" min="-45" max="33" step="1"></label>`;
+    const inp = (k, name) => `<label class="f">${name} (%)<input type="number" id="frin_${k}" data-frin="${k}" value="${Math.round(d[k])}" min="-45" max="33" step="1"></label>`;
     return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="mdi:crop-free"></ha-icon></span><span class="ast"><h2>${p && p.kind === "floor" ? "Frame the house" : "Frame the plan"}</h2><small>Space around the plan on the dashboard cards</small></span>${this._tip("frame", ["Frame the plan", "Drag the dashed lines: outwards adds space around the plan (room for labels and buttons), inwards trims empty margin. Every dashboard card uses this frame unless it sets its own."])}<button class="small" data-act="closedlg" aria-label="Close">✕</button></div>
       <div class="frstage" id="frstage" style="--ar:${ratio}">
         <img src="${esc(this._imgSrc(p) || "")}" alt="" style="left:20%;top:20%;width:60%;height:60%" draggable="false">
@@ -12592,6 +12822,563 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 });
 Object.assign(DeviceFloorplanPanel.prototype, {
 
+  _isHeater(id) {
+    const pos = this.work && this.work.positions[id];
+    if (!pos) return false;
+    if (pos.as === "heater") return true;
+    const eid = this._climateEnt(id);
+    return !!eid && !this._canCool(eid);
+  },
+
+  _heatMain(id) {
+    const d = this.byId.get(id);
+    return this._climateEnt(id) || (d && (this.mainEntity[id] || d.main_entity || d.entity_id)) || null;
+  },
+
+  _heatHome(id) {
+    const here = this._plan();
+    if (!here || (this.work && this.work.positions[id])) return null;
+    const house = new Set(this._houseFloorIds());
+    for (const p of this.plans) {
+      if (p.id === here.id) continue;
+      const h = ((p.positions || {})[id] || {}).heat;
+      if (!h) continue;
+      const ok = h.floors === "house" ? house.has(here.id) : (h.floors || []).includes(here.id);
+      return ok ? { plan: p, heat: h } : null;
+    }
+    return null;
+  },
+
+  _houseFloorIds() {
+    if (this.property && this.property.done) return this.plans.filter((p) => this._inHouse(p)).map((p) => p.id);
+    return this.plans.filter((p) => p.kind === "floor" && p.level != null).map((p) => p.id);
+  },
+
+  _heatRec(id, make = false) {
+    const pos = this.work.positions[id];
+    if (pos) {
+      if (!pos.heat && make) pos.heat = {};
+      return pos.heat || null;
+    }
+    const ext = this.work.heat_ext || (this.work.heat_ext = {});
+    if (!ext[id] && make) ext[id] = {};
+    return ext[id] || null;
+  },
+
+  _heatSum(id) {
+    const h = this._heatRec(id) || {};
+    const r = (h.rads || []).length, u = (h.ufh || []).length;
+    const all = (h.ufh || []).some((x) => x.all);
+    return [r ? `${r} radiator${r === 1 ? "" : "s"}` : "", all ? "whole floor" : u ? `${u} room${u === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "Warm glow while heating";
+  },
+
+  _heatRoomsM2(keys) {
+    const p = this._plan(), sc = this._scale(), sh = (this.work && this.work.shapes) || {};
+    if (!p || !sc.x || !sc.y) return "";
+    let a = 0;
+    for (const k of keys) if (Array.isArray(sh[k]) && sh[k].length >= 3) a += dfShapeArea(sh[k], this._ratio()) * (p.width / 100) * (p.height / 100) * sc.x * sc.y;
+    if (!(a > 0)) return "";
+    const us = this._hass && this._hass.config && this._hass.config.unit_system && this._hass.config.unit_system.length === "mi";
+    const v = us ? a * 10.7639 : a;
+    return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${us ? "ft²" : "m²"}`;
+  },
+
+  _heatUfhMode(id, h) {
+    const u = (h && h.ufh) || [];
+    if (u.some((x) => x.all)) return "all";
+    if (u.some((x) => x.area) || this.s.htSome === id) return "some";
+    return "none";
+  },
+
+  _heatLen(r) {
+    const W = this._realW(), ar = this._ratio() || 1.6;
+    const l = Math.hypot(r.x2 - r.x1, (r.y2 - r.y1) / ar);
+    return W ? `${((l * W) / 100).toFixed(2).replace(/0$/, "")} m` : `${l.toFixed(1)} %`;
+  },
+
+  _heatNowText(d, hs) {
+    const main = this._heatMain(d.id), now = dfHeatNow(this._hass, main, hs);
+    const st = main && this._hass && this._hass.states[main];
+    let from = "";
+    if (hs.src === "entity" && hs.ent) from = ` (from ${entName(this._hass, hs.ent)})`;
+    else if (!now.assumed && st && st.attributes && st.attributes.hvac_action != null) from = ` (reported by ${d.name})`;
+    return `Now: ${now.why}${from}`;
+  },
+
+  _heatSectionHtml(d) {
+    const s = this.s;
+    const own = !!this.work.positions[d.id];
+    const home = own ? null : this._heatHome(d.id);
+    if (!own && !home) return "";
+    const h = this._heatRec(d.id) || {};
+    const hs = own ? h : home.heat;
+    const rads = h.rads || [];
+    const sel = s.heatSel && s.heatSel.id === d.id ? rads.find((r) => r.id === s.heatSel.r) : null;
+    if (sel) return this._heatRadHtml(d, sel);
+    const plan = this._plan();
+    let act = "";
+    if (own) {
+      const seg = (v, lab) => `<button class="${(hs.src || "auto") === v ? "on" : ""}" data-act="htsrc" data-v="${v}" aria-pressed="${(hs.src || "auto") === v}">${lab}</button>`;
+      const help = { auto: "Use reported heating activity when available. Otherwise, assume heating when the device is in heating mode.", reported: "Show heating only when the device reports that it is actively heating.", entity: "Use another entity to determine when heating is active." }[hs.src || "auto"];
+      const ents = Object.keys((this._hass && this._hass.states) || {}).filter((e) => /^(binary_sensor|switch|input_boolean|climate)\./.test(e)).sort();
+      act = `<div class="htl">Heating activity from</div><div class="htseg" role="group">${seg("auto", "Automatic")}${seg("reported", "Reported activity only")}${seg("entity", "Separate entity")}</div>
+        <div class="hth">${help}</div>
+        ${hs.src === "entity" ? `<div class="htfield"><span class="htl">Entity</span>${this._heatPicker("ent", hs.ent, `<select data-act="htent"><option value="">Choose…</option>${ents.map((e) => `<option value="${esc(e)}" ${hs.ent === e ? "selected" : ""}>${esc(entName(this._hass, e))}</option>`).join("")}</select>`)}</div>` : ""}`;
+    } else act = `<div class="hth">Heating activity is set on ${esc(home.plan.name)}, where ${esc(d.name)} is placed. <button class="htlink" style="padding:0" data-act="plan" data-id="${esc(home.plan.id)}">Open ${esc(home.plan.name)}</button></div>`;
+    act += `<div class="htnow">${esc(this._heatNowText(d, hs))}</div>`;
+    const drawing = s.placingBox && s.placingBox.startsWith(`heat:${d.id}|`);
+    const radRows = rads.map((r) => `<button class="htrow" data-act="htsel" data-r="${esc(r.id)}"><span class="htt"><b>${esc(r.name || "Radiator")}</b><small>${esc(plan ? plan.name : "")} · ${this._heatLen(r)}${r.sensor ? " · sensor on it" : ""}</small></span><ha-icon icon="mdi:chevron-right"></ha-icon></button>`).join("");
+    const addRad = drawing ? `<div class="hth">${s.heatA ? "Now click its other end." : "Click one end of the radiator on the plan, then the other."} <button class="htlink" style="padding:0" data-act="boxcancel">Cancel</button></div>` : `<button class="htlink" data-act="htadd">+ Add a radiator</button>`;
+    const shapes = this.work.shapes || {};
+    const areas = Object.keys(shapes).filter((k) => Array.isArray(shapes[k]) && shapes[k].length >= 3 && this.areaById.get(k)).map((k) => ({ k, name: this.areaById.get(k).name })).sort((a, b) => a.name.localeCompare(b.name));
+    const ufh = h.ufh || [];
+    const mode = this._heatUfhMode(d.id, h);
+    const useg = (v, lab) => `<button class="${mode === v ? "on" : ""}" data-act="htufhmode" data-v="${v}" aria-pressed="${mode === v}">${lab}</button>`;
+    let ufhHtml = `<div class="htseg" role="group">${useg("none", "None")}${useg("all", "Whole floor")}${useg("some", "Some rooms")}</div>`;
+    if (!areas.length && mode !== "none") ufhHtml += `<div class="hth">The rooms need their shapes (Mark rooms) first.</div>`;
+    else if (mode === "all") {
+      const skip = new Set((ufh.find((u) => u.all) || {}).skip || []);
+      const m = this._heatRoomsM2(areas.filter((a) => !skip.has(a.k)).map((a) => a.k));
+      const out = areas.filter((a) => skip.has(a.k)).map((a) => a.name);
+      ufhHtml += `<div class="hth">All rooms of ${esc(plan ? plan.name : "this floor")}${out.length ? ` except ${esc(out.join(", "))}` : ""}${m ? ` · ${m}` : ""}</div>`;
+    }
+    else if (mode === "some") {
+      const ticked = areas.filter((a) => ufh.some((u) => u.area === a.k));
+      const m = this._heatRoomsM2(ticked.map((a) => a.k));
+      const open = s.htddOpen === d.id;
+      ufhHtml += `<div class="htddw"><button class="htdd" data-act="htdd" aria-expanded="${open}"><span>${ticked.length ? `${esc(ticked.map((a) => a.name).join(", "))}${m ? ` · ${m}` : ""}` : "Choose rooms"}</span><ha-icon icon="${open ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon></button>${open ? `<div class="htddm">${areas.map((a) => `<label class="htrow"><input type="checkbox" data-act="htufh" data-k="${esc(a.k)}" ${ufh.some((u) => u.area === a.k) ? "checked" : ""}><span class="htt"><b>${esc(a.name)}</b></span></label>`).join("")}</div>` : ""}</div>`;
+    }
+    let also = "";
+    if (own) {
+      const floors = this._houseFloorIds().filter((pid) => pid !== s.planId).map((pid) => this.plans.find((p) => p.id === pid)).filter(Boolean);
+      if (floors.length) {
+        const all = hs.floors === "house";
+        const on = (pid) => (pid === s.planId ? hs.own !== false : all || (hs.floors || []).includes(pid));
+        const here = this._plan();
+        if (here) floors.unshift(here);
+        also = `<div class="htl">Floors served</div><label class="htrow"><input type="checkbox" data-act="htfloor" data-v="house" ${all && hs.own !== false ? "checked" : ""}><span class="htt"><b>Whole house</b></span></label>${floors.map((p) => `<label class="htrow"><input type="checkbox" data-act="htfloor" data-v="${esc(p.id)}" ${on(p.id) ? "checked" : ""}><span class="htt"><b>${esc(p.name)}</b></span></label>`).join("")}<div class="hth">Make this heating device available on these floors to configure radiators and underfloor heating.</div>`;
+      }
+    }
+    const rmFloor = !own && (rads.length || ufh.length) ? `<button class="htlink htdanger" data-act="htrmfloor">Remove heating on this floor…</button>` : "";
+    return `<div class="htsec">${act}
+      <div class="htl">Radiators</div>${radRows}${addRad}
+      <div class="htl">Underfloor heating</div>${ufhHtml}
+      ${also}${rmFloor}</div>`;
+  },
+
+  _heatRadHtml(d, r) {
+    const sens = Object.keys(this._hass.states).filter((e) => e.startsWith("sensor.") && (this._hass.states[e].attributes || {}).device_class === "temperature").sort();
+    return `<div class="htsec">
+      <button class="htlink" data-act="htsel" data-r="${esc(r.id)}">‹ Radiators</button>
+      ${this._heatPreview(r)}
+      <div class="htname"><b>${esc(r.name || "Radiator")} radiator</b><small>Heated by ${esc(d.name)}</small></div>
+      <label class="htfield"><span class="htl">Name</span><input id="ht_name" data-act="htname" value="${esc(r.name || "")}" maxlength="60"></label>
+      <label class="htfield"><span class="htl">Length</span><span class="htlen">${this._realW() ? `<input id="ht_len" data-act="htlen" type="number" min="0.1" max="10" step="0.01" value="${this._heatLen(r).replace(" m", "")}" aria-label="Length in metres"><span>m</span>` : `<span>${this._heatLen(r)}</span>`}<small>drag the ends on the plan</small></span></label>
+      <label class="htrow"><input type="checkbox" data-act="htwall" ${r.wall ? "checked" : ""}><span class="htt"><b>On the wall</b><small>Snaps to the nearest wall, turns with it</small></span></label>
+      <div class="htfield"><span class="htl">Sensor on the radiator or its pipe (optional)</span>${this._heatPicker("sensor", r.sensor, `<select data-act="htsensor"><option value="">None</option>${sens.map((e) => `<option value="${esc(e)}" ${r.sensor === e ? "selected" : ""}>${esc(entName(this._hass, e))}</option>`).join("")}</select>`)}</div>
+      <label class="htfield"><span class="htl">Glow reach · <span data-out="htreach">${(r.reach || 0.6).toFixed(1)} m</span></span><input type="range" min="0.2" max="2" step="0.1" data-act="htreach" value="${r.reach || 0.6}"></label>
+      <label class="htrow"><input type="checkbox" data-act="htoutline" ${r.outline ? "checked" : ""}><span class="htt"><b>Show radiator outline</b><small>For plans that don't show their radiators</small></span></label>
+      <button class="htlink" data-act="htflip" data-r="${esc(r.id)}">Switch side</button>
+      <div class="htacts"><button class="htlink" data-act="htdup" data-r="${esc(r.id)}"><ha-icon icon="mdi:content-copy"></ha-icon> Duplicate</button><button class="htlink htdanger" data-act="htrm" data-r="${esc(r.id)}"><ha-icon icon="mdi:delete-outline"></ha-icon> Remove radiator</button></div></div>`;
+  },
+
+  _heatPicker(kind, value, fallback) {
+    if (!customElements.get("ha-entity-picker")) {
+      this._heatLoadPicker();
+      return fallback;
+    }
+    return `<ha-entity-picker data-htpick="${kind}" data-v="${esc(value || "")}"></ha-entity-picker>`;
+  },
+
+  async _heatLoadPicker() {
+    if (this._htPickLoad) return;
+    this._htPickLoad = true;
+    try {
+      const helpers = window.loadCardHelpers ? await window.loadCardHelpers() : null;
+      const el = helpers && helpers.createCardElement({ type: "entities", entities: [] });
+      if (el && el.constructor && el.constructor.getConfigElement) await el.constructor.getConfigElement();
+      await Promise.race([customElements.whenDefined("ha-entity-picker"), new Promise((r) => setTimeout(r, 8000))]);
+    } catch (_e) {  }
+    if (customElements.get("ha-entity-picker")) this._render();
+  },
+
+  _heatHydrate() {
+    for (const el of this.shadowRoot.querySelectorAll("ha-entity-picker[data-htpick]")) {
+      const kind = el.dataset.htpick;
+      el.hass = this._hass;
+      if (kind === "sensor") {
+        el.includeDomains = ["sensor"];
+        el.includeDeviceClasses = ["temperature"];
+        el.label = "";
+      } else if (kind === "outside") {
+        el.entityFilter = (st) => this._outOk(st);
+        el.label = "";
+      } else el.includeDomains = ["binary_sensor", "switch", "input_boolean", "climate"];
+      el.value = el.dataset.v || "";
+      if (el._dfb) continue;
+      el._dfb = true;
+      el.addEventListener("value-changed", (e) => {
+        const v = (e.detail && e.detail.value) || "";
+        if (kind === "outside") return this._outPick(v);
+        const id = this.s.sel;
+        if (!id || !this.work) return;
+        this._change(() => {
+          const h = this._heatRec(id, true);
+          if (kind === "ent") return v ? (h.ent = v) : delete h.ent;
+          const r = (h.rads || []).find((x) => this.s.heatSel && x.id === this.s.heatSel.r);
+          if (r) v ? (r.sensor = v) : delete r.sensor;
+        });
+      });
+    }
+  },
+
+  _heatSide(r) {
+    const ar = this._ratio() || 1.6, sh = this.work.shapes || {};
+    const inside = (x, y) => Object.keys(sh).some((k) => Array.isArray(sh[k]) && sh[k].length >= 3 && inPolyXY(x, y, dfFlatShape(sh[k], ar) || sh[k]));
+    return { ...dfRadSide(r, ar, inside), ar };
+  },
+
+  _heatPreview(r) {
+    const src = this._imgSrc(this._plan());
+    const { nx, ny, cx, cy, len, ar } = this._heatSide(r);
+    const W = this._realW(), reach = W ? ((r.reach || 0.6) / W) * 100 : 3;
+    const xs = [r.x1, r.x2, cx + nx * reach * 1.4], ys = [r.y1 / ar, r.y2 / ar, cy + ny * reach * 1.4];
+    const m = Math.max(len * 0.3, reach, 1.5);
+    let x0 = Math.min(...xs) - m, x1 = Math.max(...xs) + m, y0 = Math.min(...ys) - m, y1 = Math.max(...ys) + m;
+    if ((x1 - x0) < (y1 - y0) * 3) { const g = ((y1 - y0) * 3 - (x1 - x0)) / 2; x0 -= g; x1 += g; }
+    else { const g = ((x1 - x0) / 3 - (y1 - y0)) / 2; y0 -= g; y1 += g; }
+    const w = x1 - x0, hgt = y1 - y0, vx = x0, vy = y0;
+    const f = (v) => v.toFixed(2), rr = hgt * 0.05;
+    const ang = (Math.atan2(r.y2 / ar - r.y1 / ar, r.x2 - r.x1) * 180) / Math.PI;
+    const ex = cx + nx * reach * 0.7, ey = cy + ny * reach * 0.7;
+    return `<div class="htprev"><svg viewBox="${f(vx)} ${f(vy)} ${f(w)} ${f(hgt)}" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true">
+      ${src ? `<image href="${esc(src)}" x="0" y="0" width="100" height="${f(100 / ar)}" preserveAspectRatio="none"/>` : ""}
+      <ellipse cx="${f(ex)}" cy="${f(ey)}" rx="${f(len / 2 + reach * 0.4)}" ry="${f(reach * 0.75)}" transform="rotate(${f(ang)} ${f(ex)} ${f(ey)})" fill="rgba(232,116,58,.35)" stroke="none"/>
+      ${r.outline ? (() => { const o = this._heatOutline(r); return `<polygon points="${o.poly.map((q) => `${f(q[0])},${f(q[1] / ar)}`).join(" ")}" fill="rgba(245,243,238,.95)" stroke="rgba(110,110,110,.9)" stroke-width="${f(rr * 0.25)}" stroke-linejoin="round"/>${o.ribs.map((q) => `<line x1="${f(q[0])}" y1="${f(q[1] / ar)}" x2="${f(q[2])}" y2="${f(q[3] / ar)}" stroke="rgba(110,110,110,.7)" stroke-width="${f(rr * 0.15)}"/>`).join("")}`; })() : ""}
+      <line x1="${f(r.x1)}" y1="${f(r.y1 / ar)}" x2="${f(r.x2)}" y2="${f(r.y2 / ar)}" stroke="#e8743a" stroke-width="${f(rr * 0.9)}" stroke-linecap="round" fill="none"/>
+      <circle cx="${f(r.x1)}" cy="${f(r.y1 / ar)}" r="${f(rr)}" fill="#fff" stroke="var(--df-primary)" stroke-width="${f(rr * 0.4)}"/>
+      <circle cx="${f(r.x2)}" cy="${f(r.y2 / ar)}" r="${f(rr)}" fill="#fff" stroke="var(--df-primary)" stroke-width="${f(rr * 0.4)}"/></svg></div>`;
+  },
+
+  _heatSnap(r) {
+    const rd = this._rdRead && this._rdRead();
+    if (!rd || !rd.wall) return false;
+    Object.assign(r, this._straightLine ? this._straightLine(r) : {});
+    const W = rd.W, H = rd.H, t = Math.max(2, rd.t || 4), lim = Math.round(6 * t);
+    const ax = (r.x1 / 100) * W, ay = (r.y1 / 100) * H, bx = (r.x2 / 100) * W, by = (r.y2 / 100) * H;
+    const L = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / L, uy = (by - ay) / L, nx = -uy, ny = ux;
+    const wall = (x, y) => { const X = Math.round(x), Y = Math.round(y); return X >= 0 && Y >= 0 && X < W && Y < H && !!rd.wall[Y * W + X]; };
+    const sh = this.work.shapes || {}, ar = this._ratio();
+    const inRoom = (x, y) => Object.keys(sh).some((k) => Array.isArray(sh[k]) && sh[k].length >= 3 && inPolyXY((x / W) * 100, (y / H) * 100, dfFlatShape(sh[k], ar) || sh[k]));
+    const mx = (ax + bx) / 2, my = (ay + by) / 2;
+    let side = 0;
+    for (const k of [1.5, 3, 5]) {
+      const a = inRoom(mx + nx * k * t, my + ny * k * t), b = inRoom(mx - nx * k * t, my - ny * k * t);
+      if (a !== b) { side = a ? 1 : -1; break; }
+    }
+    if (!side) {
+      let da = lim, db = lim;
+      for (let d = 1; d <= lim; d++) {
+        if (da === lim && wall(mx + nx * d, my + ny * d)) da = d;
+        if (db === lim && wall(mx - nx * d, my - ny * d)) db = d;
+      }
+      if (da === lim && db === lim) return false;
+      side = da > db ? 1 : -1;
+    }
+    const faces = [];
+    for (const f of [-L / 3, 0, L / 3]) {
+      const px = mx + ux * f, py = my + uy * f;
+      const at = (d) => wall(px + nx * d, py + ny * d);
+      let face = null;
+      if (at(0)) { for (let d = 0; Math.abs(d) <= lim; d += side) if (!at(d)) { face = d - side * 0.5; break; } }
+      else { for (let d = 0; Math.abs(d) <= lim; d -= side) if (at(d)) { face = d + side * 0.5; break; } }
+      if (face != null) faces.push(face);
+    }
+    if (faces.length < 2) return false;
+    faces.sort((p, q) => p - q);
+    const d = faces[Math.floor(faces.length / 2)];
+    const c = (v) => Math.round(Math.min(100, Math.max(0, v)) * 1000) / 1000;
+    const dx = ((nx * d) / W) * 100, dy = ((ny * d) / H) * 100;
+    Object.assign(r, { x1: c(r.x1 + dx), y1: c(r.y1 + dy), x2: c(r.x2 + dx), y2: c(r.y2 + dy) });
+    return true;
+  },
+
+  _heatAllRads() {
+    const out = [];
+    for (const [id, p] of Object.entries((this.work && this.work.positions) || {})) for (const r of (p.heat && p.heat.rads) || []) out.push({ id, r });
+    for (const [id, h] of Object.entries((this.work && this.work.heat_ext) || {})) for (const r of (h && h.rads) || []) out.push({ id, r });
+    return out;
+  },
+
+  _heatOutline(r) {
+    const { nx, ny, ar } = this._heatSide(r);
+    const W = this._realW(), m = (v) => (W ? (v / W) * 100 : v * 6);
+    return dfRadOutline(r, nx, ny, ar, m(0.1), m(0.06));
+  },
+
+  _heatSetLen(r, metres) {
+    const W = this._realW(), ar = this._ratio() || 1.6;
+    if (!W || !(metres > 0)) return false;
+    const ax = r.x1, ay = r.y1 / ar, bx = r.x2, by = r.y2 / ar;
+    const L = Math.hypot(bx - ax, by - ay) || 0.01, ux = (bx - ax) / L, uy = (by - ay) / L;
+    const half = ((metres / W) * 100) / 2, cx = (ax + bx) / 2, cy = (ay + by) / 2;
+    const c = (v) => Math.round(Math.min(100, Math.max(0, v)) * 1000) / 1000;
+    Object.assign(r, { x1: c(cx - ux * half), y1: c((cy - uy * half) * ar), x2: c(cx + ux * half), y2: c((cy + uy * half) * ar) });
+    return true;
+  },
+
+  _heatOnClick(act, el) {
+    if (!act || !act.startsWith("ht")) return false;
+    const s = this.s;
+    const id = s.sel;
+    if (!id || !this.work) return true;
+    const own = !!this.work.positions[id];
+    const find = (h) => (h.rads || []).find((r) => r.id === el.dataset.r);
+    switch (act) {
+      case "htsrc":
+        if (own) this._change(() => {
+          const h = this._heatRec(id, true);
+          if (el.dataset.v === "auto") delete h.src;
+          else h.src = el.dataset.v;
+          if (h.src !== "entity") delete h.ent;
+        });
+        break;
+      case "htadd":
+        Object.assign(s, { placingBox: `heat:${id}|new`, heatA: null, heatSel: null });
+        this._render();
+        break;
+      case "htufhmode": {
+        const v = el.dataset.v;
+        s.htSome = v === "some" ? id : null;
+        s.htddOpen = v === "some" ? id : null;
+        this._change(() => {
+          const h = this._heatRec(id, true);
+          if (v === "all") {
+            const sh = this.work.shapes || {};
+            const skip = [...(this._dwOutdoor ? this._dwOutdoor() : [])].filter((k) => sh[k]);
+            h.ufh = [{ all: true, ...(skip.length ? { skip } : {}) }];
+          }
+          else if (v === "none" || (h.ufh || []).some((x) => x.all)) delete h.ufh;
+        });
+        break;
+      }
+      case "htdd":
+        s.htddOpen = s.htddOpen === id ? null : id;
+        this._render();
+        break;
+      case "htsel":
+        s.heatSel = s.heatSel && s.heatSel.id === id && s.heatSel.r === el.dataset.r ? null : { id, r: el.dataset.r };
+        this._render();
+        break;
+      case "htdup":
+        this._change(() => {
+          const h = this._heatRec(id, true);
+          const r = find(h);
+          if (!r) return;
+          const dx = (r.x2 - r.x1) * 1.2, dy = (r.y2 - r.y1) * 1.2;
+          const c = { ...r, id: `r${Date.now().toString(36)}` };
+          for (const [k, v] of [["x1", dx], ["x2", dx], ["y1", dy], ["y2", dy]]) c[k] = Math.min(100, Math.max(0, r[k] + v));
+          if (c.wall && !this._heatSnap(c)) delete c.wall;
+          h.rads.push(c);
+          s.heatSel = { id, r: c.id };
+        });
+        break;
+      case "htflip":
+        this._change(() => {
+          const r = find(this._heatRec(id, true));
+          if (r) r.flip ? delete r.flip : (r.flip = true);
+        });
+        break;
+      case "htrm":
+        this._change(() => {
+          const h = this._heatRec(id, true);
+          h.rads = (h.rads || []).filter((r) => r.id !== el.dataset.r);
+          if (!h.rads.length) delete h.rads;
+          s.heatSel = null;
+        });
+        break;
+      case "htrmfloor":
+        if (!own && window.confirm("Remove the radiators and heated rooms of this heater on this floor? The heater stays as it is.")) this._change(() => delete this.work.heat_ext[id]);
+        break;
+      default:
+        return false;
+    }
+    return true;
+  },
+
+  _heatOnChange(t) {
+    const act = t.dataset && t.dataset.act;
+    if (!act || !act.startsWith("ht")) return false;
+    const s = this.s;
+    const id = s.sel;
+    if (!id || !this.work) return true;
+    const sel = () => {
+      const h = this._heatRec(id, true);
+      return (h.rads || []).find((r) => s.heatSel && r.id === s.heatSel.r);
+    };
+    const set = (fn) => this._change(() => {
+      const r = sel();
+      if (r) fn(r);
+    });
+    switch (act) {
+      case "htent":
+        this._change(() => {
+          const h = this._heatRec(id, true);
+          if (t.value) h.ent = t.value;
+          else delete h.ent;
+        });
+        break;
+      case "htfloor":
+        if (this.work.positions[id]) this._change(() => {
+          const h = this._heatRec(id, true);
+          const v = t.dataset.v;
+          if (v === s.planId) {
+            if (t.checked) delete h.own;
+            else h.own = false;
+            return;
+          }
+          if (v === "house" && t.checked) delete h.own;
+          if (v === "house") h.floors = t.checked ? "house" : [];
+          else {
+            const cur = h.floors === "house" ? this._houseFloorIds().filter((p) => p !== s.planId) : [...(h.floors || [])];
+            h.floors = t.checked ? [...new Set([...cur, v])] : cur.filter((x) => x !== v);
+          }
+          if (Array.isArray(h.floors) && !h.floors.length) delete h.floors;
+        });
+        break;
+      case "htname":
+        set((r) => {
+          if (t.value.trim()) r.name = t.value.trim();
+          else delete r.name;
+        });
+        break;
+      case "htreach":
+        set((r) => (r.reach = Math.round(Number(t.value) * 10) / 10));
+        break;
+      case "htlen":
+        set((r) => {
+          if (this._heatSetLen(r, Number(t.value)) && r.wall && !this._heatSnap(r)) delete r.wall;
+        });
+        break;
+      case "htwall": {
+        let ok = true;
+        set((r) => {
+          if (!t.checked) return delete r.wall;
+          ok = this._heatSnap(r);
+          if (ok) r.wall = true;
+        });
+        if (!ok) this._toast("No wall close enough. Drag it nearer to its wall first.", false);
+        break;
+      }
+      case "htoutline":
+        set((r) => (t.checked ? (r.outline = true) : delete r.outline));
+        break;
+      case "htsensor":
+        set((r) => (t.value ? (r.sensor = t.value) : delete r.sensor));
+        break;
+      case "htufh":
+        this._change(() => {
+          const h = this._heatRec(id, true);
+          const k = t.dataset.k;
+          const list = (h.ufh || []).filter((u) => u.area && u.area !== k);
+          if (t.checked) list.push({ area: k });
+          if (list.length) h.ufh = list;
+          else delete h.ufh;
+        });
+        break;
+      default:
+        return false;
+    }
+    return true;
+  },
+
+  _heatRoomAt(x, y) {
+    const sh = (this.work && this.work.shapes) || {};
+    const hit = Object.keys(sh).filter((k) => Array.isArray(sh[k]) && sh[k].length >= 3 && inPolyXY(x, y, dfFlatShape(sh[k], this._ratio()) || sh[k]));
+    return hit.sort((a, b) => dfShapeArea(sh[a]) - dfShapeArea(sh[b]))[0] || null;
+  },
+
+  _heatPlanClick(p) {
+    const s = this.s;
+    const q = { x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 };
+    const [, rest] = s.placingBox.split(":");
+    const [id, which] = rest.split("|");
+    if (!s.heatA) {
+      s.heatA = q;
+      this._render();
+      return;
+    }
+    const a = s.heatA;
+    this._change(() => {
+      const h = this._heatRec(id, true);
+      h.rads = h.rads || [];
+      if (which === "new") {
+        const r = { id: `r${Date.now().toString(36)}`, x1: a.x, y1: a.y, x2: q.x, y2: q.y, reach: 0.6 };
+        if (this._heatSnap(r)) r.wall = true;
+        const { nx, ny, cx, cy, ar } = this._heatSide(r);
+        const aid = [0.6, 1.5, 3].map((k) => this._heatRoomAt(cx + nx * k, (cy + ny * k) * ar)).find(Boolean) || this._heatRoomAt((r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2);
+        if (aid && this.areaById.get(aid)) r.name = this.areaById.get(aid).name;
+        h.rads.push(r);
+        s.heatSel = { id, r: r.id };
+      }
+    });
+    Object.assign(s, { placingBox: null, heatA: null });
+    this._render();
+  },
+
+  _heatSvg() {
+    const s = this.s;
+    if (!this.work) return "";
+    const out = [];
+    for (const { r } of this._heatAllRads()) {
+      if (!r.outline) continue;
+      const o = this._heatOutline(r);
+      out.push(`<polygon points="${o.poly.map((q) => `${q[0] * 10},${q[1] * 10}`).join(" ")}" fill="rgba(245,243,238,.95)" stroke="rgba(110,110,110,.9)" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`);
+      for (const q of o.ribs) out.push(`<line x1="${q[0] * 10}" y1="${q[1] * 10}" x2="${q[2] * 10}" y2="${q[3] * 10}" stroke="rgba(110,110,110,.7)" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
+    }
+    if (!s.sel) return out.join("");
+    const h = this._heatRec(s.sel);
+    for (const r of (h && h.rads) || []) {
+      const on = s.heatSel && s.heatSel.id === s.sel && s.heatSel.r === r.id;
+      out.push(`<line x1="${r.x1 * 10}" y1="${r.y1 * 10}" x2="${r.x2 * 10}" y2="${r.y2 * 10}" stroke="#e8743a" stroke-width="${on ? 6 : 4}" stroke-linecap="round" stroke-opacity=".85" vector-effect="non-scaling-stroke"/>`);
+      if (on) out.push(`<line class="htgrab" data-htline="1" x1="${r.x1 * 10}" y1="${r.y1 * 10}" x2="${r.x2 * 10}" y2="${r.y2 * 10}" stroke="transparent" stroke-width="18" vector-effect="non-scaling-stroke"><title>Drag to move it. Alt: anywhere</title></line>`);
+    }
+    if (s.heatA && s.placingBox && s.placingBox.startsWith(`heat:${s.sel}|`)) out.push(`<circle cx="${s.heatA.x * 10}" cy="${s.heatA.y * 10}" r="5" fill="#e8743a" vector-effect="non-scaling-stroke"/>`);
+    return out.join("");
+  },
+
+  _heatLayerHtml() {
+    const s = this.s;
+    if (!this.work || !s.sel || !s.heatSel || s.heatSel.id !== s.sel) return "";
+    const r = ((this._heatRec(s.sel) || {}).rads || []).find((x) => x.id === s.heatSel.r);
+    if (!r) return "";
+    return `<span class="ohd dwend" data-htend="1" data-x="${r.x1}" data-y="${r.y1}" title="Drag to move this end"></span><span class="ohd dwend" data-htend="2" data-x="${r.x2}" data-y="${r.y2}" title="Drag to move this end"></span>`;
+  },
+
+  _heatEndMove(g, p) {
+    const r = ((this._heatRec(this.s.sel) || {}).rads || []).find((x) => this.s.heatSel && x.id === this.s.heatSel.r);
+    if (!r) return;
+    const c = (v) => Math.round(Math.min(100, Math.max(0, v)) * 1000) / 1000;
+    if (g.which === "line") {
+      const dx = p.x - g.p0.x, dy = p.y - g.p0.y, o = g.geo;
+      Object.assign(r, { x1: c(o.x1 + dx), y1: c(o.y1 + dy), x2: c(o.x2 + dx), y2: c(o.y2 + dy) });
+    } else if (g.which === "1") Object.assign(r, { x1: c(p.x), y1: c(p.y) });
+    else Object.assign(r, { x2: c(p.x), y2: c(p.y) });
+    g.moved = true;
+  },
+
+  _heatEndDone(g) {
+    const r = ((this._heatRec(this.s.sel) || {}).rads || []).find((x) => this.s.heatSel && x.id === this.s.heatSel.r);
+    if (!g.moved || !r) return this._render();
+    if (r.wall && !g.alt && !this._heatSnap(r)) delete r.wall;
+    if (g.alt) delete r.wall;
+    this._pushUndo(g.snap);
+    this._scheduleSave();
+    this._render();
+  },
+});
+Object.assign(DeviceFloorplanPanel.prototype, {
+
   _sxAvailable() {
     const sv = this._hass && this._hass.services && this._hass.services.sextant;
     return !!(sv && sv.import_layout);
@@ -12663,27 +13450,158 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return a.some((p, i) => !b[i] || Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) > tol);
   },
 
+  _sxSettings(planId) {
+    if (this._sxForce) return { picture: { dir: "df", auto: false }, rooms: { dir: "df", auto: false }, anchors: { dir: "df", auto: false }, proxies: { dir: "df", auto: false }, ...this._sxForce };
+    const c = ((this._sxState && this._sxState.settings) || {})[planId] || {};
+    const a = !!c.auto, k = (dir) => ({ dir, auto: a });
+    if (c.mode === "sx") return { picture: k("off"), rooms: k("sx"), anchors: k("off"), proxies: k("sx") };
+    if (c.mode === "proxies") return { picture: k("off"), rooms: k("off"), anchors: k("off"), proxies: k(c.pdir === "df" ? "df" : "sx") };
+    return { picture: k("df"), rooms: k("df"), anchors: k("df"), proxies: k("df") };
+  },
+
+  _sxFit(sxFloor, dfRooms) {
+    const cen = (P) => {
+      let a = 0, cx = 0, cy = 0;
+      P.forEach(([x0, y0], i) => { const [x1, y1] = P[(i + 1) % P.length]; const c = x0 * y1 - x1 * y0; a += c; cx += (x0 + x1) * c; cy += (y0 + y1) * c; });
+      return Math.abs(a) < 1e-9 ? [P.reduce((t, q) => t + q[0], 0) / P.length, P.reduce((t, q) => t + q[1], 0) / P.length] : [cx / (3 * a), cy / (3 * a)];
+    };
+    const pairs = [];
+    for (const z of sxFloor.zones || []) {
+      if (!z || z.no_go || !z.area_id || !dfRooms[z.area_id] || !Array.isArray(z.cords) || z.cords.length < 3) continue;
+      pairs.push([cen(z.cords.map((c) => [c.x, c.y])), cen(dfRooms[z.area_id])]);
+    }
+    if (pairs.length < 2) return null;
+    const n = pairs.length;
+    const mx = pairs.reduce((t, q) => t + q[0][0], 0) / n, my = pairs.reduce((t, q) => t + q[0][1], 0) / n;
+    const nx = pairs.reduce((t, q) => t + q[1][0], 0) / n, ny = pairs.reduce((t, q) => t + q[1][1], 0) / n;
+    let sxx = 0, sxy = 0, ss = 0;
+    for (const [[x, y], [u, v]] of pairs) {
+      const a = x - mx, b = y - my, c = u - nx, d = v - ny;
+      sxx += a * c + b * d; sxy += a * d - b * c; ss += a * a + b * b;
+    }
+    if (ss < 1e-9) return null;
+    const k = Math.hypot(sxx, sxy) / ss, th = Math.atan2(sxy, sxx);
+    const co = k * Math.cos(th), si = k * Math.sin(th), r6 = (v) => Math.round(v * 1e6) / 1e6;
+    const t = { a: r6(co), b: r6(-si), c: r6(si), d: r6(co), tx: r6(nx - (co * mx - si * my)), ty: r6(ny - (si * mx + co * my)), k, turn: (th * 180) / Math.PI, n };
+    t.err = pairs.reduce((s2, [[x, y], [u, v]]) => s2 + Math.hypot(t.a * x + t.b * y + t.tx - u, t.c * x + t.d * y + t.ty - v), 0) / n;
+    return t;
+  },
+
+  async _sxVersion() {
+    if (this._sxVer !== undefined) return this._sxVer;
+    try { this._sxVer = ((await this._hass.callWS({ type: "manifest/get", integration: "sextant" })) || {}).version || null; } catch (e) { this._sxVer = null; }
+    return this._sxVer;
+  },
+
+  _sxAtLeast(v, want) {
+    const a = String(v || "").split(".").map(Number), b = want.split(".").map(Number);
+    for (let i = 0; i < b.length; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i]; }
+    return true;
+  },
+
   _sxHex(m) {
     return String(m || "").toLowerCase().replace(/[^0-9a-f]/g, "");
   },
 
-  _sxScannerDevice(addr, scn) {
+  _sxFrame(W, H) {
+    const w = 2000;
+    return { w, h: W ? (w * H) / W : 0, k: W ? w / W : 1 };
+  },
+
+  _sxFromUrl() {
+    const u = new URL(window.location.href), pid = u.searchParams.get("sextant");
+    if (pid === null) return;
+    u.searchParams.delete("sextant");
+    window.history.replaceState(window.history.state, "", u.pathname + (u.search || "") + u.hash);
+    const p = this.plans.find((x) => x.id === pid);
+    if (!p) return;
+    if (p.id !== this.s.planId) this._openPlan(p.id);
+    void this._sxSyncOpen(p.id).catch(() => {});
+  },
+
+  _sxSiteMain(p) {
+    const pr = this.property || {};
+    const main = pr.main_plan ? this.plans.find((x) => x.id === pr.main_plan) : (p && this.plans.filter((x) => x.kind === "floor").length <= 1 ? p : null);
+    return main && main.geo && typeof main.geo.lat === "number" && typeof main.geo.lon === "number" && main.north != null && main.width && main.height && this._mpp(main) ? main : null;
+  },
+
+  _sxSiteGoes(res, p) {
+    const m = this._sxSiteMain(p);
+    if (!m) return false;
+    const mine = (f) => f && f.source && f.source.integration === "device_floorplan" && f.source.id === m.id;
+    return m.id === p.id || (((res && res.layout && res.layout.floor) || []).some(mine));
+  },
+
+  async _sxSiteSync() {
+    const m = this._sxSiteMain(this._plan());
+    if (!m) return;
+    const res = await this._hass.callWS({ type: "sextant/layout/get" });
+    const f = ((res && res.layout && res.layout.floor) || []).find((x) => x && x.source && x.source.integration === "device_floorplan" && x.source.id === m.id);
+    if (!f || !(f.scale > 0)) return;
+    const prop = await this._hass.callWS({ type: "sextant/property" });
+    const frames = (prop && prop.frames) || {}, fr = frames[f.name];
+    if (!fr || (!fr.registered && Object.keys(frames).length > 1)) return;
+    const SF = this._sxFrame(m.width, m.height), wrap = (a) => ((a % 360) + 360) % 360, rad = (a) => (a * Math.PI) / 180;
+    const rot = ([x, y], a) => { const c = Math.cos(rad(a)), s = Math.sin(rad(a)); return [x * c - y * s, x * s + y * c]; };
+    const theta = (Math.atan2(fr.sin, fr.cos) * 180) / Math.PI;
+    const rM = wrap(-Number(m.north)), rs = wrap(rM - theta);
+    const mc = [SF.w / 2 / f.scale, SF.h / 2 / f.scale];
+    const a = rot([-fr.tx, -fr.ty], rs), b = rot(mc, rM), off = [a[0] - b[0], a[1] - b[1]];
+    const lat0 = m.geo.lat, R = 6378137;
+    const lat = lat0 - (off[1] / R) * (180 / Math.PI), lon = m.geo.lon + (off[0] / (R * Math.cos(rad(lat0)))) * (180 / Math.PI);
+    const cur = res.layout.site;
+    if (cur && Math.abs(cur.lat - lat) < 1e-7 && Math.abs(cur.lon - lon) < 1e-7 && Math.abs(wrap((cur.rotation || 0) - rs + 180) - 180) < 0.01) return;
+    await this._hass.callWS({ type: "sextant/site/set", lat: Math.round(lat * 1e8) / 1e8, lon: Math.round(lon * 1e8) / 1e8, rotation: Math.round(rs * 1000) / 1000 });
+  },
+
+  _sxScannerDevice(addr, scn, positions) {
     const ah = this._sxHex(addr), wh = this._sxHex(scn && scn.wifi_mac);
+    const pos = positions || (this.work && this.work.positions) || {};
     const macOf = (x) => (x.macs || [x.mac]).map((m) => this._sxHex(m)).filter(Boolean);
-    return this.devices.find((x) => macOf(x).some((m) => m === ah || (wh && m === wh)))
-      || this.devices.find((x) => scn && scn.name && x.name === scn.name) || null;
+    const how = (x) => { const m = macOf(x); return m.includes(ah) ? 0 : wh && m.includes(wh) ? 1 : scn && scn.name && x.name === scn.name ? 2 : -1; };
+    const placed = (x) => (pos[x.id] ? (pos[x.id].approx ? 1 : 0) : 2);
+    let best = null, bk = null;
+    for (const x of this.devices) {
+      const h = how(x);
+      if (h < 0) continue;
+      const k = [placed(x), h, scn && scn.name && x.name === scn.name ? 0 : 1];
+      if (!best || k[0] < bk[0] || (k[0] === bk[0] && (k[1] < bk[1] || (k[1] === bk[1] && k[2] < bk[2])))) { best = x; bk = k; }
+    }
+    return best;
+  },
+
+  _sxNames(res, planId) {
+    const p = this.plans.find((q) => q.id === planId);
+    if (!p) return;
+    const pos = (this.work && this._plan() && this._plan().id === planId ? this.work.positions : p.positions) || {};
+    const slug = (t) => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "_").replace(/^_+|_+$/g, "");
+    const names = {};
+    for (const [addr, scn] of Object.entries((res && res.scanners) || {})) {
+      const d = this._sxScannerDevice(addr, scn, pos);
+      if (!d || !pos[d.id]) continue;
+      if (scn && scn.name) names[slug(scn.name)] = d.id;
+      if (scn && scn.entity_id) names[slug(String(scn.entity_id).split(".").pop())] = d.id;
+    }
+    for (const f of ((res && res.layout && res.layout.floor) || [])) {
+      for (const r of (f && f.receivers) || []) {
+        if (!r || !r.address || !r.entity_id) continue;
+        const d = this._sxScannerDevice(r.address, ((res && res.scanners) || {})[String(r.address).toLowerCase()], pos);
+        if (d && pos[d.id]) names[slug(String(r.entity_id).split(".").pop())] = d.id;
+      }
+    }
+    void this._ws("sextant_sync", { names: { [planId]: names } }).catch(() => {});
   },
 
   _sxAnchors(p, W, H) {
     const fe = p.frame_eff || {};
     if (!fe.house || !fe.box) return { pins: [], note: "" };
     const lined = (q) => q.id === fe.ref || !!(q.align && "x" in q.align);
-    if (!lined(p)) return { pins: [], note: "This floor isn't lined up with the other floors yet, so no anchors are sent (Align it in the Measure step)." };
+    if (!lined(p)) return { pins: [], note: "" };
     const boxes = this.plans.filter((q) => (q.frame_eff || {}).house && q.frame_eff.ref === fe.ref && q.frame_eff.box && lined(q)).map((q) => q.frame_eff.box);
     if (boxes.length < 2) return { pins: [], note: "" };
     let x1 = Math.max(...boxes.map((b) => b.x)), y1 = Math.max(...boxes.map((b) => b.y));
     let x2 = Math.min(...boxes.map((b) => b.x + b.w)), y2 = Math.min(...boxes.map((b) => b.y + b.h));
-    if (x2 - x1 <= 0 || y2 - y1 <= 0) return { pins: [], note: "The floors don't overlap in the house frame, so no anchors are sent." };
+    if (x2 - x1 <= 0 || y2 - y1 <= 0) return { pins: [], note: "" };
     const ix = (x2 - x1) * 0.05, iy = (y2 - y1) * 0.05;
     [x1, x2, y1, y2] = [x1 + ix, x2 - ix, y1 + iy, y2 - iy];
     const b = fe.box, r1 = (v) => Math.round(v * 10) / 10;
@@ -12698,8 +13616,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (p.kind !== "floor" || p.site) return { problem: "Only floors go to Sextant; this is a view or a site plan." };
     const W = p.width || 0, H = p.height || 0;
     const sc = this._scale();
-    if (!W || !H || !sc.x || !sc.y) return { problem: "Measure this floor first: Sextant works in metres (Measure)." };
+    if (!W || !H || !sc.x || !sc.y) return { problem: "Measure this floor first, in the Measure step. Sextant needs its size in metres." };
     const mpp = (sc.x + sc.y) / 2, r1 = (v) => Math.round(v * 10) / 10;
+    const FR = this._sxFrame(W, H).k;
     const problems = [], notes = [];
     if (/\//.test(p.name) || /\.[A-Za-z0-9]{1,5}$/.test(p.name)) problems.push(`Sextant refuses a floor name with a slash or ending like a file name (“${p.name}”). Rename the floor first.`);
     const hidden = new Set(this.work.hidden_rooms || []);
@@ -12716,26 +13635,26 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const pts = pts0.map(([x, y]) => [r1(x), r1(y)]);
       curRooms[aid] = pts;
       (byName[name.toLowerCase()] = byName[name.toLowerCase()] || []).push(name);
-      rooms.push({ id: aid, name, area_id: aid, cords: pts.map(([x, y]) => ({ x, y })) });
+      rooms.push({ id: aid, name, area_id: aid, cords: pts.map(([x, y]) => ({ x: r1(x * FR), y: r1(y * FR) })) });
     }
     for (const list of Object.values(byName)) if (list.length > 1) problems.push(`Two rooms on this floor are called “${list[0]}”. Sextant needs different names: rename one in Home Assistant.`);
     const an = this._sxAnchors(p, W, H);
     if (an.note) notes.push(an.note);
     const curPins = {};
     for (const q of an.pins) curPins[q.name] = [q.x, q.y];
-    const curProx = {}, proxies = [], approx = [];
+    const curProx = {}, proxies = [], approx = [], approxSx = [];
     for (const [addr, scn] of Object.entries((res && res.scanners) || {})) {
       const d = this._sxScannerDevice(addr, scn);
       const pos = d && this.work.positions[d.id];
       if (!pos) continue;
-      if (pos.approx) { approx.push(d.name); continue; }
+      if (pos.approx) { approx.push(scn && scn.name && scn.name !== d.name ? `${d.name} (${scn.name} in Sextant)` : d.name); approxSx.push((scn && scn.name) || d.name); continue; }
       const h = this._heightOf(d, pos);
       const now = { x: r1((pos.x * W) / 100), y: r1((pos.y * H) / 100), ...(h != null ? { h } : {}) };
       curProx[this._sxHex(addr)] = now;
-      proxies.push({ address: String(addr).toLowerCase(), x: now.x, y: now.y, ...(h != null ? { height: h } : {}) });
+      proxies.push({ address: String(addr).toLowerCase(), x: r1(now.x * FR), y: r1(now.y * FR), ...(h != null ? { height: h } : {}) });
     }
-    if (approx.length) notes.push(`Not sent, their place is approximate: ${approx.join(", ")}. Confirm their place first.`);
-    const L = last && last.v === 2 ? last : null;
+    if (approx.length) notes.push(approx.length === 1 ? `Won't be sent, because its place in DF is approximate: ${approx[0]}. Confirm its place first.` : `Won't be sent, because their place in DF is approximate: ${approx.join(", ")}. Confirm their place first.`);
+    const L = last && last.v === 3 ? last : null;
     const tol = 0.05 / mpp;
     const sameKeys = (a, b) => { const ka = Object.keys(a).sort(), kb = Object.keys(b || {}).sort(); return ka.length === kb.length && ka.every((k, i) => k === kb[i]); };
     const roomsSame = !!L && sameKeys(curRooms, L.rooms) && Object.keys(curRooms).every((k) => !this._sxMoved(curRooms[k], L.rooms[k], tol));
@@ -12744,98 +13663,34 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const a = curProx[k], b = L.proxies[k];
       return !this._sxMoved([[a.x, a.y]], [[b.x, b.y]], tol) && ((a.h == null && b.h == null) || (a.h != null && b.h != null && Math.abs(a.h - b.h) <= 0.05));
     });
-    const floor = { id: p.id, name: p.name, ...(p.floor_id ? { floor_id: p.floor_id } : {}), level: Number.isFinite(p.level) ? p.level : 0, scale: Math.round((1 / mpp) * 1000) / 1000 };
-    if (L ? !roomsSame : rooms.length) floor.rooms = rooms;
-    if (L ? !pinsSame : an.pins.length) floor.pins = an.pins;
-    if (L ? !proxSame : proxies.length) floor.proxies = proxies;
+    const floor = { id: p.id, name: p.name, ...(p.floor_id ? { floor_id: p.floor_id } : {}), level: Number.isFinite(p.level) ? p.level : 0, scale: Math.round((FR / mpp) * 1000) / 1000 };
+    const S = this._sxSettings(p.id);
+    const goes = { rooms: S.rooms.dir === "df", pins: S.anchors.dir === "df", proxies: S.proxies.dir === "df" };
+    if (goes.rooms && (L ? !roomsSame : rooms.length)) floor.rooms = rooms;
+    const pinsSx = an.pins.map((q) => ({ ...q, x: r1(q.x * FR), y: r1(q.y * FR) }));
+    if (goes.pins && (L ? !pinsSame : an.pins.length)) floor.pins = pinsSx;
+    if (goes.proxies && (L ? !proxSame : proxies.length)) floor.proxies = proxies;
     const kinds = ["rooms", "pins", "proxies"].filter((k) => k in floor);
-    const full = { ...floor, rooms, pins: an.pins, proxies, adopt: true };
+    const full = { ...floor, adopt: true };
+    if (goes.rooms) full.rooms = rooms;
+    if (goes.pins) full.pins = pinsSx;
+    if (goes.proxies) full.proxies = proxies;
+    const sxFloor = ((res && res.layout && res.layout.floor) || []).find((f) => f && ((f.source && f.source.integration === "device_floorplan" && f.source.id === p.id) || (p.floor_id && f.floor_id === p.floor_id) || String(f.name || "").trim().toLowerCase() === p.name.trim().toLowerCase()));
+    const fit = sxFloor && !(sxFloor.source && sxFloor.source.integration === "device_floorplan") ? this._sxFit(sxFloor, curRooms) : null;
+    if (fit) full.transform = { a: fit.a * FR, b: fit.b * FR, c: fit.c * FR, d: fit.d * FR, tx: fit.tx * FR, ty: fit.ty * FR };
+    if (fit) fit.size = (fit.k * (sxFloor.scale || 0)) / (1 / mpp);
+    if (fit) fit.cm = Math.round((fit.err * mpp) * 100);
+    const skew = Math.abs(sc.x - sc.y) / mpp;
+    let skewNote = "";
+    if (skew > 0.015 && S.picture.dir === "df") {
+      skewNote = `DF's horizontal and vertical measurement scales differ by ${Math.round(skew * 1000) / 10}%. Sextant will use their average, which may result in small differences in calculated distances.`;
+    }
     return {
-      floor, full, kinds, problems, notes, gaps,
+      floor, full, kinds, problems, notes, gaps, fit, sxFloor: sxFloor ? sxFloor.name : null, goes, approxSx, skewNote,
       counts: { rooms: rooms.length, pins: an.pins.length, proxies: proxies.length },
       same: { rooms: roomsSame, pins: pinsSame, proxies: proxSame },
-      sent: { v: 2, rooms: curRooms, pins: curPins, proxies: curProx },
+      sent: { v: 3, rooms: curRooms, pins: curPins, proxies: curProx },
     };
-  },
-
-  async _sxOpen() {
-    const p = this._plan();
-    this.s.menu = null;
-    this.s.dialog = { type: "sextant", busy: true, adopt: false };
-    this._render();
-    const d = this.s.dialog;
-    try {
-      await this._flushSave();
-      const [res, sy] = await Promise.all([this._hass.callWS({ type: "sextant/layout/get" }), this._ws("sextant_sync").catch(() => ({}))]);
-      d.before = res && res.layout ? res.layout : null;
-      d.prevSent = ((sy && sy.sent) || {})[p.id] || null;
-      d.plan = this._sxPayload(res, d.prevSent);
-      d.backup = sy && sy.backup && sy.backup.plan === p.id ? sy.backup : null;
-      if (!d.plan.problem && !d.plan.problems.length) await this._sxDry(d);
-    } catch (e) {
-      d.plan = { problem: `Sextant didn't answer: ${(e && e.message) || e}` };
-    }
-    d.busy = false;
-    if (this.s.dialog === d) this._render();
-  },
-
-  async _sxDry(d) {
-    try {
-      d.report = await this._ws("sextant_import", { plan_id: this._plan().id, floor: this._sxFloorOut(d), dry_run: true });
-      d.err = "";
-    } catch (e) {
-      d.report = null;
-      d.err = `Sextant would refuse this floor: ${(e && e.message) || e}`;
-    }
-  },
-
-  async _sxAdopt() {
-    const d = this.s.dialog;
-    if (!d || d.busy) return;
-    d.adopt = !d.adopt;
-    d.busy = true; this._render();
-    await this._sxDry(d);
-    d.busy = false;
-    if (this.s.dialog === d) this._render();
-  },
-
-  async _sxSend() {
-    const d = this.s.dialog;
-    if (!d || !d.plan || !d.report || d.busy) return;
-    d.busy = true; this._render();
-    const p = this._plan();
-    try {
-      if (d.before) await this._ws("sextant_sync", { backup: { plan: p.id, floor: p.name, at: Date.now(), layout: d.before, sent: d.prevSent } });
-      const rep = await this._ws("sextant_import", { plan_id: p.id, floor: this._sxFloorOut(d), dry_run: false });
-      if (!this._sxFloorRep(rep).skipped) await this._ws("sextant_sync", { sent: { [p.id]: d.plan.sent } }).catch(() => null);
-      this.s.dialog = null;
-      const n = this._sxCount(rep);
-      this._toast(`Sent to Sextant: ${p.name}${n ? ` · ${n} change${n === 1 ? "" : "s"}` : ""}`, false);
-    } catch (e) {
-      d.err = `Sextant refused: ${(e && e.message) || e}. Nothing was changed.`;
-      d.busy = false;
-    }
-    this._render();
-  },
-
-  async _sxUndo() {
-    const d = this.s.dialog;
-    if (!d || !d.backup || d.busy) return;
-    d.busy = true; this._render();
-    try {
-      await this._hass.callWS({ type: "sextant/layout/save", layout: d.backup.layout });
-      await this._ws("sextant_sync", { backup: null, sent: { [d.backup.plan]: d.backup.sent || null } });
-      this.s.dialog = null;
-      this._toast("Sextant's layout is back as it was before the last send", false);
-    } catch (e) {
-      d.err = `Sextant refused the undo: ${(e && e.message) || e}`;
-      d.busy = false;
-    }
-    this._render();
-  },
-
-  _sxFloorOut(d) {
-    return d.adopt ? d.plan.full : d.plan.floor;
   },
 
   _sxFloorRep(rep) {
@@ -12855,117 +13710,779 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return why ? `${nm} (${why})` : String(nm);
   },
 
-  _sextantHtml(dlg, wrap) {
-    const p = this._plan();
-    const head = `<h2>Send to Sextant</h2><p>The rooms, the anchors that line up your floors, and the placed Bluetooth proxies of ${nm(p ? p.name : "")} go into Sextant, with this floor's picture and scale. Sextant marks them as Device Floorplan's: what was drawn in Sextant is not changed unless you take it over.</p>`;
-    if (dlg.busy && !dlg.plan) return wrap(`${head}<p>Asking Sextant…</p>`, 720);
-    const P = dlg.plan || {};
-    const KIND = { rooms: "rooms", pins: "anchors", proxies: "proxies" };
-    const li = (t, xs) => (xs && xs.length ? `<li><b>${xs.length}</b> ${t}<small> · ${xs.map((x) => esc(this._sxItem(x))).join(", ")}</small></li>` : "");
-    let body = "";
-    if (P.problem) body = `<div class="box">${esc(P.problem)}</div>`;
-    else if (P.problems && P.problems.length) body = `<div class="box">${P.problems.map((x) => `<p style="margin:0 0 6px">${esc(x)}</p>`).join("")}</div>`;
-    else if (!P.kinds.length && !dlg.adopt && !(typeof this._sxFloorRep(dlg.report).skipped === "string")) body = `<p>Nothing to send: everything is as it was at the last send.</p>`;
-    else {
-      const f = this._sxFloorRep(dlg.report);
-      const floorSkipped = typeof f.skipped === "string" ? f.skipped : "";
-      const skipped = !!floorSkipped || ["rooms", "pins", "proxies"].some((k) => ((f[k] || {}).skipped || []).length);
-      const lines = ["rooms", "pins", "proxies"].map((k) => {
-        if (!(k in this._sxFloorOut(dlg))) return `<li><small>${KIND[k][0].toUpperCase()}${KIND[k].slice(1)}: unchanged since the last send, left as they are</small></li>`;
-        const r = f[k] || {};
-        return li(`${KIND[k]} new`, r.created) + li(`${KIND[k]} updated`, r.updated) + li(`${KIND[k]} removed (no longer on this floor)`, r.removed) + li(`${KIND[k]} skipped`, r.skipped);
-      }).join("");
-      const R = dlg.report || {};
-      const spots = li("spots would be clipped to their room", R.confined) + li("spots would lose their room", R.orphaned_spots) + li("items would be lost", R.lost);
-      body = floorSkipped ? `<div class="box">Sextant already has <b>${esc(f.floor || p.name)}</b>, drawn in Sextant, so it leaves this floor as it is. To send it, take it over below: Sextant then uses this floor's picture, scale, rooms and proxies.</div>
-        <label class="pachoice"><input type="checkbox" data-act="sxadopt" ${dlg.adopt ? "checked" : ""} ${dlg.busy ? "disabled" : ""}><span><b>Take over what is already in Sextant</b><small>Its rooms keep their settings (sensors, keep). What only Sextant has (spots, no-go areas, proxies not placed here) stays where it was on Sextant's old picture: check it in Sextant.</small></span></label>`
-        : `${dlg.report ? `<p>Into Sextant's floor <b>${esc(f.floor || p.name)}</b>${f.created ? " (a new floor)" : ""}${f.name_kept ? ` (its name stays “${esc(f.name_kept)}”)` : ""}:</p>
-        <ul style="margin:4px 0 8px;padding-left:20px;line-height:1.5">${lines}${spots}
-        ${P.gaps ? `<li>Closed <b>${P.gaps}</b> small gap${P.gaps === 1 ? "" : "s"} between rooms (under 30 cm; your plan stays as drawn)</li>` : ""}</ul>` : ""}
-        ${P.notes.map((x) => `<p style="font-size:13px;margin:0 0 6px">${esc(x)}</p>`).join("")}
-        ${skipped || dlg.adopt ? `<label class="pachoice"><input type="checkbox" data-act="sxadopt" ${dlg.adopt ? "checked" : ""} ${dlg.busy ? "disabled" : ""}><span><b>Take over what is already in Sextant</b><small>Skipped items were drawn in Sextant (same room, anchor or proxy). Taken over, DF updates them, with this floor's picture and scale, and from then on they are DF's. Check the result in Sextant.</small></span></label>` : ""}`;
+  _sxMovedHtml(dlg, P) {
+    const f = this._sxFloorRep(dlg.report);
+    const R = dlg.report || {};
+    const out = [];
+    if (P.fit) {
+      const pct = Math.round((1 / P.fit.size - 1) * 100);
+      out.push(`Lined up on <b>${P.fit.n}</b> room${P.fit.n === 1 ? "" : "s"}: Sextant's drawing is ${pct === 0 ? "the same size" : `${Math.abs(pct)} % ${pct > 0 ? "larger" : "smaller"}`}${Math.abs(P.fit.turn) >= 0.1 ? `, turned ${Math.round(Math.abs(P.fit.turn) * 10) / 10}°` : ""}; room centres within ${P.fit.cm} cm on average.`);
     }
-    const bk = dlg.backup ? `<p style="font-size:13px;margin:10px 0 0">Last send: ${esc(new Date(dlg.backup.at).toLocaleString())}. <b>Undo last send</b> puts Sextant's layout back as it was before it.</p>` : "";
-    const fr = this._sxFloorRep(dlg.report);
-    const canSend = !!(dlg.report && !(P.problems || []).length && !(typeof fr.skipped === "string") && (dlg.adopt || (P.kinds && P.kinds.length)));
-    return wrap(`${head}${body}${bk}<div class="err" id="formerr">${esc(dlg.err || "")}</div>
-      <div class="acts">${dlg.backup ? `<button class="btn" data-act="sxundo" ${dlg.busy ? "disabled" : ""}>Undo last send</button>` : ""}<button class="btn" data-act="closedlg">Close</button>${canSend ? `<button class="btn primary" data-act="sxsend" ${dlg.busy ? "disabled" : ""}>Send</button>` : ""}</div>`, 720);
+    if ((R.images || []).length) out.push(`Sextant's plan picture of ${esc(f.floor || (this._plan() || {}).name || "this floor")} will be replaced by DF's picture.`);
+    out.push("Sextant will measure its Wi-Fi signal map again. Positions in its history will stay where they were. Reload any Sextant page open on this floor afterwards.");
+    return out.map((x) => `<p style="font-size:13px;margin:0 0 6px">${x}</p>`).join("");
+  },
+
+  async _sxSamePicture(res, p, sxName) {
+    try {
+      const file = this._sxMapFile(res, sxName);
+      const src = this._imgSrc(p);
+      if (!file || !src) return null;
+      const [a, b] = await Promise.all([
+        this._hass.fetchWithAuth(`/api/sextant/map/${encodeURIComponent(file)}`).then((r) => (r.ok ? r.arrayBuffer() : null)),
+        fetch(src).then((r) => (r.ok ? r.arrayBuffer() : null)),
+      ]);
+      if (!a || !b) return null;
+      if (a.byteLength !== b.byteLength) return false;
+      const x = new Uint8Array(a), y = new Uint8Array(b);
+      for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+      return true;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  _sxNewFloors(res) {
+    return ((res && res.layout && res.layout.floor) || []).filter((f) => f && f.name && f.scale > 0
+      && !this.plans.some((q) => (f.source && f.source.integration === "device_floorplan" && f.source.id === q.id) || (f.floor_id && q.floor_id === f.floor_id) || q.name.trim().toLowerCase() === String(f.name).trim().toLowerCase()))
+      .map((f) => ({ name: f.name, floor_id: f.floor_id || null, rooms: (f.zones || []).filter((z) => z && !z.no_go && z.area_id).length, proxies: (f.receivers || []).length, file: this._sxMapFile(res, f.name) }));
+  },
+
+  _sxMapFile(res, floorName) {
+    const key = (t) => String(t || "").replace(/\.[a-z0-9]+$/i, "").toLowerCase().replace(/[\s_-]+/g, "");
+    return ((res && res.maps) || []).find((m) => key(m) === key(floorName)) || null;
+  },
+
+  async _sxStartFrom(floorName) {
+    await this._flushSave();
+    const res = await this._hass.callWS({ type: "sextant/layout/get" });
+    const f = ((res && res.layout && res.layout.floor) || []).find((x) => x && x.name === floorName);
+    if (!f || !(f.scale > 0)) throw new Error(`Sextant's floor “${floorName}” has no measurements yet.`);
+    const file = this._sxMapFile(res, f.name);
+    if (!file) throw new Error(`Sextant has no plan picture for “${f.name}”.`);
+    const resp = await this._hass.fetchWithAuth(`/api/sextant/map/${encodeURIComponent(file)}`);
+    if (!resp.ok) throw new Error(`Sextant's plan picture couldn't be read (${resp.status}).`);
+    const blob = await resp.blob();
+    const type = blob.type || (/\.svg$/i.test(file) ? "image/svg+xml" : "image/png");
+    const floorOk = f.floor_id && this.floors.some((x) => x.floor_id === f.floor_id) && !this.plans.some((x) => x.floor_id === f.floor_id);
+    let lv = Number.isInteger(f.level) ? f.level : 0;
+    while (!floorOk && this.plans.some((x) => x.kind === "floor" && x.level === lv)) lv++;
+    const plan = await this._ws("plan/create", { name: f.name, kind: "floor", ...(floorOk ? { floor_id: f.floor_id } : { floor_id: null, level: lv }) });
+    this.plans.push(plan);
+    await this._uploadFile(plan, new File([blob], file, { type }), true);
+    const W = plan.width, H = plan.height;
+    if (!W || !H) throw new Error("The plan picture has no size.");
+    const pc = (v, n) => Math.round(Math.min(100, Math.max(0, (v * 100) / n)) * 1000) / 1000;
+    const SF = this._sxFrame(W, H), dfScale = f.scale / SF.k;
+    const refs = [
+      { ax: 25, ay: 50, bx: 75, by: 50, length: Math.round(((W * 0.5) / dfScale) * 1000) / 1000, dir: "h" },
+      { ax: 50, ay: 25, bx: 50, by: 75, length: Math.round(((H * 0.5) / dfScale) * 1000) / 1000, dir: "v" },
+    ];
+    const shapes = {}, anchors = {};
+    for (const z of f.zones || []) {
+      if (!z || z.no_go || !z.area_id || !this.areaById.get(z.area_id) || !Array.isArray(z.cords) || z.cords.length < 3) continue;
+      const pts = z.cords.map((c) => [pc(c.x, SF.w), pc(c.y, SF.h)]);
+      shapes[z.area_id] = pts;
+      const cx = pts.reduce((t, q) => t + q[0], 0) / pts.length, cy = pts.reduce((t, q) => t + q[1], 0) / pts.length;
+      anchors[z.area_id] = { x: Math.round(cx * 1000) / 1000, y: Math.round(cy * 1000) / 1000 };
+    }
+    const positions = {}, skipped = [];
+    for (const r of f.receivers || []) {
+      if (!r || !r.cords || !r.address) continue;
+      const d = this._sxScannerDevice(r.address, ((res && res.scanners) || {})[String(r.address).toLowerCase()], {});
+      if (!d) { skipped.push(r.entity_id || r.address); continue; }
+      if (this.plans.some((q) => q.id !== plan.id && (q.positions || {})[d.id])) { skipped.push(d.name); continue; }
+      positions[d.id] = { x: pc(r.cords.x, SF.w), y: pc(r.cords.y, SF.h), ...(typeof r.height === "number" ? { h: r.height } : {}) };
+    }
+    const upd = await this._ws("plan/update", { plan_id: plan.id, refs, shapes, anchors, positions, anchors_centered: true });
+    Object.assign(plan, upd);
+    this._sxNames(res, plan.id);
+    this.plans.sort((a, b) => this._planOrder(a) - this._planOrder(b));
+    return { plan, rooms: Object.keys(shapes).length, proxies: Object.keys(positions).length, skipped };
   },
 
   _sxWatch(conn) {
     if (!conn || typeof conn.subscribeEvents !== "function" || !this._sxAvailable() || this._sxUnsub) return;
-    conn.subscribeEvents((ev) => this._sxOnChanged(ev), "sextant_layout_changed").then((u) => { this._sxUnsub = u; }).catch(() => {});
+    if (!lsGet("sx_hint", false)) { lsSet("sx_hint", true); setTimeout(() => this._toast("Sextant found: connect your floors in Settings & tools → Sextant and Device Floorplan", false), 4000); }
+    conn.subscribeEvents((ev) => this._sxSynced(ev), "device_floorplan_sextant_synced").then((u) => { this._sxUnsub = u; }).catch(() => {});
+    conn.subscribeEvents((ev) => this._sxWaitNote((ev.data || {}).n), "device_floorplan_sextant_waiting").then((u) => { this._sxUnsub2 = u; }).catch(() => {});
+    this._ws("sextant_sync").then((st) => {
+      this._sxState = st || {};
+      const n = Object.values((st && st.waiting) || {}).reduce((t, w) => t + ((w && w.rows) || []).length, 0);
+      if (n) this._sxWaitNote(n);
+    }).catch(() => {});
+    this._hass && this._hass.callWS({ type: "sextant/layout/get" }).then((res) => {
+      for (const q of this.plans) if (q.kind === "floor" && !q.site) this._sxNames(res, q.id);
+    }).catch(() => {});
+  },
+
+  _sxAfterSave(planId) {
+    const c = ((this._sxState && this._sxState.settings) || {})[planId];
+    if (!c || !c.keep || c.pdir !== "df" || !c.auto || !this._sxAvailable()) return;
+    clearTimeout(this._sxPushT);
+    this._sxPushT = setTimeout(async () => {
+      try {
+        if (this.s.planId !== planId || (this.s.dialog && this.s.dialog.type === "sxsync")) return;
+        const res = await this._hass.callWS({ type: "sextant/layout/get" });
+        const p = this._plan();
+        const match = this._sxMatch(res, p);
+        if (!match) return;
+        const d = { res, match, conn: c, cmp: this._sxCompare(res, p, match.f) };
+        const rows = this._sxPending(d).map((x) => ({ ...x, on: true }));
+        if (!rows.length) return;
+        await this._sxProxiesDo(d, { kind: "proxies", pdir: "df", rows, review: true, auto: true });
+        await this._sxAgreeNow(planId);
+        this._toast(`Sent to Sextant: ${rows.map((x) => x.name).join(", ")}`, false);
+      } catch (e) {
+        this._toast(`Sextant didn't take the moved proxies: ${(e && e.message) || e}`, false);
+      }
+    }, 4000);
+  },
+
+  _sxWaitFrom(st) {
+    if (!st) return;
+    this._sxState = st;
+    this._sxWaitN = Object.values(st.waiting || {}).reduce((t, w) => t + ((w && w.rows) || []).length, 0);
+  },
+
+  _sxWaitNote(n) {
+    this._sxWaitN = n || 0;
+    if (n) this._toast(`${n} Bluetooth prox${n === 1 ? "y" : "ies"} moved in Sextant`, false, [["sxopen", "Review"]]);
+    this._render();
+  },
+
+  _sxSynced(ev) {
+    const e = (ev && ev.data) || {};
+    const p = this._plan();
+    if (!p || !this.work || e.plan_id !== p.id || !Array.isArray(e.moves) || !e.moves.length) return;
+    const names = [];
+    for (const m of e.moves) {
+      const pos = this.work.positions[m.device];
+      if (!pos) continue;
+      names.push((this.byId.get(m.device) || {}).name || m.name);
+      if (!m.to) { delete this.work.positions[m.device]; if (p.positions) delete p.positions[m.device]; continue; }
+      Object.assign(pos, { x: m.to[0], y: m.to[1] });
+      delete pos.approx;
+      if ("h_to" in m) { if (m.h_to == null) delete pos.h; else pos.h = m.h_to; }
+    }
+    if (p.positions) for (const m of e.moves) if (m.to && p.positions[m.device]) Object.assign(p.positions[m.device], { x: m.to[0], y: m.to[1] });
+    if (names.length) this._toast(`${e.undo ? "Sextant sync undone" : "Updated from Sextant"}: ${names.join(", ")}`, false);
+    this._render();
   },
 
   _sxUnwatch() {
     if (this._sxUnsub) { try { this._sxUnsub(); } catch (e) {  } }
+    if (this._sxUnsub2) { try { this._sxUnsub2(); } catch (e) {  } }
+    this._sxUnsub2 = null;
     this._sxUnsub = null;
   },
 
-  _sxOnChanged(ev) {
-    const src = ev && ev.data && ev.data.source;
-    if (src === "device_floorplan" || (src && src.integration === "device_floorplan")) return;
-    clearTimeout(this._sxT);
-    this._sxT = setTimeout(() => this._sxPull().catch(() => {}), 1500);
+});
+Object.assign(DeviceFloorplanPanel.prototype, {
+
+  _sxMatch(res, p) {
+    const fl = ((res && res.layout && res.layout.floor) || []).filter(Boolean);
+    const nm = (t) => String(t || "").trim().toLowerCase();
+    let f = fl.find((x) => x.source && x.source.integration === "device_floorplan" && x.source.id === p.id);
+    if (f) return { f, how: "Sent from Device Floorplan" };
+    f = p.floor_id && fl.find((x) => x.floor_id === p.floor_id);
+    if (f) return { f, how: "Matched by Home Assistant floor" };
+    f = fl.find((x) => nm(x.name) === nm(p.name));
+    if (f) return { f, how: "Matched by name" };
+    return null;
   },
 
-  async _sxPull() {
+  _sxConn(planId) {
+    const c = ((this._sxState && this._sxState.settings) || {})[planId];
+    return c && c.mode ? c : null;
+  },
+
+  async _sxSyncOpen(pick = null) {
+    this.s.menu = null;
+    const d = { type: "sxsync", busy: true, screen: null, open: {} };
+    this.s.dialog = d;
+    this._render();
+    try {
+      await this._flushSave();
+      const [res, sy, ver] = await Promise.all([this._hass.callWS({ type: "sextant/layout/get" }), this._ws("sextant_sync").catch(() => ({})), this._sxVersion()]);
+      Object.assign(d, { res, ver, takeOk: this._sxAtLeast(ver, "2026.12.13.5") });
+      this._sxState = sy || {};
+      const p = this._plan();
+      d.pick = pick || (p && p.kind === "floor" && !p.site ? p.id : (this.plans.find((q) => q.kind === "floor" && !q.site) || {}).id || "");
+      await this._sxLoadPick(d);
+    } catch (e) {
+      d.err = `Sextant didn't answer: ${(e && e.message) || e}`;
+    }
+    d.busy = false;
+    if (this.s.dialog === d) this._render();
+  },
+
+  async _sxLoadPick(d) {
+    Object.assign(d, { cmp: null, choice: null, preview: null, err: "", same: null, pdir: "sx" });
+    if (String(d.pick).startsWith("sx:")) {
+      d.sxOnly = d.pick.slice(3);
+      d.screen = "A";
+      d.choice = "sx";
+      return;
+    }
+    d.sxOnly = null;
+    if (this.s.planId !== d.pick) this._openPlan(d.pick);
     const p = this._plan();
-    if (!p || !this.work || !p.width || !p.height) return;
-    const sy = await this._ws("sextant_sync");
-    const last = ((sy && sy.sent) || {})[p.id];
-    if (!last || last.v !== 2) return;
+    d.match = this._sxMatch(d.res, p);
+    d.cmp = d.match ? this._sxCompare(d.res, p, d.match.f) : null;
+    d.conn = this._sxConn(p.id);
+    d.screen = d.conn && d.match ? "B" : "A";
+    if (d.screen === "A") d.choice = !d.match ? "df" : d.match.how === "Sent from Device Floorplan" ? "df" : null;
+    if (d.conn) d.pdir = d.conn.pdir || "sx";
+    if (d.match) this._sxSamePicture(d.res, p, d.match.f.name).then((v) => { d.same = v; if (this.s.dialog === d) this._render(); });
+  },
+
+  _sxCompare(res, p, f) {
+    const W = p.width || 0, H = p.height || 0, sc = this._scale();
+    const mpp = sc.x && sc.y ? (sc.x + sc.y) / 2 : null;
+    const dfRooms = {};
+    const hidden = new Set(this.work.hidden_rooms || []);
+    for (const [aid, sp0] of Object.entries(this.work.shapes || {})) {
+      if (hidden.has(aid)) continue;
+      const sp = dfFlatShape(sp0, this._ratio());
+      if (Array.isArray(sp) && sp.length >= 3) dfRooms[aid] = sp.map((q) => [(q[0] * W) / 100, (q[1] * H) / 100]);
+    }
+    const own = !!(f.source && f.source.integration === "device_floorplan" && f.source.id === p.id);
+    const iK = 1 / this._sxFrame(W, H).k;
+    const fit = own ? { a: iK, b: 0, c: 0, d: iK, tx: 0, ty: 0, k: iK, turn: 0, n: 0, err: 0, own: true } : this._sxFit(f, dfRooms);
+    const area = (P) => Math.abs(P.reduce((t, a, i) => { const b = P[(i + 1) % P.length]; return t + a[0] * b[1] - b[0] * a[1]; }, 0) / 2);
+    const nameOf = (aid) => (this.areaById.get(aid) || {}).name || aid;
+    const zones = (f.zones || []).filter((z) => z && !z.no_go && Array.isArray(z.cords) && z.cords.length >= 3);
+    const sxA = new Map(zones.filter((z) => z.area_id).map((z) => [z.area_id, z]));
+    const rooms = { both: [], df: [], sx: [] };
+    for (const aid of Object.keys(dfRooms)) {
+      if (!sxA.has(aid)) { rooms.df.push(nameOf(aid)); continue; }
+      const z = sxA.get(aid);
+      const m2df = mpp ? area(dfRooms[aid]) * mpp * mpp : null;
+      const zPx = fit ? z.cords.map((c) => [fit.a * c.x + fit.b * c.y + fit.tx, fit.c * c.x + fit.d * c.y + fit.ty]) : null;
+      const m2sx = zPx && mpp ? area(zPx) * mpp * mpp : null;
+      rooms.both.push({ aid, name: nameOf(aid), m2df, m2sx, diff: m2df && m2sx ? Math.abs(m2df - m2sx) / Math.max(m2df, m2sx) : 0 });
+    }
+    for (const z of zones) if (!z.area_id || !dfRooms[z.area_id]) rooms.sx.push(z.entity_id || z.area_id || "Room");
+    const scn = (res && res.scanners) || {};
+    const prox = { both: [], df: [], sx: [] };
+    const seen = new Set();
+    const toDf = (x, y) => [fit.a * x + fit.b * y + fit.tx, fit.c * x + fit.d * y + fit.ty];
+    for (const r of f.receivers || []) {
+      if (!r || !r.cords) continue;
+      const dv = r.address ? this._sxScannerDevice(r.address, scn[String(r.address).toLowerCase()]) : null;
+      const pos = dv && this.work.positions[dv.id];
+      if (!pos) { prox.sx.push({ name: r.entity_id || r.address, r, dv }); continue; }
+      seen.add(dv.id);
+      const [x, y] = toDf(r.cords.x, r.cords.y);
+      const cm = fit && mpp ? Math.round(Math.hypot(x - (pos.x * W) / 100, y - (pos.y * H) / 100) * mpp * 100) : null;
+      const hSx = typeof r.height === "number" ? r.height : null, hDf = this._heightOf(dv, pos);
+      const hDiff = hSx != null && hDf != null ? Math.abs(hSx - hDf) >= 0.05 : hSx != null && hDf == null;
+      prox.both.push({ name: dv.name, dv, r, cm, hSx, hDf, hDiff, to: [Math.round(Math.min(100, Math.max(0, (x * 100) / W)) * 1000) / 1000, Math.round(Math.min(100, Math.max(0, (y * 100) / H)) * 1000) / 1000], dh: hSx });
+    }
+    for (const [addr, s] of Object.entries(scn)) {
+      const dv = this._sxScannerDevice(addr, s);
+      if (dv && this.work.positions[dv.id] && !seen.has(dv.id)) { seen.add(dv.id); prox.df.push({ name: dv.name, dv, addr }); }
+    }
+    const pins = { df: this._sxAnchors(p, W, H).pins.length, sx: (f.pins || []).length };
+    const size = fit && mpp && f.scale ? (fit.k * f.scale) * mpp : null;
+    return { own, fit: fit && (fit.own || fit.n >= 2) ? fit : null, mpp, W, H, rooms, prox, pins, size, wDf: mpp ? W * sc.x : null };
+  },
+
+  _sxSyncHtml(d, wrap) {
+    const head = (sub) => `<div class="ashd rdhd"><span class="asi big"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon></span><span class="ast"><b>Sextant and Device Floorplan</b><small>${sub}</small></span></div>`;
+    if (d.busy && !d.res) return wrap(`${head("Asking Sextant…")}<div class="acts"><button class="btn" data-act="closedlg">Close</button></div>`, 720);
+    if (d.preview) return wrap(this._sxPreviewHtml(d, head), 720);
+    const p = this._plan();
+    const floors = this.plans.filter((q) => q.kind === "floor" && !q.site);
+    const sxNew = this._sxNewFloors(d.res);
+    const opt = (v, t) => `<option value="${esc(v)}" ${String(d.pick) === String(v) ? "selected" : ""}>${esc(t)}</option>`;
+    const pickHtml = `<label class="sxpick"><ha-icon icon="mdi:map-outline"></ha-icon><select data-act="sxpick">${floors.map((q) => { const m = this._sxMatch(d.res, q); return opt(q.id, m ? `${q.name} ↔ Sextant: ${m.f.name}` : `${q.name} · not in Sextant`); }).join("")}${sxNew.map((x) => opt(`sx:${x.name}`, `New from Sextant: ${x.name}${x.rooms ? "" : " (empty)"}`)).join("")}</select></label>`;
+    const body = d.screen === "B" ? this._sxScreenB(d, p) : this._sxScreenA(d, p, sxNew);
+    return wrap(`${head(d.screen === "B" ? `Connected to Sextant's ${esc(d.match.f.name)}` : d.sxOnly ? "A Sextant floor Device Floorplan has no plan for" : d.match ? "Connect this floor" : "Sextant doesn't have this floor yet")}
+      ${pickHtml}${body}<div class="err" id="formerr">${esc(d.err || "")}</div>`, 720);
+  },
+
+  _sxSummary(d) {
+    const C = d.cmp;
+    if (!C) return "";
+    if (!C.fit) return `<div class="sxst amber"><ha-icon icon="mdi:alert-outline"></ha-icon>These floors share no rooms with the same Home Assistant area, so they can't be lined up. Check that this is the right floor.</div>`;
+    const pic = d.same === true ? " Same picture as Sextant." : d.same === false ? (C.own ? " Sextant's picture is no longer the one DF sent." : ` Different pictures, lined up within ${C.fit.own ? 0 : Math.round(C.fit.err * C.mpp * 100)} cm.`) : "";
+    return `<div class="sxst green"><ha-icon icon="mdi:check-circle-outline"></ha-icon>Matching floor found: ${C.rooms.both.length} room${C.rooms.both.length === 1 ? "" : "s"} and ${C.prox.both.length} Bluetooth prox${C.prox.both.length === 1 ? "y" : "ies"} in common.${pic}</div>`;
+  },
+
+  _sxCompareHtml(d) {
+    const C = d.cmp;
+    if (!C) return "";
+    const open = !!d.open.cmp;
+    const m = (v) => (v == null ? "–" : `${Math.round(v * 10) / 10}`);
+    let inner = "";
+    if (open) {
+      const rowsN = [["Rooms", C.rooms.both.length + C.rooms.df.length, C.rooms.both.length + C.rooms.sx.length], ["Bluetooth proxies", C.prox.both.length + C.prox.df.length, C.prox.both.length + C.prox.sx.length]];
+      if (C.wDf && C.size) rowsN.push(["Floor width", `${m(C.wDf)} m`, `${m(C.wDf / C.size)} m`]);
+      const tab = d.open.tab || "diff";
+      const diffs = [...C.prox.both.filter((x) => x.cm != null && x.cm >= 5).map((x) => ({ ic: "mdi:bluetooth", n: x.name, v: x.cm >= 100 ? `${Math.round(x.cm / 10) / 10} m apart` : `${x.cm} cm apart` })),
+        ...C.rooms.both.filter((x) => x.diff > 0.1).map((x) => ({ ic: "mdi:floor-plan", n: x.name, v: `${m(x.m2df)} / ${m(x.m2sx)} m²` }))];
+      const only = (a) => a.map((x) => ({ ic: x.dv || x.addr || x.r ? "mdi:bluetooth" : "mdi:floor-plan", n: typeof x === "string" ? x : x.name, v: "" }));
+      const list = tab === "diff" ? diffs : tab === "df" ? only([...C.rooms.df, ...C.prox.df]) : only([...C.rooms.sx, ...C.prox.sx]);
+      const sameL = [...C.prox.both.filter((x) => x.cm != null && x.cm < 5).map((x) => x.name), ...C.rooms.both.filter((x) => x.diff <= 0.1).map((x) => x.name)];
+      const same = sameL.length;
+      inner = `<table class="sxcmp"><tr><th></th><th>DF</th><th>Sextant</th></tr>${rowsN.map(([a, b, c]) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`).join("")}</table>
+        ${C.fit && !C.fit.own ? `<p class="sxnote">Lined up on ${C.fit.n} rooms: room centres within ${Math.round(C.fit.err * C.mpp * 100)} cm on average${Math.abs(C.fit.turn) >= 0.1 ? `, turned ${Math.round(Math.abs(C.fit.turn) * 10) / 10}°` : ""}.</p>` : ""}
+        <div class="sxtabs">${[["diff", "Differences"], ["df", "Only in DF"], ["sx", "Only in Sextant"]].map(([k, t]) => `<button class="${tab === k ? "on" : ""}" data-act="sxtab" data-v="${k}">${t}</button>`).join("")}</div>
+        <div class="sxlist">${list.length ? list.map((x) => `<div class="sxrow"><ha-icon icon="${x.ic}"></ha-icon><span>${esc(x.n)}</span><small>${esc(x.v)}</small></div>`).join("") : `<p class="sxnote">Nothing here.</p>`}
+        ${tab === "diff" && same ? `<button class="sxsame" data-act="sxfold" data-v="same">${same} the same on both sides<ha-icon icon="mdi:chevron-${d.open.same ? "up" : "down"}"></ha-icon></button>${d.open.same ? `<p class="sxnote">${sameL.map((x) => esc(x)).join(", ")}</p>` : ""}` : ""}</div>`;
+    }
+    return `<div class="sxsec"><button class="sxsech" data-act="sxfold" data-v="cmp"><ha-icon icon="mdi:compare-horizontal"></ha-icon><b>Compare floorplans</b><ha-icon class="chev" icon="mdi:chevron-${open ? "up" : "down"}"></ha-icon></button>${inner}</div>`;
+  },
+
+  _sxInfo(k) {
+    const T = {
+      df: ["Use DF's floorplan in Sextant", "Sextant adopts your DF floorplan image, measurements, rooms and Bluetooth proxy positions.\nWhat happens to your existing Sextant setup?\n- Your existing spots, no-go areas, radars, access points, notes and additional Bluetooth proxies are preserved and aligned with the new floorplan.\n- Your room settings and assigned sensors are retained.\n- Sextant rebuilds its Wi-Fi signal map.\nCan I undo this?\nA backup will be created before synchronisation, allowing you to undo the changes. Each new sync replaces the previous backup, so only the most recent sync can be undone.\nYour Device Floorplan setup remains unchanged."],
+      sx: ["Use Sextant's floorplan in DF", "DF adopts your Sextant floorplan image, measurements, rooms and Bluetooth proxy positions.\nWhat happens to your existing DF setup?\n- All your placed devices are preserved and aligned with the new floorplan.\n- Doors, windows and light shapes are repositioned accordingly.\n- Check the floor's alignment within your property afterwards.\nCan I undo this?\nA backup will be created before synchronisation, allowing you to undo the changes. Each new sync replaces the previous backup, so only the most recent sync can be undone.\nYour Sextant setup remains unchanged."],
+      proxies: ["Bluetooth proxies only", "Keep your existing floorplans, measurements and room shapes in both integrations. Synchronise only the positions and mounting heights of Bluetooth proxies.\nChoose your synchronisation direction:\n- Sextant → DF: Update the positions of Bluetooth proxies already placed in DF to match their locations in Sextant, and place the ones DF hasn't placed yet.\n- DF → Sextant: Update existing Bluetooth proxy positions in Sextant and add any additional proxies from DF. Sextant recalibrates the proxies that have moved.\nDF automatically translates positions between the two floorplans using their common rooms.\nCan I undo this?\nA backup will be created before synchronisation, allowing you to undo the changes. Each new sync replaces the previous backup, so only the most recent sync can be undone."],
+    }[k];
+    return this._tip(`sx_${k}`, T);
+  },
+
+  _sxScreenA(d, p, sxNew) {
+    if (d.sxOnly) {
+      const x = sxNew.find((q) => q.name === d.sxOnly) || {};
+      return `<div class="sxst green"><ha-icon icon="mdi:check-circle-outline"></ha-icon>Sextant's “${esc(d.sxOnly)}”: ${x.rooms || 0} room${x.rooms === 1 ? "" : "s"}, ${x.proxies || 0} Bluetooth prox${x.proxies === 1 ? "y" : "ies"}${x.file ? "" : ", no plan picture"}.</div>
+        <p class="sxq">How would you like to connect this floor?</p>
+        <label class="sxopt on"><input type="radio" checked disabled><span><b>Use Sextant's floorplan in DF</b><small>A new DF floor with Sextant's floorplan, measurements, rooms and Bluetooth proxies</small></span></label>
+        <div class="acts"><button class="btn" data-act="closedlg">Close</button><button class="btn primary" data-act="sxprev" ${x.file ? "" : "disabled"}>Preview</button></div>`;
+    }
+    const C = d.cmp;
+    const can = { df: !d.match || (C && C.fit), sx: !!(d.match && C && C.fit), proxies: !!(d.match && C && C.fit) };
+    const ch = (k, t, sub, extra = "") => `<label class="sxopt ${d.choice === k ? "on" : ""} ${can[k] ? "" : "off"}"><input type="radio" name="sxch" data-act="sxchoice" value="${k}" ${d.choice === k ? "checked" : ""} ${can[k] ? "" : "disabled"}><span><b>${t}</b><small>${sub}</small>${extra}</span>${this._sxInfo(k)}</label>`;
+    const dirSw = d.choice === "proxies" ? `<span class="sxseg">${[["sx", "Sextant → DF"], ["df", "DF → Sextant"]].map(([k, t]) => `<button class="${d.pdir === k ? "on" : ""}" data-act="sxpdir" data-v="${k}">${t}</button>`).join("")}</span>` : "";
+    const opts = !d.match ? ch("df", "Use DF's floorplan in Sextant", "A new Sextant floor with this floorplan, measurements, rooms and Bluetooth proxies")
+      : ch("df", "1. Use DF's floorplan in Sextant", "Floorplan, measurements, rooms and Bluetooth proxies") + ch("sx", "2. Use Sextant's floorplan in DF", "Floorplan, measurements, rooms and Bluetooth proxies") + ch("proxies", "3. Bluetooth proxies only", "Keep both floorplans as they are. Synchronise only proxy positions and heights.", dirSw);
+    const vNote = d.match && !C.own && d.choice === "df" && !d.takeOk ? `<p class="sxnote">This needs Sextant 2026.12.13.5 or newer${d.ver ? ` (you have ${esc(d.ver)})` : ""}. Update Sextant first.</p>` : "";
+    return `${this._sxSummary(d)}${this._sxCompareHtml(d)}<p class="sxq">How would you like to connect this floor?</p>${opts}${vNote}
+      <div class="acts"><button class="btn" data-act="closedlg">Close</button><button class="btn primary" data-act="sxprev" ${d.choice && !(d.choice === "df" && d.match && !C.own && !d.takeOk) ? "" : "disabled"}>Preview</button></div>`;
+  },
+
+  _sxPending(d) {
+    const C = d.cmp, c = d.conn;
+    if (!C || !c || !c.keep) return [];
+    const ag = ((((this._sxState || {}).agreed || {})[this._plan().id]) || {}).proxies || null;
+    const f = d.match.f, out = [];
+    for (const x of C.prox.both) {
+      const a = ag && ag[x.dv.id];
+      const sxM = [x.r.cords.x / f.scale, x.r.cords.y / f.scale];
+      const pos = this.work.positions[x.dv.id];
+      const sxMoved = a && a.sx ? Math.hypot(sxM[0] - a.sx[0], sxM[1] - a.sx[1]) >= 0.05 || (x.hSx != null && (a.hsx == null || Math.abs(x.hSx - a.hsx) >= 0.05)) : x.cm >= 5 || x.hDiff;
+      const dfMoved = a && a.df && C.mpp ? Math.hypot(((pos.x - a.df[0]) * C.W) / 100, ((pos.y - a.df[1]) * C.H) / 100) * C.mpp >= 0.05 || (x.hDf != null && (a.hdf == null || Math.abs(x.hDf - a.hdf) >= 0.05)) : x.cm >= 5 || x.hDiff;
+      const mine = c.pdir === "df" ? dfMoved : sxMoved;
+      if (mine && ((x.cm != null && x.cm >= 5) || x.hDiff)) out.push({ ...x, side: c.pdir === "df" ? "df" : "sx", other: c.pdir === "df" ? !!(a && sxMoved) : !!(a && dfMoved) });
+    }
+    return out;
+  },
+
+  async _sxAgreeNow(planId) {
     const res = await this._hass.callWS({ type: "sextant/layout/get" });
-    const own = (it) => !!(it && it.source && it.source.integration === "device_floorplan");
-    const floor = ((res && res.layout && res.layout.floor) || []).find((f) => f && ((f.source && f.source.id === p.id) || (p.floor_id && f.floor_id === p.floor_id)));
-    if (!floor || !(floor.scale > 0)) return;
-    const W = p.width, H = p.height, tol = 0.05 * floor.scale;
-    const sent = { ...last, rooms: { ...last.rooms }, proxies: { ...last.proxies } };
-    const moves = [];
-    for (const r of floor.receivers || []) {
-      if (!own(r) || !r.cords) continue;
-      const k = this._sxHex(r.address), prev = last.proxies[k];
-      if (!prev || !this._sxMoved([[r.cords.x, r.cords.y]], [[prev.x, prev.y]], tol)) continue;
-      const d = this._sxScannerDevice(r.address, ((res && res.scanners) || {})[String(r.address).toLowerCase()]);
-      if (!d || !this.work.positions[d.id]) continue;
-      moves.push([d, r]);
-      sent.proxies[k] = { ...prev, x: r.cords.x, y: r.cords.y };
+    const p = this.plans.find((q) => q.id === planId) || this._plan();
+    const m = this._sxMatch(res, p);
+    if (!m) return;
+    const C = this._sxCompare(res, p, m.f);
+    const proxies = {};
+    for (const x of C.prox.both) proxies[x.dv.id] = { df: [this.work.positions[x.dv.id].x, this.work.positions[x.dv.id].y], sx: [x.r.cords.x / m.f.scale, x.r.cords.y / m.f.scale], hdf: x.hDf, hsx: x.hSx };
+    this._sxWaitFrom(await this._ws("sextant_sync", { agreed: { [planId]: { at: Date.now(), proxies } }, waiting: { [planId]: null } }));
+  },
+
+  async _sxRecord(planId, entry, extra = {}) {
+    const hist = [entry, ...((((this._sxState || {}).hist || {})[planId]) || [])].slice(0, 10);
+    this._sxState = await this._ws("sextant_sync", { hist: { [planId]: hist }, last: { [planId]: entry }, ...extra });
+  },
+
+  _sxScreenB(d, p) {
+    const c = d.conn, C = d.cmp;
+    const hist = (((this._sxState || {}).hist || {})[p.id]) || [];
+    const pend = this._sxPending(d);
+    const when = (t) => new Date(t).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const OPT = { df: "1. Use DF's floorplan in Sextant", sx: "2. Use Sextant's floorplan in DF", proxies: "3. Bluetooth proxies only" };
+    const ini = hist.find((h) => h.kind === "initial");
+    const top = hist[0];
+    const undoBtn = (h) => (h === top && !h.undone ? `<button class="btn" data-act="sxlastundo">Undo</button>` : h.undone ? `<small class="sxmuted">undone</small>` : "");
+    const items = (h) => (h.moves && h.moves.length ? `<div class="sxitems">${h.moves.map((m) => `<span>${esc(m.name || "")}${m.from ? "" : " · placed"}</span>`).join("")}</div>` : "");
+    const iniLine = `<div class="sxkv"><span>Initial sync</span><span>${OPT[c.mode] || ""}${c.mode === "proxies" ? ` · ${c.ipdir === "df" ? "DF → Sextant" : "Sextant → DF"}` : ""}${ini ? ` · ${esc(when(ini.at))}` : c.at ? ` · ${esc(when(c.at))}` : ""}</span>${ini ? undoBtn(ini) : ""}</div>`;
+    let st = "";
+    if (!C || !C.fit) st = `<div class="sxst amber"><ha-icon icon="mdi:alert-outline"></ha-icon>These floors share no rooms with the same Home Assistant area any more, so they can't be lined up.</div>`;
+    const open = (k) => !!d.open[k];
+    const fold = (k) => `<button class="sxfoldb" data-act="sxfold" data-v="${k}"><ha-icon icon="mdi:chevron-${open(k) ? "up" : "down"}"></ha-icon></button>`;
+    const cmTxt = (cm) => (cm >= 100 ? `${Math.round(cm / 10) / 10} m` : `${cm} cm`);
+    const wait = pend.length && !c.auto ? `<div class="sxhrow wait"><span class="sxwhen">Waiting</span><span class="sxwhat">${pend.length} prox${pend.length === 1 ? "y" : "ies"} moved in ${pend[0].side === "sx" ? "Sextant" : "DF"}${pend.some((x) => x.other) ? ` · <span class="sxamb">${pend.filter((x) => x.other).length} also moved in ${pend[0].side === "sx" ? "DF" : "Sextant"}</span>` : ""}</span>${fold("wait")}</div>
+      ${open("wait") ? `<div class="sxitems">${pend.map((x) => `<span>${esc(x.name)} · ${cmTxt(x.cm)}${x.other ? ` · <span class="sxamb">also moved in ${x.side === "sx" ? "DF" : "Sextant"}</span>` : ""}</span>`).join("")}</div>` : ""}` : "";
+    const later = hist.filter((h) => h.kind !== "initial");
+    const shown = open("earlier") ? later : later.slice(0, 5);
+    const rows = shown.map((h, i) => `<div class="sxhrow"><span class="sxwhen">${esc(when(h.at))}</span><span class="sxwhat">${h.dir === "sx" ? "Sextant → DF" : "DF → Sextant"} · ${(h.moves || []).length || ""} ${(h.moves || []).length === 1 ? "proxy" : "proxies"}${h.why === "Sync pressed" || !h.why ? "" : " · automatically"}</span>${undoBtn(h)}${h.moves && h.moves.length ? fold(`h${i}`) : ""}</div>${open(`h${i}`) ? items(h) : ""}`).join("");
+    const changes = wait || rows ? `${wait}${rows}${later.length > 5 && !open("earlier") ? `<button class="sxsame" data-act="sxfold" data-v="earlier">Earlier<ha-icon icon="mdi:chevron-down"></ha-icon></button>` : ""}` : `<p class="sxnote">Nothing has changed since the initial sync.</p>`;
+    const seg = (act, cur, opts) => `<span class="sxseg">${opts.map(([k, t]) => `<button class="${cur === k ? "on" : ""}" data-act="${act}" data-v="${k}">${t}</button>`).join("")}</span>`;
+    const keep = `<div class="sxkeep"><span><b>Keep Bluetooth proxies in sync</b><small>Positions and heights. Off by default.</small></span>
+      <label class="sxsw"><input type="checkbox" data-act="sxkeep" ${c.keep ? "checked" : ""}><i></i></label></div>
+      ${c.keep ? `<div class="sxkv"><span>Direction</span>${seg("sxkdir", c.pdir === "df" ? "df" : "sx", [["sx", "Sextant → DF"], ["df", "DF → Sextant"]])}</div>
+      <div class="sxkv"><span>How</span>${seg("sxkauto", c.auto ? "1" : "0", [["0", "Manually"], ["1", "Automatically"]])}</div>
+      <p class="sxnote sxind">${c.auto ? "Keep the selected information synchronised in the chosen direction after the initial setup." : c.pdir === "df" ? "Review and approve changes before applying them." : "Review and approve changes before applying them. DF tells you in the Editor, and with a Home Assistant notification, when something changed."}</p>` : ""}`;
+    return `${st}${iniLine}<hr class="sxhr"><p class="sxq">Last changes</p>${changes}<hr class="sxhr">${keep}${this._sxCompareHtml(d)}
+      <div class="acts" style="justify-content:space-between"><span><button class="link danger" data-act="sxdisc">Disconnect</button></span>
+      <span><button class="btn" data-act="closedlg">Close</button>${pend.length && !c.auto ? `<button class="btn primary" data-act="sxreview">Review changes</button>` : ""}</span></div>`;
+  },
+
+  async _sxPreview(d, review = false) {
+    const p = this._plan();
+    d.busy = true; d.err = ""; this._render();
+    try {
+      const mode = review ? "proxies" : d.choice;
+      const pdir = review ? d.conn.pdir || "sx" : d.pdir;
+      if (d.sxOnly) d.preview = { kind: "start", name: d.sxOnly };
+      else if (mode === "df") {
+        this._sxForce = { picture: { dir: "df" }, rooms: { dir: "df" }, anchors: { dir: "df" }, proxies: { dir: "df" } };
+        const P = this._sxPayload(d.res, null);
+        this._sxForce = null;
+        if (P.problem || (P.problems || []).length) throw new Error(P.problem || P.problems.join(" "));
+        const f = { ...P.full };
+        if (!d.match || d.cmp.own) {
+          delete f.adopt;
+          delete f.transform;
+        }
+        d.preview = { kind: "df", P, floor: f, report: await this._ws("sextant_import", { plan_id: p.id, floor: f, dry_run: true, picture: true }) };
+      } else if (mode === "sx") d.preview = { kind: "sx", plan: this._sxPlanFromSextant(d) };
+      else {
+        const rows = (review ? this._sxPending(d) : d.cmp.prox.both.filter((x) => (x.cm != null && x.cm >= 5) || x.hDiff)).map((x) => ({ ...x, on: true }));
+        const extra = pdir === "sx" ? d.cmp.prox.sx.filter((x) => x.dv && !this.plans.some((q) => (this._planPos(q) || {})[x.dv.id])).map((x) => ({ ...x, isNew: true, on: true }))
+          : d.cmp.prox.df.map((x) => ({ ...x, isNew: true, on: true }));
+        const amb = pdir === "sx" ? d.cmp.prox.sx.filter((x) => !x.dv || this.plans.some((q) => (this._planPos(q) || {})[x.dv.id])) : [];
+        d.preview = { kind: "proxies", pdir, rows: [...rows, ...extra], amb, same: d.cmp.prox.both.length - rows.length };
+      }
+      d.preview.review = review;
+    } catch (e) {
+      d.err = `${(e && e.message) || e}`;
+      d.preview = null;
     }
-    const shapes = {};
-    for (const z of floor.zones || []) {
-      const aid = (own(z) && z.source.id) || null;
-      if (!aid || !last.rooms[aid] || !Array.isArray(z.cords)) continue;
-      const pts = z.cords.map((c) => [c.x, c.y]);
-      if (!this._sxMoved(pts, last.rooms[aid], tol)) continue;
-      shapes[aid] = pts;
+    d.busy = false;
+    this._render();
+  },
+
+  _sxUndoNote() {
+    return `<div class="sxpvok"><b><ha-icon icon="mdi:history"></ha-icon>Undo last sync</b><span>A backup will be created before synchronisation, allowing you to undo the changes. Each new sync replaces the previous backup, so only the most recent sync can be undone.</span></div>`;
+  },
+
+  _sxPreviewHtml(d, head) {
+    const v = d.preview, p = this._plan();
+    const back = `<button class="btn" data-act="sxback" style="margin-right:auto">← Back</button>`;
+    let body = "";
+    if (v.kind === "start") body = `<p>When you press Sync, a new DF floor “${esc(v.name)}” will be made from Sextant's floor: its floorplan image, its measurements, its rooms and its Bluetooth proxies (except those already placed on another DF floor). Sextant won't change.</p>${this._sxUndoNote()}`;
+    else if (v.kind === "df") {
+      const f = this._sxFloorRep(v.report);
+      const R = v.report || {};
+      const scn = (d.res && d.res.scanners) || {};
+      const pname = (x) => { const a = String((x && x.address) || x || "").toLowerCase(); const dv = this._sxScannerDevice(a, scn[a]); return (dv && dv.name) || (scn[a] && scn[a].name) || this._sxItem(x); };
+      const chip = (n, t, c) => (n ? `<span class="sxchip ${c}">${n} ${t}</span>` : "");
+      const ups = (n) => (n === 1 ? "update" : "updates");
+      const ro = f.rooms || {}, px = f.proxies || {};
+      const len = (a) => (a || []).length;
+      const roomLine = [len(ro.created) ? `${ro.created.map((x) => esc(this._sxItem(x))).join(", ")} will be added.` : "", len(ro.updated) ? `${len(ro.updated)} existing room${len(ro.updated) === 1 ? "" : "s"} will be updated.` : "", len(ro.removed) ? `${ro.removed.map((x) => esc(this._sxItem(x))).join(", ")} will be removed.` : ""].filter(Boolean).join(" ");
+      const pxLine = [len(px.created) ? `${px.created.map((x) => esc(pname(x))).join(", ")} will be added.` : "", len(px.updated) ? px.updated.map((x) => esc(pname(x))).join(", ") : ""].filter(Boolean).join(" ");
+      const row = (ic, t, chips, line) => `<div class="sxpvrow"><div><ha-icon icon="${ic}"></ha-icon><b>${t}</b><span class="sxchips">${chips}</span></div>${line ? `<small>${line}</small>` : ""}</div>`;
+      const pic = (R.images || []).length || f.created;
+      const changeRows = (pic ? row("mdi:map-outline", "Floorplan and measurements", `<span class="sxchip blue">${f.created ? "New" : "Replace"}</span>`, "") : "")
+        + (len(ro.created) + len(ro.updated) + len(ro.removed) ? row("mdi:home-outline", "Rooms", chip(len(ro.created), "new", "green") + chip(len(ro.updated), ups(len(ro.updated)), "blue") + chip(len(ro.removed), "removed", "amber"), roomLine) : "")
+        + (len(px.created) + len(px.updated) + len(px.removed) ? row("mdi:bluetooth", "Bluetooth proxies", chip(len(px.created), "new", "green") + chip(len(px.updated), ups(len(px.updated)), "blue") + chip(len(px.removed), "removed", "amber"), pxLine) : "")
+        + (this._sxSiteGoes(d.res, p) ? row("mdi:map-marker-radius-outline", "Map position", `<span class="sxchip blue">${d.res && d.res.layout && d.res.layout.site ? "Replace" : "New"}</span>`, "") : "");
+      const ap = v.P.approxSx || [];
+      const apBox = ap.length ? `<div class="sxpvbox amber"><b><ha-icon icon="mdi:information-outline"></ha-icon>${ap.length === 1 ? "One proxy will not be updated" : `${ap.length} proxies will not be updated`}</b><span>${ap.length === 1 ? `${esc(ap[0])} has an approximate position in DF. Its existing Sextant position will not be overwritten by the approximate DF position.` : `${ap.map((x) => esc(x)).join(", ")} have an approximate position in DF. Their existing Sextant positions will not be overwritten by the approximate DF positions.`}</span></div>` : "";
+      const F = v.P.fit, kv = (k, val) => `<div class="sxpvkv"><span>${k}</span><b>${val}</b></div>`;
+      const pct = F ? Math.round((1 / F.size - 1) * 100) : 0;
+      const alRows = F ? kv("Common rooms used for alignment", F.n) + kv("Sextant floorplan size", pct === 0 ? "Same size" : `${Math.abs(pct)}% ${pct > 0 ? "larger" : "smaller"}`) + kv("Rotation difference", `${Math.round(Math.abs(F.turn) * 10) / 10}°`) + kv("Average room centre alignment difference", `${F.cm} cm`) : "";
+      const alNote = v.P.skewNote ? `<p class="sxpvkvn${alRows ? "" : " top"}">${esc(v.P.skewNote)}</p>` : "";
+      const alBox = alRows || alNote ? `<div class="sxsec"><button class="sxsech" data-act="sxfold" data-v="pvdet"><ha-icon icon="mdi:ruler"></ha-icon><b>Floorplan alignment details</b><ha-icon class="chev" icon="mdi:chevron-${d.open.pvdet ? "up" : "down"}"></ha-icon></button>${d.open.pvdet ? `<div class="sxpvdet">${alRows}${alNote}</div>` : ""}</div>` : "";
+      body = `<div class="sxpvbox info"><b><ha-icon icon="mdi:information-outline"></ha-icon>Use DF's floorplan in Sextant</b><span>Sextant will adopt your DF floorplan and measurements. Your existing Sextant setup will be aligned with the new floorplan.</span><span>Nothing has changed yet.</span></div>
+        <p class="sxpvh">What will change in Sextant</p><div class="sxpvlist">${changeRows || `<div class="sxpvrow"><small>Nothing to change.</small></div>`}</div>
+        <p class="sxpvh">What will be preserved</p><ul class="sxpvul"><li>Your existing Sextant devices, spots, no-go areas and other placed items will be aligned with the new floorplan.</li><li>Your Sextant room settings and assigned sensors will be retained.</li><li>Your DF floorplan and configuration will remain unchanged.</li></ul>
+        ${apBox}${alBox}
+        ${this._sxUndoNote()}
+        <p class="sxpvfoot">After synchronisation, Sextant will rebuild its Wi-Fi signal map. Refresh any open Sextant pages to see the updated floorplan.</p>`;
+    } else if (v.kind === "sx") {
+      const n = v.plan;
+      const row = (ic, t, sub, act, c) => `<div class="sxpvrow"><div><ha-icon icon="${ic}"></ha-icon><b>${t}${sub ? `<small class="sxpvsub">${sub}</small>` : ""}</b><span class="sxchip ${c}">${act}</span></div></div>`;
+      const pl = (k, a, b) => (k === 1 ? a : b);
+      const rows = row("mdi:map-outline", "Floorplan and measurements", "", "Replace", "blue")
+        + (n.shapes ? row("mdi:home-outline", `${n.shapes} room shape${pl(n.shapes, "", "s")}`, "Use Sextant's room geometry", "Update", "blue") : "")
+        + (n.added ? row("mdi:home-plus-outline", `${n.added} room${pl(n.added, "", "s")} from Sextant`, "", "Add", "green") : "")
+        + (n.kept ? row("mdi:home-outline", `${n.kept} additional DF room${pl(n.kept, "", "s")}`, "", "Retain", "green") : "")
+        + (n.devices ? row("mdi:map-marker-outline", `${n.devices} placed device${pl(n.devices, "", "s")}`, "", "Reposition", "amber") : "")
+        + (n.openings ? row("mdi:door", `${n.openings} door${pl(n.openings, "", "s")} &amp; windows`, "", "Reposition", "amber") : "")
+        + (n.proxies ? row("mdi:bluetooth", `${n.proxies} Bluetooth prox${pl(n.proxies, "y", "ies")}`, "Use Sextant's positions", "Update", "blue") : "");
+      const eff = ["Device positions and distances", n.walls ? "Wall recognition will need to run again on the new floorplan" : n.openings ? "Doors and windows" : "", n.lights ? "Lighting and day &amp; night effects" : "", n.rooms ? "Comfort overlays and room occupancy highlighting" : "", n.align ? "Property alignment will need to be redone" : "", n.robots ? "Robot vacuum map alignment will need to be redone" : ""].filter(Boolean);
+      const det = d.open.pvdet ? `<div class="sxpvdet"><p class="sxnote">Lined up on ${n.fitN} rooms: room centres within ${n.cm} cm on average.</p></div>` : "";
+      body = `<div class="sxpvbox info"><b><ha-icon icon="mdi:information-outline"></ha-icon>Use Sextant's floorplan in DF</b><span>DF will adopt Sextant's floorplan image, measurements and room shapes. Your existing devices and openings will be repositioned to fit the new floorplan.</span><span class="sxmuted">Nothing has changed yet.</span></div>
+        <p class="sxpvh">What will change in DF</p><div class="sxpvlist">${rows}</div>
+        <div class="sxpvbox amber"><b><ha-icon icon="mdi:alert-outline"></ha-icon>How this may affect your DF setup</b><span>Replacing your floorplan, measurements and room shapes may affect the appearance and accuracy of your existing DF dashboards.</span><ul class="sxpvul cols">${eff.map((x) => `<li>${x}</li>`).join("")}</ul><span>Some fine-tuning may be needed after synchronisation.</span></div>
+        <p class="sxpvh">What will remain unchanged</p><div class="sxpvchk">${["Your existing device settings and assignments", "Your DF dashboard card configurations", "Your Home Assistant devices and automations", "Your existing Sextant setup"].map((x) => `<span><ha-icon icon="mdi:check-circle-outline"></ha-icon>${x}</span>`).join("")}</div>
+        <div class="sxsec"><button class="sxsech" data-act="sxfold" data-v="pvdet"><ha-icon icon="mdi:ruler"></ha-icon><b>Floorplan alignment details</b><ha-icon class="chev" icon="mdi:chevron-${d.open.pvdet ? "up" : "down"}"></ha-icon></button>${det}</div>
+        ${this._sxUndoNote()}`;
+    } else {
+      const row = (x, i) => `<label class="sxrow"><input type="checkbox" data-act="sxrowtick" data-i="${i}" ${x.on ? "checked" : ""}><ha-icon icon="mdi:bluetooth"></ha-icon><span>${esc(x.name)}<small>${x.isNew ? (v.pdir === "sx" ? "New in Sextant, will be placed in DF" : "Only in DF, will be added to Sextant") : [x.cm != null && x.cm >= 5 ? `Position changed · ${x.cm >= 100 ? `${Math.round(x.cm / 10) / 10} m` : `${x.cm} cm`}` : "", x.hDiff ? `Height ${v.pdir === "sx" ? `${x.hDf == null ? "not set" : `${x.hDf} m`} → ${x.hSx} m` : `${x.hSx == null ? "not set" : `${x.hSx} m`} → ${x.hDf} m`}` : ""].filter(Boolean).join(" · ")}</small></span></label>`;
+      const n = v.rows.filter((x) => x.on).length;
+      body = `<p><b>Bluetooth proxies</b> · ${v.pdir === "sx" ? "Sextant → DF" : "DF → Sextant"}</p>${v.rows.length ? `<div class="sxlist">${v.rows.map(row).join("")}</div>` : `<p class="sxnote">Nothing to change.</p>`}
+        ${v.amb.length ? `<p class="sxnote">Not synced, because DF can't tell which device ${v.amb.length === 1 ? "it is" : "they are"}: ${v.amb.map((x) => esc(x.name)).join(", ")}.</p>` : ""}${v.same > 0 ? `<p class="sxnote">${v.same} unchanged.</p>` : ""}
+        <p class="sxnote">When you press Sync, the selected proxies will move. Proxies missing on one side will never be deleted on the other. ${n} of ${v.rows.length} selected.</p>${this._sxUndoNote()}`;
     }
-    if (moves.length) {
-      const pc = (v, n) => Math.round(Math.min(100, Math.max(0, (v * 100) / n)) * 1000) / 1000;
-      this._change(() => { for (const [d, r] of moves) Object.assign(this.work.positions[d.id], { x: pc(r.cords.x, W), y: pc(r.cords.y, H) }); });
-      await this._ws("sextant_sync", { sent: { [p.id]: sent } }).catch(() => null);
-      this._toast(`Moved in Sextant, moved here too: ${moves.map(([d]) => d.name).join(", ")}`);
-      this._render();
-    }
-    if (Object.keys(shapes).length && !this.s.dialog) {
-      const names = Object.keys(shapes).map((a) => (this.areaById.get(a) || {}).name || a);
-      this.s.sxPending = { plan: p.id, shapes, sent };
-      this.s.dialog = { type: "confirm", safe: true, act: "sxroomstake", ok: "Take Sextant's shapes", no: "Keep the floorplan's", title: "Room shapes changed in Sextant", text: `${names.join(", ")} ${names.length === 1 ? "was" : "were"} changed in Sextant. Take ${names.length === 1 ? "that shape" : "those shapes"} here? Kept, the floorplan's shape goes to Sextant again at the next send.` };
+    return `${head(`${v.review ? "Review changes" : "Preview"} · ${esc(v.kind === "start" ? v.name : p.name)}${v.kind === "df" ? " · DF → Sextant" : v.kind === "sx" ? " · Sextant → DF" : ""}`)}${body}<div class="err" id="formerr">${esc(d.err || "")}</div>
+      <div class="acts">${back}<button class="btn primary" data-act="sxdo" ${d.busy ? "disabled" : ""}>${d.busy ? "Syncing…" : v.kind === "proxies" ? "Sync selected" : (v.kind === "df" || v.kind === "sx") && !v.review ? "Connect &amp; sync" : "Sync"}</button></div>`;
+  },
+
+  async _sxDo(d) {
+    const v = d.preview, p = this._plan();
+    d.busy = true; d.err = ""; this._render();
+    try {
+      let msg;
+      if (v.kind === "start") {
+        const r = await this._sxStartFrom(v.name);
+        const at = Date.now();
+        await this._ws("sextant_sync", { settings: { [r.plan.id]: { mode: "sx", at, keep: false } } });
+        await this._sxRecord(r.plan.id, { at, dir: "sx", kind: "initial", what: "new floor from Sextant" });
+        this._openPlan(r.plan.id);
+        msg = `New floor from Sextant: ${r.plan.name} · ${r.rooms} rooms, ${r.proxies} proxies${r.skipped.length ? ` (not placed: ${r.skipped.join(", ")})` : ""}`;
+      } else if (v.kind === "df") {
+        if (d.res && d.res.layout) await this._ws("sextant_sync", { backup: { plan: p.id, floor: p.name, at: Date.now(), layout: d.res.layout, sent: null } });
+        await this._ws("sextant_import", { plan_id: p.id, floor: v.floor, dry_run: false, picture: true });
+        await this._sxSiteSync().catch((e) => console.warn("Device Floorplan: Sextant map position", e));
+        const at = Date.now();
+        await this._ws("sextant_sync", { sent: { [p.id]: v.P.sent }, settings: { [p.id]: { mode: "df", at, keep: false } } });
+        await this._sxRecord(p.id, { at, dir: "df", kind: "initial", what: "floorplan sent", undo: "layout" });
+        msg = `Sent to Sextant: ${p.name}`;
+      } else if (v.kind === "sx") {
+        await this._sxApplyFromSextant(d, v.plan);
+        msg = `${p.name} now uses Sextant's floorplan`;
+      } else msg = await this._sxProxiesDo(d, v);
+      await this._sxAgreeNow(v.kind === "start" ? this.s.planId : p.id).catch(() => null);
+      if (msg) this._toast(msg, false);
+      const pick = v.kind === "start" ? this.s.planId : d.pick;
+      await this._sxSyncOpen(pick);
+    } catch (e) {
+      d.err = `Nothing was changed: ${(e && e.message) || e}`;
+      d.busy = false;
       this._render();
     }
   },
 
-  async _sxRoomsTake() {
-    const pend = this.s.sxPending;
-    this.s.sxPending = null;
+  async _sxProxiesDo(d, v) {
     const p = this._plan();
-    if (!pend || !p || p.id !== pend.plan || !this.work) return;
+    const on = v.rows.filter((x) => x.on);
+    if (v.pdir === "sx") {
+      const F = d.cmp.fit, r3 = (q) => Math.round(Math.min(100, Math.max(0, q)) * 1000) / 1000;
+      const moves = [];
+      for (const x of on) {
+        const to = x.to || (x.r && x.r.cords ? [r3(((F.a * x.r.cords.x + F.b * x.r.cords.y + F.tx) * 100) / d.cmp.W), r3(((F.c * x.r.cords.x + F.d * x.r.cords.y + F.ty) * 100) / d.cmp.H)] : null);
+        if (!to || !x.dv) continue;
+        const pos = this.work.positions[x.dv.id];
+        moves.push({ device: x.dv.id, name: x.name, from: pos ? [pos.x, pos.y] : null, to, ...(x.hSx != null ? { h_from: pos && Number.isFinite(pos.h) ? pos.h : null, h_to: x.hSx } : {}) });
+      }
+      this._change(() => {
+        for (const m of moves) {
+          const pos = this.work.positions[m.device];
+          if (pos) { Object.assign(pos, { x: m.to[0], y: m.to[1] }); delete pos.approx; }
+          else this.work.positions[m.device] = { x: m.to[0], y: m.to[1], approx: true };
+          if (m.h_to != null) this.work.positions[m.device].h = m.h_to;
+        }
+      });
+      await this._flushSave();
+      const at = Date.now();
+      if (!v.review) await this._ws("sextant_sync", { settings: { [p.id]: { mode: "proxies", ipdir: "sx", at, keep: false } } });
+      await this._sxRecord(p.id, { at, dir: "sx", kind: v.review ? "sync" : "initial", why: "Sync pressed", moves });
+      return on.length ? `Updated from Sextant: ${on.map((x) => x.name).join(", ")}` : "";
+    }
+    const C = d.cmp, f = d.match.f, t = C.fit;
+    const det = t.a * t.d - t.b * t.c;
+    const toSx = (xp, yp) => { const X = xp - t.tx, Y = yp - t.ty; return [Math.round(((t.d * X - t.b * Y) / det) * 10) / 10, Math.round(((-t.c * X + t.a * Y) / det) * 10) / 10]; };
+    const sel = new Set(on.map((x) => x.dv && x.dv.id));
+    const list = [];
+    for (const r of f.receivers || []) {
+      if (!r || !r.address || !r.cords) continue;
+      const x = C.prox.both.find((q) => q.r === r);
+      const pos = x && sel.has(x.dv.id) ? this.work.positions[x.dv.id] : null;
+      const [sx, sy] = pos ? toSx((pos.x * C.W) / 100, (pos.y * C.H) / 100) : [r.cords.x, r.cords.y];
+      const h = pos ? this._heightOf(x.dv, pos) : r.height;
+      list.push({ address: String(r.address).toLowerCase(), x: sx, y: sy, ...(typeof h === "number" ? { height: h } : {}) });
+    }
+    for (const x of on.filter((q) => q.isNew && q.addr)) {
+      const pos = this.work.positions[x.dv.id];
+      const [sx, sy] = toSx((pos.x * C.W) / 100, (pos.y * C.H) / 100);
+      const h = this._heightOf(x.dv, pos);
+      list.push({ address: String(x.addr).toLowerCase(), x: sx, y: sy, ...(typeof h === "number" ? { height: h } : {}) });
+    }
+    const floor = { id: p.id, name: f.name, ...(f.floor_id ? { floor_id: f.floor_id } : {}), adopt: true, proxies: list };
+    if (d.res && d.res.layout) await this._ws("sextant_sync", { backup: { plan: p.id, floor: p.name, at: Date.now(), layout: d.res.layout, sent: null } });
+    await this._ws("sextant_import", { plan_id: p.id, floor, dry_run: false });
+    const at = Date.now();
+    if (!v.review) await this._ws("sextant_sync", { settings: { [p.id]: { mode: "proxies", ipdir: "df", at, keep: false } } });
+    await this._sxRecord(p.id, { at, dir: "df", kind: v.review ? "sync" : "initial", why: v.auto ? "after a save" : "Sync pressed", what: `${on.length} prox${on.length === 1 ? "y" : "ies"} sent`, moves: on.map((x) => ({ device: x.dv.id, name: x.name, from: null, to: null, sent: true })), undo: "layout" });
+    return on.length ? `Sent to Sextant: ${on.map((x) => x.name).join(", ")}` : "";
+  },
+
+  _sxPlanFromSextant(d) {
+    const C = d.cmp, w = this.work, f = d.match.f;
+    if (!C.fit) throw new Error("These floors can't be lined up (fewer than 2 shared rooms).");
+    if (!this._sxMapFile(d.res, f.name)) throw new Error(`Sextant has no plan picture for “${f.name}”.`);
+    const p = this._plan();
+    const prox = new Set(C.prox.both.map((x) => x.dv.id));
+    const dfRooms = new Set(Object.keys(w.shapes || {}));
+    const sxRooms = (f.zones || []).filter((z) => z && !z.no_go && z.area_id && this.areaById.get(z.area_id)).map((z) => z.area_id);
+    const pos = Object.entries(w.positions || {});
+    return {
+      fitN: C.fit.n, cm: Math.round(C.fit.err * C.mpp * 100),
+      shapes: sxRooms.filter((a) => dfRooms.has(a)).length,
+      added: sxRooms.filter((a) => !dfRooms.has(a)).length,
+      kept: [...dfRooms].filter((a) => !sxRooms.includes(a)).length,
+      devices: pos.filter(([id]) => !prox.has(id)).length,
+      openings: Object.keys(w.openings || {}).length,
+      proxies: prox.size,
+      walls: !!(w.reader && w.reader.read && Object.keys(w.reader.read).length),
+      lights: pos.some(([, q]) => q && q.light) || Object.keys(w.openings || {}).length > 0,
+      rooms: dfRooms.size > 0,
+      align: !!((p.align && "x" in p.align) || (p.on_site && "x" in p.on_site)),
+      robots: !!(p.robots && Object.keys(p.robots).length),
+    };
+  },
+
+  _sxMoveWork(w, mv, k) {
+    const r3 = (v) => Math.round(v * 1000) / 1000;
+    const pt = (o, a, b) => { if (o && typeof o[a] === "number" && typeof o[b] === "number") { const [x, y] = mv([o[a], o[b]]); o[a] = r3(x); o[b] = r3(y); } };
+    const pts = (L) => (Array.isArray(L) ? L.map((q) => (Array.isArray(q) && q.length >= 2 && typeof q[0] === "number" ? [...mv(q).map(r3), ...q.slice(2)] : q)) : L);
+    const obj = (o) => {
+      if (!o || typeof o !== "object") return;
+      pt(o, "x", "y"); pt(o, "cx", "cy"); pt(o, "x1", "y1"); pt(o, "x2", "y2");
+      if (Array.isArray(o.pts)) o.pts = pts(o.pts);
+    };
+    for (const pos of Object.values(w.positions || {})) {
+      obj(pos); obj(pos.box); obj(pos.opening); obj(pos.air); obj(pos.win);
+      if (pos.light) { obj(pos.light); if (typeof pos.light.r === "number") pos.light.r = r3(pos.light.r * k); }
+    }
+    for (const ph of Object.values(w.phantoms || {})) obj(ph);
+    for (const a of Object.values(w.anchors || {})) obj(a);
+    for (const o of Object.values(w.openings || {})) obj(o);
+    for (const o of Object.values(w.op_legacy || {})) obj(o && o.opening);
+    for (const [aid, sp] of Object.entries(w.shapes || {})) w.shapes[aid] = pts(dfFlatShape(sp, this._ratio()));
+  },
+
+  async _sxApplyFromSextant(d) {
+    const p = this._plan(), C = d.cmp, f = d.match.f;
+    const backup = await this._planJsonData();
+    await this._ws("sextant_sync", { dfbackup: { [p.id]: { at: Date.now(), data: backup } } });
+    const W0 = p.width, H0 = p.height, t = C.fit;
+    const det = t.a * t.d - t.b * t.c;
+    const file = this._sxMapFile(d.res, f.name);
+    const resp = await this._hass.fetchWithAuth(`/api/sextant/map/${encodeURIComponent(file)}`);
+    if (!resp.ok) throw new Error(`Sextant's plan picture couldn't be read (${resp.status}).`);
+    const blob = await resp.blob();
+    const work = clone(this.work);
+    await this._uploadFile(p, new File([blob], file, { type: blob.type || (/\.svg$/i.test(file) ? "image/svg+xml" : "image/png") }), true);
+    const W = p.width, H = p.height, SF = this._sxFrame(W, H), dfScale = f.scale / SF.k;
+    const mv = ([x, y]) => { const X = (x * W0) / 100 - t.tx, Y = (y * H0) / 100 - t.ty; return [Math.min(100, Math.max(0, (((t.d * X - t.b * Y) / det) * 100) / SF.w)), Math.min(100, Math.max(0, (((-t.c * X + t.a * Y) / det) * 100) / SF.h))]; };
+    this._sxMoveWork(work, mv, (W0 / t.k) / SF.w);
     const pc = (v, n) => Math.round(Math.min(100, Math.max(0, (v * 100) / n)) * 1000) / 1000;
-    this._change(() => {
-      for (const [aid, pts] of Object.entries(pend.shapes)) this.work.shapes[aid] = pts.map(([x, y]) => [pc(x, p.width), pc(y, p.height)]);
-    });
-    for (const [aid, pts] of Object.entries(pend.shapes)) pend.sent.rooms[aid] = pts;
-    await this._ws("sextant_sync", { sent: { [p.id]: pend.sent } }).catch(() => null);
-    this._toast("Room shapes taken from Sextant");
+    for (const z of f.zones || []) if (z && !z.no_go && z.area_id && this.areaById.get(z.area_id) && Array.isArray(z.cords) && z.cords.length >= 3) work.shapes[z.area_id] = z.cords.map((c) => [pc(c.x, SF.w), pc(c.y, SF.h)]);
+    for (const x of C.prox.both) if (work.positions[x.dv.id] && x.r && x.r.cords) Object.assign(work.positions[x.dv.id], { x: pc(x.r.cords.x, SF.w), y: pc(x.r.cords.y, SF.h) });
+    const refs = [{ ax: 25, ay: 50, bx: 75, by: 50, length: Math.round(((W * 0.5) / dfScale) * 1000) / 1000, dir: "h" }, { ax: 50, ay: 25, bx: 50, by: 75, length: Math.round(((H * 0.5) / dfScale) * 1000) / 1000, dir: "v" }];
+    const reader = work.reader ? { ...work.reader, read: {} } : undefined;
+    const upd = await this._ws("plan/update", { plan_id: p.id, positions: work.positions, anchors: work.anchors, shapes: work.shapes, openings: work.openings || {}, phantoms: work.phantoms || {}, refs, ...(reader ? { reader } : {}) });
+    Object.assign(p, upd);
+    this._openPlan(p.id);
+    const at = Date.now();
+    await this._ws("sextant_sync", { settings: { [p.id]: { mode: "sx", at, keep: false } } });
+    await this._sxRecord(p.id, { at, dir: "sx", kind: "initial", what: "floorplan taken from Sextant", undo: "dfbackup" });
+    this._sxNames(d.res, p.id);
+  },
+
+  async _sxLastUndo(d) {
+    const p = this._plan();
+    const last = ((((this._sxState || {}).hist || {})[p.id]) || [])[0] || ((this._sxState && this._sxState.last) || {})[p.id];
+    if (!last) return;
+    d.busy = true; this._render();
+    try {
+      if (last.undo === "layout") {
+        const sy = await this._ws("sextant_sync");
+        if (!sy.backup || sy.backup.plan !== p.id) throw new Error("No backup of Sextant's layout for this floor.");
+        await this._hass.callWS({ type: "sextant/layout/save", layout: sy.backup.layout });
+        await this._ws("sextant_sync", { backup: null });
+      } else if (last.undo === "dfbackup") {
+        const sy = await this._ws("sextant_sync", { with_backup: true });
+        const bk = ((sy.dfbackup || {})[p.id] || {}).data;
+        if (!bk) throw new Error("No backup of this floor.");
+        if (bk.image) {
+          const blob = await (await fetch(bk.image)).blob();
+          await this._uploadFile(p, new File([blob], `plan.${(blob.type || "image/png").split("/")[1] || "png"}`, { type: blob.type || "image/png" }), true);
+        }
+        this._restoreData = bk;
+        await this._restorePlan();
+      } else {
+        await this._ws("sextant_sync", { undo_follow: p.id });
+      }
+      if (last.kind === "initial") {
+        this._sxWaitFrom(await this._ws("sextant_sync", { settings: { [p.id]: null }, hist: { [p.id]: null }, agreed: { [p.id]: null }, waiting: { [p.id]: null }, last: { [p.id]: null } }));
+      } else {
+        const hist = (((this._sxState || {}).hist || {})[p.id]) || [];
+        await this._ws("sextant_sync", { hist: { [p.id]: [{ ...last, undone: Date.now() }, ...hist.slice(1)] }, last: { [p.id]: { ...last, undone: Date.now() } } });
+        await this._sxAgreeNow(p.id).catch(() => null);
+      }
+      this._toast(last.kind === "initial" ? "Initial sync undone: this floor isn't connected to Sextant any more" : "Last sync undone", false);
+      await this._sxSyncOpen(p.id);
+    } catch (e) {
+      d.err = `Undo failed: ${(e && e.message) || e}`;
+      d.busy = false;
+      this._render();
+    }
+  },
+
+  async _sxOnClick(act, el) {
+    const d = this.s.dialog;
+    if (!d || d.type !== "sxsync") return false;
+    switch (act) {
+      case "sxfold": d.open[el.dataset.v] = !d.open[el.dataset.v]; break;
+      case "sxtab": d.open.tab = el.dataset.v; break;
+      case "sxpdir": d.pdir = el.dataset.v; break;
+      case "sxprev": await this._sxPreview(d); return true;
+      case "sxreview": await this._sxPreview(d, true); return true;
+      case "sxback": d.preview = null; d.err = ""; break;
+      case "sxdo": await this._sxDo(d); return true;
+      case "sxlastundo": await this._sxLastUndo(d); return true;
+      case "sxkdir":
+      case "sxkauto": {
+        const id = this._plan().id;
+        d.conn = { ...d.conn, ...(act === "sxkdir" ? { pdir: el.dataset.v } : { auto: el.dataset.v === "1" }) };
+        await this._ws("sextant_sync", { settings: { [id]: d.conn } });
+        this._sxState.settings = { ...(this._sxState.settings || {}), [id]: d.conn };
+        if (d.conn.pdir !== "df") this._ws("sextant_sync", { follow: true }).then((r) => { this._sxState = { ...this._sxState, ...r }; if (this.s.dialog === d) this._render(); }).catch(() => null);
+        break;
+      }
+      case "sxdisc":
+        this._sxWaitFrom(await this._ws("sextant_sync", { settings: { [this._plan().id]: null }, agreed: { [this._plan().id]: null }, waiting: { [this._plan().id]: null } }));
+        this._toast("Disconnected from Sextant. Nothing was deleted on either side.", false);
+        await this._sxSyncOpen(d.pick);
+        return true;
+      default: return false;
+    }
+    this._render();
+    return true;
+  },
+
+  async _sxOnInput(act, t) {
+    const d = this.s.dialog;
+    if (!d || d.type !== "sxsync") return false;
+    if (act === "sxpick") { d.pick = t.value; d.busy = true; this._render(); await this._sxLoadPick(d); d.busy = false; }
+    else if (act === "sxchoice") d.choice = t.value;
+    else if (act === "sxrowtick" && d.preview) d.preview.rows[Number(t.dataset.i)].on = t.checked;
+    else if (act === "sxkeep") {
+      const id = this._plan().id;
+      d.conn = { pdir: "sx", auto: false, ...d.conn, keep: t.checked };
+      if (t.checked && !((((this._sxState || {}).agreed || {})[id]) || {}).proxies) await this._sxAgreeNow(id).catch(() => null);
+      this._sxWaitFrom(await this._ws("sextant_sync", { settings: { [id]: d.conn }, ...(t.checked ? {} : { waiting: { [id]: null } }) }));
+    } else return false;
+    this._render();
+    return true;
   },
 });
 Object.assign(DeviceFloorplanPanel.prototype, {
@@ -13195,9 +14712,43 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       : "";
     return `<div class="lsec"><div class="lh">💡 Light on the plan<small>${s.auto ? "automatic" : "set by you"}</small></div>${bondRow}
       <label class="fl"><span class="rowl">Light type ${this._tip("light")}</span><select data-act="lighttypes">${types.map(([k, l]) => `<option value="${k}" ${s.type === k ? "selected" : ""}>${l.replace("🎄 ", "")}${s.auto && s.type === k ? " (automatic)" : ""}</option>`).join("")}</select></label>
-      ${size ? `<div class="lsz">${size}</div>` : ""}
+      ${size ? `<div class="lsz">${size}</div>` : ""}${this._lightLmHtml(lead, s)}
       ${s.type === "xmas" ? this._xmasHtml(s) : s.type === "none" ? "" : this._lightColourHtml(s)}
       ${this._lightAwayHtml(lead)}<div style="font-size:12px;color:var(--df-sec)">${s.type === "none" ? "No light pool on the card." : `${this._lightHandleText(s, !!(this.work.positions[lead] || {}).of)} ${this._tip("pool")}`}${this._bondOf(d.id) ? (this._lampMode(d.id) ? " Each lamp has its own light; it glows while that lamp is on." : " One light for the whole bond.") : ""}</div></div>`;
+  },
+
+  _lightLm(lead, s) {
+    const W = this._realW();
+    if (!W || !s || !LM_TYPES.includes(s.type)) return null;
+    const h = this._lampH(lead), r = this._ratio();
+    if (s.type === "panel") return lmPanel((s.w * W) / 100, (s.h * W) / (100 * r));
+    if (s.type === "strip") return lmStrip(Math.hypot(((s.x2 - s.x) * W) / 100, ((s.y2 - s.y) * W) / (100 * r)), (s.r * W) / 100);
+    return lmFromR(s.type, (s.r * W) / 100, h);
+  },
+
+  _lampH(lead) {
+    const h = this._heightOf(this.byId.get(lead), this.work.positions[lead]);
+    return Number.isFinite(h) ? h : Number((this._plan() || {}).ceiling) || LM_CEIL;
+  },
+
+  _lightLmHtml(lead, s) {
+    const lm = this._lightLm(lead, s);
+    if (lm == null) return "";
+    return `<div class="lsz"><label>Approx. light output <input id="lightlm" inputmode="numeric" value="${lmRound(lm)}"></label>lm</div>`;
+  },
+
+  _setLightLm(lead, lm) {
+    const W = this._realW(), pos = this.work.positions[lead], cur = this._shape(lead), now = this._lightLm(lead, cur);
+    if (!W || !pos || !(lm > 0) || now == null) return this._render();
+    this._change(() => {
+      const l = { ...(pos.light || { type: cur.type }), type: cur.type };
+      if (cur.type === "panel") {
+        const f = Math.sqrt(lm / now);
+        Object.assign(l, { w: cur.w * f, h: cur.h * f });
+      } else if (cur.type === "strip") Object.assign(l, { r: cur.r * (lm / now), x2: cur.x2, y2: cur.y2 });
+      else l.r = Math.max(0.2, (lmToR(cur.type, lm, this._lampH(lead)) / W) * 100);
+      pos.light = l;
+    });
   },
 
   _lightHandleText(s, part) {
@@ -13273,7 +14824,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!T) return "";
     const extra = key === "devsugg" ? this._identExampleHtml() : "";
     const on = this.s.itip === key;
-    if (on && !this._ipop) this._ipop = `<span class="ipop ${(T[1] || "").length > 400 ? "long" : extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b><span class="ipb">${esc(T[1])}</span>${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>`;
+    const rich = /\n- |\?\n/.test(T[1] || "");
+    const body = rich ? `<span class="ipr">${(T[1] || "").split("\n").reduce((acc, ln) => {
+      const t = ln.trim();
+      if (!t) return acc;
+      if (t.startsWith("- ")) return acc.endsWith("</ul>") ? `${acc.slice(0, -5)}<li>${esc(t.slice(2))}</li></ul>` : `${acc}<ul><li>${esc(t.slice(2))}</li></ul>`;
+      return `${acc}${/\?$/.test(t) ? `<span class="iph">${esc(t)}</span>` : `<span class="ipp">${esc(t)}</span>`}`;
+    }, "")}</span>` : `<span class="ipb">${esc(T[1])}</span>`;
+    if (on && !this._ipop) this._ipop = `<span class="ipop ${(T[1] || "").length > 400 ? "long" : extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b>${body}${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>`;
     return `<span class="itipw"><button class="itip ${on ? "on" : ""}" data-act="itip" data-key="${key}" aria-label="What is ${esc(T[0])}?" aria-expanded="${on}">i</button></span>`;
   },
 });
@@ -13463,11 +15021,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const wrap = (inner, width = 560, wiz = false) => `<div class="modal${wiz ? " wizm" : ""}" data-act="modalbg"><div class="dialog ${wiz ? "wiz" : "stickyacts"}" role="dialog" aria-modal="true" style="max-width:${dlgW(width)}px">${dfTermsP(inner)}</div></div>`;
     if (dlg.type === "create" || dlg.type === "settings") return `<div class="modal" data-act="modalbg">${this._planFormHtml(dlg.type, false)}</div>`;
     if (dlg.type === "whatplan") return this._setupHtml(true);
-    if (dlg.type === "sextant") return this._sextantHtml(dlg, wrap);
+    if (dlg.type === "sxsync") return this._sxSyncHtml(dlg, wrap);
     if (dlg.type === "mkhelp") return this._mkHelpHtml();
     if (dlg.type === "ophelp") return this._opHelpHtml();
     const p = this._plan();
-    if ((dlg.type === "prop" || dlg.type === "sitedisp") && dlg._snap == null) dlg._snap = this._dlgSig(dlg);
+    if (["prop", "sitedisp", "outside"].includes(dlg.type) && dlg._snap == null) dlg._snap = this._dlgSig(dlg);
     if (dlg.type === "confirm") {
       return wrap(`<h2>${esc(dlg.title)}</h2><p>${dlg.html || esc(dlg.text)}</p>${dlg.check ? `<label class="pachoice"><input type="checkbox" id="dlgck"><span><b>${esc(dlg.check.label)}</b></span></label>` : ""}
         <div class="acts" style="justify-content:flex-end"><button class="btn" data-act="dlgx">${esc(dlg.no || "Cancel")}</button><button class="btn ${dlg.safe ? "primary" : "danger"}" data-act="${esc(dlg.act)}" data-id="${esc(dlg.id || "")}"${dlg.q ? ` data-q="${dlg.q}"` : ""} data-ok="1">${esc(dlg.ok)}</button></div>`, 440);
@@ -13496,6 +15054,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (dlg.type === "align") return this._alignHtml(dlg, wrap);
     if (dlg.type === "prop") return this._propHtml(dlg, wrap);
     if (dlg.type === "sitedisp") return this._siteDispHtml(dlg, wrap);
+    if (dlg.type === "outside") return this._outDlgHtml(dlg, wrap);
     if (dlg.type === "lightb") return this._lightBoundsHtml(dlg, wrap);
     if (dlg.type === "props") return this.property && this.property.done ? this._propsHtml(wrap) : "";
     if (dlg.type === "propadd") return this._propAddHtml(dlg, wrap);
@@ -13522,8 +15081,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     if (dlg.type === "ready") return wrap(this._readyHtml(), 580);
     if (dlg.type === "added") return wrap(this._addedHtml(), 520);
+    if (dlg.type === "dbedit") return wrap(this._dbEditHtml(), 560);
+    if (dlg.type === "dbremove") return wrap(this._dbRemoveHtml(), 440);
     if (dlg.type === "adddash") return wrap(this._addDashHtml(), 560);
     if (dlg.type === "newdash") return wrap(this._newDashHtml(), 520);
+    if (dlg.type === "dbset") return wrap(this._dashSetHtml(), 460);
+    if (dlg.type === "dbsrc") return wrap(this._dashSrcHtml(), 520);
     if (dlg.type === "newdone") {
       return wrap(`<h2 class="okttl">${SVG.okcircle}“${esc(dlg.title)}” is ready</h2>
         <p>${dlg.mobile ? "Your mobile dashboard is in the sidebar. It shows your floorplans, rooms and devices, made for the phone." : "Your new dashboard is in the sidebar, with all your floorplans."} It updates by itself when you change things here.</p>
@@ -13566,62 +15129,108 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const p = this._plan();
     const dlg = this.s.dialog;
     const sc = this._dashScope();
-    const ico = `<span class="asi big"><ha-icon icon="${sc.icon}"></ha-icon></span>`;
-    const title = dlg.fresh && sc.prop ? "Your property is ready" : esc(sc.name);
+    const ico = `<span class="asi big"><ha-icon icon="mdi:view-dashboard-outline"></ha-icon></span>`;
+    const title = dlg.fresh && sc.prop ? "Your property is ready" : "Dashboards";
     let sub;
     if (sc.prop) {
       const { nb, nf } = this._propCounts();
       sub = `${sc.sub ? `${esc(sc.sub)} · ` : ""}Property · ${nb} building${nb === 1 ? "" : "s"} · ${nf} floor${nf === 1 ? "" : "s"}`;
     } else sub = p.site || p.kind === "view" ? "Site plan" : "Floorplan";
-    const seen = new Set();
-    let approx = 0;
-    const per = new Map();
-    for (const pl of sc.plans) {
-      const pos = this._planPos(pl);
-      per.set(pl.id, Object.keys(pos).length);
-      for (const [id, x] of Object.entries(pos)) {
-        if (seen.has(id)) continue;
-        seen.add(id);
-        if (x.approx) approx++;
-      }
-    }
-    const placed = seen.size;
-    let left;
-    if (sc.prop) {
-      const fl = new Set(sc.plans.map((x) => x.floor_id).filter(Boolean));
-      const ar = new Set(sc.plans.flatMap((x) => Object.keys((x.id === this.s.planId ? this.work && this.work.shapes : x.shapes) || {})));
-      left = this.devices.filter((d) => !this.skipped.has(d.id) && !d.all_hidden && !seen.has(d.id) && (!d.loose || d.physical) && ((d.floor_id && fl.has(d.floor_id)) || (d.area_id && ar.has(d.area_id)))).length;
-    } else left = this.devices.filter((d) => this._inScope(d) && this._status(d) === "unplaced" && (!d.loose || d.physical)).length;
-    const total = placed + left;
-    const pc = (n) => (total ? (n / total) * 100 : 0);
-    const prog = `<div class="rdprog"><div class="prog"><span><span class="plk ok">${placed - approx} device${placed - approx === 1 ? "" : "s"} placed</span>${approx ? ` · <span class="plk ap">${approx} approximate</span>` : ""}</span><span class="plk rem">${left ? `${left} to place` : "all placed"}</span></div><div class="pbar"><i class="pok" style="width:${pc(placed - approx)}%"></i>${approx ? `<i class="pap" style="width:${pc(approx)}%"></i>` : ""}</div></div>`;
+    sub = `<ha-icon class="rdctx" icon="${sc.icon}"></ha-icon>${esc(sc.name)} · ${sub}`;
     const df = dlg.diff;
-    let fact = "";
-    if (df) {
-      const parts = [df.added ? `${df.added} device${df.added === 1 ? "" : "s"} placed` : "", df.moved ? `${df.moved} moved` : "", df.removed ? `${df.removed} removed` : ""].filter(Boolean);
-      fact = parts.length ? `${parts.join(" · ")} since last time` : "No changes since last time";
-    }
+    const parts = df ? [df.added ? `${df.added} device${df.added === 1 ? "" : "s"} placed` : "", df.moved ? `${df.moved} moved` : "", df.removed ? `${df.removed} removed` : ""].filter(Boolean) : [];
+    const fact = parts.length ? `${parts.join(" · ")} since last time` : "";
     const st = (this._hass && this._hass.states) || {};
     const missing = sc.plans.filter((x) => x.sensor_entity && !st[x.sensor_entity]);
     const err = missing.length ? `<div class="err"><ha-icon icon="mdi:alert-outline"></ha-icon> ${missing.length === 1 ? `The sensor of ${esc(missing[0].name)} is missing in Home Assistant, so cards can't show it.` : `The sensors of ${missing.map((x) => esc(x.name)).join(", ")} are missing in Home Assistant, so cards can't show them.`} Restart Home Assistant; if it stays missing, check the log for Device Floorplan.</div>` : "";
-    const tree = sc.prop ? this._propTreeHtml(sc, per) : "";
+    const tree = sc.prop ? this._propTreeHtml(sc) : "";
     const idx = dlg.idx;
-    const dash = (mobile) => {
-      const hit = idx ? idx.find((e) => e.mobile === mobile && this._dashCovers(e, sc)) : null;
-      const kind = mobile ? "Portrait &amp; landscape" : "Desktop &amp; wall panels";
-      const end = idx === undefined ? `<span class="asst">Checking…</span>` : hit ? `<button class="btn primary" data-act="opendash" data-path="${esc(hit.path)}">Open<ha-icon icon="mdi:open-in-new"></ha-icon></button>` : `<button class="btn" data-act="dbcreate" data-m="${mobile ? 1 : 0}">Create</button>`;
-      return `<div class="rddash"><span class="asi big"><ha-icon icon="${mobile ? "mdi:cellphone" : "mdi:view-dashboard-outline"}"></ha-icon></span><span class="ast"><b>${mobile ? "Mobile dashboard" : "Floorplan Dashboard"}</b><small>${hit ? `${esc(hit.title)} · ` : ""}${kind}</small></span>${end}</div>`;
+    const blocks = (list) => {
+      const by = new Map();
+      for (const e of list) {
+        const k = e.dash.key || "";
+        if (!by.has(k)) by.set(k, { dash: e.dash, yaml: e.yaml, cards: [], chips: 0 });
+        if (e.kind === "chip") by.get(k).chips++;
+        else by.get(k).cards.push(e);
+      }
+      const names = {};
+      for (const b of by.values()) names[b.dash.title] = (names[b.dash.title] || 0) + 1;
+      const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+      return [...by.values()].filter((b) => b.cards.length).map((b) => {
+        const mob = b.cards.length === 1 && b.cards[0].kind === "mobiledash";
+        const nFp = b.cards.filter((e) => e.kind === "card").length, nMob = b.cards.filter((e) => e.kind === "mobilecard").length;
+        const meta = [
+          mob ? "Mobile dashboard" : [nFp ? pl(nFp, "Floorplan card") : "", nMob ? pl(nMob, "Mobile card") : ""].filter(Boolean).join(" · "),
+          b.chips ? pl(b.chips, "chip") : "",
+          names[b.dash.title] > 1 ? (b.dash.url_path ? `/${esc(b.dash.url_path)}` : "Overview") : "",
+          b.yaml ? `<span class="rdyaml" title="Managed in YAML: change it in its file">YAML</span>` : "",
+        ].filter(Boolean).join(" · ");
+        const pill = b.dash.url_path ? `<span class="rdside">${b.dash.side === false ? "Hidden from HA sidebar" : "In HA sidebar"}</span>` : "";
+        const gear = b.dash.id && !b.yaml ? `<button class="iconbtn rdgear" data-act="dbset" data-k="${esc(b.dash.key || "")}" title="Dashboard settings" aria-label="Dashboard settings"><ha-icon icon="mdi:cog-outline"></ha-icon></button>` : "";
+        const open = `<button class="btn" data-act="opendash" data-path="${esc(b.cards[0].path)}">Open<ha-icon icon="mdi:open-in-new"></ha-icon></button>`;
+        const rows = b.cards.map((e) => {
+          const at = idx.indexOf(e);
+          const ic = e.kind === "card" ? "mdi:floor-plan" : e.kind === "mobiledash" ? "dfp:mobile" : "mdi:cellphone";
+          const isMob = e.kind !== "card";
+          const items = [`<button data-act="dbedit" data-i="${at}"><ha-icon icon="mdi:pencil-outline"></ha-icon>Change plans</button>`,
+            e.kind === "mobilecard" ? `<button data-act="dbsrc" data-i="${at}"><ha-icon icon="mdi:link-variant"></ha-icon>Settings from…</button>` : "",
+            e.kind !== "mobiledash" ? `<button class="danger" data-act="dbremove" data-i="${at}"><ha-icon icon="mdi:delete-outline"></ha-icon>Remove</button>` : ""].join("");
+          const more = e.yaml ? "" : `<details class="rdmore"><summary class="iconbtn" title="More"><ha-icon icon="mdi:dots-vertical"></ha-icon></summary><div class="rdmenu">${items}</div></details>`;
+          let from = "";
+          if (isMob && e.cfg && e.cfg.copy_settings !== false) {
+            const src = this._dashSource(e, dlg.fpc);
+            from = !src ? `<small>Settings from…</small>` : src.hit
+              ? `<small>Settings from <button class="link rdsrc" data-act="opendash" data-path="${esc(src.hit.path)}">${esc(src.hit.short)}</button></small>`
+              : `<small>Settings from: no Floorplan card found</small>`;
+          }
+          return `<div class="rdcard"><ha-icon class="rdci" icon="${ic}"></ha-icon><span class="ast"><b>${esc(e.kind === "mobiledash" ? this._dashKind(e) : e.view)}</b><small>${e.kind === "mobiledash" ? "" : `${this._dashKind(e)} · `}${esc(this._dashShows(e))}</small>${from}</span><span class="rdacts">${more}</span></div>`;
+        }).join("");
+        return `<div class="rdgrp"><div class="rdgh"><ha-icon icon="${esc(b.dash.icon || "mdi:view-dashboard-outline")}"></ha-icon><span class="ast"><b>${esc(b.dash.title)}${pill}</b><small>${meta}</small></span><span class="rdacts">${open}${gear}</span></div>${rows}</div>`;
+      }).join("");
     };
-    const haBox = `📍 <b>${esc(/plan$/i.test(p.name) ? p.name : `${p.name} plan`)}</b>: a device under Settings → Devices${[p.sensor_entity, p.image_entity].filter(Boolean).length ? `, with ${[p.sensor_entity, p.image_entity].filter(Boolean).map((e) => `<code>${esc(e)}</code>`).join(", ")}` : ""}. It holds your plan and the positions of your devices; deleting the plan removes it.
-        ${p.device_id ? `<br><button class="link" style="padding:4px 0" data-act="opendevice">Open device</button> · ` : "<br>"}<button class="link" style="padding:4px 0" data-act="export">Export…</button>`;
+    let dashes;
+    let count = "";
+    if (idx === undefined) dashes = `<p class="rdfact">Reading your dashboards…</p>`;
+    else {
+      const mine = this._dashMine(idx, sc);
+      const other = idx.filter((e) => !mine.includes(e));
+      const onMine = blocks(mine);
+      const cards = mine.filter((e) => e.kind !== "chip");
+      const nd = new Set(cards.map((e) => e.dash.key || "")).size;
+      count = cards.length ? `${nd} dashboard${nd === 1 ? "" : "s"} · ${cards.length} card${cards.length === 1 ? "" : "s"}` : "";
+      const onOther = blocks(other);
+      dashes = `${onMine || `<p class="rdfact">${sc.prop ? "The property isn't" : "This plan isn't"} on a dashboard yet.</p>`}
+        ${onOther ? `<details class="rdother"><summary>Other dashboards with Device Floorplan</summary><div class="rddashes">${onOther}</div></details>` : ""}`;
+    }
     return `<div class="ashd rdhd">${ico}<span class="ast"><b>${title}</b><small>${sub}</small></span></div>
-      ${prog}${tree}${fact ? `<p class="rdfact">${fact}</p>` : ""}${err}
-      <div class="ash">Your dashboards</div>
-      <div class="rddashes">${dash(false)}${dash(true)}</div>
-      <div class="rdbtns"><button class="btn" data-act="preview"><ha-icon icon="mdi:eye-outline"></ha-icon>Preview live view</button><button class="btn" data-act="toadddash"><ha-icon icon="mdi:plus"></ha-icon>Add to dashboard</button></div>
-      <details class="box"><summary style="cursor:pointer">What's in Home Assistant</summary>${haBox}</details>
+      ${tree}${fact ? `<p class="rdfact">${fact}</p>` : ""}${err}
+      <div class="ash rdcount">On your dashboards${count ? `<span>${count}</span>` : ""}</div>
+      <div class="rddashes">${dashes}</div>
+      <div class="rdbtns">${dlg.via === "manage" ? "" : `<button class="btn" data-act="dbcreate" data-m="0"><ha-icon icon="mdi:view-dashboard-outline"></ha-icon>New Floorplan dashboard</button><button class="btn" data-act="dbcreate" data-m="1"><ha-icon icon="mdi:cellphone"></ha-icon>New Mobile dashboard</button>`}<button class="btn" data-act="toadddash"><ha-icon icon="mdi:plus"></ha-icon>Add to dashboard</button><button class="btn" data-act="preview"><ha-icon icon="mdi:eye-outline"></ha-icon>Preview live view</button></div>
       <p class="rdfact">Changes in the Editor are saved automatically and your dashboards show them.</p>
       <div class="acts"><button class="btn" data-act="closedlg">Done</button></div>`;
+  },
+
+  _dbEditHtml() {
+    const d = this.s.dialog;
+    const e = d.e;
+    return `<h2>Which plans does it show?</h2>
+      <p style="margin-top:0">${esc(e.title)}${e.kind === "mobiledash" ? "" : ` › ${esc(e.view)}`} · ${this._dashKind(e)}</p>
+      ${this._dashScopeHtml(d) || `<p>There is only one plan.</p>`}
+      ${d.err ? `<p class="err">${esc(d.err)}</p>` : ""}
+      <div class="acts"><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="dbsave" ${d.busy ? "disabled" : ""}>${d.busy ? "Saving…" : "Save"}</button></div>`;
+  },
+
+  _dbRemoveHtml() {
+    const d = this.s.dialog;
+    const e = d.e;
+    const md = e.kind === "mobiledash";
+    const text = md
+      ? `<p>The dashboard <b>${esc(e.title)}</b> is deleted from Home Assistant and its sidebar, on every phone. Your plans and devices stay as they are.</p>`
+      : `<p>The ${this._dashKind(e)} is removed from <b>${esc(e.title)} › ${esc(e.view)}</b>. Your plans and devices stay as they are.</p>${this._dashLoneView(e) ? `<p>The view “${esc(e.view)}” holds only this card, so the view goes too.</p>` : ""}`;
+    return `<h2>${md ? `Delete the dashboard “${esc(e.title)}”?` : "Remove this card?"}</h2>${text}
+      ${d.err ? `<p class="err">${esc(d.err)}</p>` : ""}
+      <div class="acts" style="justify-content:flex-end"><button class="btn" data-act="closedlg">Cancel</button><button class="btn danger" data-act="dbdel" ${d.busy ? "disabled" : ""}>${d.busy ? "Removing…" : md ? "Delete dashboard" : "Remove card"}</button></div>`;
   },
 
   _addedHtml() {
@@ -13632,18 +15241,42 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <div class="acts"><button class="btn" data-act="closedlg">Close</button><button class="btn primary" data-act="opendash" data-path="${esc(d.path)}">Open dashboard</button></div>`;
   },
 
+  _dashSetHtml() {
+    const d = this.s.dialog;
+    const others = d.others == null ? "" : d.others ? ` It also deletes the ${d.others} other card${d.others === 1 ? "" : "s"} on it.` : "";
+    return `<h2>${esc(d.dash.title)}</h2>
+      <label class="rdf"><span>Name</span><input id="dbs_name" value="${esc(d.name)}"></label>
+      <label class="rdf"><span>Icon <ha-icon icon="${esc(d.icon)}"></ha-icon></span><input id="dbs_icon" value="${esc(d.icon)}"></label>
+      <label class="rdf row"><input type="checkbox" id="dbs_side" ${d.side ? "checked" : ""}><span>Show in HA sidebar</span></label>
+      ${d.mob ? `<label class="rdf"><span>Settings from</span>${d.cards == null ? `<span class="rdfact">Looking for your Floorplan cards…</span>` : !d.cards.length ? `<span class="rdfact">No Floorplan card yet: each plan's own settings are used.</span>` : `<select id="dbs_src">${d.cards.map((c) => `<option value="${esc(c.key)}" ${c.key === this._dashSrcKey(d.pick, d.cards) ? "selected" : ""}>${esc(c.label)}</option>`).join("")}</select>`}</label>` : ""}
+      ${d.sure ? `<div class="err">Delete “${esc(d.dash.title)}”? This can't be undone.${others}</div>` : ""}
+      ${d.err ? `<div class="err">${esc(d.err)}</div>` : ""}
+      <div class="acts"><button class="btn danger" data-act="dbsetdel" ${d.busy ? "disabled" : ""}>${d.sure ? "Delete dashboard" : "Delete dashboard…"}</button><span style="flex:1"></span><button class="btn" data-act="dbback">Cancel</button><button class="btn primary" data-act="dbsetsave" ${d.busy ? "disabled" : ""}>${d.busy ? "Saving…" : "Save"}</button></div>`;
+  },
+
+  _dashSrcHtml() {
+    const d = this.s.dialog;
+    const list = d.cards == null ? `<p class="rdfact">Looking for your Floorplan cards…</p>`
+      : !d.cards.length ? `<p class="rdfact">No Floorplan card yet: each plan's own settings are used.</p>`
+      : d.cards.map((c) => `<label class="rdf row"><input type="radio" name="dbsrc" value="${esc(c.key)}" ${c.key === this._dashSrcKey(d.pick, d.cards) ? "checked" : ""}><span>${esc(c.label)}</span></label>`).join("");
+    return `<h2>Settings from</h2>
+      <p style="margin-top:0">${esc(d.e.title)} takes its overlays, devices, people and look from this Floorplan card.</p>
+      ${list}${d.err ? `<div class="err">${esc(d.err)}</div>` : ""}
+      <div class="acts"><button class="btn" data-act="dbback">Cancel</button><button class="btn primary" data-act="dbsrcsave" ${d.busy || !(d.cards && d.cards.length) ? "disabled" : ""}>${d.busy ? "Saving…" : "Save"}</button></div>`;
+  },
+
   _newDashHtml() {
     const d = this.s.dialog;
     const row = (lab, inner) => `<label style="display:flex;flex-direction:column;gap:4px;margin:10px 0;font-size:13px"><span style="opacity:.8">${lab}</span>${inner}</label>`;
     const inp = (id, v) => `<input id="${id}" value="${esc(v)}" style="padding:8px 10px;border-radius:8px;border:1px solid var(--df-line, #ccc);font:inherit;background:transparent;color:inherit">`;
     const src = d.cards == null
       ? `<span style="opacity:.7">Looking for your Floorplan cards…</span>`
-      : `<select id="nd_src" style="padding:8px 10px;border-radius:8px;font:inherit"><option value="">${d.cards.length ? "The first Floorplan card found" : "The plan's own settings"}</option>${d.cards.map((c) => `<option value="${esc(c.key)}">${esc(c.label)}</option>`).join("")}</select>`;
+      : `<select id="nd_src" style="padding:8px 10px;border-radius:8px;font:inherit">${d.cards.length ? d.cards.map((c) => `<option value="${esc(c.key)}">${esc(c.label)}</option>`).join("") : `<option value="">The plan's own settings</option>`}</select>`;
     return `<h2>${d.mobile ? "Create a new mobile dashboard" : "Create a new dashboard"}</h2>
       <p style="margin-top:0">${d.mobile ? "A dashboard made for the phone, built from your floorplans. It takes its look, overlays and people from the Floorplan card you pick below." : "A new dashboard with one Floorplan card showing all your floorplans."}</p>
       ${row("Name", inp("nd_name", d.name))}
       ${row(`Icon <ha-icon icon="${esc(d.icon)}" style="--mdc-icon-size:18px;vertical-align:middle"></ha-icon>`, inp("nd_icon", d.icon))}
-      ${d.mobile ? row(`Settings from ${this._tip("setfrom", ["Settings from", "The mobile dashboard has no Layer settings of its own. It uses one of your Floorplan cards: its overlays and what each one shows, device names, icons and what a tap does, people, light scenes and look (never its layout).\nTo change them, edit that Floorplan card; the phone picks them up the next time it opens.\nThe first Floorplan card found: whichever card comes first on your dashboards. With no Floorplan card yet, each plan's own defaults are used. Create a Floorplan dashboard first if you want to choose.\nYou can pick another card later in the mobile dashboard's settings."])}`, src) : ""}
+      ${d.mobile ? row(`Settings from ${this._tip("setfrom", ["Settings from", "The mobile dashboard has no Layer settings of its own. It uses one of your Floorplan cards: its overlays and what each one shows, device names, icons and what a tap does, people, light scenes and look (never its layout).\nTo change them, edit that Floorplan card; the phone picks them up the next time it opens.\nWith no Floorplan card yet, each plan's own defaults are used. Create a Floorplan dashboard first if you want to choose.\nYou can pick another card later in the mobile dashboard's settings."])}`, src) : ""}
       ${this._dashScopeHtml(d)}
       <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:12px 0"><input type="checkbox" id="nd_side" checked> Show in sidebar</label>
       ${d.err ? `<p style="color:var(--df-err, #c62828)">${esc(d.err)}</p>` : ""}
@@ -13670,8 +15303,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     const plansBox = this._dashScopeHtml(d); 
     const isNewDash = (d.dashboards.find((x) => x.key === d.key) || {}).mode === "new";
-    const newBox = isNewDash ? `<label class="f">Name<input data-act="dashname" value="${esc(d.name || "")}"></label>
-      <div class="f"><span>Icon</span>${customElements.get("ha-icon-picker") ? `<ha-icon-picker data-dlgicon="1" style="display:block;margin-top:4px"></ha-icon-picker>` : `<input data-act="dashicon" value="${esc(d.icon)}">`}</div>
+    const newBox = isNewDash ? `<label class="f">Name<input id="dash_name" data-act="dashname" value="${esc(d.name || "")}"></label>
+      <div class="f"><span>Icon</span>${customElements.get("ha-icon-picker") ? `<ha-icon-picker data-dlgicon="1" style="display:block;margin-top:4px"></ha-icon-picker>` : `<input id="dash_icon" data-act="dashicon" value="${esc(d.icon)}">`}</div>
       <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0"><input type="checkbox" data-act="dashside" ${d.sidebar !== false ? "checked" : ""}> Show in sidebar</label>` : "";
     const srcBox = `<label class="f"><span>Look and settings from ${this._tip("dashsrc")}</span><select data-act="dashsrc"><option value="">${d.srcCards ? "Default settings" : "Loading your Floorplan cards…"}</option>${(d.srcCards || []).map((c) => `<option value="${esc(c.key)}" ${d.src === c.key ? "selected" : ""}>${esc(c.label)}</option>`).join("")}</select><span style="font-size:12px;color:var(--df-sec)">Copies its overlays, look, rooms and people. The plans come from above.</span></label>`;
     return `<h2>${d.from ? "Add to dashboard" : "Create a dashboard"}</h2><label class="f">Dashboard<select id="dkey" data-act="dashkey">${opts}</select></label>${newBox}${plansBox}${srcBox}${body}
@@ -13734,7 +15367,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       ${where === "level" ? `<small class="fhelp">Level: 0 = ground floor, 1 = first floor, −1 = basement.</small>` : ""}</div>
       <div class="fsec ${compact ? "fline" : ""}"><div class="fsh"><ha-icon icon="mdi:image-outline"></ha-icon><b>Floorplan image</b>${this._tip("imgbg", ["Floorplan image", imgTip])}</div>${imageBlock}
       ${f.opaque ? `<div class="imgtip warn"><b>This image has a solid background.</b> ${imgTip}</div>` : ""}</div>
-      ${typeBlock}${northBlock}${p ? this._basemapBlock(p, f) : ""}${importLink}<div class="err" id="formerr">${esc(f.err || "")}</div>
+      ${typeBlock}${northBlock}${p ? this._outBlock(p, f) : ""}${p ? this._basemapBlock(p, f) : ""}${importLink}<div class="err" id="formerr">${esc(f.err || "")}</div>
       <div class="acts">${inline ? "" : `<button class="btn" data-act="closedlg">Cancel</button>`}<button class="btn primary" data-act="saveform" ${f.busy ? "disabled" : ""}>${f.busy ? "Saving…" : p ? (f.image ? "Save with new image" : "Save") : "Create plan"}</button></div></div>`;
   },
 
@@ -13936,11 +15569,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const p = this._plan();
     const r = d.ready;
     const card = (icon, t, s) => `<div class="aicard"><ha-icon icon="${icon}"></ha-icon><b>${t}</b><small>${s}</small></div>`;
-    const names = (r && r.names) || [];
     const asks = [
-      names.length ? `Which rooms are connected to the ${names[0].toLowerCase()}?` : "Which rooms are connected to the kitchen?",
       "Which temperature sensor is nearest to the window?",
-      names.length > 1 ? `How do I get from the ${names[1].toLowerCase()} to the ${names[0].toLowerCase()}?` : "How do I get from the entrance to the master bedroom?",
+      "Which room loses heat fastest?",
+      "How many additional lumens would improve the hallway?",
     ];
     const angled = p && p.image_type === "angled";
     const approx = this.work ? Object.values(this.work.positions || {}).filter((x) => x && x.approx).length : 0;
@@ -13963,12 +15595,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       ${this._aiPicture()}
       <label class="aishare ${on ? "on" : ""}"><span class="ast"><b>Share floorplan with AI assistants</b><small>Spatial information sharing is ${on ? "enabled" : "off"}</small></span><input type="checkbox" id="aishare" data-act="aishare" ${on ? "checked" : ""}><span class="aisw" aria-hidden="true"></span></label>
       <div class="aih">What your AI can understand</div>
-      <div class="aigrid">${card("mdi:map-marker-outline", "Device locations", "Where devices are physically located")}${card("mdi:floor-plan", "Room relationships", "Connected rooms, doors and passages")}${card("mdi:ruler", "Spatial proximity", "Which devices are near each other")}${card("mdi:map-marker-path", "Navigation", "How to move between rooms")}</div>
+      <div class="aigrid">${card("mdi:map-marker-outline", "Device locations", "Where devices are physically located")}${card("mdi:floor-plan", "Room relationships", "Connected rooms, doors and passages")}${card("mdi:ruler", "Spatial proximity", "Which devices are near each other")}${card("mdi:map-marker-path", "Navigation", "How to move between rooms")}${card("mdi:home-thermometer-outline", "Thermal behaviour", "How rooms keep or lose their warmth")}${card("mdi:lightbulb-on-outline", "Light levels", "Which rooms are dark or bright")}</div>
       <div class="aih"><ha-icon icon="mdi:chat-outline"></ha-icon>Try asking your assistant</div>
       <div class="aiasks">${asks.map((a) => `<div class="aiask"><ha-icon icon="mdi:chat-outline"></ha-icon>${esc(a)}</div>`).join("")}</div>
       <div class="aih aihr"><ha-icon icon="mdi:shield-check-outline"></ha-icon>Privacy & data sharing</div>
-      <div class="aipriv"><span class="aipi loc"><ha-icon icon="mdi:server-outline"></ha-icon></span><span class="ast"><b>Local AI</b><small>With a locally hosted assistant such as Ollama, your layout can remain within your home network.</small></span></div>
-      <div class="aipriv"><span class="aipi cloud"><ha-icon icon="mdi:cloud-outline"></ha-icon></span><span class="ast"><b>Cloud AI</b><small class="warn">Your home's layout information may be sent to the connected AI provider when requested.</small></span></div>
+      <div class="aipriv"><span class="aipi loc"><ha-icon icon="mdi:server-outline"></ha-icon></span><span class="ast"><b>Local AI</b><small>With a locally hosted assistant such as Ollama, this information can remain within your home network.</small></span></div>
+      <div class="aipriv"><span class="aipi cloud"><ha-icon icon="mdi:cloud-outline"></ha-icon></span><span class="ast"><b>Cloud AI</b><small class="warn">Your home's layout, thermal behaviour and light levels may be sent to the connected AI provider when requested.</small></span></div>
       <div class="ainote"><ha-icon icon="mdi:lock-outline"></ha-icon>Only devices exposed to Assist are visible to AI assistants.</div>
       ${p ? sec("prep", "mdi:format-list-checks", "Prepare your floorplan for AI", `Spatial readiness of ${esc(p.name)} · improves the accuracy of spatial answers`, prepOpen, r || !p ? rows.map(rowHtml).join("") : `<div class="airdy">Checking…</div>`) : ""}
       ${sec("tech", "mdi:code-tags", "Technical information", "Assist, MCP and automation actions", !!d.tech, `<b class="aisub">Supported access</b><p>Home Assistant conversation agents and AI applications connected through the Home Assistant MCP Server.</p><b class="aisub">Automation actions</b>${acts.map((a) => `<div class="aiact"><code>device_floorplan.${a}</code><button class="small" data-act="aicopy" data-v="device_floorplan.${a}" title="Copy" aria-label="Copy device_floorplan.${a}"><ha-icon icon="mdi:content-copy"></ha-icon></button></div>`).join("")}<small>Automation actions remain available independently of AI sharing.</small>`)}
@@ -15142,7 +16774,24 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (this._bound) return;
     this._bound = true;
     root.addEventListener("click", (e) => this._onClick(e));
-    root.addEventListener("change", (e) => this._onChange(e));
+    root.addEventListener("pointerdown", (e) => {
+      const path = e.composedPath ? e.composedPath() : [];
+      for (const d of root.querySelectorAll("details.rdmore[open]")) if (!path.includes(d)) d.open = false;
+      if (this.s.htddOpen) for (const w of root.querySelectorAll(".htddw")) if (!path.includes(w)) {
+        this.s.htddOpen = null;
+        const m = w.querySelector(".htddm");
+        if (m) m.hidden = true;
+      }
+    }, true);
+    root.addEventListener("change", (e) => {
+      const t = e.target, typed = t && t.id && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !/^(checkbox|radio|range|file|color)$/.test(t.type)));
+      this._chgKey = typed ? t.id : null;
+      try {
+        return this._onChange(e);
+      } finally {
+        this._chgKey = null;
+      }
+    });
     root.addEventListener("dblclick", (e) => {
       const c = e.target.closest && e.target.closest("[data-shc]");
       const pts = c && this.s.shapeEdit && (this.work.shapes || {})[this.s.shapeEdit];
@@ -15318,6 +16967,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _onInput(e) {
     const t = e.target;
+    if (t.dataset && t.dataset.act === "htreach") {
+      const out = this.shadowRoot.querySelector('[data-out="htreach"]');
+      if (out) out.textContent = `${Number(t.value).toFixed(1)} m`;
+      return;
+    }
     if ((t.id === "fnorthdeg" || t.id === "pnorthdeg") && t.value !== "") return this._northTyped(t, t.id[0]);
     if (t.id === "scalek") return this._propScaleLive(Number(t.value) / 100, false);
     if (t.id === "rbpicop") return this._onChange(e);
@@ -15437,6 +17091,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _onChange(e) {
     const t = e.target;
     const act = t.dataset.act;
+    if (this._heatOnChange(t)) return;
     if (act === "dashsrc") {
       if (this.s.dialog) this.s.dialog.src = t.value || "";
       return;
@@ -15456,6 +17111,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._render();
       return;
     }
+    if (t.id === "outsel") return this._outPick(t.value);
     if (t.id === "fnorth") {
       if (t.value !== "") this._northCompassTouch("f");
       const fn = this.shadowRoot.getElementById("fname");
@@ -15658,6 +17314,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       });
       return;
     }
+    if (t.id === "lightlm") {
+      const v = parseFloat(String(t.value).replace(/[\s,.]/g, ""));
+      return this._setLightLm(this._lightLead(this.s.sel), v);
+    }
     if (t.id === "lightr" || t.id === "lightw" || t.id === "lighth") {
       const lead = this._lightLead(this.s.sel);
       const pos = this.work.positions[lead];
@@ -15714,6 +17374,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     if (t.id === "pickfile") return this._formPickFile(t.files && t.files[0]);
     if (t.id === "importfile") return this._importPlan(t.files && t.files[0]);
+    if (act && act.startsWith("sx") && this.s.dialog && this.s.dialog.type === "sxsync") return void this._sxOnInput(act, t);
     if (act === "dashkey") return this._loadDashCfg(t.value);
     if (act === "dashplan") {
       const d = this.s.dialog;
@@ -15849,6 +17510,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (el && this._geoAct(el.dataset.act, el)) return;
       if (!el || !String(el.dataset.act).startsWith("geo")) return;
     }
+    if (el && this._heatOnClick(el.dataset.act, el)) return;
     if (el && el.dataset.act === "geoopen") return this._geoOpen(el.dataset.src, el.dataset.mode);
     if (el && el.dataset.act === "geoback") return this._geoBack();
     if (el && el.dataset.act === "geoclear") {
@@ -15861,6 +17523,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this.s.dialog = { type: "lightb", pid: this.s.planId };
       return this._render();
     }
+    if (el && /^out(side|sidego|open|save|use)$/.test(el.dataset.act)) return this._outClick(el.dataset.act, el);
     if (el && el.dataset.act === "northopen") {
       this.s.form = { ...(this.s.form || {}), northOpen: !(this.s.form && this.s.form.northOpen) };
       return this._render();
@@ -15891,13 +17554,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!el) return;
     const act = el.dataset.act;
     if (this.s.menu && e.target.closest(".menu")) this.s.menu = null;
-    if (["colorby", "names", "groupby", "allfloors", "queue", "setupchk", "setupauto", "formimg", "dashkey", "dashwhere", "dashview", "dashplan", "dashscope", "dashside", "replacedev", "bondtap", "bondshow", "phvalue", "phone", "what", "lighttypes", "dashsrc", "aishare", "roomdev"].includes(act)) return;
+    if (["colorby", "names", "groupby", "allfloors", "queue", "setupchk", "setupauto", "formimg", "dashkey", "dashwhere", "dashview", "dashplan", "dashscope", "sxpick", "sxchoice", "sxrowtick", "sxkeep", "dashside", "replacedev", "bondtap", "bondshow", "phvalue", "phone", "what", "lighttypes", "dashsrc", "aishare", "roomdev"].includes(act)) return;
     if (act === "modalbg") {
       if (e.target === el && this._downBg && !(this.s.dialog && this.s.dialog.type === "bondask")) this._closeDialog();
       return;
     }
     const s = this.s;
     const id = el.dataset.id;
+    if (act && act.startsWith("sx") && act !== "sxopen" && (await this._sxOnClick(act, el))) return;
     switch (act) {
       case "menu":
         this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }));
@@ -16752,6 +18416,50 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         else await this._openAddDash(from, true, this._dashScope().plans.map((x) => x.id));
         break;
       }
+      case "dbedit":
+      case "dbremove": {
+        const ent = s.dialog && s.dialog.idx && s.dialog.idx[Number(el.dataset.i)];
+        if (ent && act === "dbedit") this._dashEditOpen(ent);
+        else if (ent) this._dashRemoveOpen(ent);
+        break;
+      }
+      case "dbsave":
+        await this._dashEditSave();
+        break;
+      case "dbset":
+        await this._dashSetOpen(el.dataset.k || "");
+        break;
+      case "dbsetsave":
+      case "dbsetdel": {
+        const d = s.dialog;
+        const q = (id) => this.shadowRoot.getElementById(id);
+        if (q("dbs_name")) Object.assign(d, { name: q("dbs_name").value, icon: q("dbs_icon").value.trim(), side: q("dbs_side").checked });
+        if (q("dbs_src")) d.pick = q("dbs_src").value;
+        if (act === "dbsetsave") await this._dashSetSave();
+        else await this._dashSetDelete();
+        break;
+      }
+      case "dbsrc": {
+        const ent = s.dialog && s.dialog.idx && s.dialog.idx[Number(el.dataset.i)];
+        if (ent) await this._dashSourceOpen(ent);
+        break;
+      }
+      case "dbsrcsave": {
+        const r = this.shadowRoot.querySelector('input[name="dbsrc"]:checked');
+        s.dialog.pick = r ? r.value : "";
+        await this._dashSourceSave();
+        break;
+      }
+      case "dbback":
+        s.dialog = (s.dialog && s.dialog.ret) || null;
+        this._render();
+        break;
+      case "dbmanage":
+        await this._openReady(false, "manage");
+        break;
+      case "dbdel":
+        await this._dashRemove();
+        break;
       case "dlgback":
         s.dialog = s.dialog && s.dialog.from ? s.dialog.from : null;
         this._render();
@@ -16772,7 +18480,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._openTab(el.dataset.path);
         break;
       case "opendevice": {
-        const p = this._plan();
+        const p = (el.dataset.id && this.plans.find((x) => x.id === el.dataset.id)) || this._plan();
         if (p && p.device_id) this._openTab(`/config/devices/device/${p.device_id}`);
         break;
       }
@@ -16891,21 +18599,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         break;
       }
       case "sxopen":
-        await this._sxOpen();
-        break;
-      case "sxsend":
-        await this._sxSend();
-        break;
-      case "sxadopt":
-        await this._sxAdopt();
-        break;
-      case "sxroomstake":
-        s.dialog = null;
-        await this._sxRoomsTake();
-        this._render();
-        break;
-      case "sxundo":
-        await this._sxUndo();
+        await this._sxSyncOpen();
         break;
       case "closedlg":
         this._closeDialog();
@@ -17517,6 +19211,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         break;
       case "boxcancel":
         s.placingBox = null;
+        s.heatA = null;
         this._render();
         break;
       case "boxdel": {
@@ -18630,9 +20325,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _closeDialog() {
     const dlg = this.s.dialog;
-    if (dlg && !dlg._leave && (dlg.type === "prop" || dlg.type === "sitedisp") && this._dlgDirty(dlg)) {
+    if (dlg && !dlg._leave && ["prop", "sitedisp", "outside"].includes(dlg.type) && this._dlgDirty(dlg)) {
       const wiz = dlg.type === "prop" && !dlg.single && !(this.property && this.property.done);
-      const title = { name: "Property settings", floors: "Buildings & floors", align: "Building alignment", north: "Property orientation" }[dlg.single] || (dlg.type === "sitedisp" ? "Site plan display" : "Build your property");
+      const title = { name: "Property settings", floors: "Buildings & floors", align: "Building alignment", north: "Property orientation" }[dlg.single] || ({ sitedisp: "Site plan display", outside: "Outside temperature" }[dlg.type] || "Build your property");
       this.s.dialog = wiz
         ? { type: "confirm", act: "dlgleave", ok: "Leave", no: "Keep editing", title: "Leave without finishing?", text: `Your property isn't set up until you press Finish.${dlg.cut ? ` ${dlg.hname || "House"} stays as its own floorplan.` : ""}`, ret: dlg }
         : { type: "confirm", act: "dlgleave", ok: "Discard", no: "Keep editing", title: "Discard changes?", text: `Your changes in ${title} aren't saved.`, ret: dlg };
@@ -18977,6 +20672,21 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       try { this._vp.setPointerCapture(e.pointerId); } catch (_e) {  }
       return;
     }
+    const hte = e.target.closest("[data-htend]");
+    if (hte) {
+      e.preventDefault();
+      this._gesture = { kind: "htend", which: hte.dataset.htend, start, moved: false, snap: this._snap() };
+      try { this._vp.setPointerCapture(e.pointerId); } catch (_e) {  }
+      return;
+    }
+    const htl = e.target.closest("[data-htline]");
+    if (htl) {
+      e.preventDefault();
+      const r = ((this._heatRec(s.sel) || {}).rads || []).find((x) => s.heatSel && x.id === s.heatSel.r);
+      if (r) this._gesture = { kind: "htend", which: "line", start, moved: false, snap: this._snap(), p0: this._pt(e), geo: { x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2 } };
+      try { this._vp.setPointerCapture(e.pointerId); } catch (_e) {  }
+      return;
+    }
     const dwe = s.tool === "doors" && e.target.closest("[data-dwend]");
     if (dwe) {
       e.preventDefault();
@@ -19156,6 +20866,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         keep.r = Math.max(1, Math.abs(side));
       }
       pos.air = keep;
+      this._renderOverlay();
+      return;
+    }
+    if (g.kind === "htend") {
+      if (g.which === "line" && !g.moved && Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) < 4) return;
+      g.alt = e.altKey;
+      this._heatEndMove(g, this._pt(e));
       this._renderOverlay();
       return;
     }
@@ -19386,6 +21103,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._render();
       return;
     }
+    if (g.kind === "htend") return this._heatEndDone(g);
     if (g.kind === "dwend" || g.kind === "dwmove") {
       if (g.id === "__draft") {
         if (g.moved && s.dwDraft) s.dwDraft.mv = true;
@@ -19643,6 +21361,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._render();
       return;
     }
+    if (s.placingBox && s.placingBox.startsWith("heat:")) return this._heatPlanClick(p);
     if (s.placingBox) {
       const [id, eid] = s.placingBox.split("|");
       const pt = { x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 };
@@ -19864,7 +21583,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         Object.assign(s.dialog, { scaleOpen: false }, s.dialog.scaleSnap || { k: 1, fit: null, floorsFix: null });
         this._scaleSet(s.dialog);
       } else if (s.dialog) return this._closeDialog();
-      else if (s.placing || s.placingRoom || s.placingBox) { Object.assign(s, { placing: null, placingRoom: null, placingBox: null, hover: null }); this._rdHide(); }
+      else if (s.placing || s.placingRoom || s.placingBox) { Object.assign(s, { placing: null, placingRoom: null, placingBox: null, heatA: null, hover: null }); this._rdHide(); }
       else if (s.tool === "measure" && s.m1) Object.assign(s, { m1: null, m2: null, mh: null, ask: false });
       else if (s.dwNew || s.dwAdd) Object.assign(s, { dwNew: null, dwAdd: false });
       else if (s.whatOpen) s.whatOpen = null;
@@ -20006,6 +21725,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (mode === "settings" && this.s.form && this.s.form.geo !== undefined) body.geo = this.s.form.geo;
     if (mode === "settings" && this.s.form && this.s.form.basemap !== undefined) body.basemap = this.s.form.basemap;
     if (mode === "settings" && this.s.form && this.s.form.north !== undefined) body.north = this.s.form.north == null ? null : Math.round((((Number(this.s.form.north) % 360) + 360) % 360) * 10) / 10 % 360;
+    if (mode === "settings" && this.s.form && this.s.form.outside !== undefined) body.outside = this.s.form.outside;
     const ceilEl = root.getElementById("fceiling");
     if (ceilEl && ceilEl.value !== "" && Number(ceilEl.value) >= 1.8) body.ceiling = Number(ceilEl.value);
     if (where === "view") Object.assign(body, { kind: "view", floor_id: null, level: null });
@@ -20246,9 +21966,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
   },
 
-  async _openReady(fresh = false) {
+  async _openReady(fresh = false, via = "") {
     await this._flushSave();
-    this.s.dialog = { type: "ready", idx: undefined, fresh };
+    this.s.dialog = { type: "ready", idx: undefined, fresh, via };
     this._render();
     try {
       const st = await this._ws("state");
@@ -20276,6 +21996,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (this.s.dialog && this.s.dialog.type === "ready") {
       Object.assign(this.s.dialog, { idx, diff });
       this._render();
+      if (idx.some((e) => e.mobile)) {
+        const dlg = this.s.dialog;
+        dlg.fpc = await this._floorplanCards(await this._dashboards()).catch(() => []);
+        if (this.s.dialog === dlg) this._render();
+      }
     }
   },
 
@@ -20301,7 +22026,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       list = [];
     }
     return [{ key: "", url_path: null, title: "Overview", mode: "storage" }]
-      .concat(list.map((d) => ({ key: d.url_path, url_path: d.url_path, title: d.title || d.url_path, mode: d.mode })))
+      .concat(list.map((d) => ({ key: d.url_path, url_path: d.url_path, title: d.title || d.url_path, mode: d.mode, icon: d.icon, id: d.id, side: d.show_in_sidebar !== false, admin: !!d.require_admin })))
       .concat([{ key: "__new", url_path: null, title: "+ New dashboard", mode: "new" }]);
   },
 
@@ -20326,27 +22051,33 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   async _dashIndex(force = false) {
     if (!force && this._dIdx && Date.now() - this._dIdx.t < 60000) return this._dIdx.v;
+    const KIND = { "custom:device-floorplan-card": "card", "custom:device-floorplan-mobile": "mobilecard", "custom:device-floorplan-chip": "chip" };
     const out = [];
     for (const dash of await this._dashboards()) {
-      if (dash.mode === "yaml" || dash.mode === "new") continue;
+      if (dash.mode === "new") continue;
       const cfg = await this._hass.callWS({ type: "lovelace/config", ...(dash.url_path ? { url_path: dash.url_path } : {}) }).catch(() => null);
       if (!cfg) continue;
+      const yaml = dash.mode === "yaml";
+      const base = { dash, title: dash.title, yaml };
       if (cfg.strategy && cfg.strategy.type === "custom:device-floorplan-mobile") {
         const st = cfg.strategy;
-        out.push({ mobile: true, title: dash.title, path: `/${dash.url_path}/home`, plans: Array.isArray(st.plans) && st.plans.length ? st.plans : null, whole: st.property !== false });
+        out.push({ ...base, kind: "mobiledash", mobile: true, view: "", vi: 0, loc: null, path: `/${dash.url_path}/home`, plans: Array.isArray(st.plans) && st.plans.length ? st.plans : null, whole: st.property !== false && st.scope !== "selected", cfg: st });
         continue;
       }
       (cfg.views || []).forEach((v, i) => {
-        const walk = (x) => {
+        const walk = (x, loc) => {
           if (!x || typeof x !== "object") return;
-          if (Array.isArray(x)) return x.forEach(walk);
-          if (x.type === "custom:device-floorplan-card") {
-            out.push({ mobile: false, title: dash.title, path: this._dashPath(dash, v, i), plans: (Array.isArray(x.plans) && x.plans.length ? x.plans : [x.plan]).filter(Boolean), whole: x.property !== false });
+          if (Array.isArray(x)) return x.forEach((y, n) => walk(y, [...loc, n]));
+          const kind = KIND[x.type];
+          if (kind) {
+            const mob = kind === "mobilecard";
+            const plans = mob ? (Array.isArray(x.plans) && x.plans.length ? x.plans : null) : kind === "chip" ? [] : (Array.isArray(x.plans) && x.plans.length ? x.plans : [x.plan]).filter(Boolean);
+            out.push({ ...base, kind, mobile: mob, view: v.title || v.path || `View ${i + 1}`, vi: i, loc, path: this._dashPath(dash, v, i), plans, whole: x.property !== false && x.scope !== "selected", cfg: x });
             return;
           }
-          for (const y of Object.values(x)) if (y && typeof y === "object") walk(y);
+          for (const [k, y] of Object.entries(x)) if (y && typeof y === "object") walk(y, [...loc, k]);
         };
-        walk(v);
+        walk(v, []);
       });
     }
     this._dIdx = { t: Date.now(), v: out };
@@ -20354,9 +22085,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   _dashCovers(e, sc) {
+    if (e.kind === "chip") return false;
     if (!e.plans) return true;
     const has = (p) => e.plans.includes(p.id) || e.plans.includes(p.name);
-    if (sc.prop && e.whole) return sc.plans.some(has);
+    if (sc.prop) return sc.plans.some(has);
     return sc.plans.some((p) => p.id === sc.focus && has(p));
   },
 
@@ -20371,6 +22103,129 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!this._dIdx) return false;
     const sc = this._dashScope();
     return this._dIdx.v.some((e) => this._dashCovers(e, sc));
+  },
+
+  _dashMine(idx, sc = this._dashScope()) {
+    return idx.filter((e) => this._dashCovers(e, sc) || (e.kind === "chip" && idx.some((x) => x.dash.key === e.dash.key && this._dashCovers(x, sc))));
+  },
+
+  _dashCountText() {
+    if (!this._dIdx) {
+      this._dashHas();
+      return null;
+    }
+    const cards = this._dashMine(this._dIdx.v).filter((e) => e.kind !== "chip");
+    const nd = new Set(cards.map((e) => e.dash.key || "")).size;
+    return cards.length ? `${nd} dashboard${nd === 1 ? "" : "s"} · ${cards.length} card${cards.length === 1 ? "" : "s"}` : "Not on a dashboard yet";
+  },
+
+  async _dashSetOpen(key) {
+    const dlg = this.s.dialog;
+    const e = ((dlg && dlg.idx) || []).find((x) => (x.dash.key || "") === key);
+    if (!e || !e.dash.id) return;
+    const dash = e.dash;
+    const mob = e.kind === "mobiledash" ? e : null;
+    this.s.dialog = { type: "dbset", dash, name: dash.title, icon: dash.icon || "mdi:view-dashboard-outline", side: dash.side !== false, ret: dlg, others: null, mob, pick: mob ? (mob.cfg && mob.cfg.source) || "" : "", cards: mob ? (dlg && dlg.fpc) || null : null };
+    if (mob && !this.s.dialog.cards) {
+      const fpc = await this._floorplanCards(await this._dashboards()).catch(() => []);
+      if (dlg) dlg.fpc = fpc;
+      if (this.s.dialog && this.s.dialog.type === "dbset") this.s.dialog.cards = fpc;
+    }
+    this._render();
+    try {
+      const cfg = await this._hass.callWS({ type: "lovelace/config", url_path: dash.url_path });
+      let n = 0;
+      const box = (t) => /(^|-)stack$|^grid$|^conditional$/.test(t);
+      const walk = (x) => {
+        if (!x || typeof x !== "object") return;
+        if (Array.isArray(x)) return x.forEach(walk);
+        const t = typeof x.type === "string" ? x.type : "";
+        if (t.startsWith("custom:device-floorplan")) return;
+        if (t && !box(t)) n++;
+        else for (const y of Object.values(x)) if (y && typeof y === "object") walk(y);
+      };
+      if (cfg && !cfg.strategy) (cfg.views || []).forEach((v) => walk(v.sections || v.cards || []));
+      if (this.s.dialog && this.s.dialog.type === "dbset") this.s.dialog.others = n;
+    } catch (_e) {
+      if (this.s.dialog && this.s.dialog.type === "dbset") this.s.dialog.others = 0;
+    }
+    this._render();
+  },
+
+  async _dashSetSave() {
+    const d = this.s.dialog;
+    const name = String(d.name || "").trim();
+    if (!name) {
+      d.err = "Give the dashboard a name.";
+      return this._render();
+    }
+    Object.assign(d, { busy: true, err: null });
+    this._render();
+    try {
+      await this._hass.callWS({ type: "lovelace/dashboards/update", dashboard_id: d.dash.id, title: name, icon: d.icon || null, show_in_sidebar: !!d.side, require_admin: !!d.dash.admin });
+      const was = d.mob ? this._dashSrcKey((d.mob.cfg && d.mob.cfg.source) || "", d.cards) : "";
+      if (d.mob && d.pick && d.pick !== was) {
+        const cfg = await this._hass.callWS({ type: "lovelace/config", url_path: d.dash.url_path });
+        if (!cfg || JSON.stringify(cfg.strategy) !== JSON.stringify(d.mob.cfg)) throw new Error("This dashboard changed since the list was read. The name, icon and sidebar were saved; Settings from was not.");
+        if (d.pick) cfg.strategy.source = d.pick;
+        else delete cfg.strategy.source;
+        await this._hass.callWS({ type: "lovelace/config/save", url_path: d.dash.url_path, config: cfg });
+      }
+      return this._dashBack(`${name}: saved`);
+    } catch (err) {
+      Object.assign(d, { busy: false, err: errText(err) });
+      return this._render();
+    }
+  },
+
+  async _dashSetDelete() {
+    const d = this.s.dialog;
+    if (!d.sure) {
+      d.sure = true;
+      return this._render();
+    }
+    Object.assign(d, { busy: true, err: null });
+    this._render();
+    try {
+      await this._hass.callWS({ type: "lovelace/dashboards/delete", dashboard_id: d.dash.id });
+      return this._dashBack(`${d.dash.title}: deleted`);
+    } catch (err) {
+      Object.assign(d, { busy: false, err: errText(err) });
+      return this._render();
+    }
+  },
+
+  _dashSrcKey(want, cards) {
+    if (!cards || !cards.length) return "";
+    return want && cards.some((c) => c.key === want) ? want : cards[0].key;
+  },
+
+  _dashSource(e, fpc) {
+    if (!fpc) return null;
+    const want = (e.cfg && e.cfg.source) || "";
+    const hit = want ? fpc.find((c) => c.key === want) : null;
+    return { want, hit: hit || fpc[0] || null, first: !hit };
+  },
+
+  async _dashSourceOpen(e) {
+    const ret = this.s.dialog;
+    this.s.dialog = { type: "dbsrc", e, ret, pick: (e.cfg && e.cfg.source) || "", cards: (ret && ret.fpc) || null };
+    this._render();
+    if (!this.s.dialog.cards) {
+      const fpc = await this._floorplanCards(await this._dashboards()).catch(() => []);
+      if (ret) ret.fpc = fpc;
+      if (this.s.dialog && this.s.dialog.type === "dbsrc") this.s.dialog.cards = fpc;
+      this._render();
+    }
+  },
+
+  async _dashSourceSave() {
+    const d = this.s.dialog;
+    const v = d.pick || "";
+    await this._dashWrite(d.e, (cfg, parent, key, cur) => {
+      if (v) cur.source = v;
+      else delete cur.source;
+    });
   },
 
   async _openAddDash(from = null, fresh = false, scoped = null) {
@@ -20560,6 +22415,119 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
   },
 
+  _dashKind(e) {
+    return { card: "Floorplan card", mobilecard: "Mobile card", mobiledash: "Mobile dashboard", chip: "Chip" }[e.kind] || "Card";
+  },
+
+  _dashShows(e) {
+    if (e.kind === "card") return this._cardShows(e.cfg);
+    const P = this._dashProp();
+    if (!e.plans) return P && e.whole ? `${P.name} (whole property)` : "All floors";
+    const x = e.whole ? { ...e.cfg, plans: e.plans } : { ...e.cfg, plans: e.plans, property: false };
+    return this._cardShows(x);
+  },
+
+  _dashEditOpen(e) {
+    const P = this._dashProp();
+    const ids = (e.plans || this.plans.map((x) => x.id)).map((v) => (this.plans.find((q) => q.id === v || q.name === v) || {}).id).filter(Boolean);
+    const inP = P && ids.some((id) => P.ids.has(id));
+    this.s.dialog = { type: "dbedit", e, scope: P && e.whole && (inP || !e.plans) ? "prop" : "sel", plans: ids, ret: this.s.dialog };
+    this._render();
+  },
+
+  async _dashWrite(e, fn) {
+    const d = this.s.dialog;
+    Object.assign(d, { busy: true, err: null });
+    this._render();
+    try {
+      const cfg = await this._hass.callWS({ type: "lovelace/config", ...(e.dash.url_path ? { url_path: e.dash.url_path } : {}) });
+      let parent = null;
+      let key = null;
+      let cur;
+      if (e.kind === "mobiledash") cur = cfg && cfg.strategy;
+      else {
+        cur = cfg && cfg.views && cfg.views[e.vi];
+        for (const k of e.loc) {
+          parent = cur;
+          key = k;
+          cur = cur && cur[k];
+        }
+      }
+      if (!cur || JSON.stringify(cur) !== JSON.stringify(e.cfg)) throw new Error("This dashboard changed since the list was read. Nothing was saved; the list is read again.");
+      fn(cfg, parent, key, cur);
+      await this._hass.callWS({ type: "lovelace/config/save", ...(e.dash.url_path ? { url_path: e.dash.url_path } : {}), config: cfg });
+      await this._dashBack(e.kind === "mobiledash" ? `${e.title}: saved` : `${e.title} › ${e.view}: saved`);
+    } catch (err) {
+      const stale = err && /changed since/.test(err.message || "");
+      Object.assign(d, { busy: false, err: errText(err) });
+      if (stale) this._dIdx = null;
+      this._render();
+    }
+  },
+
+  async _dashBack(msg) {
+    this._dIdx = null;
+    const ret = this.s.dialog && this.s.dialog.ret;
+    this.s.dialog = ret || null;
+    if (ret) ret.idx = undefined;
+    this._render();
+    if (msg) this._toast(msg, false);
+    const idx = await this._dashIndex(true).catch(() => []);
+    if (this.s.dialog && this.s.dialog.type === "ready") {
+      this.s.dialog.idx = idx;
+      this._render();
+    }
+  },
+
+  async _dashEditSave() {
+    const d = this.s.dialog;
+    const e = d.e;
+    const P = this._dashProp();
+    const ids = this.plans.map((x) => x.id).filter((id) => d.plans.includes(id));
+    if (!ids.length && d.scope !== "prop") {
+      d.err = "Tick at least one plan.";
+      return this._render();
+    }
+    const strip = (c) => {
+      for (const k of ["plan", "plans", "property", "scope"]) delete c[k];
+    };
+    await this._dashWrite(e, (cfg, parent, key, cur) => {
+      strip(cur);
+      if (e.kind === "card") Object.assign(cur, this._dashPlansCfg(d, ids));
+      else if (d.scope !== "prop") Object.assign(cur, { plans: ids, ...(P ? { scope: "selected" } : {}) });
+    });
+  },
+
+  _dashRemoveOpen(e) {
+    this.s.dialog = { type: "dbremove", e, ret: this.s.dialog };
+    this._render();
+  },
+
+  _dashLoneView(e) {
+    return e.kind !== "mobiledash" && e.loc && e.loc.length === 2 && e.loc[0] === "cards";
+  },
+
+  async _dashRemove() {
+    const d = this.s.dialog;
+    const e = d.e;
+    if (e.kind === "mobiledash") {
+      Object.assign(d, { busy: true, err: null });
+      this._render();
+      try {
+        await this._hass.callWS({ type: "lovelace/dashboards/delete", dashboard_id: e.dash.id });
+        return this._dashBack(`${e.title}: deleted`);
+      } catch (err) {
+        Object.assign(d, { busy: false, err: errText(err) });
+        return this._render();
+      }
+    }
+    await this._dashWrite(e, (cfg, parent, key) => {
+      parent.splice(key, 1);
+      const v = cfg.views[e.vi];
+      if (v.type === "panel" && !(v.cards || []).length && !(v.sections || []).length) cfg.views.splice(e.vi, 1);
+    });
+  },
+
   async _floorplanCards(dashboards) {
     const out = [];
     for (const bd of [{ url_path: null, title: "Overview" }, ...dashboards.filter((d) => d.url_path)]) {
@@ -20573,7 +22541,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           if (x.type === "custom:device-floorplan-card") {
             const id = x.card_id ? `id:${x.card_id}` : `n:${n}`;
             n += 1;
-            out.push({ key: `${bd.url_path || ""}|${id}`, label: `${bd.title || bd.url_path || "Overview"} › ${v.title || v.path || vi + 1} · ${this._cardShows(x)}`, cfg: x });
+            out.push({ key: `${bd.url_path || ""}|${id}`, label: `${bd.title || bd.url_path || "Overview"} › ${v.title || v.path || vi + 1} · ${this._cardShows(x)}`, short: `${bd.title || bd.url_path || "Overview"} › ${v.title || v.path || vi + 1}`, path: `/${bd.url_path || "lovelace"}/${v.path || vi}`, cfg: x });
             return;
           }
           for (const y of Object.values(x)) if (y && typeof y === "object") walk(y);
@@ -20695,6 +22663,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       plan: { id: plan.id, name: plan.name, kind: plan.kind, floor_id: plan.floor_id, level: plan.level, width: plan.width, height: plan.height, ...Object.fromEntries(PLAN_SETTINGS.filter((k) => plan[k] !== undefined).map((k) => [k, clone(plan[k])])), work, devices, areas },
       image,
     };
+    try {
+      const { lines } = await this._ws("thermal/lines", { areas: Object.keys(this.work.anchors || {}) });
+      if (lines && lines.length) out.thermal = lines;
+    } catch (_e) {  }
     return out;
   },
 
@@ -20905,6 +22877,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         return sw(v);
       };
       const body = { ...walk(P.work), ...Object.fromEntries(PLAN_SETTINGS.filter((k) => P[k] !== undefined && P[k] !== null).map((k) => [k, P[k]])) };
+      if (body.outside && !hs[body.outside]) delete body.outside;
       return { body, matched, missing };
     }
     const positions = {};
@@ -20999,6 +22972,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const { body, matched, missing } = this._backupBody(data.plan);
       const res = await this._ws("plan/update", { plan_id: p.id, ...body });
       Object.assign(p, res);
+      if (Array.isArray(data.thermal) && data.thermal.length) await this._ws("thermal/lines", { restore: data.thermal }).catch(() => {});
       this._openPlan(p.id);
       if (Object.keys(this.work.openings || {}).length) {
         this.s.save = "busy";
@@ -22434,5 +24408,134 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     if (d.geo && d.geo.plan_id) await this._ws("plan/update", { plan_id: d.geo.plan_id, geo: d.geo.clear ? null : { lat: d.geo.lat, lon: d.geo.lon } });
     await this._northRefresh();
+  },
+});
+Object.assign(DeviceFloorplanPanel.prototype, {
+
+  _outInProp(p) {
+    const pr = this.property;
+    return !!(p && pr && pr.done && [pr.site_plan, pr.main_plan, ...(pr.house || []), ...(pr.views || []), ...(pr.linked || []).map((b) => b.plan_id)].includes(p.id));
+  },
+
+  _outRec(e) {
+    const h = this._hass, st = e && h && h.states[e];
+    if (!st) return null;
+    const wx = e.startsWith("weather."), reg = (h.entities || {})[e] || {}, dv = reg.device_id && (h.devices || {})[reg.device_id];
+    const raw = wx ? st.attributes.temperature : st.state, n = Number(raw);
+    const u = (wx ? st.attributes.temperature_unit : st.attributes.unit_of_measurement) || "°C";
+    const ok = raw != null && raw !== "" && Number.isFinite(n) && !["unavailable", "unknown"].includes(st.state);
+    return { entity: e, name: (!wx && dv && (dv.name_by_user || dv.name)) || st.attributes.friendly_name || e, v: ok ? `${(Math.round(n * 10) / 10).toFixed(1)}${u}` : null, dev: reg.device_id || null, wx };
+  },
+
+  _outWx() {
+    const e = Object.keys((this._hass && this._hass.states) || {}).filter((k) => k.startsWith("weather.")).sort()[0];
+    return this._outRec(e);
+  },
+
+  _outOf(p) {
+    const own = p && !this._outInProp(p) ? p.outside : (this.property || {}).outside;
+    return { own: own || null, rec: this._outRec(own) || this._outWx(), chosen: !!this._outRec(own) };
+  },
+
+  _outPlaced(r) {
+    const p = r && this.plans.find((q) => { const pos = q.id === this.s.planId && this.work ? this.work.positions : q.positions || {}; return pos[`entity:${r.entity}`] || (r.dev && pos[r.dev]); });
+    return p ? `Placed on ${p.name}` : "";
+  },
+
+  _outPicker(v) {
+    const list = Object.keys((this._hass && this._hass.states) || {}).filter((e) => this._outOk(this._hass.states[e])).sort();
+    return this._heatPicker("outside", v, `<select id="outsel" data-act="outsel"><option value="">Not chosen</option>${list.map((e) => `<option value="${esc(e)}" ${v === e ? "selected" : ""}>${esc(entName(this._hass, e))}</option>`).join("")}</select>`);
+  },
+
+  _outOk(st) {
+    return !!st && (st.entity_id.startsWith("weather.") || (st.entity_id.startsWith("sensor.") && (st.attributes || {}).device_class === "temperature"));
+  },
+
+  _outPick(v) {
+    const d = this.s.dialog;
+    if (d && d.type === "outside") d.v = v || null;
+    else this.s.form = { ...(this.s.form || {}), name: (this.shadowRoot.getElementById("fname") || {}).value ?? (this.s.form || {}).name, outside: v || null };
+    this._render();
+  },
+
+  _outRowHtml(item) {
+    const o = this._outOf(null);
+    return item("outside", "mdi:thermometer", "Outside temperature", `${o.rec ? `${esc(o.rec.name)} · ` : ""}Shared across all plans`, "", o.rec && o.rec.v ? `<span class="asval">${esc(o.rec.v)}</span>` : "");
+  },
+
+  _outDlgHtml(d, wrap) {
+    const r = this._outRec(d.v), wx = this._outWx();
+    const card = r ? `<div class="pocard outc"><span class="asi big"><ha-icon icon="${r.wx ? "mdi:weather-partly-cloudy" : "mdi:thermometer"}"></ha-icon></span><div class="pocv"><small class="nok"><ha-icon icon="mdi:check-circle-outline"></ha-icon>${esc(r.name)}</small><b class="pov">${esc(r.v || "Offline")}</b><small>${esc(r.wx ? "Weather service" : this._outPlaced(r) || "Not on a floorplan")}</small></div></div>` : "";
+    return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="dfp:property"></ha-icon></span><span class="ast"><h2>Outside temperature</h2><small>${esc((this.property || {}).name || "Property")}</small></span><button class="small" data-act="closedlg" aria-label="Close">✕</button></div>
+      <p class="prolead">Choose the thermometer or weather service that tells Device Floorplan the outside temperature. It is shared across all your floorplans and used in Thermal behaviour and on your Mobile dashboard.</p>
+      ${card}<div class="outpick">${this._outPicker(d.v || "")}</div>
+      ${wx ? `<p class="fhelp">Without a choice, your weather service is used: ${esc(wx.name)}${wx.v ? `, ${esc(wx.v)} now` : ""}.</p>` : ""}
+      <div class="acts"><span style="flex:1"></span><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="outsave">Save</button></div>`, 560);
+  },
+
+  _outBlock(p, f) {
+    const ic = '<ha-icon icon="mdi:thermometer"></ha-icon>';
+    if (this._outInProp(p)) {
+      const o = this._outOf(p);
+      const tip = this._tip("outtemp", ["Outside temperature", "The property has one outside temperature, shared by all its plans. Change it in Manage property."]);
+      return `<div class="fsec north"><div class="fsh">${ic}<b>Outside temperature</b>${tip}</div>
+        <div class="ninh"><div class="ninb"><span class="ninv"><small>${esc(o.rec ? o.rec.name : "No thermometer or weather service")}</small><b>${esc((o.rec && o.rec.v) || "—")}</b></span>
+          <span class="ninl"><ha-icon icon="mdi:link-variant"></ha-icon>Inherited from Property</span>
+          <small class="fhelp">The outside temperature is shared across all plans in this property.</small></div></div>
+        <button class="ninbtn" data-act="outsidego"><span>Change outside temperature</span><ha-icon icon="mdi:chevron-right"></ha-icon></button></div>`;
+    }
+    const v = f.outside !== undefined ? f.outside : p.outside, r = this._outRec(v) || this._outWx(), open = !!f.outOpen;
+    return `<div class="fsec north"><div class="fsrow"><div class="fsh">${ic}<span class="fsht"><b>Outside temperature</b><small>${r && r.v ? `${esc(r.v)} now` : "Not set"}</small></span></div><button class="fsval" data-act="outopen" aria-expanded="${open}">${r ? `<span class="nok"><ha-icon icon="mdi:check-circle-outline"></ha-icon>${esc(r.name)}</span>` : "Not set"}<ha-icon icon="mdi:chevron-${open ? "up" : "down"}"></ha-icon></button></div>
+      ${open ? `<div class="nopen"><div class="outpick">${this._outPicker(v || "")}</div><small class="fhelp nnote">Choose a thermometer or a weather service. Without a choice, your weather service is used.</small></div>` : ""}</div>`;
+  },
+
+  _outDevHtml(d, pos) {
+    if (!d || !pos || !this.work) return "";
+    const ents = (d.loose || d.split ? [d.entity_id] : (d.entities || []).map((e) => e.entity_id)).filter((e) => String(e).startsWith("sensor.") && this._outOk(this._hass.states[e]) && !/device_temperature|internal_temperature|chip_temperature|cpu_temperature/i.test(e));
+    if (!ents.length || !["sensors", "climate", "motion"].includes(d.group)) return "";
+    const p = this._plan(), own = this._outOf(p).own, inUse = own && ents.includes(own);
+    if (!inUse) {
+      if (own && !own.startsWith("weather.") && this._outRec(own)) return "";
+      const sh = this.work.shapes || {}, ids = Object.keys(sh).filter((k) => (sh[k] || []).length >= 3);
+      if (!ids.length) return "";
+      const od = this._dwOutdoor(), at = ids.filter((k) => inPolyXY(pos.x, pos.y, sh[k]));
+      if (at.some((k) => !od.has(k))) return "";
+    }
+    return `<section class="isec outsec"><div class="ish"><span class="isi"><ha-icon icon="mdi:thermometer"></ha-icon></span><span class="ist"><b>Outside temperature</b><small>${inUse ? "Used for all of Device Floorplan" : "Placed outside your rooms"}</small></span>${inUse ? `<span class="nok">✓ In use</span>` : `<button class="btn" data-act="outuse" data-e="${esc(ents[0])}">Use it</button>`}</div></section>`;
+  },
+
+  async _outSet(planId, entity) {
+    try {
+      const res = await this._ws("outside/set", { ...(planId ? { plan_id: planId } : {}), entity_id: entity });
+      if (res.property) this.property = res.property;
+      const p = planId && this.plans.find((x) => x.id === planId);
+      if (p && !this._outInProp(p)) p.outside = entity;
+      return true;
+    } catch (err) {
+      this._saveError(err);
+      return false;
+    }
+  },
+
+  async _outClick(act, el) {
+    const s = this.s, d = s.dialog;
+    if (act === "outside" || act === "outsidego") {
+      const ret = act === "outsidego" ? d : d && d.type === "props" ? { type: "props" } : null, f = s.form;
+      s.menu = null;
+      s.dialog = { type: "outside", v: (this.property || {}).outside || null, ret, ...(act === "outsidego" ? { _retForm: f } : {}) };
+    } else if (act === "outopen") {
+      s.form = { ...(s.form || {}), outOpen: !(s.form && s.form.outOpen) };
+    } else if (act === "outsave") {
+      if (await this._outSet(null, d.v || null)) {
+        s.dialog = d.ret || null;
+        if (d._retForm) s.form = d._retForm;
+        this._toast("Saved · your dashboards follow", false);
+      }
+    } else if (act === "outuse") {
+      const r = this._outRec(el.dataset.e);
+      if (await this._outSet(s.planId, el.dataset.e)) this._toast(`${r ? r.name : "The thermometer"} now tells the outside temperature`, false);
+    } else return false;
+    this._render();
+    return true;
   },
 });

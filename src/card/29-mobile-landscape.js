@@ -18,9 +18,18 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     } else {
       // #92-6: a one-time hint (gone after the first tap on the plan in landscape).
       const hint = !lsGet("dfm_hint_l") ? `<div class="float hint2">${dfT("mob.hint_land")}</div>` : "";
-      body = `${this._slot(f.id, "live", "", "land", "lplan")}${sel ? "" : hint}`; // #109: the mark is on the plan, at the room
+      body = `${this._slot(f.id, "live", "", "land", "lplan")}${sel ? "" : hint}${this._ovCap(f)}`; // #109: the mark is on the plan, at the room
     }
     return `<div class="land ${scope === "house" ? "norail" : ""}">${this._navHtml(m, f, scope)}<div class="left full" ${scope === "floor" ? 'data-swipe="floor"' : ""}>${body}</div>${scope === "house" ? "" : this._railHtml(m, f)}</div>`;
+  },
+
+  /** #21 (John 23 Dec "yes"): one line under the plan saying what the chosen overlay shows; a tap opens the card's
+   *  own legends (its ⓘ). Live and the overlays of one's own have none. */
+  _ovCap(f) {
+    const o = this._lov;
+    const keys = ["lights", "comfort", "security", "network", "health", "cleaning", "energy"];
+    if (!keys.includes(o)) return "";
+    return `<button class="float ovcap" data-a="ovinfo"><b>${cesc(this._ovLabel(o, f))}</b> · ${cesc(dfT(`mob.cap_${o}`))}<ha-icon icon="mdi:information-outline"></ha-icon></button>`;
   },
 
   /** #107: the room chosen on the landscape plan (or the room page the phone was turned on). */

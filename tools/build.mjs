@@ -71,4 +71,11 @@ for (const [dir, file] of Object.entries(targets)) {
 }
 // UI rule 26 (H20): the list of every text users see, made at every build and every check
 await import("./texts.mjs");
+// FIELD RULE (John 25 Dec 13:26): every typed field in the Floorplan Editor has an ID (keeps its focus on a redraw)
+const { execFileSync } = await import("child_process");
+try {
+  execFileSync(process.execPath, [new URL("./fields-check.mjs", import.meta.url).pathname], { stdio: "inherit" });
+} catch (_e) {
+  stale++;
+}
 process.exit(stale ? 1 : 0);

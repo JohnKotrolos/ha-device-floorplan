@@ -11,10 +11,12 @@ from __future__ import annotations
 import math
 import time
 from typing import Any
+from urllib.parse import quote
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
+from .const import PANEL_URL_PATH
 from .store import FloorplanData
 
 CACHE_S = 3.0  # Sextant's positioning cycle is a few seconds
@@ -196,7 +198,7 @@ def _write_if_changed(path: Any, blob: bytes) -> None:
     path.write_bytes(blob)
 
 
-async def import_floor(hass: HomeAssistant, data: FloorplanData, plan_id: str, floor: dict[str, Any], dry_run: bool) -> dict[str, Any]:
+async def import_floor(hass: HomeAssistant, data: FloorplanData, plan_id: str, floor: dict[str, Any], dry_run: bool, picture: bool = False) -> dict[str, Any]:
     """One floor through Sextant's import: the plan's own picture goes under /local/ (Sextant takes it as the floor's
     plan; coordinates are that picture's pixels at ``scale``), then sextant.import_layout with source
     device_floorplan. Returns Sextant's report (created / updated / removed / skipped per floor and kind, confined,
@@ -224,7 +226,7 @@ async def import_floor(hass: HomeAssistant, data: FloorplanData, plan_id: str, f
                 return path.read_bytes(), (path.suffix.lower().lstrip(".") or "png")
         return None
 
-    img = await hass.async_add_executor_job(_source)
+    img = await hass.async_add_executor_job(_source) if picture else None   # only with option 1 (John 23-24 Dec)
     if img is not None:
         blob, ext = img
         name = f"{plan_id}.{'jpg' if ext == 'jpeg' else ext}"
@@ -240,3 +242,241 @@ async def import_floor(hass: HomeAssistant, data: FloorplanData, plan_id: str, f
         return_response=True,
     )
     return res or {}
+
+
+# ---------------------------------------------------------------------------------------------- sync settings (0.16.10)
+# SPEC-SEXTANT-SYNC, decisions 23 Dec: per floor and per kind one direction ("off", "df": DF → Sextant, "sx": Sextant →
+# DF) and when ("auto": False = only when the user presses Sync). A kind set to Sextant → DF, automatically, follows
+# Sextant in the background, DF open or not (Sextant's sextant_layout_changed, and once after HA starts). Only proxies
+# can follow Sextant automatically in the first version; the rest is the user's choice in the Sync screen.
+KINDS = ("picture", "rooms", "anchors", "proxies")
+DEFAULT_KIND = {"dir": "df", "auto": False}
+PROXY_MOVE_M = 0.05  # a proxy moved less than this in Sextant stays where it is in DF (rounding on either side)
+
+
+def settings_of(state: dict[str, Any], plan_id: str) -> dict[str, dict[str, Any]]:
+    """A floor's ongoing sync per kind (SPEC-SEXTANT-SYNC, screen B of 21:32): after the initial sync only the
+    Bluetooth proxies are kept in step, and only when the user switched it on ("keep"), in "pdir" ("sx" / "df"),
+    manually or automatically ("auto"). Nothing else is ever synced again. No connection: DF → Sextant, manually
+    (what a plain send does)."""
+    c = ((state.get("settings") or {}).get(plan_id)) or {}
+    off = {"dir": "off", "auto": False}
+    if not c.get("mode"):
+        return {kind: dict(DEFAULT_KIND) for kind in KINDS}
+    prox = {"dir": "df" if c.get("pdir") == "df" else "sx", "auto": bool(c.get("auto"))} if c.get("keep") else dict(off)
+    return {"picture": dict(off), "rooms": dict(off), "anchors": dict(off), "proxies": prox}
+
+
+async def sync_update(hass: HomeAssistant, **parts: Any) -> dict[str, Any]:
+    """Merge settings / last / names / dfbackup (a floor's backup before it took Sextant's floorplan) per plan into the sync store (a None value removes a plan's entry)."""
+    cur = await sync_get(hass)
+    for key in ("settings", "last", "names", "dfbackup", "agreed", "waiting", "hist"):
+        for plan_id, v in (parts.get(key) or {}).items():
+            box = cur.setdefault(key, {})
+            if v is None:
+                box.pop(plan_id, None)
+            else:
+                box[plan_id] = v
+    await _sync_store(hass).async_save(cur)
+    return cur
+
+
+def _slug(text: Any) -> str:
+    return "".join(c if c.isalnum() else "_" for c in str(text or "").lower()).strip("_")
+
+
+def _proxy_device(hass: HomeAssistant, plan: dict[str, Any], name: str, names: dict[str, str]) -> str | None:
+    """The placed DF device that is Sextant's proxy ``name`` (its receiver slug): the DF device the Editor chose for
+    that slug (``names``: slug → device id; older entries hold a MAC), else by its slugged device name. When several
+    placed devices fit (one board as ESPHome and as a FRITZ!Box tracker), a confirmed place wins over an approximate one
+    (John 24 Dec 02:32)."""
+    from homeassistant.helpers import device_registry as dr
+
+    reg = dr.async_get(hass)
+    placed = plan.get("positions") or {}
+    val = str(names.get(name) or "")
+    if val in placed:
+        return val
+    mac = "".join(c for c in val.lower() if c in "0123456789abcdef")
+
+    def best(ids: list[str]) -> str | None:
+        return min(ids, key=lambda d: 1 if (placed.get(d) or {}).get("approx") else 0) if ids else None
+
+    hits = []
+    for did in placed:
+        dev = reg.async_get(did)
+        if dev is not None and mac and any("".join(c for c in str(v).lower() if c in "0123456789abcdef") == mac for _, v in dev.connections):
+            hits.append(did)
+    if hits:
+        return best(hits)
+    return best([did for did in placed if (dev := reg.async_get(did)) is not None and _slug(dev.name_by_user or dev.name) == name])
+
+
+def _hist_add(state: dict[str, Any], plan_id: str, entry: dict[str, Any]) -> list[dict[str, Any]]:
+    """A floor's sync history, newest first, the last 10."""
+    return ([entry] + list(((state.get("hist") or {}).get(plan_id)) or []))[:10]
+
+
+async def follow_sextant(hass: HomeAssistant, data: FloorplanData, why: str = "") -> list[dict[str, Any]]:
+    """Floors whose proxies are kept in step Sextant → DF (screen B): what moved in Sextant since the last agreed
+    state. Automatically: applied to the placed devices, unless the device was also moved in DF since (that one waits
+    for the user); a history line with what Undo puts back. Manually: nothing changes; the floor's waiting list is kept
+    and a Home Assistant notification says so (dismissed when nothing waits)."""
+    from homeassistant.components import persistent_notification
+
+    if not hass.services.has_service("sextant", "get_map"):
+        return []
+    state = await sync_get(hass)
+    plans = [p for pid, p in data.plans.items() if settings_of(state, pid)["proxies"]["dir"] == "sx" and ((state.get("settings") or {}).get(pid) or {}).get("keep")]
+    if not plans:
+        return []
+    try:
+        res = await hass.services.async_call("sextant", "get_map", {}, blocking=True, return_response=True)
+    except Exception:  # noqa: BLE001 - Sextant busy / no layout: try again on the next change
+        return []
+    out = []
+    for plan in plans:
+        pid = plan["id"]
+        auto = settings_of(state, pid)["proxies"]["auto"]
+        fl = next((f for f in (res or {}).get("floors") or [] if f.get("scaled") and plan.get("floor_id") and f.get("floor_id") == plan.get("floor_id")), None)
+        if fl is None:
+            continue
+        fit_ = _plan_fit(plan, fl)
+        if fit_ is None or fit_["n"] < 2:
+            continue
+        w, h = fit_["w"], fit_["h"]
+        sc = FloorplanData.scale(plan)
+        mpp = ((sc.get("x") or 0) + (sc.get("y") or 0)) / 2 or None
+        names = (state.get("names") or {}).get(pid) or {}
+        agreed = (((state.get("agreed") or {}).get(pid)) or {}).get("proxies") or {}
+        moves, waiting = [], []
+        for px in fl.get("proxies") or []:
+            if not isinstance(px.get("x_m"), (int, float)) or not isinstance(px.get("y_m"), (int, float)):
+                continue
+            did = _proxy_device(hass, plan, px.get("name") or "", names)
+            pos = (plan.get("positions") or {}).get(did) if did else None
+            if not pos:
+                continue
+            ag = agreed.get(did)
+            h_sx = px.get("height_m") if isinstance(px.get("height_m"), (int, float)) else None
+            # A height set or changed in Sextant since the last sync counts as a change too (John 24 Dec 15:15).
+            h_new = bool(ag) and h_sx is not None and (not isinstance(ag.get("hsx"), (int, float)) or abs(ag["hsx"] - h_sx) >= PROXY_MOVE_M)
+            if ag and ag.get("sx") and math.hypot(px["x_m"] - ag["sx"][0], px["y_m"] - ag["sx"][1]) < PROXY_MOVE_M and not h_new:
+                continue  # not moved in Sextant since the last sync
+            nx, ny = apply(fit_, px["x_m"], px["y_m"])
+            x2, y2 = round(min(100.0, max(0.0, nx * 100 / w)), 3), round(min(100.0, max(0.0, ny * 100 / h)), 3)
+            dist_m = math.hypot((x2 - pos["x"]) * w / 100, (y2 - pos["y"]) * h / 100) * mpp if mpp else None
+            h_diff = h_sx is not None and (not isinstance(pos.get("h"), (int, float)) or abs(pos["h"] - h_sx) >= PROXY_MOVE_M)
+            if dist_m is not None and dist_m < PROXY_MOVE_M and not h_diff:
+                continue
+            df_moved = bool(ag and ag.get("df") and mpp and math.hypot((pos["x"] - ag["df"][0]) * w / 100, (pos["y"] - ag["df"][1]) * h / 100) * mpp >= PROXY_MOVE_M)
+            if ag and isinstance(pos.get("h"), (int, float)) and (not isinstance(ag.get("hdf"), (int, float)) or abs(pos["h"] - ag["hdf"]) >= PROXY_MOVE_M):
+                df_moved = True  # its height changed in DF since the last sync: the user chooses
+            row = {"device": did, "name": px.get("name"), "from": [pos["x"], pos["y"]], "to": [x2, y2], "sx": [px["x_m"], px["y_m"]], "cm": round(dist_m * 100) if dist_m is not None else None, "df_moved": df_moved}
+            if isinstance(px.get("height_m"), (int, float)):
+                row.update(h_from=pos.get("h") if isinstance(pos.get("h"), (int, float)) else None, h_to=float(px["height_m"]))
+            (waiting if (not auto or df_moved) else moves).append(row)
+        nid = f"device_floorplan_sextant_{pid}"
+        upd: dict[str, Any] = {"waiting": {pid: {"at": int(time.time() * 1000), "dir": "sx", "rows": waiting} if waiting else None}}
+        if moves:
+            for m in moves:
+                pos = plan["positions"][m["device"]]
+                pos["x"], pos["y"] = m["to"]
+                pos.pop("approx", None)
+                if m.get("h_to") is not None:
+                    pos["h"] = m["h_to"]
+                agreed[m["device"]] = {"df": m["to"], "sx": m["sx"], "hdf": m.get("h_to"), "hsx": m.get("h_to")}
+            data.touch_plan(pid)
+            entry = {"at": int(time.time() * 1000), "dir": "sx", "kind": "sync", "why": why, "moves": [{k: v for k, v in m.items() if k in ("device", "name", "from", "to", "h_from", "h_to")} for m in moves]}
+            upd["agreed"] = {pid: {"at": entry["at"], "proxies": agreed}}
+            upd["hist"] = {pid: _hist_add(state, pid, entry)}
+            upd["last"] = {pid: entry}
+            hass.bus.async_fire("device_floorplan_sextant_synced", {"plan_id": pid, "dir": "sx", "moves": entry["moves"]})
+            out.append({"plan_id": pid, **entry})
+        await sync_update(hass, **upd)
+        if waiting:
+            n = len(waiting)
+            persistent_notification.async_create(
+                hass,
+                f"{n} Bluetooth prox{'y' if n == 1 else 'ies'} moved in Sextant on **{plan.get('name')}**. "
+                f"[Review them in the Floorplan Editor](/{PANEL_URL_PATH}?sextant={quote(str(pid))}).",
+                "Device Floorplan · Sextant",
+                nid,
+            )
+            hass.bus.async_fire("device_floorplan_sextant_waiting", {"plan_id": pid, "n": n})
+        else:
+            persistent_notification.async_dismiss(hass, nid)
+    return out
+
+
+async def undo_follow(hass: HomeAssistant, data: FloorplanData, plan_id: str) -> bool:
+    """Undo a Sextant → DF sync: the moved devices go back where they were (only those still where Sextant put them)."""
+    state = await sync_get(hass)
+    last = (state.get("last") or {}).get(plan_id)
+    plan = data.plans.get(plan_id)
+    if not last or last.get("dir") != "sx" or plan is None:
+        return False
+    for m in last.get("moves") or []:
+        pos = (plan.get("positions") or {}).get(m["device"])
+        if not pos or abs(pos["x"] - m["to"][0]) >= 0.01 or abs(pos["y"] - m["to"][1]) >= 0.01:
+            continue  # moved again since: left where the user put it
+        if m.get("from"):
+            pos["x"], pos["y"] = m["from"]
+            if "h_to" in m:
+                if m.get("h_from") is None:
+                    pos.pop("h", None)
+                else:
+                    pos["h"] = m["h_from"]
+        else:
+            plan["positions"].pop(m["device"], None)  # placed by the sync: off the plan again
+    data.touch_plan(plan_id)
+    undone = {**last, "undone": int(time.time() * 1000)}
+    hist = list(((state.get("hist") or {}).get(plan_id)) or [])
+    if hist and hist[0].get("at") == last.get("at"):
+        hist[0] = undone
+    await sync_update(hass, last={plan_id: undone}, hist={plan_id: hist})
+    hass.bus.async_fire("device_floorplan_sextant_synced", {"plan_id": plan_id, "dir": "sx", "undo": True, "moves": [{**m, "to": m["from"], "from": m["to"], **({"h_to": m.get("h_from"), "h_from": m.get("h_to")} if "h_to" in m else {})} for m in last.get("moves") or []]})
+    return True
+
+
+class SextantWatcher:
+    """Follows Sextant in the background for the kinds set to Sextant → DF, automatically (SPEC-SEXTANT-SYNC c)."""
+
+    def __init__(self, hass: HomeAssistant, entry: Any, data: FloorplanData) -> None:
+        self.hass, self.entry, self.data = hass, entry, data
+        self._timer = None
+
+    def async_start(self) -> None:
+        from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+        from homeassistant.core import CoreState, callback
+        from homeassistant.helpers.event import async_call_later
+
+        @callback
+        def _changed(event) -> None:
+            src = (event.data or {}).get("source")
+            if src == SOURCE or (isinstance(src, dict) and src.get("integration") == SOURCE):
+                return  # our own import
+            self._later(3, "changed in Sextant")
+
+        self.entry.async_on_unload(self.hass.bus.async_listen("sextant_layout_changed", _changed))
+        self._call_later = async_call_later
+        # Once after HA starts (Sextant needs a moment to load its layout), to catch up on what changed meanwhile.
+        if self.hass.state is CoreState.running:
+            self._later(30, "catch up")
+        else:
+            self.entry.async_on_unload(self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, lambda _e: self._later(60, "after a restart")))
+        self.entry.async_on_unload(self._cancel)
+
+    def _cancel(self) -> None:
+        if self._timer:
+            self._timer()
+            self._timer = None
+
+    def _later(self, secs: float, why: str) -> None:
+        self._cancel()
+
+        async def _run(_now) -> None:
+            self._timer = None
+            await follow_sextant(self.hass, self.data, why)
+
+        self._timer = self._call_later(self.hass, secs, _run)

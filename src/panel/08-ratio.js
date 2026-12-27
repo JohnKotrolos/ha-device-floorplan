@@ -250,9 +250,48 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       : "";
     return `<div class="lsec"><div class="lh">💡 Light on the plan<small>${s.auto ? "automatic" : "set by you"}</small></div>${bondRow}
       <label class="fl"><span class="rowl">Light type ${this._tip("light")}</span><select data-act="lighttypes">${types.map(([k, l]) => `<option value="${k}" ${s.type === k ? "selected" : ""}>${l.replace("🎄 ", "")}${s.auto && s.type === k ? " (automatic)" : ""}</option>`).join("")}</select></label>
-      ${size ? `<div class="lsz">${size}</div>` : ""}
+      ${size ? `<div class="lsz">${size}</div>` : ""}${this._lightLmHtml(lead, s)}
       ${s.type === "xmas" ? this._xmasHtml(s) : s.type === "none" ? "" : this._lightColourHtml(s)}
       ${this._lightAwayHtml(lead)}<div style="font-size:12px;color:var(--df-sec)">${s.type === "none" ? "No light pool on the card." : `${this._lightHandleText(s, !!(this.work.positions[lead] || {}).of)} ${this._tip("pool")}`}${this._bondOf(d.id) ? (this._lampMode(d.id) ? " Each lamp has its own light; it glows while that lamp is on." : " One light for the whole bond.") : ""}</div></div>`;
+  },
+
+  /** CD6 / CD8 (John 22 Dec): a lamp's approximate light output, from its size and its mounting height (Position tab),
+   *  or the other way round when lumens are typed (_setLightLm). Only on a measured plan; no lumens for TV glow,
+   *  Christmas lights or appliances. */
+  _lightLm(lead, s) {
+    const W = this._realW();
+    if (!W || !s || !LM_TYPES.includes(s.type)) return null;
+    const h = this._lampH(lead), r = this._ratio();
+    if (s.type === "panel") return lmPanel((s.w * W) / 100, (s.h * W) / (100 * r));
+    if (s.type === "strip") return lmStrip(Math.hypot(((s.x2 - s.x) * W) / 100, ((s.y2 - s.y) * W) / (100 * r)), (s.r * W) / 100);
+    return lmFromR(s.type, (s.r * W) / 100, h);
+  },
+
+  /** The height a lamp's light comes from: its mounting height, else the floor's ceiling (as the card). */
+  _lampH(lead) {
+    const h = this._heightOf(this.byId.get(lead), this.work.positions[lead]);
+    return Number.isFinite(h) ? h : Number((this._plan() || {}).ceiling) || LM_CEIL;
+  },
+
+  _lightLmHtml(lead, s) {
+    const lm = this._lightLm(lead, s);
+    if (lm == null) return "";
+    return `<div class="lsz"><label>Approx. light output <input id="lightlm" inputmode="numeric" value="${lmRound(lm)}"></label>lm</div>`;
+  },
+
+  /** Lumens typed: the size that gives them (a round lamp's reach; a panel grows evenly; a strip's glow, its length stays). */
+  _setLightLm(lead, lm) {
+    const W = this._realW(), pos = this.work.positions[lead], cur = this._shape(lead), now = this._lightLm(lead, cur);
+    if (!W || !pos || !(lm > 0) || now == null) return this._render();
+    this._change(() => {
+      const l = { ...(pos.light || { type: cur.type }), type: cur.type };
+      if (cur.type === "panel") {
+        const f = Math.sqrt(lm / now);
+        Object.assign(l, { w: cur.w * f, h: cur.h * f });
+      } else if (cur.type === "strip") Object.assign(l, { r: cur.r * (lm / now), x2: cur.x2, y2: cur.y2 });
+      else l.r = Math.max(0.2, (lmToR(cur.type, lm, this._lampH(lead)) / W) * 100);
+      pos.light = l;
+    });
   },
 
   /** 0.15.10 (agreed 9 Dec): where, what to drag, what it does. A split part's light is where the part is. */
@@ -340,7 +379,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const extra = key === "devsugg" ? this._identExampleHtml() : "";
     const on = this.s.itip === key;
     // 0.14.9.8: the box itself goes to the top level of the editor (see _html), placed next to this button by _fitPop.
-    if (on && !this._ipop) this._ipop = `<span class="ipop ${(T[1] || "").length > 400 ? "long" : extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b><span class="ipb">${esc(T[1])}</span>${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>`;
+    // 0.16.10: a structured text (John 23 Dec 19:37): a line ending in "?" is a small heading, lines starting with
+    // "- " a list; any other text shows as before.
+    const rich = /\n- |\?\n/.test(T[1] || "");
+    const body = rich ? `<span class="ipr">${(T[1] || "").split("\n").reduce((acc, ln) => {
+      const t = ln.trim();
+      if (!t) return acc;
+      if (t.startsWith("- ")) return acc.endsWith("</ul>") ? `${acc.slice(0, -5)}<li>${esc(t.slice(2))}</li></ul>` : `${acc}<ul><li>${esc(t.slice(2))}</li></ul>`;
+      return `${acc}${/\?$/.test(t) ? `<span class="iph">${esc(t)}</span>` : `<span class="ipp">${esc(t)}</span>`}`;
+    }, "")}</span>` : `<span class="ipb">${esc(T[1])}</span>`;
+    if (on && !this._ipop) this._ipop = `<span class="ipop ${(T[1] || "").length > 400 ? "long" : extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b>${body}${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>`;
     return `<span class="itipw"><button class="itip ${on ? "on" : ""}" data-act="itip" data-key="${key}" aria-label="What is ${esc(T[0])}?" aria-expanded="${on}">i</button></span>`;
   },
 });

@@ -759,9 +759,16 @@ let _zhaCache = null;
 async function zhaDevices(hass, maxAge = 120000) {
   if (_zhaCache && (_zhaCache.loading || Date.now() - _zhaCache.at < maxAge)) return _zhaCache.loading || _zhaCache.data;
   const prev = _zhaCache && _zhaCache.data;
-  const loading = hass
-    .callWS({ type: "zha/devices" })
-    .then((devs) => {
+  // NW1: Zigbee2MQTT gives the same list through DF's backend; a home with both has one map.
+  let zhaBad = false;
+  let z2m = null;
+  const loading = Promise.all([
+    hass.callWS({ type: "zha/devices" }).catch(() => ((zhaBad = true), [])),
+    hass.callWS({ type: "device_floorplan/zigbee2mqtt" }).then((r) => ((z2m = r.z2m), r.devices)).catch(() => []),
+  ])
+    .then(([za, zb]) => {
+      if (zhaBad && !z2m) throw new Error("no Zigbee data");
+      const devs = [...(za || []), ...zb];
       const byIeee = {};
       const links = [];
       for (const d of devs || []) {
@@ -773,12 +780,13 @@ async function zhaDevices(hass, maxAge = 120000) {
           role: /green|gpd/.test(type) || d.source_id != null || d.gpd_id != null ? "gp" : type.startsWith("coord") ? "coordinator" : type.startsWith("router") ? "router" : type.startsWith("end") ? "end" : null,
           lqi: num(d.lqi) ? Number(d.lqi) : null,
           rssi: num(d.rssi) ? Number(d.rssi) : null,
-          available: d.available !== false,
+          available: d.available === null ? null : d.available !== false, // null: its own entities say it (Zigbee2MQTT)
+          parent: d.parent ? ieeeKey(d.parent) : null, // the router that has it as its child, when that is known
         };
         for (const n of d.neighbors || []) if (n.ieee && num(n.lqi)) links.push({ a: k, b: ieeeKey(n.ieee), lqi: Number(n.lqi) });
       }
       const gp = (k) => (byIeee[k] || {}).role === "gp";
-      _zhaCache = { at: Date.now(), data: { byIeee, links: links.filter((l) => !gp(l.a) && !gp(l.b)) } };
+      _zhaCache = { at: Date.now(), data: { byIeee, links: links.filter((l) => !gp(l.a) && !gp(l.b)), z2m, zha: !zhaBad } };
       return _zhaCache.data;
     })
     .catch(() => {
@@ -823,6 +831,26 @@ function kindOf(eid, st) {
   return "other";
 }
 
+/** CD3 / CD14 / CD15: what kind of light sensor an entity is: "num" (illuminance in lux, or a sensor without a device
+ *  class whose id or name says illumination / illuminance: the legacy Xiaomi gateway reports "lm"), "state" (only
+ *  Light / Dark: an enum with those two options, or a binary_sensor of class light), else null. A unit of lm alone
+ *  never makes a light sensor (lumens are a lamp's output). */
+function luxKind(eid, st) {
+  if (!st || !st.attributes) return null;
+  const d = domainOf(eid), at = st.attributes, dc = at.device_class;
+  if (d === "binary_sensor") return dc === "light" ? "state" : null;
+  if (d !== "sensor") return null;
+  if (dc === "illuminance") return "num";
+  if (dc === "enum" || Array.isArray(at.options)) {
+    const o = (at.options || []).map((x) => String(x).toLowerCase()).sort().join("|");
+    return o === "dark|light" ? "state" : null;
+  }
+  if (!dc && /illuminat/i.test(`${eid} ${at.friendly_name || ""}`) && (num(st.state) || !live(st))) return "num";
+  return null;
+}
+/** CD14: is a Light / Dark sensor on "Light"? */
+const luxLit = (eid, st) => (domainOf(eid) === "binary_sensor" ? st.state === "on" : String(st.state).toLowerCase() === "light");
+
 /** 0.11 Electricity: the power of a sensor in W (W / kW / MW), or null. */
 function powerW(st) {
   if (!st || !st.attributes || st.attributes.device_class !== "power" || !live(st) || !num(st.state)) return null;
@@ -834,11 +862,11 @@ const isPower = (st) => !!(st && st.attributes && st.attributes.device_class ===
 /** "850 W", "1.24 kW". */
 function fmtW(w) {
   const a = Math.abs(w);
-  return a >= 1000 ? `${(w / 1000).toFixed(a >= 10000 ? 1 : 2)} kW` : `${Math.round(w)} W`;
+  return a >= 1000 ? `${(w / 1000).toFixed(a >= 10000 ? 1 : 2)}\u00a0kW` : `${Math.round(w)}\u00a0W`;
 }
 /** "0.42 kWh", "12.3 kWh". */
 function fmtKwh(v) {
-  return `${v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(2)} kWh`;
+  return `${v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(2)}\u00a0kWh`;
 }
 /** Device colours, in the order Home Assistant's Energy dashboard uses for its devices. */
 const E_COLORS = ["#4269d0", "#efb118", "#ff725c", "#6cc5b0", "#3ca951", "#ff8ab7", "#a463f2", "#97bbf5", "#9c6b4e", "#9498a0"];
@@ -1078,7 +1106,12 @@ svg.lines path.elbow { fill:none; stroke:#26a69a; stroke-width:2; }
 .escrub .etrack i.end { justify-content:center; text-align:center; line-height:1.1; padding:0 4px; font-size:11px; font-weight:600; overflow:hidden; border-radius:8px; background: var(--secondary-background-color, rgba(0,0,0,.05)); }
 .escrub .etrack i.end.on { background: var(--energy-grid-consumption-color, #488fc2); color:#fff; }
 .escrub .erange { position:absolute; left:0; top:0; width:100%; height:100%; margin:0; opacity:0; pointer-events:none; }
-.rpbar { margin: 10px 12px 2px; }
+.rpbar { margin: 0 12px; }
+/* CD56 (John 25 Dec 20:51): every row under the plan sits in this one area; the area alone sets the space above the
+   first row and between rows, the same in every overlay; no row brings vertical spacing of its own. */
+.below { display:flex; flex-direction:column; gap:6px; padding: 8px 0 2px; }
+.below > * { margin-top:0 !important; margin-bottom:0 !important; }
+.below > .bar, .below > .heatleg, .below > .llleg, .below > .legend { padding-top:0; padding-bottom:0; }
 .rpbar .rprail { border-radius:22px; background: color-mix(in srgb, var(--secondary-background-color, #eee) 80%, transparent); }
 .ovbar { --rpb: 34px; }
 .ovbar.sz-s { --rpb: 28px; }
@@ -1228,6 +1261,8 @@ svg.lines line.hub { stroke: var(--dfc-accent); stroke-width:1.6; stroke-dasharr
 /* 0.11 (#9): every marker is easy to hit: at least 44 px, invisible, also when it shows text only; its value label is tappable too. */
 .m::before { content:""; position:absolute; inset: min(-8px, calc(50% - 22px)); border-radius:50%; } /* 35: centred, at least 44 px and 8 px around */
 .m .val { pointer-events:auto; }
+/* mobile review #9 (23 Dec): on a touch screen every button of the card reaches at least 44 x 44 px under the finger */
+@media (pointer: coarse) { :where(button) { position: relative; } button:not(.m)::after { content:""; position:absolute; inset: min(0px, calc(50% - 22px)); border-radius: inherit; } }
 .m.on .ic { border-color: var(--dfc-c, var(--dfc-accent)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dfc-c, var(--dfc-accent)) 25%, transparent), 0 1px 6px rgba(0,0,0,.35); }
 .m.light.on .ic { background: color-mix(in srgb, var(--dfc-lc, #ffc107) 22%, var(--card-background-color, #fff)); color: color-mix(in srgb, var(--dfc-lc, #ffc107) 80%, #000 12%); box-shadow: 0 0 16px 2px color-mix(in srgb, var(--dfc-lc, #ffc107) 55%, transparent); border-color: var(--dfc-lc, #ffc107); }
 .m.glow .ic, .m.glow .val { opacity:0; }
@@ -1457,6 +1492,48 @@ ha-card.srail .dockrow.rail-dark .lslot button.layers { box-shadow:none; }
 .alist .nm { flex:1; display:flex; flex-direction:column; } .alist .nm small { color: var(--secondary-text-color); }
 .alist .mini { border:1px solid var(--divider-color); background:transparent; color:inherit; border-radius:8px; padding:4px 8px; cursor:pointer; font:inherit; font-size:12px; }
 canvas.heat { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+/* CD9-CD13: Light levels (Lights) */
+canvas.llev { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.llroom { position:absolute; transform: translate(-50%, 70%); pointer-events:none; display:flex; align-items:center; gap:5px; padding:2px 8px; border-radius:999px; background: var(--dfc-chipbg); color: var(--dfc-chipfg, var(--primary-text-color)); font-size: calc(var(--dfc-chipsize, 34px) * .32); white-space:nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.llroom i { width:9px; height:9px; border-radius:50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+.llspot { position:absolute; transform: translate(-50%, -50%); width: calc(var(--dfc-chipsize, 34px) * .95); height: calc(var(--dfc-chipsize, 34px) * .95); border-radius:50%; border: 2px dashed #f2a93b; background: rgba(30,34,48,.55); color:#f2a93b; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .55); z-index:3; }
+.llbar { box-sizing:border-box; width: calc(100% - 24px); max-width: 700px; margin: 0 auto; padding: 8px 12px; border-radius: 12px; background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--primary-text-color); display:flex; flex-direction:column; gap:6px; font-size:13px; }
+.llbar.slim { flex-direction:row; align-items:center; justify-content:center; gap:10px; padding: 6px 12px; }
+.llbar ha-icon { --mdc-icon-size:18px; flex:none; } .llbar > ha-icon, .llbar .llbh > ha-icon:first-child { color:#f2a93b; }
+.llbar .llbh { display:flex; align-items:center; gap:8px; } .llbar .llbh b { font-size:14px; } .llbar .sp { flex:1; }
+.llbar .llcnt { color: var(--secondary-text-color); font-size:12px; white-space:nowrap; } .llbar.slim .llcnt { font-size:13px; color: var(--primary-text-color); }
+.llbar .llreset { border:0; background:transparent; color: var(--dfc-accent, var(--primary-color)); font: inherit; font-size:12px; cursor:pointer; padding:2px 4px; white-space:nowrap; }
+.llbar .llx, .llbar .llrm { border:0; background:transparent; color: var(--secondary-text-color); cursor:pointer; padding:2px; display:flex; }
+.llbar .llbc { display:flex; align-items:center; gap:10px; }
+.llbar .llmt { display:grid; grid-template-columns: repeat(4, 1fr); gap:6px; }
+.llbar.row { flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px 10px; padding: 6px 10px; }
+.llbar.row .llmt { display:flex; gap:2px; padding:2px; border-radius:9px; background: var(--card-background-color, #fff); flex:none; }
+.llbar.row .llmt button { border:0; background:transparent; padding:4px 7px; border-radius:7px; }
+.llbar.row .llmt button.on { background: rgba(242,169,59,.18); }
+.llbar.row .lllm { min-width:0; font-size:16px; }
+.llbar.row input[type=range] { flex:1 1 90px; }
+.llbar.row .llsep { width:1px; align-self:stretch; background: var(--divider-color, rgba(127,127,127,.3)); }
+.llbar .llmt button { display:flex; flex-direction:row; align-items:center; justify-content:center; gap:5px; padding:4px 6px; white-space:nowrap; border-radius:9px; border:1px solid var(--divider-color, rgba(127,127,127,.3)); background: var(--card-background-color, #fff); color: var(--secondary-text-color); font: inherit; font-size:11.5px; cursor:pointer; }
+.llbar .llmt button ha-icon { color: inherit; --mdc-icon-size:16px; } .llbar .llmt button.on { border-color:#f2a93b; background: rgba(242,169,59,.16); color:#c77d12; } .llbar .llmt button.on ha-icon { color:#f2a93b; } .llbar .lllm { color:#f2a93b; font-size:18px; font-weight:600; min-width:78px; white-space:nowrap; }
+.llbar input[type=range] { flex:1; min-width:80px; margin:0; accent-color:#f2a93b; }
+.llbar .llp { display:flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap; } .llbar .lls { font-size:11.5px; color: var(--secondary-text-color); }
+.llspot.vl { border-style: solid; background: rgba(242,169,59,.22); cursor: grab; touch-action:none; }
+.llspot.vl.off { opacity:.5; background: rgba(30,34,48,.55); }
+.llspot.vl.sel { background:#f2a93b; color:#fff; box-shadow: 0 0 0 3px rgba(242,169,59,.35), 0 0 16px rgba(242,169,59,.7); }
+.lmenu .llpanel { margin: 0 4px 4px 30px; padding: 6px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.12)); display:flex; flex-direction:column; gap:2px; }
+.lmenu .llseg { display:flex; gap:2px; padding:2px; border-radius:9px; background: var(--card-background-color, #fff); margin-bottom:4px; }
+.lmenu .llseg button { flex: 1 1 auto; width:auto; justify-content:center; padding:5px 10px; border-radius:7px; font-size:13px; white-space:nowrap; color: var(--secondary-text-color); }
+.lmenu .llseg button.on { background: var(--dfc-accent, var(--primary-color)); color:#fff; }
+.lmenu .llpanel button.chk { padding: 4px 6px; }
+.lmenu .llpanel p { margin: 2px 6px 0; font-size:11.5px; line-height:1.35; color: var(--secondary-text-color); white-space:normal; }
+.llleg { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px 14px; padding: 6px 12px 2px; font-size:12.5px; color: var(--secondary-text-color); }
+.llleg .llt { display:flex; flex-direction:column; line-height:1.25; } .llleg .llt b { color: var(--primary-text-color); font-weight:600; } .llleg .llt i { font-style:normal; font-size:11.5px; }
+.llleg .llb { display:flex; flex-direction:column; gap:3px; width: min(260px, 60vw); } .llleg .bar { height:8px; border-radius:5px; }
+.llleg .tk { display:flex; justify-content:space-between; font-size:11.5px; }
+.llsimp { position:absolute; left:12px; top:12px; z-index:6; display:flex; align-items:center; gap:8px; padding:6px 6px 6px 10px; border-radius:12px; background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 2px 10px rgba(0,0,0,.25); --mdc-icon-size:20px; }
+.llsimp .llx { border:0; background:transparent; color: var(--secondary-text-color); cursor:pointer; padding:4px; --mdc-icon-size:18px; }
+ha-card.narrow .llsimp { left:6px; top:6px; padding:3px 4px 3px 8px; gap:6px; --mdc-icon-size:16px; } ha-card.narrow .llsimp i { display:none; } ha-card.narrow .llsimp b { font-size:12px; }
+.llsimp ha-icon { color:#8fa3e8; } .llsimp span { display:flex; flex-direction:column; line-height:1.25; } .llsimp b { font-size:13px; } .llsimp i { font-style:normal; font-size:11px; color: var(--secondary-text-color); }
 .heatleg { display:flex; align-items:center; gap:16px; padding: 8px 12px 2px; font-size:12px; color: var(--secondary-text-color); }
 .cleanleg .cl { display:flex; align-items:center; gap:5px; white-space:nowrap; } .cleanleg .cl i { width:12px; height:12px; border-radius:3px; display:inline-block; }
 .heatleg .ht { text-transform:uppercase; letter-spacing:1.2px; font-weight:600; color: var(--primary-text-color); white-space:nowrap; }
@@ -1583,6 +1660,17 @@ svg circle.md { fill:#263040; stroke:none; } svg .ml { fill:#e8eefa; stroke:none
 .kv { display:grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size:14px; }
 .kv span:nth-child(odd) { color: var(--secondary-text-color); }
 .kv span:nth-child(even) { text-align:right; }
+.kv .stk { color:#b8730a; font-weight:600; display:flex; flex-direction:column; } .kv .stk small { font-weight:500; font-size:12px; color: var(--secondary-text-color); }
+/* Thermal behaviour: the rooms' colours and labels, and the bar under the plan */
+svg.tbf { position:absolute; inset:0; width:100%; height:100%; } svg.tbf polygon { cursor:pointer; pointer-events:all; }
+.tbl { position:absolute; transform:translate(-50%,-50%); z-index:3; border:0; border-radius:9px; padding:4px 11px 5px; background:rgba(38,40,45,.86); color:#fff; font:inherit; display:flex; flex-direction:column; align-items:center; line-height:1.25; cursor:pointer; white-space:nowrap; box-shadow:0 1px 5px rgba(0,0,0,.25); } .tbl small { font-size:11px; opacity:.75; } .tbl b { font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; }
+.narrow .tbl { padding:2px 7px 3px; border-radius:7px; } .narrow .tbl small { font-size:9px; } .narrow .tbl b { font-size:12.5px; }
+.tbbar { box-sizing:border-box; display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:0 12px; padding:7px 12px 7px 9px; border-radius:10px; background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--primary-text-color); font-size:13.5px; }
+.tbbar .sg { display:flex; gap:2px; padding:2px; border-radius:9px; background: var(--card-background-color, #fff); } .tbbar button { font:inherit; color:inherit; border:0; background:transparent; cursor:pointer; } .tbbar .sg button { padding:5px 10px; border-radius:7px; white-space:nowrap; color: var(--secondary-text-color); display:flex; } .tbbar .sg button.on { background: var(--dfc-accent, var(--primary-color)); color:#fff; } .tbbar .sg ha-icon { --mdc-icon-size:18px; }
+.tbbar .rw { position:relative; } .tbbar .rg { border:1px solid var(--divider-color, rgba(127,127,127,.4)); border-radius:16px; padding:5px 12px; white-space:nowrap; } .tbbar .rg i { font-style:normal; font-size:11px; opacity:.7; }
+.tbbar .rm { position:absolute; left:0; bottom:calc(100% + 8px); z-index:9; min-width:210px; display:flex; flex-direction:column; gap:2px; padding:5px; border-radius:12px; background: var(--card-background-color, #fff); box-shadow:0 6px 24px rgba(0,0,0,.3); } .tbbar .rm button { display:flex; justify-content:space-between; gap:18px; padding:8px 10px; border-radius:8px; text-align:left; white-space:nowrap; } .tbbar .rm button.on { background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); } .tbbar .rm small { color: var(--secondary-text-color); font-size:12px; }
+.tbbar .sp { flex:1; } .tbbar .sc { display:flex; align-items:center; gap:7px; font-size:12px; color: var(--secondary-text-color); white-space:nowrap; } .tbbar .sc i { width:82px; height:7px; border-radius:4px; } .tbbar .dy { font-size:12px; color: var(--secondary-text-color); white-space:nowrap; }
+.popin.tbpop { width: min(400px, 100%); }
 .list button { display:flex; justify-content:space-between; gap:12px; width:100%; border:0; background:transparent; color:inherit; font: inherit; font-size:14px; padding: 10px 4px; border-bottom: 1px solid var(--divider-color); cursor:pointer; text-align:left; }
 .list button small { color: var(--secondary-text-color); }
 
@@ -1628,6 +1716,8 @@ svg circle.md { fill:#263040; stroke:none; } svg .ml { fill:#e8eefa; stroke:none
 .chip.rd { padding: 5px 9px; }
 .chip.rd .tc, .chip.cl2 .tc { display:flex; flex-direction:column; align-items:flex-end; line-height:1.15; }
 .chip.rd .tc { align-items:center; }
+.chip.rd .lxs { color:#f2a93b; margin-right:3px; } .chip.rd .lxs.dk { color:#8fa3e8; } /* CD3 / CD14: light readings in Lights */
+.chip.rd .lxu { font-size:.62em; font-weight:400; opacity:.75; margin-left:2px; align-self:flex-end; padding-bottom:.12em; }
 .chip.rd .t { font-size: calc(var(--dfc-chipsize, 34px) * .44); font-weight:500; white-space:nowrap; display:flex; align-items:center; gap:1px; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .38); }
 .chip.rd .h { font-size: calc(var(--dfc-chipsize, 34px) * .31); opacity:.8; white-space:nowrap; display:flex; align-items:center; gap:1px; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .32); }
 .narrow .chip.cl2 .mw { display:none; }

@@ -233,6 +233,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
     NewDeviceWatcher(hass, entry, data).async_start()
     RobotWatcher(hass, entry, data).async_start()
+    from .sextant import SextantWatcher
+
+    SextantWatcher(hass, entry, data).async_start()  # 0.16.10: proxies follow Sextant when the floor is set so
+    from .thermal import Thermal
+
+    await Thermal(hass, entry, data).async_start()  # stuck readings and Thermal behaviour
+    from .light_levels import LightLevels
+    from .zigbee2mqtt import Zigbee2Mqtt
+
+    data.levels = LightLevels(hass)
+    await data.levels.async_load()
+
+    data.z2m = Zigbee2Mqtt(hass)  # listens only once Network is opened in a home that has it
+    entry.async_on_unload(data.z2m.stop)
     entry.async_on_unload(entry.add_update_listener(_options_updated))
 
     hass.data[DATA_DEFER_DEVICES] = fresh

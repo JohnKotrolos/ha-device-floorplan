@@ -146,9 +146,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _closeDialog() {
     const dlg = this.s.dialog;
-    if (dlg && !dlg._leave && (dlg.type === "prop" || dlg.type === "sitedisp") && this._dlgDirty(dlg)) {
+    if (dlg && !dlg._leave && ["prop", "sitedisp", "outside"].includes(dlg.type) && this._dlgDirty(dlg)) {
       const wiz = dlg.type === "prop" && !dlg.single && !(this.property && this.property.done);
-      const title = { name: "Property settings", floors: "Buildings & floors", align: "Building alignment", north: "Property orientation" }[dlg.single] || (dlg.type === "sitedisp" ? "Site plan display" : "Build your property");
+      const title = { name: "Property settings", floors: "Buildings & floors", align: "Building alignment", north: "Property orientation" }[dlg.single] || ({ sitedisp: "Site plan display", outside: "Outside temperature" }[dlg.type] || "Build your property");
       this.s.dialog = wiz
         ? { type: "confirm", act: "dlgleave", ok: "Leave", no: "Keep editing", title: "Leave without finishing?", text: `Your property isn't set up until you press Finish.${dlg.cut ? ` ${dlg.hname || "House"} stays as its own floorplan.` : ""}`, ret: dlg }
         : { type: "confirm", act: "dlgleave", ok: "Discard", no: "Keep editing", title: "Discard changes?", text: `Your changes in ${title} aren't saved.`, ret: dlg };

@@ -473,7 +473,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (memo && memo.a === a.openings && memo.w === a.walls && memo.sig === sig) return memo.res;
     const I = 0.42 * (0.55 + 0.45 * m.f) * wx; // about the mock-up John approved, less 5-10 %
     const b = this._lcSunBuild(a, ops, { day: 1, e: m.e, az: m.az, wx: 1, pw, ph, scaled, mpp, north });
-    const items = b.items.filter((x) => x.t === "sun").map((x) => ({ ...x, rgb: "205,222,255", I: I * Math.min(1, x.I / 0.5), edge: (x.edge || []).map((ed) => ({ ...ed, a: (ed.a * I * Math.min(1, x.I / 0.5)) / (x.I || 1) })) }));
+    // a plan with True North but no window (a site plan, a garden): no moonlight comes in, the night's lift stays
+    const items = ((b && b.items) || []).filter((x) => x.t === "sun").map((x) => ({ ...x, rgb: "205,222,255", I: I * Math.min(1, x.I / 0.5), edge: (x.edge || []).map((ed) => ({ ...ed, a: (ed.a * I * Math.min(1, x.I / 0.5)) / (x.I || 1) })) }));
     const res = items.length || m.f > 0.05 ? { items, pw, ph, lift: 0.1 * m.f * wx, key: `moon|${sig}` } : null;
     this._lcMoonMemo = { a: a.openings, w: a.walls, sig, res };
     return res;

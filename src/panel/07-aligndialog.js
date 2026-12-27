@@ -460,7 +460,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const g = this._frameGeom(d);
     const v = (k) => `${d[k] > 0 ? "+" : ""}${Math.round(d[k])} %`;
     const lab = (k, st) => `<span class="frlab" data-frlab="${k}" style="${st}">${v(k)}</span>`;
-    const inp = (k, name) => `<label class="f">${name} (%)<input type="number" data-frin="${k}" value="${Math.round(d[k])}" min="-45" max="33" step="1"></label>`;
+    const inp = (k, name) => `<label class="f">${name} (%)<input type="number" id="frin_${k}" data-frin="${k}" value="${Math.round(d[k])}" min="-45" max="33" step="1"></label>`;
     return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="mdi:crop-free"></ha-icon></span><span class="ast"><h2>${p && p.kind === "floor" ? "Frame the house" : "Frame the plan"}</h2><small>Space around the plan on the dashboard cards</small></span>${this._tip("frame", ["Frame the plan", "Drag the dashed lines: outwards adds space around the plan (room for labels and buttons), inwards trims empty margin. Every dashboard card uses this frame unless it sets its own."])}<button class="small" data-act="closedlg" aria-label="Close">✕</button></div>
       <div class="frstage" id="frstage" style="--ar:${ratio}">
         <img src="${esc(this._imgSrc(p) || "")}" alt="" style="left:20%;top:20%;width:60%;height:60%" draggable="false">

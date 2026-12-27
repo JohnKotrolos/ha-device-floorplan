@@ -56,7 +56,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         Object.assign(s.dialog, { scaleOpen: false }, s.dialog.scaleSnap || { k: 1, fit: null, floorsFix: null });
         this._scaleSet(s.dialog);
       } else if (s.dialog) return this._closeDialog();
-      else if (s.placing || s.placingRoom || s.placingBox) { Object.assign(s, { placing: null, placingRoom: null, placingBox: null, hover: null }); this._rdHide(); }
+      else if (s.placing || s.placingRoom || s.placingBox) { Object.assign(s, { placing: null, placingRoom: null, placingBox: null, heatA: null, hover: null }); this._rdHide(); }
       else if (s.tool === "measure" && s.m1) Object.assign(s, { m1: null, m2: null, mh: null, ask: false });
       else if (s.dwNew || s.dwAdd) Object.assign(s, { dwNew: null, dwAdd: false }); // 0.15.13
       else if (s.whatOpen) s.whatOpen = null; // 0.15.8: the "What is it?" editor
@@ -208,6 +208,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // North: what was chosen (compass, list, degrees or the map), kept in the form as it changes; untouched, it stays.
     // Not read from the boxes: aligned on the map they are empty, and the folded row has none.
     if (mode === "settings" && this.s.form && this.s.form.north !== undefined) body.north = this.s.form.north == null ? null : Math.round((((Number(this.s.form.north) % 360) + 360) % 360) * 10) / 10 % 360;
+    if (mode === "settings" && this.s.form && this.s.form.outside !== undefined) body.outside = this.s.form.outside; // TB2
     const ceilEl = root.getElementById("fceiling");
     if (ceilEl && ceilEl.value !== "" && Number(ceilEl.value) >= 1.8) body.ceiling = Number(ceilEl.value);
     if (where === "view") Object.assign(body, { kind: "view", floor_id: null, level: null });
@@ -460,9 +461,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   // ---------------------------------------------------------------- ready + dashboards
-  async _openReady(fresh = false) {
+  async _openReady(fresh = false, via = "") {
     await this._flushSave();
-    this.s.dialog = { type: "ready", idx: undefined, fresh };
+    // CD54: from Settings & tools → Manage dashboards the two New buttons are in that menu, not here.
+    this.s.dialog = { type: "ready", idx: undefined, fresh, via };
     this._render();
     try {
       const st = await this._ws("state");
@@ -492,6 +494,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (this.s.dialog && this.s.dialog.type === "ready") {
       Object.assign(this.s.dialog, { idx, diff });
       this._render();
+      // John 24 Dec 16:52: the Floorplan cards a mobile card or dashboard may take its settings from.
+      if (idx.some((e) => e.mobile)) {
+        const dlg = this.s.dialog;
+        dlg.fpc = await this._floorplanCards(await this._dashboards()).catch(() => []);
+        if (this.s.dialog === dlg) this._render();
+      }
     }
   },
 

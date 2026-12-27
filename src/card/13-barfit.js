@@ -121,7 +121,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const padV = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
     // Title, legend, people and scene bar take their share; a bar above / below the plan too.
     let others = 0;
-    for (const c of main.children) if (c !== wrap && getComputedStyle(c).position !== "absolute") others += c.offsetHeight;
+    // CD56: margins counted too (a margin left out made the card take itself for a fixed-height card for good)
+    for (const c of main.children) {
+      if (c === wrap) continue;
+      const st = getComputedStyle(c);
+      if (st.position !== "absolute") others += c.offsetHeight + (parseFloat(st.marginTop) || 0) + (parseFloat(st.marginBottom) || 0);
+    }
     const dock = sr.querySelector(".dockrow");
     if (dock && (card.classList.contains("dock-top") || card.classList.contains("dock-bottom")) && getComputedStyle(dock).position !== "absolute") others += dock.offsetHeight;
     const natural = others + padV + fr.offsetHeight;
@@ -145,7 +150,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     // masonry column): growing again would feed itself (each overlay switch a little bigger, Energy without end).
     // From then on the plan only shrinks, until the screen size changes.
     const last = this._fitLast;
-    if (last && last.d > 1 && Math.abs(cardH - last.cardH - last.d) <= 3) this._fitFollows = true;
+    // Only when the card really grew (John 25 Dec 21:56): in a card of fixed height (a stack with its own height, a
+    // panel) a plan that grew by 1-3 px looked the same as "the card follows its content", so the plan could only shrink
+    // from then on and kept the space under it after Light Simulation's bar went away.
+    if (last && last.d > 1 && cardH - last.cardH > 1 && Math.abs(cardH - last.cardH - last.d) <= 3) this._fitFollows = true;
     if (this._fitFollows && h > cur) return;
     if (Math.abs(cur - h) > 1) {
       this._fitLast = { cardH, d: cur ? h - cur : 0 };

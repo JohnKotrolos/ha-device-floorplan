@@ -113,6 +113,9 @@ class DeviceFloorplanPanel extends HTMLElement {
     // 0.15.14 (H1): coming back leaves the Editor as clean as a fresh load (a press lost while away)
     if (!this._onVis) this._onVis = () => document.visibilityState === "visible" && this._freshInput();
     document.addEventListener("visibilitychange", this._onVis);
+    // The Sextant notification's link (?sextant=<plan>) while the Editor is already open: HA only changes the address.
+    if (!this._onLoc) this._onLoc = () => this.work && this._sxFromUrl();
+    window.addEventListener("location-changed", this._onLoc);
     this._freshInput();
     // 0.12.6: the card's picture renderer, so the Editor previews pictures exactly as the card draws them.
     if (!window.__dfcPic) import(`${STATIC}/device-floorplan-card.js?v=${VERSION}`).then(() => this._render && this.work && this._render()).catch(() => {});
@@ -183,6 +186,7 @@ class DeviceFloorplanPanel extends HTMLElement {
     this._unwatchConn();
     window.removeEventListener("keydown", this._onKey);
     if (this._onVis) document.removeEventListener("visibilitychange", this._onVis);
+    if (this._onLoc) window.removeEventListener("location-changed", this._onLoc);
     if (this._ro) this._ro.disconnect();
     this._flushSave();
   }
@@ -220,6 +224,7 @@ class DeviceFloorplanPanel extends HTMLElement {
         if (pid && this.plans.some((p) => p.id === pid) && pid !== this.s.planId) this._openPlan(pid);
         this._northGo = true;
       }
+      this._sxFromUrl();
     } catch (err) {
       this.s.error = errText(err);
     }
@@ -424,7 +429,7 @@ class DeviceFloorplanPanel extends HTMLElement {
     }
     const f = this._scopeFloor();
     if (!f) return true;
-    return !d.area_id || !d.floor_id || d.floor_id === f;
+    return !d.area_id || !d.floor_id || d.floor_id === f || !!this._heatHome(d.id); // HT10: a heater that heats this floor too
   }
 
   _otherFloorPlan(d) {
@@ -761,7 +766,12 @@ class DeviceFloorplanPanel extends HTMLElement {
 
   _change(fn, snap) {
     if (!this.work) return;
-    this._pushUndo(snap);
+    // FIELD RULE (John 25 Dec 13:24-13:26): every change from one typed field (each arrow tap, each Enter) while it is
+    // being edited is one undo step; the save waits for the pause (_scheduleSave). The field keeps its focus: it has an
+    // ID (tools/fields-check.mjs) and _render gives the focus back by ID.
+    const k = this._chgKey, now = Date.now(), last = this._chgLast;
+    if (!(k && last && last.k === k && now - last.t < 2500)) this._pushUndo(snap);
+    this._chgLast = k ? { k, t: now } : null;
     fn();
     this._scheduleSave();
     this._render();
@@ -802,6 +812,7 @@ class DeviceFloorplanPanel extends HTMLElement {
       const res = await this._ws("plan/update", body);
       Object.assign(plan, Object.fromEntries(Object.keys(PLAN_WORK).map((k) => [k, res[k] ?? PLAN_WORK[k]])), { frame_eff: res.frame_eff || {} });
       if (this._saveT === null && this.s.save === "busy") this.s.save = "ok";
+      if (this._sxAfterSave) this._sxAfterSave(plan.id); // 0.16.10: proxies kept in step DF → Sextant, automatically
     } catch (err) {
       this._saveError(err);
     }

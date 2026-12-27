@@ -3,7 +3,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _headerHtml(bare) {
     const menu = this._narrow ? `<button class="menu-btn" data-act="menu" aria-label="Menu"><ha-icon icon="mdi:menu"></ha-icon></button>` : `<span style="width:8px"></span>`;
     // 0.14.9.9: app-wide settings & tools behind a gear (the floors keep their own ⋮).
-    const more = `<button class="iconbtn ${this.s.menu && this.s.menu.type === "app" ? "on" : ""}" data-act="appmenu" aria-label="Settings & tools" title="Settings & tools">${SVG.gear}</button>`;
+    const more = `<button class="iconbtn ${this.s.menu && this.s.menu.type === "app" ? "on" : ""}" data-act="appmenu" aria-label="Settings & tools" title="Settings & tools">${SVG.gear}${this._sxWaitN ? `<i class="sxdot" title="Changes in Sextant are waiting"></i>` : ""}</button>`;
     const title = `<h1><img class="logo" src="${STATIC}/logo.png" alt="" onerror="this.remove()"><span class="dfnv">${dfName()}<small class="ver" title="Device Floorplan version">v${VERSION}</small></span></h1>`;
     if (bare) return `<header>${menu}${title}<div class="hdr-right">${more}</div></header>`;
     // 0.15: with a property, one row: [Property (the site plan)] [House · <floor> ▾] | views.
@@ -95,9 +95,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const editor = propRow
       + (has && this.setupDone ? item("whatplan", "mdi:filter-outline", "Device inclusion", (({ all, inc }) => `${inc} of ${all} devices included · ${all - inc} skipped`)(this._inclCounts())) : "")
       + (has ? item("aidlg", "mdi:robot-outline", "AI assistants", "Spatial information and AI access", `${chip(this.aiShare, "Enabled", "Off")}${chev}`) : "")
-      // 0.15.11: this floor's rooms, anchors and Bluetooth proxies into Sextant (its import, 2026.12.8.1+)
-      + (has && this._sxAvailable() && (this._plan() || {}).kind === "floor" && !(this._plan() || {}).site ? item("sxopen", "mdi:map-marker-radius-outline", "Send to Sextant", `${esc((this._plan() || {}).name || "")} · rooms, anchors and Bluetooth proxies`) : "");
-    const dash = has ? card("newdash", "mdi:view-dashboard-outline", "Floorplan Dashboard", "For desktops and wall panels") + card("newmob", "mdi:cellphone", "Mobile dashboard", "Portrait & landscape experience") : "";
+      // 0.16.10: connect DF's floors with Sextant's (only when the Sextant integration is installed)
+      // John 24 Dec 15:12: while Sextant's changes wait, as AI assistants' row: "Review" where "Enabled" is, and DF's blue dot
+      // before the texts, centred on both lines (the texts don't move)
+      + (has && this._sxAvailable() ? item("sxopen", "mdi:map-marker-radius-outline", `${this._sxWaitN ? '<i class="sxmdot" aria-hidden="true"></i>' : ""}Sextant and Device Floorplan`, "Connect your floors with Sextant", this._sxWaitN ? `<span class="asst rev">Review</span>${chev}` : chev) : "");
+    // CD54 (John 24 Dec 23:33 / 23:36): Dashboards: Manage dashboards (the window; green while the plan or property is on a
+    // dashboard, as the green button), then the two New ones.
+    const dCount = has ? this._dashCountText() : null;
+    const manage = has ? `<button class="ascard${this._dashHas() ? " okc" : ""}" data-act="dbmanage" role="menuitem"><span class="asi big"><ha-icon icon="mdi:view-dashboard-outline"></ha-icon></span><span class="ast"><b>Manage dashboards</b><small>${esc(dCount || "Where your floorplans are used")}</small></span><span class="ase">${chev}</span></button>` : "";
+    const dash = has ? manage + card("newdash", "mdi:view-dashboard-outline", "New Floorplan dashboard", "For desktops and wall panels") + card("newmob", "mdi:cellphone", "New Mobile dashboard", "For phones · Portrait and landscape") : "";
     // 0.15.7: Discover & Learn. What's New first (a dot until this release's news has been seen), then the
     // introduction, the Quick Guide, the markers and the documentation.
     const newsDot = lsGet("qgNews", "") !== QG_NEWS ? '<i class="asdot" aria-label="New"></i>' : "";
@@ -109,7 +115,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       + `<a class="asrow" href="${DOCS}" target="_blank" rel="noopener" role="menuitem"><span class="asi"><ha-icon icon="mdi:book-open-variant"></ha-icon></span><span class="ast"><b>Documentation</b></span><span class="ase"><ha-icon icon="mdi:open-in-new"></ha-icon></span></a>`;
     return `<div class="menu appset" style="${style}" role="menu" aria-label="Settings & tools">
       <div class="ashd"><span class="asi big"><ha-icon icon="mdi:cog-outline"></ha-icon></span><span class="ast"><b>${dfName()}</b><small>Settings & tools</small></span><button class="small" data-act="menux" aria-label="Close">✕</button></div>
-      ${sec("Editor settings", editor)}${sec("Create a dashboard", dash)}${sec("Discover & Learn", help)}
+      ${sec("Editor settings", editor)}${sec("Dashboards", dash)}${sec("Discover & Learn", help)}
       <div class="asft"><ha-icon icon="mdi:information-outline"></ha-icon><span>Device Floorplan v${VERSION}</span><a href="https://github.com/JohnKotrolos/ha-device-floorplan" target="_blank" rel="noopener" title="GitHub" aria-label="Device Floorplan on GitHub"><ha-icon icon="mdi:github"></ha-icon></a></div></div>`;
   },
 
@@ -200,6 +206,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return (p.image_url && this._rbVacuums().length ? `<button class="ascard" data-act="robotdlg" role="menuitem"><span class="asi"><ha-icon icon="mdi:robot-outline"></ha-icon></span><span class="ast"><b>Robots</b><small>Map alignment, operating areas &amp; activity</small></span><span class="ase">${chev}</span></button>` : "")
       + (p.image_url ? item("dupchoice", "mdi:content-copy", `Duplicate ${what}`, `Copy the entire ${what} or a selected region`) : "")
       + (p.image_url ? item("restore", "mdi:backup-restore", `Restore ${what} from a backup`, `Replace this ${what} with a plan backup (.json)`) : "")
+      // John 24 Dec 16:47: the plan's device in HA lives here (it was in the Dashboards window)
+      + (p.device_id ? item("opendevice", "mdi:home-assistant", "Plan in Home Assistant", "Its device and entities · Settings → Devices").replace('data-act="opendevice"', `data-act="opendevice" data-id="${esc(p.id)}"`) : "")
       + item("export", "mdi:download-outline", `Export ${what}`, p.site ? "Site plan or the complete property · image, JSON, CSV or AI description" : "Image, JSON, CSV or AI description");
   },
 
@@ -222,6 +230,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return item("propstep", "mdi:cog-outline", "Property settings", "Name and location", 'data-k="name"')
       + item("propstep", "mdi:office-building-outline", "Buildings &amp; floors", "Manage buildings and their floorplans", 'data-k="floors"')
       + item("propstep", "mdi:compass-outline", "Property orientation", "True North · Shared across all plans", 'data-k="north"', (() => { const v = this._propNorthVal(); return v != null ? `<span class="asval">${v}°</span>` : ""; })())
+      + this._outRowHtml(item)
       + item("propstep", "mdi:crop-free", "Building alignment", (() => { const m = this.plans.find((x) => x.id === (this.property || {}).main_plan); return m && m.cut_from && m.cut_from === (this.property || {}).site_plan ? `<span class="okt">Cut from ${esc(this._siteName())} · lined up automatically</span>` : "Position and align the house on the site plan"; })(), 'data-k="align"')
       // An Option 1 house (cut from the site picture) Has no picture to lay over;
       // managed on the site plan there is nothing to set at all.

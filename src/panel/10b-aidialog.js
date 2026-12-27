@@ -8,11 +8,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const p = this._plan();
     const r = d.ready;
     const card = (icon, t, s) => `<div class="aicard"><ha-icon icon="${icon}"></ha-icon><b>${t}</b><small>${s}</small></div>`;
-    const names = (r && r.names) || [];
     const asks = [
-      names.length ? `Which rooms are connected to the ${names[0].toLowerCase()}?` : "Which rooms are connected to the kitchen?",
       "Which temperature sensor is nearest to the window?",
-      names.length > 1 ? `How do I get from the ${names[1].toLowerCase()} to the ${names[0].toLowerCase()}?` : "How do I get from the entrance to the master bedroom?",
+      "Which room loses heat fastest?",
+      "How many additional lumens would improve the hallway?",
     ];
     // Readiness rows: [icon, check, tip, ok, status when not ok, where to fix it]
     const angled = p && p.image_type === "angled";
@@ -36,12 +35,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       ${this._aiPicture()}
       <label class="aishare ${on ? "on" : ""}"><span class="ast"><b>Share floorplan with AI assistants</b><small>Spatial information sharing is ${on ? "enabled" : "off"}</small></span><input type="checkbox" id="aishare" data-act="aishare" ${on ? "checked" : ""}><span class="aisw" aria-hidden="true"></span></label>
       <div class="aih">What your AI can understand</div>
-      <div class="aigrid">${card("mdi:map-marker-outline", "Device locations", "Where devices are physically located")}${card("mdi:floor-plan", "Room relationships", "Connected rooms, doors and passages")}${card("mdi:ruler", "Spatial proximity", "Which devices are near each other")}${card("mdi:map-marker-path", "Navigation", "How to move between rooms")}</div>
+      <div class="aigrid">${card("mdi:map-marker-outline", "Device locations", "Where devices are physically located")}${card("mdi:floor-plan", "Room relationships", "Connected rooms, doors and passages")}${card("mdi:ruler", "Spatial proximity", "Which devices are near each other")}${card("mdi:map-marker-path", "Navigation", "How to move between rooms")}${card("mdi:home-thermometer-outline", "Thermal behaviour", "How rooms keep or lose their warmth")}${card("mdi:lightbulb-on-outline", "Light levels", "Which rooms are dark or bright")}</div>
       <div class="aih"><ha-icon icon="mdi:chat-outline"></ha-icon>Try asking your assistant</div>
       <div class="aiasks">${asks.map((a) => `<div class="aiask"><ha-icon icon="mdi:chat-outline"></ha-icon>${esc(a)}</div>`).join("")}</div>
       <div class="aih aihr"><ha-icon icon="mdi:shield-check-outline"></ha-icon>Privacy & data sharing</div>
-      <div class="aipriv"><span class="aipi loc"><ha-icon icon="mdi:server-outline"></ha-icon></span><span class="ast"><b>Local AI</b><small>With a locally hosted assistant such as Ollama, your layout can remain within your home network.</small></span></div>
-      <div class="aipriv"><span class="aipi cloud"><ha-icon icon="mdi:cloud-outline"></ha-icon></span><span class="ast"><b>Cloud AI</b><small class="warn">Your home's layout information may be sent to the connected AI provider when requested.</small></span></div>
+      <div class="aipriv"><span class="aipi loc"><ha-icon icon="mdi:server-outline"></ha-icon></span><span class="ast"><b>Local AI</b><small>With a locally hosted assistant such as Ollama, this information can remain within your home network.</small></span></div>
+      <div class="aipriv"><span class="aipi cloud"><ha-icon icon="mdi:cloud-outline"></ha-icon></span><span class="ast"><b>Cloud AI</b><small class="warn">Your home's layout, thermal behaviour and light levels may be sent to the connected AI provider when requested.</small></span></div>
       <div class="ainote"><ha-icon icon="mdi:lock-outline"></ha-icon>Only devices exposed to Assist are visible to AI assistants.</div>
       ${p ? sec("prep", "mdi:format-list-checks", "Prepare your floorplan for AI", `Spatial readiness of ${esc(p.name)} · improves the accuracy of spatial answers`, prepOpen, r || !p ? rows.map(rowHtml).join("") : `<div class="airdy">Checking…</div>`) : ""}
       ${sec("tech", "mdi:code-tags", "Technical information", "Assist, MCP and automation actions", !!d.tech, `<b class="aisub">Supported access</b><p>Home Assistant conversation agents and AI applications connected through the Home Assistant MCP Server.</p><b class="aisub">Automation actions</b>${acts.map((a) => `<div class="aiact"><code>device_floorplan.${a}</code><button class="small" data-act="aicopy" data-v="device_floorplan.${a}" title="Copy" aria-label="Copy device_floorplan.${a}"><ha-icon icon="mdi:content-copy"></ha-icon></button></div>`).join("")}<small>Automation actions remain available independently of AI sharing.</small>`)}

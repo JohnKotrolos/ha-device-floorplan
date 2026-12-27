@@ -136,7 +136,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       case "humidity":
         return x.temps.length ? "mdi:thermometer" : "mdi:water-percent";
       case "safety":
-        return on ? "mdi:alert-circle" : "mdi:shield-check-outline";
+        return on ? "mdi:alert-outline" : "mdi:shield-check-outline";
       default:
         return x.air.length && !x.temps.length ? "mdi:air-filter" : null; // the rest: Home Assistant's own icon
     }
@@ -148,7 +148,12 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (x.alertOpen.length) return "s-open";
     const st = x.st;
     if (!st || x.offline) return "";
-    if (x.lk === "climate" && st.state !== "off") return st.state === "heat" ? "s-warm" : st.state === "cool" ? "s-cool" : "s-act";
+    if (x.lk === "climate" && st.state !== "off") {
+      // the heating status Home Assistant gives (HT6), else the mode
+      const act = st.attributes.hvac_action;
+      if (domainOf(x.lead) === "climate" && !dfClimOn(st)) return "";
+      return act === "heating" || act === "preheating" || (!act && st.state === "heat") ? "s-warm" : act === "cooling" || (!act && st.state === "cool") ? "s-cool" : "s-act";
+    }
     if (x.on) return ["light", "switch"].includes(x.lk) ? "s-on" : "s-act";
     if (["motion", "opening", "lock", "cover"].includes(x.lk) && ["on", "open", "opening", "unlocked"].includes(st.state)) return "s-act";
     return "";
@@ -161,25 +166,43 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const tog = st && DFM_TOGGLE.has(d) && !x.offline && !(d === "cover" && !["open", "closed"].includes(st.state));
     const dim = d === "light" && st && st.state === "on" && (st.attributes.supported_color_modes || []).some((c) => c !== "onoff");
     const badges = [];
-    if (x.offline) badges.push(`<b class="bd amber">${dfT("mob.offline")}</b>`);
-    if (x.open.length) badges.push(`<b class="bd ${x.alertOpen.length ? "red" : ""}">${x.open.includes(eid) ? dfT("mob.open") : dfT("mob.open_n", { n: x.open.length })}</b>`);
-    if (x.alarm.length) badges.push(`<b class="bd red">${cesc(this._fmtE(x.alarm[0]))}</b>`);
-    if (x.warn.length) badges.push(`<b class="bd amber">${cesc(this._fmtE(x.warn[0]))}</b>`);
+    // John 23 Dec 14:46: a badge never repeats what the row's own line already says (its state is the lead's: an open
+    // window says "Open" once, an offline device "Offline" once); the row's colour still marks it
+    const why = opts.why && x.warn.length;
+    if (x.offline && !(x.st && x.st.state === "unavailable")) badges.push(`<b class="bd amber">${dfT("mob.offline")}</b>`);
+    const openElse = x.open.filter((e) => e !== eid);
+    if (openElse.length) badges.push(`<b class="bd ${x.alertOpen.some((e) => e !== eid) ? "red" : ""}">${dfT("mob.open_n", { n: openElse.length })}</b>`);
+    if (x.alarm.some((e) => e !== eid)) badges.push(`<b class="bd red">${cesc(this._fmtE(x.alarm.find((e) => e !== eid)))}</b>`);
+    if (!why && x.warn.some((e) => e !== eid)) badges.push(`<b class="bd amber">${cesc(((e) => (x.stuck[e] ? dfStuckTxt(this._hass, e, x.stuck[e]).at : this._fmtE(e)))(x.warn.find((e) => e !== eid)))}</b>`);
     if (x.battery != null && x.battery <= 15) badges.push(`<b class="bd amber">${dfT("mob.battery", { n: Math.round(x.battery) })}</b>`);
     if (x.power != null && x.power >= 5 && !opts.noPower) badges.push(`<b class="bd">${cesc(fmtW(x.power))}</b>`);
     const extra = opts.value ? `<span class="val">${cesc(opts.value)}</span>` : "";
     const room = `${x.doorOpen ? ` · ${dfT("mob.door_open")}` : ""}${opts.room ? ` · ${cesc(opts.room)}` : ""}`;
-    return `<div class="row ${x.on ? "on" : ""} ${x.attention ? "att" : ""}" data-a="more" data-v="${cesc(eid || "")}">
-      <span class="tile ${this._stCls(x)}">${this._iconOf(x) ? `<ha-icon icon="${cesc(this._iconOf(x))}"></ha-icon>` : st ? `<ha-state-icon data-ent="${cesc(eid)}"></ha-state-icon>` : `<ha-icon icon="${DFM_GICON[x.g]}"></ha-icon>`}</span>
-      <span class="txt"><span class="nm"><span class="t">${cesc(x.name)}</span>${badges.join("")}</span><span class="sub">${this._rowVals(x)}${room}</span>
+    // John 23 Dec 14:21: in a list of warnings, a row says what is wrong ("HMS errors · Problem"), not the device's state
+    const whyTxt = why ? x.warn.map((e) => (x.stuck[e] ? Object.values(dfStuckTxt(this._hass, e, x.stuck[e])).join(" · ") : `${this._entShort(x, e)} · ${this._fmtE(e)}`)).join(" · ") : "";
+    const stk = opts.why && (x.offline || Object.keys(x.stuck).length > 0) && ["temperature", "humidity"].includes(x.lk); // TB16: amber, with its own icon
+    return `<div class="row ${x.on ? "on" : ""} ${x.attention ? "att" : ""} ${stk ? "stk" : ""}" data-a="more" data-v="${cesc(why && x.stuck[x.warn[0]] ? x.warn[0] : eid || "")}">
+      <span class="tile ${this._stCls(x)}">${stk ? `<ha-icon icon="mdi:thermometer-alert"></ha-icon>` : this._iconOf(x) ? `<ha-icon icon="${cesc(this._iconOf(x))}"></ha-icon>` : st ? `<ha-state-icon data-ent="${cesc(eid)}"></ha-state-icon>` : `<ha-icon icon="${DFM_GICON[x.g]}"></ha-icon>`}</span>
+      <span class="txt"><span class="nm"><span class="t">${cesc(x.name)}</span>${badges.join("")}</span><span class="sub">${whyTxt ? cesc(whyTxt) : `${this._rowVals(x)}${room}`}</span>
       ${dim ? `<input type="range" class="bri" min="1" max="100" value="${Math.round((st.attributes.brightness || 255) / 2.55)}" data-a="bri" data-v="${cesc(eid)}" aria-label="${dfT("mob.brightness")}">` : ""}</span>
       ${extra}${tog ? `<button class="sw ${x.on || (st && st.state === "on") ? "on" : ""}" role="switch" aria-checked="${x.on}" data-a="tog" data-v="${cesc(eid)}" aria-label="${cesc(x.name)}"><i></i></button>` : ""}
     </div>`;
   },
 
+  /** An entity's own name without its device's ("P2S HMS errors" → "HMS errors"), as the Editor shortens it. */
+  _entShort(x, e) {
+    const hass = this._hass;
+    const ids = x.item.bond ? x.item.members || [] : [x.item.id];
+    const dns = ids.map((d) => (hass.devices || {})[d]).filter(Boolean).map((dv) => dv.name_by_user || dv.name).filter(Boolean).sort((p, q) => q.length - p.length);
+    let n = entName(hass, e);
+    for (const dn of dns) if (n.toLowerCase().startsWith(dn.toLowerCase())) n = n.slice(dn.length).replace(/^[\s\-_·:]+/, "");
+    return n || entName(hass, e);
+  },
+
   /** #51: an air / climate sensor shows all its readings in one line ("20.6° · 63% · PM2.5 6 · VOC 178" + its air dot). */
   // #66: a device that measures the room shows all its readings, temperature first; #67: on / off things say since when.
   _rowVals(x) {
+    if (!x.offline && x.stuck[x.lead] && !x.temps.length) return cesc([dfStuckTxt(this._hass, x.lead, x.stuck[x.lead]).at, x.hums.length ? `${Math.round(x.hums[0])}%` : ""].filter(Boolean).join(" · "));
     if (!x.offline && (x.air.length || ["temperature", "humidity"].includes(x.lk))) {
       const p = [x.temps.length ? `${Math.round(x.temps[0] * 10) / 10}°` : "", x.hums.length ? `${Math.round(x.hums[0])}%` : "", ...x.air.map((q) => `${q.label} ${q.v}`)].filter(Boolean).join(" · ");
       if (p) return `${x.air.length ? this._airDot(x.airR) : ""}${cesc(p)}`;
@@ -207,13 +230,26 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return ((st && st.attributes.friendly_name) || p.entity).split(" ")[0];
   },
 
+  /** TB1: what tells the outside temperature: the source chosen in the Editor, else (or while it is offline) the weather
+   *  service. {entity, name, v} */
+  _outSrc() {
+    const f = this._m && (this._m.floors.find((q) => q.id === this._s.floor) || this._m.floors[0]), hs = this._hass.states;
+    const s = f && f.a.outside && hs[f.a.outside];
+    if (s && live(s)) {
+      const wx = domainOf(s.entity_id) === "weather", v = wx ? s.attributes.temperature : s.state;
+      if (num(v)) return { entity: s.entity_id, name: ((this._hass.devices || {})[((this._hass.entities || {})[s.entity_id] || {}).device_id] || {}).name_by_user || ((this._hass.devices || {})[((this._hass.entities || {})[s.entity_id] || {}).device_id] || {}).name || s.attributes.friendly_name || s.entity_id, v: `${Math.round(Number(v) * 10) / 10}${(wx ? s.attributes.temperature_unit : s.attributes.unit_of_measurement) || "°"}` };
+    }
+    const w = this._weather();
+    return w ? { entity: w.entity_id, name: w.attributes.friendly_name || w.entity_id, v: `${Math.round(Number(w.attributes.temperature) * 10) / 10}${w.attributes.temperature_unit || "°"}` } : null;
+  },
+
   _weather() {
     return Object.values(this._hass.states).find((s) => s.entity_id.startsWith("weather.") && num(s.attributes.temperature)) || null;
   },
 
   _outside() {
-    const w = this._weather();
-    return w ? `${Math.round(Number(w.attributes.temperature) * 10) / 10}${w.attributes.temperature_unit || "°"}` : null;
+    const o = this._outSrc();
+    return o ? o.v : null;
   },
 
   /** 0.15 #23: the comfortable range (the Floorplan card's Comfort settings; defaults 19–25 °C, 30–60 %). */
@@ -240,8 +276,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       cf = this._mainFloor(m);
       cl = climOf(cf);
     }
-    const w = this._weather();
-    const out = this._outside();
+    const w = this._outSrc();
+    const out = w && w.v;
     const R = this._comfortRange();
     const tOff = cl.t != null && (cl.t < R.t0 || cl.t > R.t1);
     const hOff = cl.h != null && (cl.h < R.h0 || cl.h > R.h1);
@@ -254,7 +290,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const part = (cls, a, v, icon, label, val) => `<button class="cp ${cls}" data-a="${a}" data-v="${cesc(v)}"><span class="cpl"><ha-icon icon="${icon}"></ha-icon>${cesc(label)}</span><b>${val}</b></button>`;
     const parts = [
       cl.air != null && part(["", "warn", "bad"][cl.air], "ovs", "comfort", "mdi:air-filter", dfT("mob.air_l"), cesc(dfT(`mob.aq_${cl.air}`)) + (cl.air === 2 && cl.worst ? ` <small>${cesc(dfT("mob.in_room", { room: cl.worst.name }))}</small>` : "")),
-      out && part("", w ? "more" : "ovs", w ? w.entity_id : "comfort", "mdi:weather-partly-cloudy", dfT("mob.outside_l"), cesc(out)),
+      out && part("", w ? "more" : "ovs", w ? w.entity : "comfort", "mdi:weather-partly-cloudy", `${dfT("mob.outside_l")} · ${w.name}`, cesc(out)),
       inV && part(tOff || hOff ? "warn" : "", "ovs", "comfort", "mdi:home-thermometer-outline", cfName ? `${dfT("mob.inside")} · ${cfName}` : dfT("mob.inside"), inV),
     ].filter(Boolean);
     return parts.length ? `<div class="cstrip" style="--n:${parts.length}">${parts.join("")}</div>` : "";
@@ -498,7 +534,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const aTone = !ast ? "" : ast.state === "triggered" ? "att" : ["arming", "pending"].includes(ast.state) ? "warn" : ast.state.startsWith("armed") ? "act" : "";
     const bottom = this._segBar([
       // #116: lights belong to the floor's state, under its plan (first: the one used most).
-      lightsAll.length && { a: "ovs", v: "lights", icon: lightsOn ? "mdi:lightbulb-group" : "mdi:lightbulb-group-off-outline", txt: lightsOn || dfT("scene.all_off"), label: dfT("mob.lights_on", { n: lightsOn }), tone: lightsOn ? "lt" : "" },
+      lightsAll.length && { a: "ovs", v: "lights", icon: "mdi:lightbulb-outline", txt: lightsOn || dfT("scene.all_off"), label: dfT("mob.lights_on", { n: lightsOn }), tone: lightsOn ? "lt" : "" },
       nAl && { a: "items", v: "alarm", icon: "mdi:alarm-light", txt: nAl, label: dfT("mob.alert"), tone: "att" },
       opDev.length && { a: "items", v: "open", icon: nOp ? "mdi:door-open" : "mdi:door-closed", txt: nOp ? dfT("mob.open_n", { n: nOp }) : dfT("mob.all_closed"), label: dfT("mob.openings"), tone: nOpA ? "att" : "" },
       covs.length && { a: "items", v: "cover", icon: nCv ? "mdi:roller-shade" : "mdi:roller-shade-closed", txt: nCv ? dfT("mob.open_n", { n: nCv }) : dfT("mob.all_closed"), label: dfT("mob.shutters"), tone: nCv ? "act" : "" },
@@ -649,7 +685,19 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const pic = this._applPic(x);
     const pct = this._applPct(x, st);
     const tone = ["done"].includes(st.phase) ? "done" : ["attention", "error"].includes(st.phase) ? "att" : st.active ? "run" : "";
-    return `<button class="apt ${tone}" data-a="appl" data-v="${cesc(`${x.floor}|${x.item.id}`)}"${pct != null ? ` style="--p:${pct}"` : ""}><span class="api ${pct != null ? "ring" : ""}">${pic ? this._applPicHtml(x) : this._applIco(x)}</span><b>${cesc(x.name)}</b><small>${cesc(this._applLine(x, st))}</small></button>`;
+    // CD29 section 3 (John 23 Dec): Compact the status only; Balanced with its progress and time left; Detailed with
+    // the programme, the power, the last cycle and its room.
+    const dn = (this._ps || {}).density || "balanced";
+    const ring = dn !== "compact" && pct != null;
+    const line = dn === "compact" ? st.word : this._applLine(x, st);
+    let more = "";
+    if (dn === "detailed") {
+      const S = this._hass.states;
+      const prog = x.ap.program && live(S[x.ap.program]) ? this._fmtE(x.ap.program) : "";
+      const last = this._lastRun(x);
+      more = [prog, st.w, st.active || !last ? "" : dfT("mob.last_run", { t: this._ago(new Date(last).toISOString()) }), this._roomName(x)].filter(Boolean).map((v) => `<small>${cesc(v)}</small>`).join("");
+    }
+    return `<button class="apt ${tone} ${dn === "detailed" ? "dt" : ""}" data-a="appl" data-v="${cesc(`${x.floor}|${x.item.id}`)}"${ring ? ` style="--p:${pct}"` : ""}><span class="api ${ring ? "ring" : ""}">${pic ? this._applPicHtml(x) : this._applIco(x)}</span><b>${cesc(x.name)}</b><small>${cesc(line)}</small>${more}</button>`;
   },
 
   /** The place's name: the property's, else the home's. */
@@ -690,38 +738,104 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return `<header class="hd"><div class="grow"><div class="h1">${dfT("mob.control")}</div><div class="sub">${cesc(this._homeName())}</div></div></header><div class="ctlgrid">${this._ovTiles(m)}${ap}${all}</div>`;
   },
 
-  /** #56 / #57: a room tile: its icon, one badge per overlay with something to say (max 4 + "+n"), its name and values. */
+  /** CD29 (John 23 Dec 12:04): a room tile by the personal density, each built around a need. Compact "What needs
+   *  my attention?" (warnings, who is there as a count); Balanced "What is happening?" (warnings, lights on, open
+   *  doors and windows; readings and who is there in one row under the name); Detailed "What exactly is happening?"
+   *  (John's picture: one wide tile with everything). Warnings are never hidden; counts are the same in each. */
   _tile(m, r) {
-    // Personal density: Compact = name and the most important badges only; Balanced = the room's readings;
-    // Detailed = everything the room has to say (readings, lights on, power, who is there, its devices).
-    const dn = (this._ps || {}).density;
-    const vals = [r.temp != null ? `${r.temp}°` : "", r.hum != null ? `${Math.round(r.hum)}%` : "", r.airR != null ? this._airTxt(r.airR) : ""];
-    if (dn === "detailed") vals.push(r.lightsOn ? dfT("mob.lights_on", { n: r.lightsOn }) : "", r.power >= 1 ? fmtW(r.power) : "", r.people.map((p) => p.name).join(", "), dfT("mob.n_devices", { n: r.items.length }));
-    const line = vals.filter(Boolean).join(" · ");
-    return `<button class="rt" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}"><span class="rti"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span><span class="bds">${this._badges(m, r, dn === "compact" ? 2 : dn === "detailed" ? 4 : 3)}</span><b>${cesc(r.name)}</b><small>${r.airR != null ? this._airDot(r.airR) : ""}${cesc(line || dfT("mob.n_devices", { n: r.items.length }))}</small></button>`;
+    const dn = (this._ps || {}).density || "balanced";
+    const fx = this._roomFacts(m, r);
+    const open = `<button class="rt ${dn === "detailed" ? "dt" : ""}" data-a="room" data-v="${cesc(`${r.floor}|${r.id}`)}">`;
+    const icon = `<span class="rti"><ha-icon icon="${cesc(r.icon)}"></ha-icon></span>`;
+    if (dn === "detailed") return `${open}${this._tileDetailed(r, fx, icon)}</button>`;
+    const bd = this._badgeCols(fx.badges.filter((x) => x.warn || dn !== "compact"), dn === "compact" ? 2 : 3);
+    const ppl = fx.people;
+    let line = "";
+    if (dn === "compact") line = ppl.length ? `<span class="pcnt"><ha-icon icon="mdi:account-group-outline"></ha-icon>${ppl.length}</span>` : "";
+    else {
+      const vals = [r.temp != null ? `${r.temp}°` : "", r.hum != null ? `${Math.round(r.hum)}%` : ""].filter(Boolean).join(" · ");
+      line = `${cesc(vals)}${ppl.length ? `<span class="avs">${this._avs(ppl, 3)}</span>` : ""}`;
+    }
+    return `${open}${icon}${bd}<b>${cesc(r.name)}</b>${line ? `<small>${line}</small>` : ""}</button>`;
   },
 
-  /** #71: a room's overlay badges, built once for its tile and its row. */
-  _badges(m, r, max = 3) {
+  /** What a room has to say, for its tile in every density (CD29). Warnings first: an opening set to alert and the
+   *  alarm (red), offline, a low battery or a device problem, air not good (amber). Then lights on and the open doors
+   *  and windows that are not an alert. */
+  _roomFacts(m, r) {
     const f = m.floors.find((q) => q.id === r.floor);
-    const bd = [];
-    for (const o of this._overlayList(f)) {
-      const mem = this._members(o, r.items);
-      let v = null;
-      if (o === "security") v = r.items.reduce((t, x) => t + x.alertOpen.length + x.alarm.length, 0) || null;
-      else if (o === "lights") v = mem.filter((x) => x.on).length || null;
-      else if (o === "comfort") v = mem.filter((x) => x.lk === "climate" && x.on).length || null;
-      else if (o === "energy") v = r.power >= 1 ? fmtW(r.power) : null;
-      else if (o === "network") v = r.offline || null;
-      else if (o === "health") v = r.low + r.warns || null;
-      else if (o === "cleaning") v = mem.filter((x) => x.on).length || null;
-      else if (o === "people") v = r.people.length || null;
-      else if (o !== "live" && o !== "plan") v = mem.filter((x) => x.now.has(o)).length || null;
-      if (v) bd.push([DFM_BPRIO[o] ?? 5, `<b class="tb2" style="--c:${DFM_OVC[o] || "#8a8f98"}"><ha-icon icon="${cesc(this._ovIcon(o, f))}"></ha-icon>${cesc(String(v))}</b>`]);
+    const S = this._hass.states;
+    const alertSet = new Set(r.items.flatMap((x) => x.alertOpen));
+    const opens = [...new Set(r.items.flatMap((x) => x.open))];
+    const alarm = r.items.reduce((t, x) => t + x.alarm.length, 0);
+    const lights = this._overlayList(f).includes("lights") ? this._members("lights", r.items).filter((x) => x.on).length : r.lightsOn;
+    const kind = (e) => {
+      const dc = ((S[e] || {}).attributes || {}).device_class || "";
+      return /window/.test(dc) ? "win" : /door|garage|gate/.test(dc) ? "door" : "other";
+    };
+    const C = DFM_OVC;
+    const red = "var(--dfm-red)";
+    const amber = "var(--dfm-amber)";
+    const badges = [];
+    const nAl = opens.filter((e) => alertSet.has(e)).length;
+    if (alarm) badges.push({ warn: true, c: red, icon: "mdi:alarm-light", v: alarm });
+    if (nAl) badges.push({ warn: true, c: red, icon: "mdi:door-open", v: nAl });
+    if (r.offline) badges.push({ warn: true, c: amber, icon: "mdi:lan-disconnect", v: r.offline });
+    if (r.low + r.warns) badges.push({ warn: true, c: amber, icon: r.low ? "mdi:battery-alert-variant-outline" : "mdi:alert-outline", v: r.low + r.warns });
+    if (r.airR) badges.push({ warn: true, c: r.airR > 1 ? red : amber, icon: "mdi:air-filter", v: "" });
+    if (lights) badges.push({ c: C.lights, icon: "mdi:lightbulb-outline", v: lights });
+    if (opens.length - nAl) badges.push({ c: C.security, icon: "mdi:door-open", v: opens.length - nAl });
+    // the Detailed tile's words for the same things
+    const chips = [];
+    for (const k of ["win", "door", "other"]) {
+      const list = opens.filter((e) => kind(e) === k);
+      if (!list.length) continue;
+      const key = { win: "mob.n_win_open", door: "mob.n_door_open", other: "mob.open_n" }[k];
+      chips.push({ c: list.some((e) => alertSet.has(e)) ? red : C.security, icon: k === "win" ? "mdi:window-open-variant" : "mdi:door-open", t: dfT(key, { n: list.length }) });
     }
-    if (!bd.length && r.people.length) bd.push([6, `<b class="tb2" style="--c:${DFM_OVC.people}"><ha-icon icon="mdi:account"></ha-icon>${r.people.length}</b>`]);
-    // #92-13: no "+n": only the most important ones that fit (3), never over the room's name.
-    return bd.sort((a, b) => a[0] - b[0]).slice(0, max).map((x) => x[1]).join("");
+    if (alarm) chips.unshift({ c: red, icon: "mdi:alarm-light", t: dfT("mob.alert") });
+    if (r.offline) chips.push({ c: amber, icon: "mdi:lan-disconnect", t: dfT("mob.n_offline", { n: r.offline }) });
+    if (r.low) chips.push({ c: amber, icon: "mdi:battery-alert-variant-outline", t: dfT("mob.n_low", { n: r.low }) });
+    if (r.warns) chips.push({ c: amber, icon: "mdi:alert-outline", t: dfT("mob.n_warn", { n: r.warns }) });
+    if (lights) chips.push({ c: C.lights, icon: "mdi:lightbulb-outline", t: dfT("mob.lights_on", { n: lights }) });
+    const people = r.people.map((p) => m.people.find((q) => q.entity === p.entity) || p);
+    return { badges, chips, people, appl: r.items.filter((x) => x.ap && x.on) };
+  },
+
+  /** Badges in columns from the right, `per` to a column (John 12:12: "right column up to 2-3 icons and if more move
+   *  to a second column to the left"); never over the room's icon (CD24). */
+  _badgeCols(list, per) {
+    if (!list.length) return "";
+    const cols = [];
+    for (let i = 0; i < list.length; i += per) cols.push(`<span class="bcol">${list.slice(i, i + per).map((x) => this._badge1(x)).join("")}</span>`);
+    return `<span class="bds">${cols.join("")}</span>`;
+  },
+
+  _badge1(x) {
+    return `<b class="tb2" style="--c:${x.c}"><ha-icon icon="${x.icon}"></ha-icon>${x.v !== "" ? cesc(String(x.v)) : ""}</b>`;
+  },
+
+  /** People as small round pictures (or their first letter), at most `max` and "+n". */
+  _avs(ppl, max) {
+    const hue = (p) => [...String(p.entity || p.name || "")].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+    const one = (p) => `<i class="av1" style="background:hsl(${hue(p)} 55% 52%)">${p.pic ? `<img src="${cesc(p.pic)}" alt="">` : cesc(String(p.name || p.entity || "?").replace(/^person\./, "").slice(0, 1).toUpperCase())}</i>`;
+    return ppl.slice(0, max).map(one).join("") + (ppl.length > max ? `<i class="av1 more">+${ppl.length - max}</i>` : "");
+  },
+
+  /** CD29 Detailed (John's picture): name with the devices and the area; the readings, the air and the power; the
+   *  openings, warnings and lights in words; who is there, by name, and the appliances running. */
+  _tileDetailed(r, fx, icon) {
+    const meta = [dfT("mob.n_devices", { n: r.items.length }), r.ar && r.ar.area_m2 ? `${r.ar.area_m2} m²` : ""].filter(Boolean).join(" · ");
+    const rd = [];
+    if (r.temp != null) rd.push(`<span><ha-icon icon="mdi:thermometer"></ha-icon>${r.temp}°</span>`);
+    if (r.hum != null) rd.push(`<span><ha-icon icon="mdi:water-percent"></ha-icon>${Math.round(r.hum)}%</span>`);
+    if (r.airR != null) rd.push(`<span class="chp" style="--c:${["#2e9d5b", "var(--dfm-amber)", "var(--dfm-red)"][r.airR]}"><ha-icon icon="mdi:air-filter"></ha-icon>${cesc(this._airTxt(r.airR))}</span>`);
+    if (r.power >= 1) rd.push(`<span><ha-icon icon="mdi:lightning-bolt"></ha-icon>${cesc(fmtW(r.power))}</span>`);
+    const chips = fx.chips.map((x) => `<span class="chp" style="--c:${x.c}"><ha-icon icon="${x.icon}"></ha-icon>${cesc(x.t)}</span>`).join("");
+    // John 12:54: no names on any tile, the avatars say who (the name on a long press)
+    const ppl = fx.people.map((p) => `<span class="pn" title="${cesc(p.name || "")}">${this._avs([p], 1)}</span>`).join("");
+    const ap = fx.appl.map((x) => `<span class="pn"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${cesc(x.name)} · ${cesc(dfT("appl.running").toLowerCase())}</span>`).join("");
+    return `<span class="dth">${icon}<b>${cesc(r.name)}</b><small>${cesc(meta)}</small></span>${rd.length ? `<span class="dtr">${rd.join("")}</span>` : ""}${chips ? `<span class="dtc">${chips}</span>` : ""}${ppl || ap ? `<span class="dtp">${ppl}${ppl && ap ? '<i class="vsep"></i>' : ""}${ap}</span>` : ""}`;
   },
 
   /** #60: "Home control": one big tile per overlay; a tap opens its sheet. */
@@ -729,20 +843,159 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const f = m.floors.find((q) => q.id === this._s.floor);
     const ovs = this._overlayList(f).filter((o) => o !== "live" && o !== "plan");
     if (m.people.length && !ovs.includes("people")) ovs.unshift("people");
+    const dn = (this._ps || {}).density || "balanced";
     const tiles = ovs.map((o) => {
-      const t = o === "people" ? dfT("mob.k_of_n_home", { k: m.people.filter((p) => p.home).length, n: m.people.length }) : this._sum(o, m.items, true);
-      let body = "";
-      if (o === "people") body = `<span class="pchips">${m.people.slice(0, 4).map((p) => `<span class="pc ${p.home ? "home" : ""}"><span class="av">${p.pic ? `<img src="${cesc(p.pic)}" alt="">` : cesc(p.name.slice(0, 1))}</span>${cesc(p.name.split(" ")[0])}</span>`).join("")}${m.people.length > 4 ? `<span class="pc">+${m.people.length - 4}</span>` : ""}</span>`;
-      if (o === "energy") {
+      // CD29 (John 23 Dec 12:04, section 2): the tile's line by the personal density
+      const dt = this._ovDense(o, m, dn);
+      const t = dt ? dt.t : o === "people" ? dfT("mob.k_of_n_home", { k: m.people.filter((p) => p.home).length, n: m.people.length }) : this._sum(o, m.items, true);
+      let body = dt ? dt.body || "" : "";
+      if (!dt && o === "people") body = `<span class="pchips">${m.people.slice(0, 4).map((p) => `<span class="pc ${p.home ? "home" : ""}"><span class="av">${p.pic ? `<img src="${cesc(p.pic)}" alt="">` : cesc(p.name.slice(0, 1))}</span>${cesc(p.name.split(" ")[0])}</span>`).join("")}${m.people.length > 4 ? `<span class="pc">+${m.people.length - 4}</span>` : ""}</span>`;
+      if (o === "energy" && dn === "detailed") {
         const rs = m.rooms.filter((r) => r.power >= 1).sort((a, b) => b.power - a.power).slice(0, 3);
         const max = rs.length ? rs[0].power : 1;
-        body = `<span class="bars">${rs.map((r) => `<span class="bar1"><span>${cesc(r.name)}</span><small>${cesc(fmtW(r.power))}</small><i style="width:${Math.max(4, (r.power / max) * 100).toFixed(0)}%"></i></span>`).join("")}</span>`;
+        body += `<span class="bars">${rs.map((r) => `<span class="bar1"><span>${cesc(r.name)}</span><small>${cesc(fmtW(r.power))}</small><i style="width:${Math.max(4, (r.power / max) * 100).toFixed(0)}%"></i></span>`).join("")}</span>`;
       }
       const quiet = !t || [dfT("mob.all_off"), dfT("mob.all_closed"), dfT("mob.all_online"), dfT("mob.all_fine"), dfT("mob.quiet")].includes(t);
       const att = o === "security" && /\d/.test(t);
       return `<button class="ot ${quiet ? "quiet" : ""} ${att ? "att" : ""}" data-a="ovs" data-v="${cesc(o)}" style="--c:${DFM_OVC[o] || "#8a8f98"}"><span class="oti"><ha-icon icon="${cesc(o === "people" ? OVERLAYS.people.icon : this._ovIcon(o, f))}"></ha-icon></span><b>${cesc(o === "people" ? OVERLAYS.people.label : this._ovLabel(o, f))}</b><small>${cesc(t || "")}</small>${body}</button>`;
     });
     return tiles.sort((a, b) => Number(a.includes(" quiet ")) - Number(b.includes(" quiet "))).join("");
+  },
+
+  /** CD29 section 2 (John 23 Dec): what a Home control tile says in each density. Compact: the one number;
+   *  Balanced: the number and the next fact; Detailed: the breakdown. null: the tile as before (overlays of one's own). */
+  _ovDense(o, m, dn) {
+    const C = dn === "compact";
+    const D = dn === "detailed";
+    const mem = this._members(o, m.items);
+    const n = (f) => mem.filter(f).length;
+    const join = (...a) => a.filter(Boolean).join(" · ");
+    const lines = (a) => (a.length ? `<span class="otl">${a.map((x) => `<span>${cesc(x)}</span>`).join("")}</span>` : "");
+    if (o === "people") {
+      const home = m.people.filter((p) => p.home);
+      const t = dfT("mob.n_home", { n: home.length });
+      if (C) return { t };
+      // John 12:27 / 12:28: Balanced: the avatars top right, one under the other like a room tile's badges; more
+      // than 3 start a second column to the left (at most 6, then "+n" in the last place)
+      if (!D) {
+        if (!home.length) return { t };
+        const shown = home.length > 6 ? home.slice(0, 5) : home;
+        const cells = shown.map((p) => this._avs([p], 1));
+        if (home.length > 6) cells.push(`<i class="av1 more">+${home.length - 5}</i>`);
+        const cols = [];
+        for (let i = 0; i < cells.length; i += 3) cols.push(`<span class="acol">${cells.slice(i, i + 3).join("")}</span>`);
+        return { t, body: `<span class="avs tr">${cols.join("")}</span>` };
+      }
+      return { t, body: `<span class="otl">${m.people.map((p) => `<span class="pn" title="${cesc(p.name)}">${this._avs([p], 1)}${cesc(p.room ? p.room.name : p.home ? dfT("mob.home") : dfT("mob.away"))}</span>`).join("")}</span>` };
+    }
+    if (o === "lights") {
+      const k = n((x) => x.on);
+      if (!mem.length) return null;
+      if (C) return { t: k ? dfT("mob.n_on", { n: k }) : dfT("mob.all_off") };
+      const t = dfT("mob.k_of_n_on", { k, n: mem.length });
+      if (!D) return { t };
+      const rs = m.rooms.map((r) => [r.name, this._members("lights", r.items).filter((x) => x.on).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
+      return { t, body: lines(rs.slice(0, 4).map(([nm, c]) => `${nm} · ${c}`)) };
+    }
+    if (o === "comfort") {
+      const ts = mem.flatMap((x) => x.temps);
+      const hs = mem.flatMap((x) => x.hums);
+      const t0 = dfmAvg(ts);
+      const h0 = dfmAvg(hs);
+      if (t0 == null && h0 == null) return null;
+      if (C) return { t: t0 != null ? `${t0}°` : `${Math.round(h0)}%` };
+      if (!D) return { t: join(t0 != null ? `${t0}°` : "", h0 != null ? `${Math.round(h0)}%` : "") };
+      const rng = (a, u, r) => (a.length ? (Math.min(...a) === Math.max(...a) ? `${r(a[0])}${u}` : `${r(Math.min(...a))}–${r(Math.max(...a))}${u}`) : "");
+      const one = (v) => Math.round(v * 10) / 10;
+      const ex = [...mem.filter((x) => x.lk === "climate" && x.on).map((x) => `${x.name} · ${this._stateTxt(x)}`), ...m.rooms.filter((r) => r.airR).map((r) => `${r.name} · ${this._airTxt(r.airR)}`)];
+      return { t: join(rng(ts, "°", one), rng(hs, "%", Math.round)), body: lines(ex.slice(0, 3)) };
+    }
+    if (o === "security") {
+      const opens = [...new Set(mem.flatMap((x) => x.open))];
+      const al = n((x) => x.alarm.length);
+      const acp = Object.keys(this._hass.states).find((e) => e.startsWith("alarm_control_panel.") && live(this._hass.states[e]));
+      const panel = acp ? this._fmtE(acp) : "";
+      const main = al ? dfT("mob.alert") : opens.length ? dfT("mob.open_n", { n: opens.length }) : dfT("mob.all_closed");
+      if (C) return { t: main };
+      if (!D) return { t: join(main, panel) };
+      const S = this._hass.states;
+      const dc = (e) => ((S[e] || {}).attributes || {}).device_class || "";
+      const w = opens.filter((e) => /window/.test(dc(e))).length;
+      const d = opens.filter((e) => /door|garage|gate/.test(dc(e))).length;
+      const by = [w ? dfT("mob.n_win_open", { n: w }) : "", d ? dfT("mob.n_door_open", { n: d }) : "", opens.length - w - d ? dfT("mob.open_n", { n: opens.length - w - d }) : ""].filter(Boolean);
+      return { t: al ? dfT("mob.alert") : by.length ? by.join(" · ") : dfT("mob.all_closed"), body: panel ? lines([`${dfT("mob.alarm_panel")} · ${panel}`]) : "" };
+    }
+    if (o === "health") {
+      const off = n((x) => x.offline);
+      const low = n((x) => x.battery != null && x.battery <= 15);
+      const wr = n((x) => x.warn.length);
+      const all = off + low + wr;
+      if (C) return { t: all ? dfT("mob.n_issues", { n: all }) : dfT("mob.all_fine") };
+      const parts = [off ? dfT("mob.n_offline", { n: off }) : "", low ? dfT("mob.n_low", { n: low }) : "", wr ? dfT("mob.n_warn", { n: wr }) : ""].filter(Boolean);
+      if (!D) return { t: parts.length ? parts.join(" · ") : dfT("mob.all_fine") };
+      return { t: all ? dfT("mob.n_issues", { n: all }) : dfT("mob.all_fine"), body: lines(parts) };
+    }
+    if (o === "network") {
+      if (!mem.length) return null;
+      const off = n((x) => x.offline);
+      if (C) return { t: off ? dfT("mob.n_offline", { n: off }) : dfT("mob.all_online") };
+      const t = dfT("mob.k_of_n_online", { k: mem.length - off, n: mem.length });
+      if (!D) return { t };
+      return { t, body: lines(mem.filter((x) => x.offline).slice(0, 3).map((x) => `${x.name} · ${dfT("mob.offline")}`)) };
+    }
+    if (o === "cleaning") {
+      const r = mem.find((x) => x.on) || mem[0];
+      if (!r) return null;
+      const st = this._stateTxt(r);
+      if (C) return { t: st };
+      const bat = r.battery != null ? dfT("mob.battery", { n: Math.round(r.battery) }) : "";
+      const at = r.st && r.st.attributes ? r.st.attributes.current_room || r.st.attributes.room || "" : "";
+      if (!D) return { t: join(st, r.on ? "" : bat) };
+      return { t: join(r.name, st), body: lines([at ? String(at) : "", bat].filter(Boolean)) };
+    }
+    if (o === "energy") {
+      // John 23 Dec 13:54 / 13:55: the tile was empty while its sheet listed readings. It now counts what the sheet
+      // shows (every device with a power reading, not only the Energy overlay's own markers); Balanced adds what is
+      // using power now: the two biggest, by name.
+      const meas = m.items.filter((x) => x.power != null);
+      if (!meas.length) return null;
+      const w = meas.reduce((t, x) => t + (x.power || 0), 0);
+      const S = this._hass.states;
+      const day = [...new Set(meas.flatMap((x) => x.ents))].filter((e) => S[e] && /kwh/i.test(S[e].attributes.unit_of_measurement || "") && /today|daily|_day/.test(e) && num(S[e].state));
+      const kwh = day.reduce((t, e) => t + Number(S[e].state), 0);
+      // CD49 (John 23 Dec 15:21): with a house meter in Home Assistant's Energy settings, the first line is the house
+      // ("345 W house", one line); without one, the devices on the plan, as before
+      const house = this._houseW();
+      if (C) return { t: fmtW(house != null ? house : w) };
+      const t = house != null ? dfT("mob.w_house", { w: fmtW(house) }) : fmtW(w);
+      const today = day.length ? dfT("mob.today", { v: fmtKwh(kwh) }) : "";
+      const top = meas.filter((x) => x.power >= 1).sort((a, b) => b.power - a.power);
+      if (D) return { t, body: lines([today, house != null ? dfT("mob.on_plan", { w: fmtW(w) }) : ""].filter(Boolean)) };
+      return { t, body: lines(top.slice(0, 2).map((x) => `${x.name} · ${fmtW(x.power)}`)) };
+    }
+    return null;
+  },
+
+  /** CD49: the house's power now, from Home Assistant's Energy settings (the grid's live power sensor, every grid
+   *  source together), as the Floorplan card's Energy overlay reads them; asked again every 5 minutes. null: none. */
+  _houseW() {
+    const now = Date.now();
+    if (!this._ePrefsAt || now - this._ePrefsAt > 300000) {
+      this._ePrefsAt = now;
+      try {
+        this._hass.callWS({ type: "energy/get_prefs" }).then((p) => {
+          const rates = (p.energy_sources || []).filter((s) => s.type === "grid").flatMap((s) => [s.stat_rate, ...(s.flow_from || []).map((f) => f.stat_rate)]).filter((e) => e && String(e).includes("."));
+          const was = (this._eRates || []).join();
+          this._eRates = [...new Set(rates)];
+          if (this._eRates.join() !== was) this._kick(true);
+        }).catch(() => (this._eRates = []));
+      } catch (_e) {
+        this._eRates = [];
+      }
+    }
+    const vals = (this._eRates || []).map((e) => powerW(this._hass.states[e])).filter((v) => v != null);
+    if (this._watch) for (const e of this._eRates || []) this._watch.add(e);
+    return vals.length ? vals.reduce((a, b) => a + b, 0) : null;
   },
 
   /** #41 / #76: a room's devices by kind: one card per group (header inside, flat rows), each folds; Lights has
@@ -762,8 +1015,30 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const onN = tg.filter((x) => x.on).length;
       const master = tg.length ? `<button class="rmaster ${onN ? "on" : ""}" data-a="rmaster" data-v="${cesc(tg.map((x) => x.lead).join(","))}" data-on="${onN ? 1 : 0}">${onN}/${tg.length}<i></i></button>` : "";
       const fo = !!gfold[g];
-      return `<section class="rcard gcard ${fo ? "folded" : ""}"><div class="rch" data-a="gfold" data-v="${g}"><span class="rtile gi g-${g}"><ha-icon icon="${DFM_GICON[g]}"></ha-icon></span><b>${dfmGroupLabel(g)}</b><span class="gs">${cesc(sum)}</span>${master}<span class="go"><ha-icon icon="mdi:chevron-${fo ? "right" : "down"}"></ha-icon></span></div>${fo ? "" : tiles + list.map((x) => this._row(x)).join("")}</section>`;
+      return `<section class="rcard gcard ${fo ? "folded" : ""}"><div class="rch" data-a="gfold" data-v="${g}"><span class="rtile gi g-${g}"><ha-icon icon="${DFM_GICON[g]}"></ha-icon></span><b>${dfmGroupLabel(g)}</b><span class="gs">${cesc(sum)}</span>${master}<span class="go"><ha-icon icon="mdi:chevron-${fo ? "right" : "down"}"></ha-icon></span></div>${fo ? "" : tiles + list.map((x) => this._row(x)).join("") + (g === "comfort" ? this._tbRow(r) : "")}</section>`;
     }).join("");
+  },
+
+  /** TB18: under a room's thermometers: its thermal behaviour in short, opening the room profile. Not in rooms
+   *  that can have no results (no thermometer, or no heating, AC or door to go by). */
+  _tbRow(r) {
+    const f = this._m.floors.find((q) => q.id === r.floor);
+    if (!f) return "";
+    const C = (this._tbC = this._tbC || {}), c = C[f.id] || (C[f.id] = { t: 0, d: null });
+    if (!c.busy && Date.now() - c.t > 600000) {
+      c.busy = true;
+      this._hass.callWS({ type: "device_floorplan/thermal", plan_id: f.id }).then((d) => (c.d = d.busy ? null : d)).catch(() => {}).finally(() => { c.busy = false; c.t = Date.now() - (c.d ? 0 : 590000); this._kick(true); });
+    }
+    if (!c.d) return "";
+    const d = c.d, res = d.rooms[r.id] || {}, o = d.outside.value;
+    if (!res.can) return "";
+    const cool = dfTbSeasons([res], o, d.unit).first === "cool";
+    // of the outside range nearest to now that has a number
+    const near = (k) => { const q = (res[k] || []).filter((x) => x.v != null); return q.sort((x, y) => Math.abs(x.key + d.step / 2 - (o ?? 0)) - Math.abs(y.key + d.step / 2 - (o ?? 0)))[0]; };
+    const dn = cool ? dfTbPick(res, "c") : near("d"), up = cool ? near("u") : dfTbPick(res, "w");
+    const n = (x) => `${dfTbNum(Math.abs(x.v), { coarse: res.coarse })}°`;
+    const txt = [dn && dn.v != null ? dfT("tb.row_cools", { v: n(dn) }) : "", up && up.v != null ? dfT("tb.row_warms", { v: n(up) }) : ""].filter(Boolean).join(" · ") || dfT("tb.not_yet");
+    return `<div class="row" data-a="tb" data-v="${cesc(r.id)}" data-n="${cesc(r.name)}"><span class="tile"><ha-icon icon="mdi:home-thermometer-outline"></ha-icon></span><span class="txt"><span class="nm"><span class="t">${dfT("tb.thermal")}</span></span><span class="sub">${cesc(txt)}</span></span><ha-icon class="chev" icon="mdi:chevron-right"></ha-icon></div>`;
   },
 
   _roomPage(m) {
@@ -777,7 +1052,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const band = folded ? "" : `<div class="cut" data-swipe="room">${this._slot(f.id, "live", r.id, "room")}
         <button class="nav l" data-a="step" data-z="room" data-v="-1" aria-label="${dfT("mob.prev_room")}"><ha-icon icon="mdi:chevron-left"></ha-icon></button>
         <button class="nav r" data-a="step" data-z="room" data-v="1" aria-label="${dfT("mob.next_room")}"><ha-icon icon="mdi:chevron-right"></ha-icon></button>${foldBtn}</div>`;
-    return `<header class="hd room"><div class="grow"><div class="h1">${cesc(r.name)}</div><div class="sub">${r.airR != null ? this._airDot(r.airR) : ""}${cesc([this._vals(r), r.airR != null ? this._airTxt(r.airR) : "", r.ar && r.ar.area_m2 ? `${r.ar.area_m2} m²` : ""].filter(Boolean).join(" · "))}</div></div>${this._thumb(f, r.id)}${folded ? foldBtn : ""}</header>
+    return `<header class="hd room"><div class="grow"><div class="h1">${cesc(r.name)}</div><div class="sub">${r.airR != null ? this._airDot(r.airR) : ""}${cesc([this._vals(r), r.airR != null ? this._airTxt(r.airR) : "", r.ar && r.ar.area_m2 ? `${r.ar.area_m2}\u00a0m²` : ""].filter(Boolean).join(" · "))}</div></div>${this._thumb(f, r.id)}${folded ? foldBtn : ""}</header>
       ${band}
       ${groups || `<div class="none">${dfT("mob.nothing")}</div>`}`;
   },

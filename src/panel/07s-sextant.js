@@ -88,16 +88,169 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return a.some((p, i) => !b[i] || Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) > tol);
   },
 
+  /** The floor's sync settings per kind {picture, rooms, anchors, proxies}: {dir, auto}, from its connection
+   *  (mode df: all DF → Sextant; sx: from Sextant; proxies: only them, in pdir). _sxForce overrides (a preview). */
+  _sxSettings(planId) {
+    if (this._sxForce) return { picture: { dir: "df", auto: false }, rooms: { dir: "df", auto: false }, anchors: { dir: "df", auto: false }, proxies: { dir: "df", auto: false }, ...this._sxForce };
+    const c = ((this._sxState && this._sxState.settings) || {})[planId] || {};
+    const a = !!c.auto, k = (dir) => ({ dir, auto: a });
+    if (c.mode === "sx") return { picture: k("off"), rooms: k("sx"), anchors: k("off"), proxies: k("sx") };
+    if (c.mode === "proxies") return { picture: k("off"), rooms: k("off"), anchors: k("off"), proxies: k(c.pdir === "df" ? "df" : "sx") };
+    return { picture: k("df"), rooms: k("df"), anchors: k("df"), proxies: k("df") };
+  },
+
+  /** How Sextant's drawing of this floor sits on DF's picture: the similarity (turn, one scale, shift) from Sextant's
+   *  pixels to this picture's pixels, least squares on the centres of the rooms both have (same HA area). k = scale,
+   *  err = the average distance left (this picture's pixels), n = rooms used. Null with fewer than 2 rooms. */
+  _sxFit(sxFloor, dfRooms) {
+    const cen = (P) => {
+      let a = 0, cx = 0, cy = 0;
+      P.forEach(([x0, y0], i) => { const [x1, y1] = P[(i + 1) % P.length]; const c = x0 * y1 - x1 * y0; a += c; cx += (x0 + x1) * c; cy += (y0 + y1) * c; });
+      return Math.abs(a) < 1e-9 ? [P.reduce((t, q) => t + q[0], 0) / P.length, P.reduce((t, q) => t + q[1], 0) / P.length] : [cx / (3 * a), cy / (3 * a)];
+    };
+    const pairs = [];
+    for (const z of sxFloor.zones || []) {
+      if (!z || z.no_go || !z.area_id || !dfRooms[z.area_id] || !Array.isArray(z.cords) || z.cords.length < 3) continue;
+      pairs.push([cen(z.cords.map((c) => [c.x, c.y])), cen(dfRooms[z.area_id])]);
+    }
+    if (pairs.length < 2) return null;
+    const n = pairs.length;
+    const mx = pairs.reduce((t, q) => t + q[0][0], 0) / n, my = pairs.reduce((t, q) => t + q[0][1], 0) / n;
+    const nx = pairs.reduce((t, q) => t + q[1][0], 0) / n, ny = pairs.reduce((t, q) => t + q[1][1], 0) / n;
+    let sxx = 0, sxy = 0, ss = 0;
+    for (const [[x, y], [u, v]] of pairs) {
+      const a = x - mx, b = y - my, c = u - nx, d = v - ny;
+      sxx += a * c + b * d; sxy += a * d - b * c; ss += a * a + b * b;
+    }
+    if (ss < 1e-9) return null;
+    const k = Math.hypot(sxx, sxy) / ss, th = Math.atan2(sxy, sxx);
+    const co = k * Math.cos(th), si = k * Math.sin(th), r6 = (v) => Math.round(v * 1e6) / 1e6;
+    const t = { a: r6(co), b: r6(-si), c: r6(si), d: r6(co), tx: r6(nx - (co * mx - si * my)), ty: r6(ny - (si * mx + co * my)), k, turn: (th * 180) / Math.PI, n };
+    t.err = pairs.reduce((s2, [[x, y], [u, v]]) => s2 + Math.hypot(t.a * x + t.b * y + t.tx - u, t.c * x + t.d * y + t.ty - v), 0) / n;
+    return t;
+  },
+
+  /** Sextant's version (manifest), e.g. "2026.12.21.2"; Take over needs 2026.12.13.5 (Undo brings the picture back). */
+  async _sxVersion() {
+    if (this._sxVer !== undefined) return this._sxVer;
+    try { this._sxVer = ((await this._hass.callWS({ type: "manifest/get", integration: "sextant" })) || {}).version || null; } catch (e) { this._sxVer = null; }
+    return this._sxVer;
+  },
+
+  _sxAtLeast(v, want) {
+    const a = String(v || "").split(".").map(Number), b = want.split(".").map(Number);
+    for (let i = 0; i < b.length; i++) { if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i]; }
+    return true;
+  },
+
   _sxHex(m) {
     return String(m || "").toLowerCase().replace(/[^0-9a-f]/g, "");
   },
 
   /** The DF device that is a Sextant scanner (Bermuda's Bluetooth proxies): by MAC (its Bluetooth or Wi-Fi one), else name. */
-  _sxScannerDevice(addr, scn) {
+  /** Sextant's coordinate frame for a picture W × H: every floor's points are on the picture stretched to 2000 pixels
+   *  wide (Sextant's sextant-map.js MAP_FRAME_WIDTH: "The layout's coordinate frame is NOT the image's natural
+   *  pixels"), and its scale is pixels of that frame per metre. k = Sextant pixels per DF picture pixel. */
+  _sxFrame(W, H) {
+    const w = 2000;
+    return { w, h: W ? (w * H) / W : 0, k: W ? w / W : 1 };
+  },
+
+  /** The Sextant notification's link, ?sextant=<plan id> (John 24 Dec 14:59): that floor, then the Sextant window.
+   *  The address is put back without it, so a reload doesn't open the window again. */
+  _sxFromUrl() {
+    const u = new URL(window.location.href), pid = u.searchParams.get("sextant");
+    if (pid === null) return;
+    u.searchParams.delete("sextant");
+    window.history.replaceState(window.history.state, "", u.pathname + (u.search || "") + u.hash);
+    const p = this.plans.find((x) => x.id === pid);
+    if (!p) return;
+    if (p.id !== this.s.planId) this._openPlan(p.id);
+    void this._sxSyncOpen(p.id).catch(() => {});
+  },
+
+  // ------------------------------------------------- map position (John 24 Dec 14:54: it goes with DF's main floor)
+  /** DF's main floor (the property's; without a property, the only floor), when it is aligned on the map. */
+  _sxSiteMain(p) {
+    const pr = this.property || {};
+    const main = pr.main_plan ? this.plans.find((x) => x.id === pr.main_plan) : (p && this.plans.filter((x) => x.kind === "floor").length <= 1 ? p : null);
+    return main && main.geo && typeof main.geo.lat === "number" && typeof main.geo.lon === "number" && main.north != null && main.width && main.height && this._mpp(main) ? main : null;
+  },
+
+  /** Whether option 1 on plan p will set Sextant's map position: the main floor is aligned and is p, or is in Sextant already. */
+  _sxSiteGoes(res, p) {
+    const m = this._sxSiteMain(p);
+    if (!m) return false;
+    const mine = (f) => f && f.source && f.source.integration === "device_floorplan" && f.source.id === m.id;
+    return m.id === p.id || (((res && res.layout && res.layout.floor) || []).some(mine));
+  },
+
+  /** After option 1: Sextant's map position from DF's main floor. Sextant's site is where its house frame's origin is
+   *  (lat / lon) and its turn (° clockwise); the frame is Sextant's reference floor in metres (sextant/property gives
+   *  each floor's place in it). DF's main floor: its picture's centre at geo, turned by wrap(−north). */
+  async _sxSiteSync() {
+    const m = this._sxSiteMain(this._plan());
+    if (!m) return;
+    const res = await this._hass.callWS({ type: "sextant/layout/get" });
+    const f = ((res && res.layout && res.layout.floor) || []).find((x) => x && x.source && x.source.integration === "device_floorplan" && x.source.id === m.id);
+    if (!f || !(f.scale > 0)) return;
+    const prop = await this._hass.callWS({ type: "sextant/property" });
+    const frames = (prop && prop.frames) || {}, fr = frames[f.name];
+    if (!fr || (!fr.registered && Object.keys(frames).length > 1)) return; // not in the house frame yet: nothing sure to send
+    const SF = this._sxFrame(m.width, m.height), wrap = (a) => ((a % 360) + 360) % 360, rad = (a) => (a * Math.PI) / 180;
+    const rot = ([x, y], a) => { const c = Math.cos(rad(a)), s = Math.sin(rad(a)); return [x * c - y * s, x * s + y * c]; };
+    const theta = (Math.atan2(fr.sin, fr.cos) * 180) / Math.PI;
+    const rM = wrap(-Number(m.north)), rs = wrap(rM - theta);
+    const mc = [SF.w / 2 / f.scale, SF.h / 2 / f.scale]; // the picture's centre, in the floor's metres
+    // The origin of the house frame, in metres east / south of the main floor's centre on the map.
+    const a = rot([-fr.tx, -fr.ty], rs), b = rot(mc, rM), off = [a[0] - b[0], a[1] - b[1]];
+    const lat0 = m.geo.lat, R = 6378137;
+    const lat = lat0 - (off[1] / R) * (180 / Math.PI), lon = m.geo.lon + (off[0] / (R * Math.cos(rad(lat0)))) * (180 / Math.PI);
+    const cur = res.layout.site;
+    if (cur && Math.abs(cur.lat - lat) < 1e-7 && Math.abs(cur.lon - lon) < 1e-7 && Math.abs(wrap((cur.rotation || 0) - rs + 180) - 180) < 0.01) return;
+    await this._hass.callWS({ type: "sextant/site/set", lat: Math.round(lat * 1e8) / 1e8, lon: Math.round(lon * 1e8) / 1e8, rotation: Math.round(rs * 1000) / 1000 });
+  },
+
+  _sxScannerDevice(addr, scn, positions) {
+    // John 24 Dec 02:32: one board can be several DF devices with the same MAC (ESPHome Kitchen and its FRITZ!Box
+    // tracker). The one placed on this floor wins, a confirmed place before an approximate one; then the Bluetooth MAC
+    // before the Wi-Fi MAC; then the one with Sextant's name; then DF's own order.
     const ah = this._sxHex(addr), wh = this._sxHex(scn && scn.wifi_mac);
+    const pos = positions || (this.work && this.work.positions) || {};
     const macOf = (x) => (x.macs || [x.mac]).map((m) => this._sxHex(m)).filter(Boolean);
-    return this.devices.find((x) => macOf(x).some((m) => m === ah || (wh && m === wh)))
-      || this.devices.find((x) => scn && scn.name && x.name === scn.name) || null;
+    const how = (x) => { const m = macOf(x); return m.includes(ah) ? 0 : wh && m.includes(wh) ? 1 : scn && scn.name && x.name === scn.name ? 2 : -1; };
+    const placed = (x) => (pos[x.id] ? (pos[x.id].approx ? 1 : 0) : 2);
+    let best = null, bk = null;
+    for (const x of this.devices) {
+      const h = how(x);
+      if (h < 0) continue;
+      const k = [placed(x), h, scn && scn.name && x.name === scn.name ? 0 : 1];
+      if (!best || k[0] < bk[0] || (k[0] === bk[0] && (k[1] < bk[1] || (k[1] === bk[1] && k[2] < bk[2])))) { best = x; bk = k; }
+    }
+    return best;
+  },
+
+  /** For the background sync (Sextant's map names proxies by a slug only): slug → the DF device on this floor. */
+  _sxNames(res, planId) {
+    const p = this.plans.find((q) => q.id === planId);
+    if (!p) return;
+    const pos = (this.work && this._plan() && this._plan().id === planId ? this.work.positions : p.positions) || {};
+    const slug = (t) => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "_").replace(/^_+|_+$/g, "");
+    const names = {};
+    for (const [addr, scn] of Object.entries((res && res.scanners) || {})) {
+      const d = this._sxScannerDevice(addr, scn, pos);
+      if (!d || !pos[d.id]) continue;
+      if (scn && scn.name) names[slug(scn.name)] = d.id;
+      if (scn && scn.entity_id) names[slug(String(scn.entity_id).split(".").pop())] = d.id;
+    }
+    for (const f of ((res && res.layout && res.layout.floor) || [])) {
+      for (const r of (f && f.receivers) || []) {
+        if (!r || !r.address || !r.entity_id) continue;
+        const d = this._sxScannerDevice(r.address, ((res && res.scanners) || {})[String(r.address).toLowerCase()], pos);
+        if (d && pos[d.id]) names[slug(String(r.entity_id).split(".").pop())] = d.id;
+      }
+    }
+    void this._ws("sextant_sync", { names: { [planId]: names } }).catch(() => {});
   },
 
   /** Anchor pins: the same named points on every floor of the house, so Sextant lines the floors up. Three corners of
@@ -107,12 +260,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const fe = p.frame_eff || {};
     if (!fe.house || !fe.box) return { pins: [], note: "" };
     const lined = (q) => q.id === fe.ref || !!(q.align && "x" in q.align);
-    if (!lined(p)) return { pins: [], note: "This floor isn't lined up with the other floors yet, so no anchors are sent (Align it in the Measure step)." };
+    if (!lined(p)) return { pins: [], note: "" }; // internal: Sextant's floors are lined up by these; nothing to say to the user
     const boxes = this.plans.filter((q) => (q.frame_eff || {}).house && q.frame_eff.ref === fe.ref && q.frame_eff.box && lined(q)).map((q) => q.frame_eff.box);
     if (boxes.length < 2) return { pins: [], note: "" };
     let x1 = Math.max(...boxes.map((b) => b.x)), y1 = Math.max(...boxes.map((b) => b.y));
     let x2 = Math.min(...boxes.map((b) => b.x + b.w)), y2 = Math.min(...boxes.map((b) => b.y + b.h));
-    if (x2 - x1 <= 0 || y2 - y1 <= 0) return { pins: [], note: "The floors don't overlap in the house frame, so no anchors are sent." };
+    if (x2 - x1 <= 0 || y2 - y1 <= 0) return { pins: [], note: "" }; // internal, nothing to tell the user
     const ix = (x2 - x1) * 0.05, iy = (y2 - y1) * 0.05;
     [x1, x2, y1, y2] = [x1 + ix, x2 - ix, y1 + iy, y2 - iy];
     const b = fe.box, r1 = (v) => Math.round(v * 10) / 10;
@@ -129,8 +282,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (p.kind !== "floor" || p.site) return { problem: "Only floors go to Sextant; this is a view or a site plan." };
     const W = p.width || 0, H = p.height || 0;
     const sc = this._scale();
-    if (!W || !H || !sc.x || !sc.y) return { problem: "Measure this floor first: Sextant works in metres (Measure)." };
+    if (!W || !H || !sc.x || !sc.y) return { problem: "Measure this floor first, in the Measure step. Sextant needs its size in metres." };
     const mpp = (sc.x + sc.y) / 2, r1 = (v) => Math.round(v * 10) / 10;
+    const FR = this._sxFrame(W, H).k; // DF picture pixels → Sextant's frame (what is sent); the rest stays DF pixels
     const problems = [], notes = [];
     if (/\//.test(p.name) || /\.[A-Za-z0-9]{1,5}$/.test(p.name)) problems.push(`Sextant refuses a floor name with a slash or ending like a file name (“${p.name}”). Rename the floor first.`);
     // Rooms (spec A: gaps under 30 cm closed in what is sent; the DF plan stays as drawn).
@@ -148,7 +302,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const pts = pts0.map(([x, y]) => [r1(x), r1(y)]);
       curRooms[aid] = pts;
       (byName[name.toLowerCase()] = byName[name.toLowerCase()] || []).push(name);
-      rooms.push({ id: aid, name, area_id: aid, cords: pts.map(([x, y]) => ({ x, y })) });
+      rooms.push({ id: aid, name, area_id: aid, cords: pts.map(([x, y]) => ({ x: r1(x * FR), y: r1(y * FR) })) });
     }
     for (const list of Object.values(byName)) if (list.length > 1) problems.push(`Two rooms on this floor are called “${list[0]}”. Sextant needs different names: rename one in Home Assistant.`);
     // Anchors.
@@ -157,20 +311,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const curPins = {};
     for (const q of an.pins) curPins[q.name] = [q.x, q.y];
     // Bluetooth proxies Sextant knows, placed on this floor (an approximate place isn't sent).
-    const curProx = {}, proxies = [], approx = [];
+    const curProx = {}, proxies = [], approx = [], approxSx = [];
     for (const [addr, scn] of Object.entries((res && res.scanners) || {})) {
       const d = this._sxScannerDevice(addr, scn);
       const pos = d && this.work.positions[d.id];
       if (!pos) continue;
-      if (pos.approx) { approx.push(d.name); continue; }
+      if (pos.approx) { approx.push(scn && scn.name && scn.name !== d.name ? `${d.name} (${scn.name} in Sextant)` : d.name); approxSx.push((scn && scn.name) || d.name); continue; }
       const h = this._heightOf(d, pos);
       const now = { x: r1((pos.x * W) / 100), y: r1((pos.y * H) / 100), ...(h != null ? { h } : {}) };
       curProx[this._sxHex(addr)] = now;
-      proxies.push({ address: String(addr).toLowerCase(), x: now.x, y: now.y, ...(h != null ? { height: h } : {}) });
+      proxies.push({ address: String(addr).toLowerCase(), x: r1(now.x * FR), y: r1(now.y * FR), ...(h != null ? { height: h } : {}) });
     }
-    if (approx.length) notes.push(`Not sent, their place is approximate: ${approx.join(", ")}. Confirm their place first.`);
+    if (approx.length) notes.push(approx.length === 1 ? `Won't be sent, because its place in DF is approximate: ${approx[0]}. Confirm its place first.` : `Won't be sent, because their place in DF is approximate: ${approx.join(", ")}. Confirm their place first.`);
     // B: per kind, a list whose items didn't change since the last send is left out (Sextant doesn't touch it).
-    const L = last && last.v === 2 ? last : null;
+    const L = last && last.v === 3 ? last : null; // v3 (0.16.16): sent in Sextant's frame; a v2 send went in DF pixels, so it is sent again whole
     const tol = 0.05 / mpp;
     const sameKeys = (a, b) => { const ka = Object.keys(a).sort(), kb = Object.keys(b || {}).sort(); return ka.length === kb.length && ka.every((k, i) => k === kb[i]); };
     const roomsSame = !!L && sameKeys(curRooms, L.rooms) && Object.keys(curRooms).every((k) => !this._sxMoved(curRooms[k], L.rooms[k], tol));
@@ -179,104 +333,41 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const a = curProx[k], b = L.proxies[k];
       return !this._sxMoved([[a.x, a.y]], [[b.x, b.y]], tol) && ((a.h == null && b.h == null) || (a.h != null && b.h != null && Math.abs(a.h - b.h) <= 0.05));
     });
-    const floor = { id: p.id, name: p.name, ...(p.floor_id ? { floor_id: p.floor_id } : {}), level: Number.isFinite(p.level) ? p.level : 0, scale: Math.round((1 / mpp) * 1000) / 1000 };
+    const floor = { id: p.id, name: p.name, ...(p.floor_id ? { floor_id: p.floor_id } : {}), level: Number.isFinite(p.level) ? p.level : 0, scale: Math.round((FR / mpp) * 1000) / 1000 };
+    // 0.16.10: only the kinds set to go DF → Sextant (the floor's sync settings); a kind that follows Sextant, or isn't
+    // shared, is left out, so Sextant keeps (and on a take-over moves) its own.
+    const S = this._sxSettings(p.id);
+    const goes = { rooms: S.rooms.dir === "df", pins: S.anchors.dir === "df", proxies: S.proxies.dir === "df" };
     // A list goes when it changed, or on the first send when it has items (an empty list would only remove).
-    if (L ? !roomsSame : rooms.length) floor.rooms = rooms;
-    if (L ? !pinsSame : an.pins.length) floor.pins = an.pins;
-    if (L ? !proxSame : proxies.length) floor.proxies = proxies;
+    if (goes.rooms && (L ? !roomsSame : rooms.length)) floor.rooms = rooms;
+    const pinsSx = an.pins.map((q) => ({ ...q, x: r1(q.x * FR), y: r1(q.y * FR) }));
+    if (goes.pins && (L ? !pinsSame : an.pins.length)) floor.pins = pinsSx;
+    if (goes.proxies && (L ? !proxSame : proxies.length)) floor.proxies = proxies;
     const kinds = ["rooms", "pins", "proxies"].filter((k) => k in floor);
-    // Taken over (adopt), everything goes: Sextant's own items must all be replaced, whatever was sent before.
-    const full = { ...floor, rooms, pins: an.pins, proxies, adopt: true };
+    // Taken over (adopt), every kind that goes DF → Sextant goes whole; the rest of Sextant's floor moves into this
+    // picture's frame with the fit (transform, Sextant 2026.12.9.1+).
+    const full = { ...floor, adopt: true };
+    if (goes.rooms) full.rooms = rooms;
+    if (goes.pins) full.pins = pinsSx;
+    if (goes.proxies) full.proxies = proxies;
+    const sxFloor = ((res && res.layout && res.layout.floor) || []).find((f) => f && ((f.source && f.source.integration === "device_floorplan" && f.source.id === p.id) || (p.floor_id && f.floor_id === p.floor_id) || String(f.name || "").trim().toLowerCase() === p.name.trim().toLowerCase()));
+    const fit = sxFloor && !(sxFloor.source && sxFloor.source.integration === "device_floorplan") ? this._sxFit(sxFloor, curRooms) : null;
+    if (fit) full.transform = { a: fit.a * FR, b: fit.b * FR, c: fit.c * FR, d: fit.d * FR, tx: fit.tx * FR, ty: fit.ty * FR }; // Sextant's old frame → DF pixels → Sextant's new frame
+    if (fit) fit.size = (fit.k * (sxFloor.scale || 0)) / (1 / mpp); // a metre in Sextant is this many metres here
+    if (fit) fit.cm = Math.round((fit.err * mpp) * 100);
+    // Sextant has one scale per floor: when this floor's two directions differ, DF sends their mean. Said in the
+    // preview only, and only when the chosen settings send this picture and its scale (John 23 Dec 18:03).
+    const skew = Math.abs(sc.x - sc.y) / mpp;
+    let skewNote = "";
+    if (skew > 0.015 && S.picture.dir === "df") {
+      skewNote = `DF's horizontal and vertical measurement scales differ by ${Math.round(skew * 1000) / 10}%. Sextant will use their average, which may result in small differences in calculated distances.`;
+    }
     return {
-      floor, full, kinds, problems, notes, gaps,
+      floor, full, kinds, problems, notes, gaps, fit, sxFloor: sxFloor ? sxFloor.name : null, goes, approxSx, skewNote,
       counts: { rooms: rooms.length, pins: an.pins.length, proxies: proxies.length },
       same: { rooms: roomsSame, pins: pinsSame, proxies: proxSame },
-      sent: { v: 2, rooms: curRooms, pins: curPins, proxies: curProx },
+      sent: { v: 3, rooms: curRooms, pins: curPins, proxies: curProx },
     };
-  },
-
-  async _sxOpen() {
-    const p = this._plan();
-    this.s.menu = null;
-    this.s.dialog = { type: "sextant", busy: true, adopt: false };
-    this._render();
-    const d = this.s.dialog;
-    try {
-      await this._flushSave();
-      const [res, sy] = await Promise.all([this._hass.callWS({ type: "sextant/layout/get" }), this._ws("sextant_sync").catch(() => ({}))]);
-      d.before = res && res.layout ? res.layout : null;
-      d.prevSent = ((sy && sy.sent) || {})[p.id] || null;
-      d.plan = this._sxPayload(res, d.prevSent);
-      d.backup = sy && sy.backup && sy.backup.plan === p.id ? sy.backup : null;
-      if (!d.plan.problem && !d.plan.problems.length) await this._sxDry(d);
-    } catch (e) {
-      d.plan = { problem: `Sextant didn't answer: ${(e && e.message) || e}` };
-    }
-    d.busy = false;
-    if (this.s.dialog === d) this._render();
-  },
-
-  /** The dry run: what Sextant would do with this floor (with "Take over" when chosen). */
-  async _sxDry(d) {
-    try {
-      d.report = await this._ws("sextant_import", { plan_id: this._plan().id, floor: this._sxFloorOut(d), dry_run: true });
-      d.err = "";
-    } catch (e) {
-      d.report = null;
-      d.err = `Sextant would refuse this floor: ${(e && e.message) || e}`;
-    }
-  },
-
-  async _sxAdopt() {
-    const d = this.s.dialog;
-    if (!d || d.busy) return;
-    d.adopt = !d.adopt;
-    d.busy = true; this._render();
-    await this._sxDry(d);
-    d.busy = false;
-    if (this.s.dialog === d) this._render();
-  },
-
-  async _sxSend() {
-    const d = this.s.dialog;
-    if (!d || !d.plan || !d.report || d.busy) return;
-    d.busy = true; this._render();
-    const p = this._plan();
-    try {
-      if (d.before) await this._ws("sextant_sync", { backup: { plan: p.id, floor: p.name, at: Date.now(), layout: d.before, sent: d.prevSent } });
-      const rep = await this._ws("sextant_import", { plan_id: p.id, floor: this._sxFloorOut(d), dry_run: false });
-      // What was sent is kept only when Sextant applied it (a floor drawn in Sextant, not taken over, is skipped whole).
-      if (!this._sxFloorRep(rep).skipped) await this._ws("sextant_sync", { sent: { [p.id]: d.plan.sent } }).catch(() => null);
-      this.s.dialog = null;
-      const n = this._sxCount(rep);
-      this._toast(`Sent to Sextant: ${p.name}${n ? ` · ${n} change${n === 1 ? "" : "s"}` : ""}`, false);
-    } catch (e) {
-      d.err = `Sextant refused: ${(e && e.message) || e}. Nothing was changed.`;
-      d.busy = false;
-    }
-    this._render();
-  },
-
-  async _sxUndo() {
-    const d = this.s.dialog;
-    if (!d || !d.backup || d.busy) return;
-    d.busy = true; this._render();
-    try {
-      await this._hass.callWS({ type: "sextant/layout/save", layout: d.backup.layout });
-      // The "last sent" state goes back with the layout.
-      await this._ws("sextant_sync", { backup: null, sent: { [d.backup.plan]: d.backup.sent || null } });
-      this.s.dialog = null;
-      this._toast("Sextant's layout is back as it was before the last send", false);
-    } catch (e) {
-      d.err = `Sextant refused the undo: ${(e && e.message) || e}`;
-      d.busy = false;
-    }
-    this._render();
-  },
-
-  /** The floor as sent: changed lists only, or everything when taking over. */
-  _sxFloorOut(d) {
-    return d.adopt ? d.plan.full : d.plan.floor;
   },
 
   /** The floor entry of Sextant's report and how many items it creates, updates or removes. */
@@ -297,120 +388,193 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return why ? `${nm} (${why})` : String(nm);
   },
 
-  _sextantHtml(dlg, wrap) {
-    const p = this._plan();
-    const head = `<h2>Send to Sextant</h2><p>The rooms, the anchors that line up your floors, and the placed Bluetooth proxies of ${nm(p ? p.name : "")} go into Sextant, with this floor's picture and scale. Sextant marks them as Device Floorplan's: what was drawn in Sextant is not changed unless you take it over.</p>`;
-    if (dlg.busy && !dlg.plan) return wrap(`${head}<p>Asking Sextant…</p>`, 720);
-    const P = dlg.plan || {};
-    const KIND = { rooms: "rooms", pins: "anchors", proxies: "proxies" };
-    const li = (t, xs) => (xs && xs.length ? `<li><b>${xs.length}</b> ${t}<small> · ${xs.map((x) => esc(this._sxItem(x))).join(", ")}</small></li>` : "");
-    let body = "";
-    if (P.problem) body = `<div class="box">${esc(P.problem)}</div>`;
-    else if (P.problems && P.problems.length) body = `<div class="box">${P.problems.map((x) => `<p style="margin:0 0 6px">${esc(x)}</p>`).join("")}</div>`;
-    else if (!P.kinds.length && !dlg.adopt && !(typeof this._sxFloorRep(dlg.report).skipped === "string")) body = `<p>Nothing to send: everything is as it was at the last send.</p>`;
-    else {
-      const f = this._sxFloorRep(dlg.report);
-      const floorSkipped = typeof f.skipped === "string" ? f.skipped : "";
-      const skipped = !!floorSkipped || ["rooms", "pins", "proxies"].some((k) => ((f[k] || {}).skipped || []).length);
-      const lines = ["rooms", "pins", "proxies"].map((k) => {
-        if (!(k in this._sxFloorOut(dlg))) return `<li><small>${KIND[k][0].toUpperCase()}${KIND[k].slice(1)}: unchanged since the last send, left as they are</small></li>`;
-        const r = f[k] || {};
-        return li(`${KIND[k]} new`, r.created) + li(`${KIND[k]} updated`, r.updated) + li(`${KIND[k]} removed (no longer on this floor)`, r.removed) + li(`${KIND[k]} skipped`, r.skipped);
-      }).join("");
-      const R = dlg.report || {};
-      const spots = li("spots would be clipped to their room", R.confined) + li("spots would lose their room", R.orphaned_spots) + li("items would be lost", R.lost);
-      body = floorSkipped ? `<div class="box">Sextant already has <b>${esc(f.floor || p.name)}</b>, drawn in Sextant, so it leaves this floor as it is. To send it, take it over below: Sextant then uses this floor's picture, scale, rooms and proxies.</div>
-        <label class="pachoice"><input type="checkbox" data-act="sxadopt" ${dlg.adopt ? "checked" : ""} ${dlg.busy ? "disabled" : ""}><span><b>Take over what is already in Sextant</b><small>Its rooms keep their settings (sensors, keep). What only Sextant has (spots, no-go areas, proxies not placed here) stays where it was on Sextant's old picture: check it in Sextant.</small></span></label>`
-        : `${dlg.report ? `<p>Into Sextant's floor <b>${esc(f.floor || p.name)}</b>${f.created ? " (a new floor)" : ""}${f.name_kept ? ` (its name stays “${esc(f.name_kept)}”)` : ""}:</p>
-        <ul style="margin:4px 0 8px;padding-left:20px;line-height:1.5">${lines}${spots}
-        ${P.gaps ? `<li>Closed <b>${P.gaps}</b> small gap${P.gaps === 1 ? "" : "s"} between rooms (under 30 cm; your plan stays as drawn)</li>` : ""}</ul>` : ""}
-        ${P.notes.map((x) => `<p style="font-size:13px;margin:0 0 6px">${esc(x)}</p>`).join("")}
-        ${skipped || dlg.adopt ? `<label class="pachoice"><input type="checkbox" data-act="sxadopt" ${dlg.adopt ? "checked" : ""} ${dlg.busy ? "disabled" : ""}><span><b>Take over what is already in Sextant</b><small>Skipped items were drawn in Sextant (same room, anchor or proxy). Taken over, DF updates them, with this floor's picture and scale, and from then on they are DF's. Check the result in Sextant.</small></span></label>` : ""}`;
+  /** 0.16.10: what a take-over moves (Sextant's dry run) and how the two drawings line up. */
+  _sxMovedHtml(dlg, P) {
+    const f = this._sxFloorRep(dlg.report);
+    const R = dlg.report || {};
+    const out = [];
+    if (P.fit) {
+      const pct = Math.round((1 / P.fit.size - 1) * 100);
+      out.push(`Lined up on <b>${P.fit.n}</b> room${P.fit.n === 1 ? "" : "s"}: Sextant's drawing is ${pct === 0 ? "the same size" : `${Math.abs(pct)} % ${pct > 0 ? "larger" : "smaller"}`}${Math.abs(P.fit.turn) >= 0.1 ? `, turned ${Math.round(Math.abs(P.fit.turn) * 10) / 10}°` : ""}; room centres within ${P.fit.cm} cm on average.`);
     }
-    const bk = dlg.backup ? `<p style="font-size:13px;margin:10px 0 0">Last send: ${esc(new Date(dlg.backup.at).toLocaleString())}. <b>Undo last send</b> puts Sextant's layout back as it was before it.</p>` : "";
-    const fr = this._sxFloorRep(dlg.report);
-    const canSend = !!(dlg.report && !(P.problems || []).length && !(typeof fr.skipped === "string") && (dlg.adopt || (P.kinds && P.kinds.length)));
-    return wrap(`${head}${body}${bk}<div class="err" id="formerr">${esc(dlg.err || "")}</div>
-      <div class="acts">${dlg.backup ? `<button class="btn" data-act="sxundo" ${dlg.busy ? "disabled" : ""}>Undo last send</button>` : ""}<button class="btn" data-act="closedlg">Close</button>${canSend ? `<button class="btn primary" data-act="sxsend" ${dlg.busy ? "disabled" : ""}>Send</button>` : ""}</div>`, 720);
+    if ((R.images || []).length) out.push(`Sextant's plan picture of ${esc(f.floor || (this._plan() || {}).name || "this floor")} will be replaced by DF's picture.`);
+    out.push("Sextant will measure its Wi-Fi signal map again. Positions in its history will stay where they were. Reload any Sextant page open on this floor afterwards.");
+    return out.map((x) => `<p style="font-size:13px;margin:0 0 6px">${x}</p>`).join("");
   },
 
-  // ------------------------------------------------------------------ Changes made in Sextant (sextant_layout_changed)
-  /** Listen while the Editor is open (to-do 7). Our own imports (source device_floorplan) are skipped. */
+  /** Is Sextant's plan picture of this floor the same file as DF's (byte for byte)? true / false, or null when
+   *  either can't be read. For the window's summary (John 23 Dec 18:07). */
+  async _sxSamePicture(res, p, sxName) {
+    try {
+      const file = this._sxMapFile(res, sxName);
+      const src = this._imgSrc(p);
+      if (!file || !src) return null;
+      const [a, b] = await Promise.all([
+        this._hass.fetchWithAuth(`/api/sextant/map/${encodeURIComponent(file)}`).then((r) => (r.ok ? r.arrayBuffer() : null)),
+        fetch(src).then((r) => (r.ok ? r.arrayBuffer() : null)),
+      ]);
+      if (!a || !b) return null;
+      if (a.byteLength !== b.byteLength) return false;
+      const x = new Uint8Array(a), y = new Uint8Array(b);
+      for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+      return true;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  // ------------------------------------------------------------------ Start from Sextant (0.16.10, scenario B)
+  /** The Sextant floors DF has no plan for (matched by DF's marker, HA floor or name), with what each holds. */
+  _sxNewFloors(res) {
+    return ((res && res.layout && res.layout.floor) || []).filter((f) => f && f.name && f.scale > 0
+      && !this.plans.some((q) => (f.source && f.source.integration === "device_floorplan" && f.source.id === q.id) || (f.floor_id && q.floor_id === f.floor_id) || q.name.trim().toLowerCase() === String(f.name).trim().toLowerCase()))
+      .map((f) => ({ name: f.name, floor_id: f.floor_id || null, rooms: (f.zones || []).filter((z) => z && !z.no_go && z.area_id).length, proxies: (f.receivers || []).length, file: this._sxMapFile(res, f.name) }));
+  },
+
+  /** A floor's plan picture in Sextant: the map whose name is the floor's, ignoring case, spaces, _ - and extension. */
+  _sxMapFile(res, floorName) {
+    const key = (t) => String(t || "").replace(/\.[a-z0-9]+$/i, "").toLowerCase().replace(/[\s_-]+/g, "");
+    return ((res && res.maps) || []).find((m) => key(m) === key(floorName)) || null;
+  },
+
+  /** A new DF floor from a Sextant floor: its picture, its scale as the measurement, its rooms (by HA area, with a room
+   *  pin at each centre) and its proxies (by MAC, on DF devices not placed on another plan). Sextant's floor stays
+   *  Sextant's. Returns {plan, rooms, proxies, skipped} or throws. */
+  async _sxStartFrom(floorName) {
+    await this._flushSave();
+    const res = await this._hass.callWS({ type: "sextant/layout/get" });
+    const f = ((res && res.layout && res.layout.floor) || []).find((x) => x && x.name === floorName);
+    if (!f || !(f.scale > 0)) throw new Error(`Sextant's floor “${floorName}” has no measurements yet.`);
+    const file = this._sxMapFile(res, f.name);
+    if (!file) throw new Error(`Sextant has no plan picture for “${f.name}”.`);
+    const resp = await this._hass.fetchWithAuth(`/api/sextant/map/${encodeURIComponent(file)}`);
+    if (!resp.ok) throw new Error(`Sextant's plan picture couldn't be read (${resp.status}).`);
+    const blob = await resp.blob();
+    const type = blob.type || (/\.svg$/i.test(file) ? "image/svg+xml" : "image/png");
+    const floorOk = f.floor_id && this.floors.some((x) => x.floor_id === f.floor_id) && !this.plans.some((x) => x.floor_id === f.floor_id);
+    let lv = Number.isInteger(f.level) ? f.level : 0;
+    while (!floorOk && this.plans.some((x) => x.kind === "floor" && x.level === lv)) lv++;
+    const plan = await this._ws("plan/create", { name: f.name, kind: "floor", ...(floorOk ? { floor_id: f.floor_id } : { floor_id: null, level: lv }) });
+    this.plans.push(plan);
+    await this._uploadFile(plan, new File([blob], file, { type }), true);
+    const W = plan.width, H = plan.height;
+    if (!W || !H) throw new Error("The plan picture has no size.");
+    const pc = (v, n) => Math.round(Math.min(100, Math.max(0, (v * 100) / n)) * 1000) / 1000;
+    const SF = this._sxFrame(W, H), dfScale = f.scale / SF.k; // Sextant's points are in its 2000-wide frame
+    // The scale as two measurements, across and down, half the picture each (Sextant has one scale).
+    const refs = [
+      { ax: 25, ay: 50, bx: 75, by: 50, length: Math.round(((W * 0.5) / dfScale) * 1000) / 1000, dir: "h" },
+      { ax: 50, ay: 25, bx: 50, by: 75, length: Math.round(((H * 0.5) / dfScale) * 1000) / 1000, dir: "v" },
+    ];
+    const shapes = {}, anchors = {};
+    for (const z of f.zones || []) {
+      if (!z || z.no_go || !z.area_id || !this.areaById.get(z.area_id) || !Array.isArray(z.cords) || z.cords.length < 3) continue;
+      const pts = z.cords.map((c) => [pc(c.x, SF.w), pc(c.y, SF.h)]);
+      shapes[z.area_id] = pts;
+      const cx = pts.reduce((t, q) => t + q[0], 0) / pts.length, cy = pts.reduce((t, q) => t + q[1], 0) / pts.length;
+      anchors[z.area_id] = { x: Math.round(cx * 1000) / 1000, y: Math.round(cy * 1000) / 1000 };
+    }
+    const positions = {}, skipped = [];
+    for (const r of f.receivers || []) {
+      if (!r || !r.cords || !r.address) continue;
+      const d = this._sxScannerDevice(r.address, ((res && res.scanners) || {})[String(r.address).toLowerCase()], {});
+      if (!d) { skipped.push(r.entity_id || r.address); continue; }
+      if (this.plans.some((q) => q.id !== plan.id && (q.positions || {})[d.id])) { skipped.push(d.name); continue; }
+      positions[d.id] = { x: pc(r.cords.x, SF.w), y: pc(r.cords.y, SF.h), ...(typeof r.height === "number" ? { h: r.height } : {}) };
+    }
+    const upd = await this._ws("plan/update", { plan_id: plan.id, refs, shapes, anchors, positions, anchors_centered: true });
+    Object.assign(plan, upd);
+    this._sxNames(res, plan.id);
+    this.plans.sort((a, b) => this._planOrder(a) - this._planOrder(b));
+    return { plan, rooms: Object.keys(shapes).length, proxies: Object.keys(positions).length, skipped };
+  },
+
+  // ------------------------------------------------------------------ Changes made in Sextant (0.16.10)
+  /** The backend follows Sextant for the kinds set to Sextant → DF, automatically (DF open or not) and says what it
+   *  moved (device_floorplan_sextant_synced): the open floor takes the same moves, so a later save doesn't undo them. */
   _sxWatch(conn) {
     if (!conn || typeof conn.subscribeEvents !== "function" || !this._sxAvailable() || this._sxUnsub) return;
-    conn.subscribeEvents((ev) => this._sxOnChanged(ev), "sextant_layout_changed").then((u) => { this._sxUnsub = u; }).catch(() => {});
+    // Offered once (per browser), the first time DF finds Sextant (John 23 Dec 16:55).
+    if (!lsGet("sx_hint", false)) { lsSet("sx_hint", true); setTimeout(() => this._toast("Sextant found: connect your floors in Settings & tools → Sextant and Device Floorplan", false), 4000); }
+    conn.subscribeEvents((ev) => this._sxSynced(ev), "device_floorplan_sextant_synced").then((u) => { this._sxUnsub = u; }).catch(() => {});
+    // Manually: what waits shows in the Editor (a dot on Settings & tools and one line with Review).
+    conn.subscribeEvents((ev) => this._sxWaitNote((ev.data || {}).n), "device_floorplan_sextant_waiting").then((u) => { this._sxUnsub2 = u; }).catch(() => {});
+    this._ws("sextant_sync").then((st) => {
+      this._sxState = st || {};
+      const n = Object.values((st && st.waiting) || {}).reduce((t, w) => t + ((w && w.rows) || []).length, 0);
+      if (n) this._sxWaitNote(n);
+    }).catch(() => {});
+    // The MACs of Sextant's proxies, once per Editor session (the background follow matches them by slug).
+    this._hass && this._hass.callWS({ type: "sextant/layout/get" }).then((res) => {
+      for (const q of this.plans) if (q.kind === "floor" && !q.site) this._sxNames(res, q.id);
+    }).catch(() => {});
+  },
+
+  /** After a save: a floor whose proxies are kept in step DF → Sextant, automatically, sends the proxies moved in DF
+   *  since the last sync (a few seconds after the last save, so dragging doesn't send every step). */
+  _sxAfterSave(planId) {
+    const c = ((this._sxState && this._sxState.settings) || {})[planId];
+    if (!c || !c.keep || c.pdir !== "df" || !c.auto || !this._sxAvailable()) return;
+    clearTimeout(this._sxPushT);
+    this._sxPushT = setTimeout(async () => {
+      try {
+        if (this.s.planId !== planId || (this.s.dialog && this.s.dialog.type === "sxsync")) return;
+        const res = await this._hass.callWS({ type: "sextant/layout/get" });
+        const p = this._plan();
+        const match = this._sxMatch(res, p);
+        if (!match) return;
+        const d = { res, match, conn: c, cmp: this._sxCompare(res, p, match.f) };
+        const rows = this._sxPending(d).map((x) => ({ ...x, on: true }));
+        if (!rows.length) return;
+        await this._sxProxiesDo(d, { kind: "proxies", pdir: "df", rows, review: true, auto: true });
+        await this._sxAgreeNow(planId);
+        this._toast(`Sent to Sextant: ${rows.map((x) => x.name).join(", ")}`, false);
+      } catch (e) {
+        this._toast(`Sextant didn't take the moved proxies: ${(e && e.message) || e}`, false);
+      }
+    }, 4000);
+  },
+
+  /** After the user reviewed (or the floor was disconnected): the dot and the count follow what still waits. */
+  _sxWaitFrom(st) {
+    if (!st) return;
+    this._sxState = st;
+    this._sxWaitN = Object.values(st.waiting || {}).reduce((t, w) => t + ((w && w.rows) || []).length, 0);
+  },
+
+  _sxWaitNote(n) {
+    this._sxWaitN = n || 0;
+    if (n) this._toast(`${n} Bluetooth prox${n === 1 ? "y" : "ies"} moved in Sextant`, false, [["sxopen", "Review"]]);
+    this._render();
+  },
+
+  _sxSynced(ev) {
+    const e = (ev && ev.data) || {};
+    const p = this._plan();
+    if (!p || !this.work || e.plan_id !== p.id || !Array.isArray(e.moves) || !e.moves.length) return;
+    const names = [];
+    for (const m of e.moves) {
+      const pos = this.work.positions[m.device];
+      if (!pos) continue;
+      names.push((this.byId.get(m.device) || {}).name || m.name);
+      // An Undo of a first placement takes the device off the plan again (to: null).
+      if (!m.to) { delete this.work.positions[m.device]; if (p.positions) delete p.positions[m.device]; continue; }
+      Object.assign(pos, { x: m.to[0], y: m.to[1] });
+      delete pos.approx;
+      if ("h_to" in m) { if (m.h_to == null) delete pos.h; else pos.h = m.h_to; }
+    }
+    // Like the backend's copy, not a change of the user's: nothing to save, no Undo step here (Undo is in Sync).
+    if (p.positions) for (const m of e.moves) if (m.to && p.positions[m.device]) Object.assign(p.positions[m.device], { x: m.to[0], y: m.to[1] });
+    if (names.length) this._toast(`${e.undo ? "Sextant sync undone" : "Updated from Sextant"}: ${names.join(", ")}`, false);
+    this._render();
   },
 
   _sxUnwatch() {
     if (this._sxUnsub) { try { this._sxUnsub(); } catch (e) { /* the connection is gone */ } }
+    if (this._sxUnsub2) { try { this._sxUnsub2(); } catch (e) { /* the connection is gone */ } }
+    this._sxUnsub2 = null;
     this._sxUnsub = null;
   },
 
-  _sxOnChanged(ev) {
-    const src = ev && ev.data && ev.data.source;
-    if (src === "device_floorplan" || (src && src.integration === "device_floorplan")) return;
-    clearTimeout(this._sxT);
-    this._sxT = setTimeout(() => this._sxPull().catch(() => {}), 1500);
-  },
 
-  /** DF's own items changed in Sextant: proxies moved there move here (Undo); new room shapes ask first. */
-  async _sxPull() {
-    const p = this._plan();
-    if (!p || !this.work || !p.width || !p.height) return;
-    const sy = await this._ws("sextant_sync");
-    const last = ((sy && sy.sent) || {})[p.id];
-    if (!last || last.v !== 2) return;
-    const res = await this._hass.callWS({ type: "sextant/layout/get" });
-    const own = (it) => !!(it && it.source && it.source.integration === "device_floorplan");
-    const floor = ((res && res.layout && res.layout.floor) || []).find((f) => f && ((f.source && f.source.id === p.id) || (p.floor_id && f.floor_id === p.floor_id)));
-    if (!floor || !(floor.scale > 0)) return;
-    const W = p.width, H = p.height, tol = 0.05 * floor.scale;
-    const sent = { ...last, rooms: { ...last.rooms }, proxies: { ...last.proxies } };
-    const moves = [];
-    for (const r of floor.receivers || []) {
-      if (!own(r) || !r.cords) continue;
-      const k = this._sxHex(r.address), prev = last.proxies[k];
-      if (!prev || !this._sxMoved([[r.cords.x, r.cords.y]], [[prev.x, prev.y]], tol)) continue;
-      const d = this._sxScannerDevice(r.address, ((res && res.scanners) || {})[String(r.address).toLowerCase()]);
-      if (!d || !this.work.positions[d.id]) continue;
-      moves.push([d, r]);
-      sent.proxies[k] = { ...prev, x: r.cords.x, y: r.cords.y };
-    }
-    const shapes = {};
-    for (const z of floor.zones || []) {
-      const aid = (own(z) && z.source.id) || null;
-      if (!aid || !last.rooms[aid] || !Array.isArray(z.cords)) continue;
-      const pts = z.cords.map((c) => [c.x, c.y]);
-      if (!this._sxMoved(pts, last.rooms[aid], tol)) continue;
-      shapes[aid] = pts;
-    }
-    if (moves.length) {
-      const pc = (v, n) => Math.round(Math.min(100, Math.max(0, (v * 100) / n)) * 1000) / 1000;
-      this._change(() => { for (const [d, r] of moves) Object.assign(this.work.positions[d.id], { x: pc(r.cords.x, W), y: pc(r.cords.y, H) }); });
-      await this._ws("sextant_sync", { sent: { [p.id]: sent } }).catch(() => null);
-      this._toast(`Moved in Sextant, moved here too: ${moves.map(([d]) => d.name).join(", ")}`);
-      this._render();
-    }
-    if (Object.keys(shapes).length && !this.s.dialog) {
-      const names = Object.keys(shapes).map((a) => (this.areaById.get(a) || {}).name || a);
-      this.s.sxPending = { plan: p.id, shapes, sent };
-      this.s.dialog = { type: "confirm", safe: true, act: "sxroomstake", ok: "Take Sextant's shapes", no: "Keep the floorplan's", title: "Room shapes changed in Sextant", text: `${names.join(", ")} ${names.length === 1 ? "was" : "were"} changed in Sextant. Take ${names.length === 1 ? "that shape" : "those shapes"} here? Kept, the floorplan's shape goes to Sextant again at the next send.` };
-      this._render();
-    }
-  },
-
-  /** "Take Sextant's shapes": the rooms in % of the picture, the sent state follows. */
-  async _sxRoomsTake() {
-    const pend = this.s.sxPending;
-    this.s.sxPending = null;
-    const p = this._plan();
-    if (!pend || !p || p.id !== pend.plan || !this.work) return;
-    const pc = (v, n) => Math.round(Math.min(100, Math.max(0, (v * 100) / n)) * 1000) / 1000;
-    this._change(() => {
-      for (const [aid, pts] of Object.entries(pend.shapes)) this.work.shapes[aid] = pts.map(([x, y]) => [pc(x, p.width), pc(y, p.height)]);
-    });
-    for (const [aid, pts] of Object.entries(pend.shapes)) pend.sent.rooms[aid] = pts;
-    await this._ws("sextant_sync", { sent: { [p.id]: pend.sent } }).catch(() => null);
-    this._toast("Room shapes taken from Sextant");
-  },
 });

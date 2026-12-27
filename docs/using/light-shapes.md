@@ -29,6 +29,10 @@ Or type the size: **Radius** (or *Width* / *Height* for panels) in metres when t
 
 A [bond](/together/bonds) of lights has **one** shape for the whole bond (set it in the bond's Device Inspector).
 
+## Light output
+
+On a measured floorplan, **Approx. light output** shows about how many lumens a light of this size gives, at its mounting height. Type the lumens of your lamp and its size on the plan follows. The card's [Light levels](/reference/card#light-levels) use it.
+
 ## See it at night
 
 The **moon** button on the plan (next to the phantom and Layers buttons) dims the plan and lets every light glow as if it were on: check all sizes at a glance. Press it again to go back.
@@ -46,4 +50,4 @@ Shapes are stored with the plan and exported in the plan's sensor for the card. 
 
 An AC (anything that can cool) gets **🌬 Air flow on the plan** in its card: a cone from the AC into the room. Drag the **blue handle** to set its direction and reach, pick **Narrow / Normal / Wide**, or **None**. By default it points towards the room's pin, about 2 m long.
 
-On the card (Live and Comfort) the air flows while the AC is actually running: **blue** when cooling, **orange** when heating, **teal** for dry and fan. Idle or off shows nothing. It stays inside the room's shape like light does. Heat-only devices (radiators, underfloor heating) get a soft warm glow instead while they heat. If your system is set to reduce motion, the flow is shown without animation.
+On the card (Live and Comfort) the air flows while the AC is actually running: **blue** when cooling, **orange** when heating, **teal** for dry and fan. Idle or off shows nothing. It stays inside the room's shape like light does. Heat-only devices get a soft warm glow instead while they heat, or [your radiators and underfloor heating](/using/heating). If your system is set to reduce motion, the flow is shown without animation.

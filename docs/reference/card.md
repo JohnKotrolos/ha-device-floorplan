@@ -16,11 +16,11 @@ The card shows your plan and its **overlay buttons**. That's all there is to do 
 |---|---|
 | **Plan** | The plan with your room names. |
 | **Live** | **What is happening at home right now**: lights that are on (just their glow), switches and plugs that are on, covers while they move, ACs that run, motion (in a room with a [shape](/using/rooms#room-shapes-optional) the whole room gently pulses: a breathing outline while motion is detected, steady for presence, fading out after; open-plan neighbours stay clear. Option *Motion as*: pulse, icons or both), open doors and windows, unlocked locks, media playing, appliances running. Things that are off are hidden (option: faint), lights can show as markers instead of glow. Shutters appear only while they move; doors, windows and shutters with a drawn [opening](/using/openings) show as bars instead of markers. |
-| **Lights** | Only lights (and switches or plugs that run lights), with a soft **light pool** where each lamp shines. Tap to switch; **All off** (asks first), **All on** and your own **light scenes** below the plan. |
+| **Lights** | Only lights (and switches or plugs that run lights), with a soft **light pool** where each lamp shines. Illuminance sensors show their reading. Tap to switch; **All off** (asks first), **All on** and your own **light scenes** below the plan. |
 | **Comfort** | Room temperature and humidity per sensor, as calm chips (*21.0 °C · 69.6 %*). ACs and thermostats get a [climate chip](#climate-chips). |
 | **Security** | Doors and windows, motion, locks, alarm panels, smoke / leak / gas sensors and cameras. Alerts are highlighted. |
 | **Network** | How each device connects (Zigbee, Wi-Fi / LAN, Matter, Bluetooth, Z-Wave), at its box spot for [split devices](/together/split). See [Network](#network). |
-| **Health** | Battery levels (red when low) and devices that are offline. |
+| **Health** | Battery levels (red when low), devices that are offline and [stuck sensors](/using/heating#stuck-sensors). |
 | *Your own* | [Custom overlays](#custom-overlays) you create in the card editor. |
 
 **One device, one marker per overlay.** Each overlay shows a device once, using one of its entities (the *leading* one: icon, colour, on/off, tap). Its other sensors are in its popup, or shown as small extra lines if you add them (see [Edit markers](#edit-markers)). The look follows the kind of device everywhere: round markers for lights, switches, doors and motion; the climate chip for ACs and thermostats (compact in Live and your own overlays, full in Comfort); reading chips for temperature and humidity; battery chips.
@@ -42,13 +42,13 @@ Close markers spread out side by side so each stays readable; a thin line points
 
 ### What works with what
 
-| | All integrations | Signal sensor enabled | ZHA + admin user | Zigbee2MQTT | Users without admin rights |
+| | All integrations | Signal sensor enabled | ZHA + admin user | Zigbee2MQTT + admin user | Users without admin rights |
 |---|:-:|:-:|:-:|:-:|:-:|
 | States, values, taps, popups | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Connection icon in Network | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Signal in the popup (dBm, %, LQI) | | ✓ | ✓ | ✓ (linkquality sensor) | ✓ |
-| Zigbee roles, LQI ring, links, path | | | ✓ | not yet | |
-| *N new · Place them* hint | | | admins only | | |
+| Signal in the popup (dBm, %, LQI) | | ✓ | ✓ | ✓ (linkquality sensor, or the last map) | ✓ (signal sensor) |
+| Zigbee roles, LQI ring, links, path | | | ✓ | ✓ (links after **Refresh**) | |
+| *N new · Place them* hint | | | admins only | admins only | |
 
 ## How the plan is built
 
@@ -83,13 +83,21 @@ In the card editor, next to **Tap** and **Long press**:
 
 - **Icon** = connection: Zigbee, Wi-Fi / LAN, Matter, Bluetooth, Z-Wave. No values on the plan; the signal is in the device's popup.
 - **Colour and shape** = role: coordinator (amber diamond), router / repeater (blue square), hub or bridge (blue square), end device (green), other devices (grey), unavailable (red).
-- **Ring** = Zigbee link quality: 0–99 red, 100–149 orange, 150–199 yellow-green, 200–255 green. It comes straight from ZHA; you don't need to enable any LQI sensor.
-- **Lines**: Zigbee links between placed devices (ZHA), coloured by LQI, and dashed lines from devices to their hub or bridge.
+- **Ring** = Zigbee link quality: 0–99 red, 100–149 orange, 150–199 yellow-green, 200–255 green. With ZHA you don't need to enable any LQI sensor; for Zigbee2MQTT see [below](#zigbee2mqtt).
+- **Lines**: Zigbee links between placed devices, coloured by LQI, and dashed lines from devices to their hub or bridge.
 - **Links to another floor**: a device here whose router, coordinator, access point or hub is on another floor shows that device **faded at its spot** from its own floor, with a normal line. Hover it for its name and floor. For Zigbee this is shown for devices without a router next to them on this floor, with their strongest link. It works best when your floor plans line up (same outline and scale).
 - **Wi-Fi / LAN from your router**: with a router integration that tracks network devices and reports the access point (FRITZ!Box: *Configure* → device tracking on), each Wi-Fi / LAN device gets a line to the router or repeater it's connected to: **solid = cable, dotted = Wi-Fi**, one colour per access point. The router and repeaters are found by name among the devices on your plan and show as diamonds (*Router / access point*). The legend counts the devices per access point (*FRITZ!Box: 30 Wi-Fi, 6 cable*), the popup shows the access point, cable or Wi-Fi, the Wi-Fi network and the IP. The ring is the device's own signal sensor (good / fair / weak), when it has one.
-- **Legend** under the plan: tap a role to hide or show it, tap an **LQI range** to hide or show its Zigbee links, **Refresh** reloads the Zigbee data (the time of the last update is next to it; it also refreshes by itself every few minutes while Network is open).
+- **Legend** under the plan: tap a role to hide or show it, tap an **LQI range** to hide or show its Zigbee links, **Refresh** reloads the Zigbee data (the time of the last update is next to it; with ZHA it also refreshes by itself every few minutes while Network is open).
 - **Layers**: show **several connections at once** (Zigbee + Matter, for example) or *Default*, lines and legend on or off. Only what applies to the connections shown is offered: with just Wi-Fi / LAN there's no Zigbee links, LQI or Refresh. What a viewer picks is remembered on that screen.
 - **Popup**: connection, role, LQI / RSSI, the **path** to the coordinator, and **Connected devices**: for a router, the Zigbee devices that connect through it; for a hub or bridge, the devices behind it. Tap one to highlight it on the plan.
+
+### Zigbee2MQTT
+
+Nothing to set up: Device Floorplan finds Zigbee2MQTT through Home Assistant's MQTT integration, also when you have several Zigbee2MQTT networks, or ZHA next to it. Roles show right away.
+
+- **Links:** press **Refresh** under the plan. Zigbee2MQTT then asks every router for its neighbours. This can take a few minutes, and your Zigbee devices may respond more slowly meanwhile, so Device Floorplan never does it by itself. The last map stays, with its time, until the next Refresh. A map you load on Zigbee2MQTT's own page while Device Floorplan is listening is used too.
+- **Signal:** the device's *linkquality* sensor when you enable it in Home Assistant; otherwise the link to its router in the last map.
+- Place the **Zigbee2MQTT Bridge** device on the plan to see the coordinator.
 
 ## Climate chips
 
@@ -102,6 +110,27 @@ Temperature and humidity readings use the same look as the right half of a clima
 A [bond](/together/bonds) is always **one** marker, with the bond's name from the Floorplan Editor (no badge on the card: it is one device). Its value is combined: lights *2 of 3* in the popup, sensors one chip with the average, batteries the lowest. A [phantom](/together/phantoms) looks like any other reading or marker; its devices keep their own markers and its popup lists them. A [split device](/together/split) shows each placed entity where it acts; Network and Health show the device at its hardware spot.
 
 For sensors you choose how a combined value shows: **Comfort → Bonds and phantoms with several sensors show** average, lowest or highest (default for all), or per bond / phantom in the device list (**Value on the plan**, including *one sensor*). The popup shows the combined value large and every sensor below it.
+
+## What you can show or hide
+
+The **Layers** button offers what the overlay has. What you choose is remembered on that screen.
+
+| Overlay | Layers |
+|---|---|
+| **Live** | **Room names**, **Room activity** (the glow of rooms with motion or presence, and their sensors; security alerts always show), **People**, **Heating & cooling** |
+| **Lights** | **Light markers** (hidden: their light stays), **Illuminance sensors**, **Light levels** |
+| **Comfort** | The heatmap and readings, **Climate devices**, **Heating & cooling**, **[Thermal behaviour](/using/heating#thermal-behaviour)** |
+
+### Light levels
+
+**Lights → Layers → Light levels** shows where your home is **Dark**, **Moderate** or **Bright**. It is an estimate from your lights, walls, doors and windows, not a measurement: real lux values come only from your sensors. It needs a [measured](/using/measure) floorplan.
+
+- **Live:** the lights that are on now, and natural light.
+- **Night simulation:** all lights on, inside doors open, no daylight.
+- **Room levels:** the level of each room in a word.
+- **Lighting suggestions:** a light icon marks a dark spot. Tap it to **try a light there**: choose Ceiling, Wall, Table or Floor lamp and its lumens, drag it on the plan, and try several together.
+
+It is only a simulation: nothing in your home is switched, and the virtual lights are never saved.
 
 ## Day & night
 

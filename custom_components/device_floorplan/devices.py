@@ -30,6 +30,7 @@ from .regattr import own_attr
 from .robots import PACE, due_rooms
 from .shapes import area_m2, flat_shape, union_area_m2
 from .store import FloorplanData
+from .zigbee2mqtt import is_z2m_group, z2m_ieee
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -186,7 +187,7 @@ def device_ieee(device: dr.DeviceEntry) -> str | None:
             if domain == "zha":
                 raw = value
     if raw is None:
-        return None
+        return z2m_ieee(device)
     raw = str(raw).lower()
     if raw.startswith("0x"):
         return raw
@@ -1310,6 +1311,38 @@ def _house_plan(data: FloorplanData, plan: dict[str, Any]) -> dict[str, Any] | N
     return None
 
 
+def _heating_ext(hass: HomeAssistant, data: Any, plan: dict[str, Any]) -> list[dict[str, Any]]:
+    """HT10: heaters placed on another floor that also heat this one: their radiators and heated rooms on this floor
+    (plan["heat_ext"]), with what tells when they heat (their climate entity, else their switch) and their settings."""
+    out: list[dict[str, Any]] = []
+    ext = plan.get("heat_ext") or {}
+    if not ext:
+        return out
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    house = {q["id"] for q in data.house_plans()}
+    dreg, ereg = dr.async_get(hass), er.async_get(hass)
+    for did, hx in ext.items():
+        for hp in data.plans.values():
+            h = ((hp.get("positions") or {}).get(did) or {}).get("heat") if hp is not plan else None
+            if not isinstance(h, dict):
+                continue
+            fl = h.get("floors")
+            if not (plan["id"] in house if fl == "house" else plan["id"] in (fl or [])):
+                break  # this floor is not ticked: its radiators stay saved, hidden
+            dev = dreg.async_get(did)
+            ents = [e.entity_id for e in er.async_entries_for_device(ereg, did) if not e.disabled_by] if dev else []
+            main = next((e for e in ents if e.startswith("climate.")), None) or next((e for e in ents if e.startswith(("switch.", "input_boolean."))), None)
+            out.append({
+                "id": did, "name": (dev.name_by_user or dev.name) if dev else did, "home": hp.get("name"), "main": main,
+                **{k: h[k] for k in ("src", "ent") if h.get(k)},
+                **{k: hx[k] for k in ("rads", "ufh") if hx.get(k)},
+            })
+            break
+    return out
+
+
 def build_plan_payload(
     hass: HomeAssistant, data: FloorplanData, plan: dict[str, Any]
 ) -> dict[str, Any]:
@@ -1391,6 +1424,7 @@ def build_plan_payload(
                 "roles": entity_roles(hass, [eid]),
                 **({"light": pos["light"]} if pos.get("light") else {}),
                 **({"air": pos["air"]} if pos.get("air") else {}),
+                **({"heat": pos["heat"]} if pos.get("heat") else {}),
                 **({"opening": pos["opening"]} if pos.get("opening") else {}),
                 **({"pic": pos["pic"]} if pos.get("pic") else {}),  # 0.12.4: a placed entity can have a picture
                 **({"photo": pos["photo"]} if pos.get("photo") else {}),
@@ -1495,7 +1529,7 @@ def build_plan_payload(
             item["mobile_pic"] = pos["mobile_pic"]  # 0.15 #9
         if pos.get("touch"):
             item["touch"] = pos["touch"]  # 0.12.1: touch area (Live)
-        if is_zha_group(device, integrations):
+        if is_zha_group(device, integrations) or is_z2m_group(device):
             item["zha_group"] = True  # 0.8.2: no radio of its own, never on the Network map
         if split:
             item["split"] = split
@@ -1518,6 +1552,8 @@ def build_plan_payload(
             item["light"] = pos["light"]
         if pos.get("air"):
             item["air"] = pos["air"]
+        if pos.get("heat"):
+            item["heat"] = pos["heat"]
         if pos.get("opening"):
             item["opening"] = pos["opening"]
         if pos.get("as"):
@@ -1670,6 +1706,7 @@ def build_plan_payload(
         if any(isinstance(v.get("area_m2"), (int, float)) for v in areas.values())
         else 0
     )
+    heating_ext = _heating_ext(hass, data, plan)
     real_w = round(width * scale["x"], 2) if scale["x"] and width else None
     real_h = round(height * scale["y"], 2) if scale["y"] and height else None
     return {
@@ -1679,6 +1716,7 @@ def build_plan_payload(
         "floor_id": plan.get("floor_id"),
         "level": data.plan_level(plan),
         "north": plan.get("north"),  # LC-1: True North on the picture (° clockwise from up), for natural daylight
+        "ceiling": plan.get("ceiling"),  # CD9: the floor's ceiling height (m), for the lamps' light (Light levels)
         "image_type": plan.get("image_type"),
         "image_url": data.image_url(plan),
         "image_fallback_url": data.fallback_url(plan),
@@ -1694,6 +1732,7 @@ def build_plan_payload(
         "real_height_m": real_h,
         "floor_area_m2": (round(floor_m2, 1) if floor_m2 < 10 else round(floor_m2)) if floor_m2 else None,
         "approx_count": sum(1 for d in devices.values() if d["approx"]),
+        **({"heating_ext": heating_ext} if heating_ext else {}),  # HT10: heaters placed on another floor that heat this one
         "devices": devices,
         "entities": entities_out,
         "bonds": bonds,
@@ -1706,6 +1745,10 @@ def build_plan_payload(
         "links": (plan.get("reader") or {}).get("links") or [],
         "walls": {k: v for k, v in ((plan.get("reader") or {}).get("walls") or {}).items() if k != "of"} or None,
         "energy_points": energy_points,
+        # TB16: readings that no longer change {entity: {v: value, since: epoch s}}: Health shows them, Comfort leaves them
+        # out. TB1: the chosen outside temperature (none: the weather service)
+        "stuck": {e: dict(k) for e, k in data.thermal.stuck.items()} if data.thermal else {},
+        "outside": data.outside_of(plan),
         # build B (0.15.20): the doors and windows the card draws: those with a device whose kind the user chose
         # (decisions 12, M-3), with what the Editor worked out for drawing them (Realistic always covers the picture's
         # own drawing of them, Classic shows it)

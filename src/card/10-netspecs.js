@@ -21,8 +21,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     // the device's own entity says online / offline, and the ring comes from a recorded signal sensor only.
     const past = this._rpT() != null;
     const z0 = conns.includes("zigbee") && item.ieee ? cx.zha[ieeeKey(item.ieee)] : null;
-    const z = z0 && past ? { ...z0, lqi: null, rssi: null, available: true } : z0;
-    const unavailable = (z && !z.available) || ((!z || past) && item.main_entity && devOffline(hass, item, past) && !item.bond);
+    let z = z0 && past ? { ...z0, lqi: null, rssi: null, available: true } : z0;
+    const unavailable = (z && z.available === false) || ((!z || z.available === null || past) && item.main_entity && devOffline(hass, item, past) && !item.bond);
     const isAp = Object.values((this._a && this._a.aps) || {}).includes(item.id);
     let role = z && z.role ? z.role : isAp ? "ap" : cx.hubs.has(item.id) ? "hub" : conns.includes("zigbee") ? "end" : "device";
     if (btp && !["coordinator", "router", "hub"].includes(role)) role = "btproxy";
@@ -34,6 +34,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if ((this._net.roles || []).includes(role)) return [];
     // Signal: ZHA's LQI, else an enabled signal sensor.
     const sigEid = [...(item.entities || [])].find((e) => kindOf(e, hass.states[e]) === "signal" && live(hass.states[e]));
+    if (z && z.available === null && sigEid) z = { ...z, lqi: null }; // Zigbee2MQTT: its live sensor, not the last map
     let tone = "unknown";
     let ring = "";
     if (z && z.lqi != null) {

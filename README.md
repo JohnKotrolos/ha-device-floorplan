@@ -63,10 +63,10 @@ See what's running, control your devices, discover what needs your attention and
 ## More than a floorplan
 
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/public/readme/DF-mobile-dark.png">
-  <source media="(max-width: 600px)" srcset="docs/public/readme/DF-mobile-light.png">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/public/readme/DF-dark.png">
-  <img width="100%" src="docs/public/readme/DF-light.png" alt="Upload a floorplan, mark rooms and place devices. Re-Shape detects walls without pins, finds doors and windows, and traces rooms from Room Pins. Home Assistant supplies live data and receives commands for spatial intelligence, energy monitoring, interactive dashboards, Home Replay and AI and automations.">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/DF-mobile-dark.png">
+  <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/DF-mobile-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/DF-dark.png">
+  <img width="100%" src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/DF-light.png" alt="Upload a floorplan, mark rooms and place devices. Re-Shape detects walls without pins, finds doors and windows, and traces rooms from Room Pins. Home Assistant supplies live data and receives commands for spatial intelligence, energy monitoring, interactive dashboards, Home Replay and AI and automations.">
 </picture>
 
 **What makes Device Floorplan different?**
@@ -130,7 +130,7 @@ See what's running, control your devices, discover what needs your attention and
 
 ### Which room loses heat the fastest?
 
-<table width="100%"><tr><td width="65%" valign="top"><img src="docs/public/readme/thermal.webp" width="100%" alt="Two hours without heating · 5–10°C outside"><br><sub>Two hours without heating · 5–10°C outside</sub></td><td width="35%" valign="top"><img src="docs/public/readme/room.webp" width="100%" alt="Living Room · 26 December"><br><sub>Living Room · 26 December</sub></td></tr></table>
+<table width="100%"><tr><td width="65%" valign="top"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/thermal.webp" width="100%" alt="Two hours without heating · 5–10°C outside"><br><sub>Two hours without heating · 5–10°C outside</sub></td><td width="35%" valign="top"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/room.webp" width="100%" alt="Living Room · 26 December"><br><sub>Living Room · 26 December</sub></td></tr></table>
 
 The living room cooled by **3.3°C** while the master bedroom cooled by **0.4°C**. Tap a room to compare indoor and outdoor temperatures with heating, AC and door or window activity.
 
@@ -138,7 +138,7 @@ The living room cooled by **3.3°C** while the master bedroom cooled by **0.4°C
 
 ### Where would another light make a difference?
 
-<img src="docs/public/readme/lights.webp" width="100%" alt="Night simulation with a virtual 1,000 lm ceiling light">
+<img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/lights.webp" width="100%" alt="Night simulation with a virtual 1,000 lm ceiling light">
 
 Open **Lights → Layers → Light levels** and choose **Night simulation** to preview all lights without switching them on. Tap a suggestion, choose a lamp type and drag it around. Adjust the lumens to see how the estimate changes. Only lux sensors provide measured readings.
 
@@ -149,7 +149,7 @@ Use **Network** to see where Zigbee links are weak and where a repeater might he
 <details>
 <summary>Explore the Zigbee mesh and link quality</summary>
 
-<img src="docs/public/readme/network.webp" width="100%" alt="Zigbee mesh with device roles and colour-coded link quality">
+<img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/network.webp" width="100%" alt="Zigbee mesh with device roles and colour-coded link quality">
 
 </details>
 
@@ -159,7 +159,7 @@ Use **Network** to see where Zigbee links are weak and where a repeater might he
 
 ## Where does your energy go?
 
-<table width="100%"><tr><td width="50%" valign="top"><img src="docs/public/readme/now.webp" width="100%" alt="Now · Live power in watts (W)"><br><sub>Now · Live power in watts (W)</sub></td><td width="50%" valign="top"><img src="docs/public/readme/day.webp" width="100%" alt="Last 24 h · Energy in kilowatt-hours (kWh)"><br><sub>Last 24 h · Energy in kilowatt-hours (kWh)</sub></td></tr></table>
+<table width="100%"><tr><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/now.webp" width="100%" alt="Now · Live power in watts (W)"><br><sub>Now · Live power in watts (W)</sub></td><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/day.webp" width="100%" alt="Last 24 h · Energy in kilowatt-hours (kWh)"><br><sub>Last 24 h · Energy in kilowatt-hours (kWh)</sub></td></tr></table>
 
 Follow power flows between the grid, solar panels, batteries and devices. Darker rooms indicate higher consumption. Use the **24-hour timeline** to explore how usage changes.
 
@@ -167,7 +167,7 @@ Follow power flows between the grid, solar panels, batteries and devices. Darker
 
 ## Is your home secure?
 
-<img src="docs/public/readme/security.webp" width="100%" alt="Entrance and balcony camera feeds connected to their markers, with open windows highlighted">
+<img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/security.webp" width="100%" alt="Entrance and balcony camera feeds connected to their markers, with open windows highlighted">
 
 Check open windows, unlocked doors, motion and alarm status in **Security**. View several cameras alongside their locations and see where smoke, gas or leak sensors report an alert. Use **Home Replay** to revisit events.
 
@@ -262,9 +262,9 @@ See who's home and follow personalised avatars from room to room. When your posi
 
 Use the same floorplan on your phone. Choose **Compact**, **Balanced** or **Detailed**. Warnings stay visible at every density.
 
-<img src="docs/public/readme/portrait.webp" width="100%" alt="Portrait dashboard with room activity, alerts and home controls">
+<img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/portrait.webp" width="100%" alt="Portrait dashboard with room activity, alerts and home controls">
 
-![Tap a room in landscape, then rotate to open its controls in portrait.](docs/public/readme/mobile-landscape.png)
+![Tap a room in landscape, then rotate to open its controls in portrait.](https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/mobile-landscape.png)
 
 **Tap. Rotate. Control.** Select a room or air conditioner in landscape, then turn your phone upright to open its controls.
 
@@ -297,7 +297,7 @@ Use the same floorplan on your phone. Choose **Compact**, **Balanced** or **Deta
 
 ## Your devices, your way
 
-<img src="docs/public/readme/device-relationships.png" width="100%" alt="Bonded devices share a marker. Stacked devices fan out. Split devices show each part where it acts. Phantom devices combine readings.">
+<img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/device-relationships.png" width="100%" alt="Bonded devices share a marker. Stacked devices fan out. Split devices show each part where it acts. Phantom devices combine readings.">
 
 Device Floorplan also recognises ZHA groups, child devices and primary entities automatically.
 
@@ -320,7 +320,7 @@ Connect existing floorplans with **Property Builder**. Switch between floors and
 
 ## Your home, from sunlight to moonlight
 
-<table width="100%"><tr><td width="50%" valign="top"><img src="docs/public/readme/sun.webp" width="100%" alt="Sun path · 10:50 AM"><br><sub>Sun path · 10:50 AM</sub></td><td width="50%" valign="top"><img src="docs/public/readme/moon.webp" width="100%" alt="Moon path · 1:48 AM"><br><sub>Moon path · 1:48 AM</sub></td></tr></table>
+<table width="100%"><tr><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/sun.webp" width="100%" alt="Sun path · 10:50 AM"><br><sub>Sun path · 10:50 AM</sub></td><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/moon.webp" width="100%" alt="Moon path · 1:48 AM"><br><sub>Moon path · 1:48 AM</sub></td></tr></table>
 
 Set **True North** to see directional sunlight and moonlight. Shutters, blinds and curtains change the light entering your rooms. Moonlight follows the moon’s position and phase.
 
@@ -341,13 +341,13 @@ Device Floorplan gives compatible AI assistants spatial context. Combined with y
 **Try asking your assistant**
 
 - Which temperature sensor is nearest to the window?
-- Is the Living Room warming up faster than last month?
+- Which room loses heat fastest?
 - How many additional lumens would improve the hallway?
 
 <details>
 <summary><b>What can my AI assistant understand?</b></summary>
 
-<img src="docs/public/readme/ai.webp" width="100%" alt="AI assistants settings with six capabilities and optional sharing">
+<img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/ai.webp" width="100%" alt="AI assistants settings with six capabilities and optional sharing">
 
 DF can share device locations, distances, room connections, navigation, thermal behaviour and estimated light levels. With appropriate sensor data, you can also ask about energy use, unreliable sensors, natural light and possible repeater locations.
 

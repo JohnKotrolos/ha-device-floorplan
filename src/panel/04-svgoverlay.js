@@ -71,7 +71,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   _svgOverlay() {
-    const parts = [this._nightOn() ? "" : this._workSvg(), this._dwSvg()];
+    const parts = [this._nightOn() ? "" : this._workSvg(), this._dwSvg(), this._heatSvg()];
     const lr = this._layer("refs");
     if (this.work && lr !== "off") {
       this.work.refs.forEach((r, i) => {
@@ -377,7 +377,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if ((s.placing || s.placingRoom || s.placingBox) && s.hover) {
       const pb = s.placingBox ? s.placingBox.split("|") : null;
       const d = (s.placing || pb) && this.byId.get(s.placing || pb[0]);
-      const name = d ? (pb ? `${d.name} · ${pb[1] || "box / radio"}` : d.name) : (this.areaById.get(s.placingRoom) || {}).name || (EPTS[s.placingRoom] || [])[0];
+      const name = s.placingBox && s.placingBox.startsWith("heat:") ? (s.heatA ? "Radiator · other end" : "Radiator · one end") : d ? (pb ? `${d.name} · ${pb[1] || "box / radio"}` : d.name) : (this.areaById.get(s.placingRoom) || {}).name || (EPTS[s.placingRoom] || [])[0];
       // 0.15.8: a room name being carried looks like the name it becomes (the target mark is the crosshair's)
       if (s.placingRoom && !EPTS[s.placingRoom]) parts.push(`<span class="ghost gpin" id="ghost" data-x="${s.hover.x}" data-y="${s.hover.y}">${SVG.pin}${esc(name)}</span>`);
       else parts.push(`<span class="ghost" id="ghost" data-x="${s.hover.x}" data-y="${s.hover.y}"><span class="c"></span><span class="n">${esc(name)}</span></span>`);
@@ -408,6 +408,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       parts.push(`<div class="mbox" id="mbox" data-x="${(s.m1.x + end.x) / 2}" data-y="${(s.m1.y + end.y) / 2}">${this._mboxInner()}</div>`);
     }
     parts.push(this._dwLayerHtml()); // 0.15.13: Doors & windows: badges, the selected one's name, its ends
+    parts.push(this._heatLayerHtml()); // a selected radiator's two ends
     parts.push(this._fxHtml()); // 0.13.3: light above the pictures, whatever layers are shown
     return parts.join("");
   },

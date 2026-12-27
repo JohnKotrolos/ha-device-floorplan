@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.16.3 · Feel your home
+
+### New
+- **Thermal behaviour** (Comfort → Layers): how each room cools down, warms up with heating and cools with AC, learned from your own Home Assistant history. Rooms are coloured by how much they change; tap one for its day, its results and the effect of an open door or window. [How it works](/using/heating#thermal-behaviour)
+- **Heating on your floorplan:** place your radiators and choose the rooms with underfloor heating; they glow while the heating runs. One heating device can serve several floors. [How it works](/using/heating)
+- **AI assistants know more:** with sharing on, your assistant can also answer from Thermal behaviour and Light levels, such as *Which room loses heat fastest?* or *Which rooms need more light?* [How it works](/using/export#ai-assistants)
+- **Zigbee2MQTT in Network:** roles, links by signal quality and the path to the coordinator, as with ZHA. Device Floorplan finds it through Home Assistant's MQTT; press **Refresh** to read the links. This is new, so please tell us how it works in your home. [How it works](/reference/card#zigbee2mqtt)
+- **Outside temperature:** choose the thermometer or weather service Device Floorplan uses, once for your whole property or per floorplan. [How it works](/using/heating#outside-temperature)
+- **Light levels** (Lights → Layers): an estimated map of where your home is dark, moderate or bright, live or in a **Night simulation** with all lights on. Tap a suggestion to try a virtual light there. Nothing in your home is switched. [How it works](/reference/card#light-levels)
+- **Illuminance sensors** in the Lights overlay: lux readings, and Light / Dark for sensors that only report that.
+- **Stuck sensors** in Health: a temperature, humidity or air quality reading that no longer changes is shown as *Stuck* and left out of Comfort.
+- **Sextant and Device Floorplan** (Settings & tools, with the [Sextant](https://github.com/davidcoulson/sextant) integration installed): connect a floor, use the floorplan of one in the other, or keep only the Bluetooth proxies in sync. You see every change before it happens, and the last sync can be undone. [How it works](/using/floors#connect-a-floor-with-sextant)
+- **Dashboards window** in the Floorplan Editor: every dashboard and card that shows your floorplan in one place; open it, change its plans, name, icon and sidebar place, or remove it. [How it works](/using/ready#manage-dashboards)
+
+### Improved
+- **Mobile card, three densities:** *Compact* shows what needs attention, *Balanced* what is happening, *Detailed* what exactly is happening. Warnings show in every density. [How it works](/reference/mobile#activity-and-your-own-settings)
+- **Mobile card:** lists are grouped by room; warnings say what is wrong; the Energy tile shows the house meter and the biggest users; larger tap areas.
+- **Layers:** show or hide **Room activity** and **People** (Live), **Light markers** (Lights), and **Heating & cooling** (Live and Comfort).
+- **Approx. light output:** a light's lumens and its size on the plan follow each other.
+- When two markers are close together, the one nearest to your finger is tapped.
+- Comfort's heatmap covers doors and windows too.
+
+### Fixed
+- The card showed a configuration error at night on a plan with True North and no windows, such as a site plan.
+- The number on the Lights button could differ from the lights shown on.
+- Mobile card: a bonded device placed on two plans was counted twice.
+- Mobile card: a device was called offline while some of its entities still worked.
+- Mobile card: a device's rated power (such as a UPS) was counted as consumption.
+
+### After updating
+Restart Home Assistant. Thermal behaviour then fills itself from the history Home Assistant still has.
+
 ## 0.16.2 · Your home, in its own light
 
 ### New
