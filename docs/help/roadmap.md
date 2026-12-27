@@ -16,7 +16,7 @@ What's coming, roughly in order. No dates: it's built in spare time, and your fe
 
 ## Done recently
 
-- **0.16.3 Feel your home**: Thermal behaviour, heating on your floorplan, one outside temperature, floors connected with Sextant, Zigbee2MQTT in Network, Light levels with a night simulation, stuck sensors in Health, the Dashboards window, and three densities on the mobile card.
+- **0.16.3 Understand your home**: Thermal behaviour, heating on your floorplan, one outside temperature, floors connected with Sextant, Zigbee2MQTT in Network, Light levels with a night simulation, stuck sensors in Health, the Dashboards window, and three densities on the mobile card.
 - **0.16.2 Your home, in its own light**: natural daylight, sunlight and moonlight, the Sun & Moon layer, doors and windows without a sensor, and Simplified Chinese.
 - **0.16.1 Housekeeping and True North**: one True North for your whole property (Align on map or a compass), buildings in their real positions on the site, lighting boundaries per floor, a simpler door and window popup, and "Something not right?" in every Quick Guide.
 - **0.16 Your home. More alive than ever.**: doors, windows, shutters and curtains that move on your dashboard, light that follows the walls DF reads from your floorplan, Auto-Shape, a guided Floorplan Editor in four steps, and Ukrainian.

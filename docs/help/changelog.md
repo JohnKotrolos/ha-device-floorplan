@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.16.3 · Feel your home
+## 0.16.3 · Understand your home
 
 ### New
 - **Thermal behaviour** (Comfort → Layers): how each room cools down, warms up with heating and cools with AC, learned from your own Home Assistant history. Rooms are coloured by how much they change; tap one for its day, its results and the effect of an open door or window. [How it works](/using/heating#thermal-behaviour)
