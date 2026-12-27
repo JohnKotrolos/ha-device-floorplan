@@ -351,7 +351,7 @@ Device Floorplan gives compatible AI assistants spatial context. Combined with y
 
 DF can share device locations, distances, room connections, navigation, thermal behaviour and estimated light levels. With appropriate sensor data, you can also ask about energy use, unreliable sensors, natural light and possible repeater locations.
 
-For lighting estimates, open each floor once in the Floorplan card as an administrator and wait about 10 seconds. Estimates exclude daylight.
+For lighting estimates, your floorplan needs to be measured. Open your Floorplan card once as an administrator and wait about 10 seconds; this covers every floor in that card. Estimates exclude daylight.
 
 </details>
 
