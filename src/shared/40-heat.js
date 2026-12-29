@@ -4,29 +4,30 @@
 function dfHeatNow(hass, main, heat) {
   const st = (hass && hass.states) || {};
   const h = heat || {};
+  const w = (k, v) => dfT(`ed.heat.w_${k}`, v);
   const live = (s) => s && !["unavailable", "unknown"].includes(s.state);
   const fromClimate = (s, reportedOnly) => {
-    if (!live(s)) return { on: false, assumed: false, why: "Unavailable" };
+    if (!live(s)) return { on: false, assumed: false, why: w("unavailable") };
     const a = s.attributes || {};
     // 1. hvac_action decides, whatever the mode (John's Legrand runs in "auto")
     if (a.hvac_action) {
       const on = a.hvac_action === "heating" || a.hvac_action === "preheating";
-      return { on, assumed: false, why: on ? "Heating" : a.hvac_action === "idle" ? "Idle" : a.hvac_action === "off" ? "Off" : a.hvac_action };
+      return { on, assumed: false, why: on ? w("heating") : a.hvac_action === "idle" ? w("idle") : a.hvac_action === "off" ? w("off") : a.hvac_action };
     }
-    if (reportedOnly) return { on: false, assumed: false, why: "Not reported" };
+    if (reportedOnly) return { on: false, assumed: false, why: w("not_reported") };
     // 2. no hvac_action: heat mode, or auto on a heat-only device = assumed heating
     const modes = a.hvac_modes || [];
     const heatOnly = !modes.some((m) => ["cool", "heat_cool", "dry", "fan_only"].includes(m));
     const on = s.state === "heat" || (s.state === "auto" && heatOnly);
-    return { on, assumed: on, why: on ? `Assumed heating (${s.state} mode)` : s.state === "off" ? "Off" : "Not heating" };
+    return { on, assumed: on, why: on ? w("assumed", { mode: s.state }) : s.state === "off" ? w("off") : w("not_heating") };
   };
-  const onOff = (s) => (!live(s) ? { on: false, assumed: false, why: "Unavailable" } : { on: s.state === "on", assumed: false, why: s.state === "on" ? "Heating" : "Off" });
+  const onOff = (s) => (!live(s) ? { on: false, assumed: false, why: w("unavailable") } : { on: s.state === "on", assumed: false, why: s.state === "on" ? w("heating") : w("off") });
   if (h.src === "entity" && h.ent) {
     const s = st[h.ent];
     return h.ent.startsWith("climate.") ? fromClimate(s, true) : onOff(s);
   }
   const s = main && st[main];
-  if (!main) return { on: false, assumed: false, why: "No entity" };
+  if (!main) return { on: false, assumed: false, why: w("no_entity") };
   if (main.startsWith("climate.")) return fromClimate(s, h.src === "reported");
   return onOff(s);
 }

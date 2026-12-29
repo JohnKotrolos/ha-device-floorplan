@@ -114,7 +114,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const side = [[p[0], p[1]], ...(Number(p[3]) ? dfArcPts([p[0], p[1] / R], [q[0], q[1] / R], Number(p[3])).map((v) => [v[0], v[1] * R]) : []), [q[0], q[1]]];
         parts.push(`<polyline points="${side.map((v) => `${v[0] * 10},${v[1] * 10}`).join(" ")}" fill="none" stroke="#b3261e" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
         // 0.9: grab the edge itself and drag it: it moves straight out / in, its neighbours stretch.
-        parts.push(`<line class="she" data-she="${i}" style="cursor:${Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]) ? "ns-resize" : "ew-resize"}" x1="${p[0] * 10}" y1="${p[1] * 10}" x2="${q[0] * 10}" y2="${q[1] * 10}" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke"><title>Drag to move this wall</title></line>`);
+        parts.push(`<line class="she" data-she="${i}" style="cursor:${Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]) ? "ns-resize" : "ew-resize"}" x1="${p[0] * 10}" y1="${p[1] * 10}" x2="${q[0] * 10}" y2="${q[1] * 10}" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke"><title>${dfH("ed.plan.drag_to_move_this_wall")}</title></line>`);
       });
     }
     // Device with a separate box / radio spot: dashed line when either is selected.
@@ -231,10 +231,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (this.work && s.tool === "rooms" && s.shapeEdit && (this.work.shapes || {})[s.shapeEdit]) {
       const pts = this.work.shapes[s.shapeEdit];
       pts.forEach((p, i) => {
-        parts.push(`<span class="shc" data-shc="${i}" data-x="${p[0]}" data-y="${p[1]}" title="Drag to move this corner. Alt: any angle. Double-click removes it"></span>`);
+        parts.push(`<span class="shc" data-shc="${i}" data-x="${p[0]}" data-y="${p[1]}" title="${dfH("ed.plan.drag_to_move_this_corner_alt")}"></span>`);
         const q = pts[(i + 1) % pts.length];
         const m = dfSideMid(p, q, this._ratio());
-        parts.push(`<span class="shp ${Number(p[3]) ? "bent" : ""}" data-shp="${i}" data-x="${m[0]}" data-y="${m[1]}" title="Click: add a corner here · drag sideways: bend this wall (back to the line: straight)">+</span>`);
+        parts.push(`<span class="shp ${Number(p[3]) ? "bent" : ""}" data-shp="${i}" data-x="${m[0]}" data-y="${m[1]}" title="${dfH("ed.plan.click_add_a_corner_here_drag")}">+</span>`);
 
       });
     }
@@ -268,7 +268,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           // 0.15.6: a tapped room name is selected (blue ring) and carries its ×, as in Wall Lab
           const selP = s.tool === "rooms" && s.roomHl === aid && !s.placingRoom && !s.shapeEdit;
           const nm = esc(a ? a.name : aid);
-          parts.push(`<span class="pin ${selP ? "sel" : ""}" data-pin="${esc(aid)}" data-x="${pos.x}" data-y="${pos.y}" title="Drag into the centre of the room">${SVG.pin}${nm}${selP ? `<button class="pinx" data-act="pinx" data-id="${esc(aid)}" title="Take ${nm} off the plan" aria-label="Take ${nm} off the plan">×</button>` : ""}</span>`);
+          parts.push(`<span class="pin ${selP ? "sel" : ""}" data-pin="${esc(aid)}" data-x="${pos.x}" data-y="${pos.y}" title="${dfH("ed.plan.drag_into_the_centre_of_the")}">${SVG.pin}${nm}${selP ? `<button class="pinx" data-act="pinx" data-id="${esc(aid)}" title="${dfH("ed.plan.take_off_the_plan", { nm })}" aria-label="${dfH("ed.plan.take_off_the_plan", { nm })}">×</button>` : ""}</span>`);
         } else {
           // 0.14.9.7: a room open in the list but without a shape: its name gets the room's colour ring.
           const ring = hlR.has(aid) && !(this.work.shapes || {})[aid] ? ` style="opacity:1;box-shadow:0 0 0 3px ${this._roomCol(aid)}"` : "";
@@ -313,7 +313,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       for (const [id, pos] of Object.entries(this.work.positions)) {
         const d = this.byId.get(id);
         if (!pos.box || !d || this.skipped.has(id)) continue;
-        parts.push(`<button class="bx ${fade} ${s.sel === id ? "sel" : ""}" data-box="${esc(id)}" data-x="${pos.box.x}" data-y="${pos.box.y}" aria-label="${esc(this._bondOf(id) ? `${d.name}: placed apart from its bond` : `Split device: box of ${d.name}`)}" ${fade ? 'tabindex="-1"' : ""}><span class="tip">${esc(this._bondOf(id) ? `${d.name} · placed apart (Network, Health)` : `${d.name} · box / radio`)}</span></button>`);
+        parts.push(`<button class="bx ${fade} ${s.sel === id ? "sel" : ""}" data-box="${esc(id)}" data-x="${pos.box.x}" data-y="${pos.box.y}" aria-label="${esc(this._bondOf(id) ? dfT("ed.plan.placed_apart_from_its_bond", { name: d.name }) : dfT("ed.plan.split_device_box_of", { name: d.name }))}" ${fade ? 'tabindex="-1"' : ""}><span class="tip">${esc(this._bondOf(id) ? dfT("ed.plan.placed_apart_network_health", { name: d.name }) : dfT("ed.plan.box_radio", { name: d.name }))}</span></button>`);
       }
       // Light shape handles (#74) for the selected light.
       if (s.sel && this.work.positions[s.sel] && !fade && this._isLight(s.sel)) parts.push(this._shapeHandles(this._shape(s.sel), s.sel));
@@ -322,7 +322,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         if (c.type === "cone") {
           // 0.7.7: both ends of the unit (drag them onto the real AC on the wall) + the reach.
           const g = airGeom(c, this._ratio());
-          parts.push(`<span class="ahd" data-ah="1" data-x="${g.e1[0]}" data-y="${g.e1[1]}" title="Drag: one end of the AC unit"></span><span class="ahd" data-ah="2" data-x="${g.e2[0]}" data-y="${g.e2[1]}" title="Drag: the other end of the AC unit"></span><span class="ahd" data-ah="r" data-x="${g.tip[0]}" data-y="${g.tip[1]}" title="Drag: how far the air flows (and to which side)"></span>`);
+          parts.push(`<span class="ahd" data-ah="1" data-x="${g.e1[0]}" data-y="${g.e1[1]}" title="${dfH("ed.plan.drag_one_end_of_the_ac")}"></span><span class="ahd" data-ah="2" data-x="${g.e2[0]}" data-y="${g.e2[1]}" title="${dfH("ed.plan.drag_the_other_end_of_the")}"></span><span class="ahd" data-ah="r" data-x="${g.tip[0]}" data-y="${g.tip[1]}" title="${dfH("ed.plan.drag_how_far_the_air_flows")}"></span>`);
         }
       }
       // 0.12.2: device pictures, as on the card. 0.12.6: drawn by the card's own renderer (window.__dfcPic): tint,
@@ -349,7 +349,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         parts.push(`<span class="pici ${PR ? "pr" : ""} ${isSel ? "sel" : ""} ${fade}" data-x="${p.x}" data-y="${p.y}" data-w="${p.pic.w}" style="aspect-ratio:${p.pic.ar};transform:translate(-50%,-50%) rotate(${p.pic.r || 0}deg)">${inner}</span>`);
         // 0.15 step 2: the selected picture is sized and turned on the plan: a corner resizes (proportions kept),
         // the round handle above it turns it.
-        if (isSel && fade === "") for (const h of this._picHandles(p)) parts.push(`<span class="${h.k === "rot" ? "prh" : "pch"}" data-pich="${h.k}" data-x="${h.x}" data-y="${h.y}" title="${h.k === "rot" ? "Drag to turn the picture (Shift: 15° steps)" : "Drag to resize the picture"}"></span>`);
+        if (isSel && fade === "") for (const h of this._picHandles(p)) parts.push(`<span class="${h.k === "rot" ? "prh" : "pch"}" data-pich="${h.k}" data-x="${h.x}" data-y="${h.y}" title="${h.k === "rot" ? dfT("ed.plan.drag_to_turn_the_picture_shift") : dfT("ed.plan.drag_to_resize_the_picture")}"></span>`);
       }
       // 0.12.1: the selected device's touch area (a box around the marker) and its corner handle.
       const tb = s.sel && this._bodyId(s.sel);
@@ -357,7 +357,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (tbr && !fade && tbr.touch) {
         const p = tbr;
         const { w, h } = p.touch;
-        parts.push(`<span class="tza" data-x="${p.x - w / 2}" data-y="${p.y - h / 2}" data-w="${w}" data-h="${h}"></span><span class="lhd" data-th="1" data-x="${p.x + w / 2}" data-y="${p.y + h / 2}" title="Drag to size the touch area to the device drawn in your plan"></span>`);
+        parts.push(`<span class="tza" data-x="${p.x - w / 2}" data-y="${p.y - h / 2}" data-w="${w}" data-h="${h}"></span><span class="lhd" data-th="1" data-x="${p.x + w / 2}" data-y="${p.y + h / 2}" title="${dfH("ed.plan.drag_to_size_the_touch_area")}"></span>`);
       }
       // Phantoms (#60): bigger, inverted, dashed; members stay where they are.
       if ((s.layers.phantoms !== false || String(s.sel).startsWith("ph:")) && s.tool !== "doors") {
@@ -370,14 +370,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       // devices that no longer exist in HA
       for (const id of this._missingIds()) {
         const pos = this.work.positions[id];
-        parts.push(`<button class="mk missing ${fade} ${s.sel === id ? "sel" : ""}" data-mk="${esc(id)}" data-x="${pos.x}" data-y="${pos.y}" style="--c1:var(--df-sec)" aria-label="Device removed from Home Assistant"><span class="ring">?</span><span class="tip">Device removed from Home Assistant</span></button>`);
+        parts.push(`<button class="mk missing ${fade} ${s.sel === id ? "sel" : ""}" data-mk="${esc(id)}" data-x="${pos.x}" data-y="${pos.y}" style="--c1:var(--df-sec)" aria-label="${dfH("ed.plan.device_removed_from_home_assistant")}"><span class="ring">?</span><span class="tip">${dfH("ed.plan.device_removed_from_home_assistant")}</span></button>`);
       }
     }
     // placing ghost
     if ((s.placing || s.placingRoom || s.placingBox) && s.hover) {
       const pb = s.placingBox ? s.placingBox.split("|") : null;
       const d = (s.placing || pb) && this.byId.get(s.placing || pb[0]);
-      const name = s.placingBox && s.placingBox.startsWith("heat:") ? (s.heatA ? "Radiator · other end" : "Radiator · one end") : d ? (pb ? `${d.name} · ${pb[1] || "box / radio"}` : d.name) : (this.areaById.get(s.placingRoom) || {}).name || (EPTS[s.placingRoom] || [])[0];
+      const name = s.placingBox && s.placingBox.startsWith("heat:") ? (s.heatA ? dfT("ed.plan.radiator_other_end") : dfT("ed.plan.radiator_one_end")) : d ? (pb ? `${d.name} · ${pb[1] || "box / radio"}` : d.name) : (this.areaById.get(s.placingRoom) || {}).name || (EPTS[s.placingRoom] || [])[0];
       // 0.15.8: a room name being carried looks like the name it becomes (the target mark is the crosshair's)
       if (s.placingRoom && !EPTS[s.placingRoom]) parts.push(`<span class="ghost gpin" id="ghost" data-x="${s.hover.x}" data-y="${s.hover.y}">${SVG.pin}${esc(name)}</span>`);
       else parts.push(`<span class="ghost" id="ghost" data-x="${s.hover.x}" data-y="${s.hover.y}"><span class="c"></span><span class="n">${esc(name)}</span></span>`);
@@ -388,23 +388,23 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const mx = (r.ax + r.bx) / 2;
         const my = (r.ay + r.by) / 2;
         if (lRefs === "full") {
-          parts.push(`<span class="rh" data-rh="${i}" data-end="a" data-x="${r.ax}" data-y="${r.ay}" title="Drag to adjust"></span><span class="rh" data-rh="${i}" data-end="b" data-x="${r.bx}" data-y="${r.by}" title="Drag to adjust"></span>`);
-          parts.push(`<span class="reflbl edit ${s.refSel === i ? "on" : ""}" data-refl="${i}" data-x="${mx}" data-y="${my}" title="Click to change or delete · drag to move">${r.length.toFixed(2)} m · ${r.dir === "h" ? "horizontal" : "vertical"}</span>`);
+          parts.push(`<span class="rh" data-rh="${i}" data-end="a" data-x="${r.ax}" data-y="${r.ay}" title="${dfH("ed.plan.drag_to_adjust")}"></span><span class="rh" data-rh="${i}" data-end="b" data-x="${r.bx}" data-y="${r.by}" title="${dfH("ed.plan.drag_to_adjust")}"></span>`);
+          parts.push(`<span class="reflbl edit ${s.refSel === i ? "on" : ""}" data-refl="${i}" data-x="${mx}" data-y="${my}" title="${dfH("ed.plan.click_to_change_or_delete_drag")}">${r.dir === "h" ? dfH("ed.plan.m_horizontal", { tofixed: dfNum(r.length, 2) }) : dfH("ed.plan.m_vertical", { tofixed: dfNum(r.length, 2) })}</span>`);
           if (s.refSel === i) {
-            parts.push(`<div class="refpop" id="refpop" data-x="${mx}" data-y="${my}"><span>${r.dir === "h" ? "Horizontal" : "Vertical"}</span>
-              <label>Length <input id="reflen" inputmode="decimal" value="${esc(s.refLen)}"> m</label>
-              <button data-act="refsave">${SVG.check}Save</button><button class="del" data-act="refdel" title="Delete this measurement" aria-label="Delete this measurement">${SVG.trash}</button></div>`);
+            parts.push(`<div class="refpop" id="refpop" data-x="${mx}" data-y="${my}"><span>${r.dir === "h" ? dfT("ed.plan.horizontal") : dfT("ed.plan.vertical")}</span>
+              <label>${dfH("ed.plan.length")} <input id="reflen" inputmode="decimal" value="${esc(s.refLen)}"> m</label>
+              <button data-act="refsave">${dfH("ed.plan.save", { check: SVG.check })}</button><button class="del" data-act="refdel" title="${dfH("ed.plan.delete_this_measurement")}" aria-label="${dfH("ed.plan.delete_this_measurement")}">${SVG.trash}</button></div>`);
           }
         } else {
-          parts.push(`<span class="reflbl fade" data-x="${mx}" data-y="${my}">${r.length.toFixed(2)} m</span>`);
+          parts.push(`<span class="reflbl fade" data-x="${mx}" data-y="${my}">${dfNum(r.length, 2)} ${dfT("ed.g.m")}</span>`);
         }
       });
     }
     // measuring a new line
     if (s.tool === "measure" && s.m1) {
       const end = s.m2 || s.mh || s.m1;
-      parts.push(`<span class="mh" data-mh="a" data-x="${s.m1.x}" data-y="${s.m1.y}" title="Drag to move this end. Alt: any angle"></span>`);
-      if (s.m2) parts.push(`<span class="mh" data-mh="b" data-x="${s.m2.x}" data-y="${s.m2.y}" title="Drag to move this end. Alt: any angle"></span>`);
+      parts.push(`<span class="mh" data-mh="a" data-x="${s.m1.x}" data-y="${s.m1.y}" title="${dfH("ed.plan.drag_to_move_this_end_alt")}"></span>`);
+      if (s.m2) parts.push(`<span class="mh" data-mh="b" data-x="${s.m2.x}" data-y="${s.m2.y}" title="${dfH("ed.plan.drag_to_move_this_end_alt")}"></span>`);
       parts.push(`<div class="mbox" id="mbox" data-x="${(s.m1.x + end.x) / 2}" data-y="${(s.m1.y + end.y) / 2}">${this._mboxInner()}</div>`);
     }
     parts.push(this._dwLayerHtml()); // 0.15.13: Doors & windows: badges, the selected one's name, its ends
@@ -495,9 +495,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const cls = ["mk", fade, gf, v.c2 ? "two" : "", pos && pos.approx ? "approx" : "", selHere ? "sel" : "", members.includes(s.flash) ? "flash" : "", b || auto ? "bond" : "", y < 9 ? "tipbelow" : ""].join(" ");
     const names = members.map((m) => (this.byId.get(m) || {}).name || m);
     const bname = b ? this._bondName(b) : "";
-    const tip = b ? `<b>${esc(bname)}</b> · bonded${this._shortNames(names).map((n) => `<br>${esc(n)}`).join("")}` : esc(d.name) + (auto ? ` · bonded ×${auto}` : "");
-    return `<button class="${cls}" data-mk="${esc(d.id)}" data-x="${x}" data-y="${y}" style="--c1:${v.c1};--c2:${v.c2 || "transparent"}" aria-label="${esc(b ? `Bonded: ${bname} (${names.join(", ")})` : d.name)}" ${fade ? 'tabindex="-1"' : ""}>
-      <span class="ring">${b && this._bondMeta(b[0]).icon ? `<ha-icon icon="${esc(this._bondMeta(b[0]).icon)}"></ha-icon>` : this._iconHtml(d)}</span>${b ? `<span class="count bondc">×${members.length}</span>` : auto ? `<span class="count bondc">×${auto}</span>` : ""}${this._splitMember(d) ? `<span class="count spl" title="Split device: one device, placed where each part acts"><ha-icon icon="mdi:source-branch"></ha-icon></span>` : ""}<span class="tip ${b ? "multi" : ""}">${tip}${pos && pos.approx ? " · approx" : ""}</span></button>`;
+    const tip = b ? dfH("ed.plan.bonded", { bname: esc(bname), join: this._shortNames(names).map((n) => `<br>${esc(n)}`).join("") }) : esc(d.name) + (auto ? ` · ${dfT("ed.plan.bonded_2", { auto })}` : "");
+    return `<button class="${cls}" data-mk="${esc(d.id)}" data-x="${x}" data-y="${y}" style="--c1:${v.c1};--c2:${v.c2 || "transparent"}" aria-label="${esc(b ? dfT("ed.plan.bonded_3", { bname, join: names.join(", ") }) : d.name)}" ${fade ? 'tabindex="-1"' : ""}>
+      <span class="ring">${b && this._bondMeta(b[0]).icon ? `<ha-icon icon="${esc(this._bondMeta(b[0]).icon)}"></ha-icon>` : this._iconHtml(d)}</span>${b ? `<span class="count bondc">×${members.length}</span>` : auto ? `<span class="count bondc">×${auto}</span>` : ""}${this._splitMember(d) ? `<span class="count spl" title="${dfH("ed.plan.split_device_one_device_placed_where")}"><ha-icon icon="mdi:source-branch"></ha-icon></span>` : ""}<span class="tip ${b ? "multi" : ""}">${tip}${pos && pos.approx ? ` · ${dfT("ed.plan.approx")}` : ""}</span></button>`;
   },
 
   /** Several separate devices on one spot (0.14.9.11: a function, so the marker guide uses the real look). */
@@ -508,19 +508,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const names = c.m.map((m) => m.d.name).join(" · ");
     const gf = this._foc && !c.m.some((m) => this._foc.has(m.d.id)) ? "gfade" : "";
     const selD = anySel && c.m.find((m) => m.d.id === s.sel);
-    return `<button class="mk ${fade} ${gf} ${anySel ? "sel" : ""} ${v.c2 ? "two" : ""} ${front.pos.approx ? "approx" : ""} ${c.y < 9 ? "tipbelow" : ""}" data-cluster="${esc(front.d.id)}" data-x="${c.x}" data-y="${c.y}" style="--c1:${v.c1};--c2:${v.c2 || "transparent"}" aria-label="${esc(c.m.length + " devices: " + names)}" ${fade ? 'tabindex="-1"' : ""}>
+    return `<button class="mk ${fade} ${gf} ${anySel ? "sel" : ""} ${v.c2 ? "two" : ""} ${front.pos.approx ? "approx" : ""} ${c.y < 9 ? "tipbelow" : ""}" data-cluster="${esc(front.d.id)}" data-x="${c.x}" data-y="${c.y}" style="--c1:${v.c1};--c2:${v.c2 || "transparent"}" aria-label="${esc(c.m.length + ` ${dfT("ed.plan.devices")} ` + names)}" ${fade ? 'tabindex="-1"' : ""}>
           <span class="ring">${this._iconHtml(front.d)}</span><span class="count stk">${c.m.length}</span><span class="tip">${esc(selD ? selD.d.name : names)}</span></button>`;
   },
 
   /** A phantom marker (0.14.9.11: a function, for the marker guide too). */
   _phantomHtml(pid, ph, n, fade = "") {
     const sel = this.s.sel === `ph:${pid}`;
-    return `<button class="mk ph ${n < 2 ? "empty" : ""} ${sel ? "sel" : ""} ${fade && !sel ? "fade" : ""}" data-ph="${esc(pid)}" data-x="${ph.x}" data-y="${ph.y}" aria-label="${esc(`Phantom: ${ph.name || "Phantom"}`)}"><span class="ring"><ha-icon icon="${esc(ph.icon || "dfp:phantom")}"></ha-icon></span>${n ? `<span class="count phc">${n}</span>` : ""}<span class="tip">${esc(`Phantom · ${ph.name || "Phantom"}${n < 2 ? " · drag devices onto it" : ""}`)}</span></button>`;
+    return `<button class="mk ph ${n < 2 ? "empty" : ""} ${sel ? "sel" : ""} ${fade && !sel ? "fade" : ""}" data-ph="${esc(pid)}" data-x="${ph.x}" data-y="${ph.y}" aria-label="${esc(dfT("ed.plan.phantom_2", { name: ph.name || dfT("ed.plan.phantom") }))}"><span class="ring"><ha-icon icon="${esc(ph.icon || "dfp:phantom")}"></ha-icon></span>${n ? `<span class="count phc">${n}</span>` : ""}<span class="tip">${esc((n < 2 ? dfT("ed.plan.phantom_drag_devices_onto_it", { name: ph.name || dfT("ed.plan.phantom") }) : dfT("ed.plan.phantom_3", { name: ph.name || dfT("ed.plan.phantom") })))}</span></button>`;
   },
 
   _stackPopHtml(c) {
     const rows = c.m.map((m) => `<button class="si" data-act="stackpick" data-id="${esc(m.d.id)}"><span class="ico">${this._iconHtml(m.d)}</span>${esc(this._bondOf(m.d.id) ? this._bondName(this._bondOf(m.d.id)) : m.d.name)}</button>`).join("");
-    return `<div class="stackpop" data-x="${c.x}" data-y="${c.y}" role="dialog" aria-label="Devices on this spot"><div class="sh">${c.m.length} on this spot · not bonded<button class="link" data-act="stackfan" data-id="${esc(c.m[0].d.id)}">Spread out to drag</button></div>${rows}</div>`;
+    return `<div class="stackpop" data-x="${c.x}" data-y="${c.y}" role="dialog" aria-label="${dfH("ed.plan.devices_on_this_spot")}"><div class="sh">${dfH("ed.plan.on_this_spot_not_bonded", { n: c.m.length })}<button class="link" data-act="stackfan" data-id="${esc(c.m[0].d.id)}">${dfH("ed.plan.spread_out_to_drag")}</button></div>${rows}</div>`;
   },
 
   _mboxInner() {
@@ -533,15 +533,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const ask = !!s.m2 && (!sc.x || s.ask || (missingDir && !s.skipAuto));
     const straight = this._isStraight(s.m1, end);
     if (ask) {
-      return `<span>${dir === "h" ? "Horizontal" : "Vertical"}${straight ? " ✓" : ""}</span>
-        <label>Real length <input id="lenin" inputmode="decimal" placeholder="metres" value="${esc(s.lenInput)}" title="${sc.x ? "Estimate from your other measurement: type the real length" : "Type the real length in metres"}"> m</label>
-        <button data-act="setscale">Set scale</button>${sc.x ? `<button class="lk" data-act="justmeasure">Just measure</button>` : ""}<button class="x" data-act="cancelline" title="Discard this line (Esc)" aria-label="Discard this line">✕</button>`;
+      return `<span>${dir === "h" ? dfT("ed.plan.horizontal") : dfT("ed.plan.vertical")}${straight ? " ✓" : ""}</span>
+        <label>${dfH("ed.plan.real_length")} <input id="lenin" inputmode="decimal" placeholder="${dfH("ed.plan.metres")}" value="${esc(s.lenInput)}" title="${sc.x ? dfT("ed.plan.estimate_from_your_other_measurement_type") : dfT("ed.plan.type_the_real_length_in_metres")}"> m</label>
+        <button data-act="setscale">${dfH("ed.plan.set_scale")}</button>${sc.x ? `<button class="lk" data-act="justmeasure">${dfH("ed.plan.just_measure")}</button>` : ""}<button class="x" data-act="cancelline" title="${dfH("ed.plan.discard_this_line_esc")}" aria-label="${dfH("ed.plan.discard_this_line")}">✕</button>`;
     }
-    const x = s.m2 ? `<button class="x" data-act="cancelline" title="Discard this line (Esc)" aria-label="Discard this line">✕</button>` : "";
+    const x = s.m2 ? `<button class="x" data-act="cancelline" title="${dfH("ed.plan.discard_this_line_esc")}" aria-label="${dfH("ed.plan.discard_this_line")}">✕</button>` : "";
     if (!s.m2) return this._lineBoxInner(s.m1, end, !!s.mAlt); // O-17: while drawing, the same box as every line
-    if (!sc.x) return `<span>${dir === "h" ? "Horizontal" : "Vertical"}${straight ? " ✓" : ""}</span>${x}`;
+    if (!sc.x) return `<span>${dir === "h" ? dfT("ed.plan.horizontal") : dfT("ed.plan.vertical")}${straight ? " ✓" : ""}</span>${x}`;
     const m = this._distM(s.m1, end);
-    return `<b>${m.toFixed(2)} m</b>${straight ? `<span>${dir === "h" ? "horizontal ✓" : "vertical ✓"}</span>` : ""}${s.m2 ? `<button class="lk" data-act="usescale">Use as scale</button>` : ""}${x}`;
+    return `<b>${dfNum(m, 2)} ${dfT("ed.g.m")}</b>${straight ? `<span>${dir === "h" ? dfT("ed.plan.horizontal_2") : dfT("ed.plan.vertical_2")}</span>` : ""}${s.m2 ? `<button class="lk" data-act="usescale">${dfH("ed.plan.use_as_scale")}</button>` : ""}${x}`;
   },
 
   _dirOf(a, b) {
@@ -588,7 +588,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
    *  and the key that frees it. */
   _lineBoxInner(a, b, alt) {
     const sc = this._scale(), m = sc.x ? this._distM(a, b) : 0, ax = this._isStraight(a, b) ? this._dirOf(a, b) : null;
-    return `${m ? `<b>${m.toFixed(2)} m</b>` : ""}${alt ? "<span>Any angle</span>" : `${ax ? `<span>${ax === "h" ? "Horizontal ✓" : "Vertical ✓"}</span>` : ""}<span class="mhint">Alt: any angle</span>`}`;
+    return `${m ? `<b>${dfNum(m, 2)} ${dfT("ed.g.m")}</b>` : ""}${alt ? `<span>${dfH("ed.plan.any_angle")}</span>` : `${ax ? `<span>${ax === "h" ? dfT("ed.plan.horizontal_3") : dfT("ed.plan.vertical_3")}</span>` : ""}<span class="mhint">${dfH("ed.plan.alt_any_angle")}</span>`}`;
   },
 
   /** 0.14.9.9/10: the legend, only in Place devices and only for what is
@@ -625,19 +625,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const out = [];
     if (cb === "conn") {
       for (const c of CONN_ORDER) if (used.has(c)) out.push(chip(`c:${c}`, ring(`border-color:${CONN[c].color}`), CONN[c].label));
-      if (two) out.push(chip("two", ring("border-color:#2563eb;box-shadow:0 0 0 2px var(--df-card),0 0 0 4px #7c3aed"), "Two connections"));
-    } else if (cb === "status" && placed) out.push(chip("s:placed", ring("border-color:var(--st-ok)"), "Confirmed"));
-    if (approx) out.push(chip("s:approx", ring(`border-style:dashed;border-color:${cb === "status" ? "var(--st-ap)" : "var(--df-sec)"}`), "Approximate"));
+      if (two) out.push(chip("two", ring("border-color:#2563eb;box-shadow:0 0 0 2px var(--df-card),0 0 0 4px #7c3aed"), dfT("ed.plan.two_connections")));
+    } else if (cb === "status" && placed) out.push(chip("s:placed", ring("border-color:var(--st-ok)"), dfT("ed.plan.confirmed")));
+    if (approx) out.push(chip("s:approx", ring(`border-style:dashed;border-color:${cb === "status" ? "var(--st-ap)" : "var(--df-sec)"}`), dfT("ed.plan.approximate")));
     const mk = [];
-    if (bond && s.layers.bonds !== false) mk.push(chip("bond", badge("bondc", "×2"), "Bonded"));
-    if (seen.stack) mk.push(chip("stack", badge("stk", "2"), "Same spot"));
-    if (seen.ph) mk.push(chip("ph", badge("phc", "2"), "Phantom"));
-    if (split) mk.push(chip("split", `<b class="lgbadge spl"><ha-icon icon="mdi:source-branch"></ha-icon></b>`, "Split"));
+    if (bond && s.layers.bonds !== false) mk.push(chip("bond", badge("bondc", "×2"), dfT("ed.plan.bonded_4")));
+    if (seen.stack) mk.push(chip("stack", badge("stk", "2"), dfT("ed.plan.same_spot")));
+    if (seen.ph) mk.push(chip("ph", badge("phc", "2"), dfT("ed.plan.phantom")));
+    if (split) mk.push(chip("split", `<b class="lgbadge spl"><ha-icon icon="mdi:source-branch"></ha-icon></b>`, dfT("ed.plan.split")));
     const all = out.concat(mk, this._lgLayerChips());
     const open = s.legendOpen !== false; // LG-3 (John 02:54): open at first; ^ folds it to its title, and back
     return `<div class="planfoot"><div class="lgcard ${open ? "open" : ""}">
-      <div class="lgleft"><div class="lghd"><span class="asi"><ha-icon icon="mdi:map-legend"></ha-icon></span><b>Legend</b><button class="lginfo" data-act="mkhelp" aria-label="Understanding device markers" title="Understanding device markers">i</button>
-        <span style="flex:1"></span>${all.length ? `<button class="small" data-act="lgtog" aria-expanded="${open}" aria-label="${open ? "Collapse" : "Expand"} the legend"><span class="${open ? "flip" : ""}" style="display:flex">${SVG.down}</span></button>` : `<span class="lgnone">Nothing to explain on this plan</span>`}</div>
+      <div class="lgleft"><div class="lghd"><span class="asi"><ha-icon icon="mdi:map-legend"></ha-icon></span><b>${dfH("ed.plan.legend")}</b><button class="lginfo" data-act="mkhelp" aria-label="${dfH("ed.head.understanding_device_markers")}" title="${dfH("ed.head.understanding_device_markers")}">i</button>
+        <span style="flex:1"></span>${all.length ? `<button class="small" data-act="lgtog" aria-expanded="${open}" aria-label="${open ? dfH("ed.plan.collapse_the_legend") : dfH("ed.plan.expand_the_legend")}"><span class="${open ? "flip" : ""}" style="display:flex">${SVG.down}</span></button>` : `<span class="lgnone">${dfH("ed.plan.nothing_to_explain_on_this_plan")}</span>`}</div>
         ${open && all.length ? `<div class="lgchips">${all.join("")}</div>` : ""}</div>
       </div></div>`;
   },
@@ -651,8 +651,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const roomsOn = this._layer("rooms") !== "off";
     // 0.15.16 (H11b): the devices as a small faded marker, approximate ones with the dashed ring, as the plan draws them
     const dws = s.tool === "doors" && this._layer("devices") !== "off" ? this._dwDevices().map((x) => w.positions && w.positions[x.key]).filter(Boolean) : [];
-    if (dws.length) out.push(chip("devices", `<span class="lgmk"><ha-icon icon="mdi:door"></ha-icon></span>`, "Door & window devices"));
-    if (dws.some((p) => p.approx)) out.push(`<span class="lgchip" data-lg="ly:approx" title="Approximate place: DF put it next to its door or window. Refine it in Place devices."><span class="lgmk ap"></span><span class="lgl">Approximate place</span></span>`);
+    if (dws.length) out.push(chip("devices", `<span class="lgmk"><ha-icon icon="mdi:door"></ha-icon></span>`, dfT("ed.plan.door_and_window_devices")));
+    if (dws.some((p) => p.approx)) out.push(`<span class="lgchip" data-lg="ly:approx" title="${dfH("ed.plan.approximate_place_df_put_it_next")}"><span class="lgmk ap"></span><span class="lgl">${dfH("ed.plan.approximate_place")}</span></span>`);
     // H11b: Room shapes as the plan draws them (_workSvg): light fill, dashed "6 4" edge, square corners; fainter in step 3
     // C-4: Place devices draws the doors and windows set up in step 3: each kind as it is drawn
     if (s.tool === "place" && s.layers.openings !== false) {
@@ -665,9 +665,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
     }
     const dw = s.tool === "doors";
-    if ((s.tool === "place" || dw) && roomsOn && s.layers.roomshapes !== false && Object.keys(w.shapes || {}).length) out.push(chip("roomshapes", `<svg class="lgln" width="28" height="18" viewBox="0 0 28 18" aria-hidden="true"><rect x="2" y="2" width="24" height="14" fill="var(--df-sec)" fill-opacity="0.08" stroke="var(--df-sec)" stroke-opacity="0.95" stroke-width="2" stroke-dasharray="6 4"/></svg>`, "Room shapes"));
-    if ((s.tool === "rooms" || s.tool === "doors") && roomsOn && s.layers.walls === true && this._rdWallsPic()) out.push(chip("walls", `<span class="lgwall"></span>`, "Walls DF read from your plan"));
-    if (this._layer("refs") !== "off" && (w.refs || []).length) out.push(chip("refs", `<svg class="lgln" width="30" height="12" viewBox="0 0 30 12" aria-hidden="true"><path d="M5 3v6M25 3v6M5 6h20" stroke="var(--df-primary)" stroke-width="1.6" fill="none"/></svg>`, "Measurements"));
+    if ((s.tool === "place" || dw) && roomsOn && s.layers.roomshapes !== false && Object.keys(w.shapes || {}).length) out.push(chip("roomshapes", `<svg class="lgln" width="28" height="18" viewBox="0 0 28 18" aria-hidden="true"><rect x="2" y="2" width="24" height="14" fill="var(--df-sec)" fill-opacity="0.08" stroke="var(--df-sec)" stroke-opacity="0.95" stroke-width="2" stroke-dasharray="6 4"/></svg>`, dfT("ed.head.room_shapes")));
+    if ((s.tool === "rooms" || s.tool === "doors") && roomsOn && s.layers.walls === true && this._rdWallsPic()) out.push(chip("walls", `<span class="lgwall"></span>`, dfT("ed.plan.walls_df_read_from_your_plan")));
+    if (this._layer("refs") !== "off" && (w.refs || []).length) out.push(chip("refs", `<svg class="lgln" width="30" height="12" viewBox="0 0 30 12" aria-hidden="true"><path d="M5 3v6M25 3v6M5 6h20" stroke="var(--df-primary)" stroke-width="1.6" fill="none"/></svg>`, dfT("ed.plan.measurements")));
     return out;
   },
 
@@ -684,7 +684,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     this._foc = null;
     Object.assign(s, { sel: null, colorBy, flash: null });
     const dev = (id, conns, extra = {}) => {
-      const d = { id, name: extra.name || "Router", conns, icon: "mdi:router-wireless", main_entity: null, parts: [], ...extra };
+      const d = { id, name: extra.name || dfT("ed.plan.router"), conns, icon: "mdi:router-wireless", main_entity: null, parts: [], ...extra };
       byId.set(id, d);
       this.work.positions[id] = { x: 50, y: 50, ...(extra.approx ? { approx: true } : {}) };
       return d;
@@ -712,16 +712,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       return this._markerHtml(d, 50, 50);
     }, cb));
     const bond = (n) => box(this._mkDemo((dev) => {
-      const ids = Array.from({ length: n }, (_, i) => dev(`b${i}`, ["zigbee"], { name: "Ceiling lamp", demoIcon: "mdi:lightbulb" }).id);
+      const ids = Array.from({ length: n }, (_, i) => dev(`b${i}`, ["zigbee"], { name: dfT("ed.plan.ceiling_lamp"), demoIcon: "mdi:lightbulb" }).id);
       this.work.bonds = { lamp: ids };
-      this.work.bond_meta = { lamp: { name: "Ceiling lamp", icon: "mdi:ceiling-light" } };
+      this.work.bond_meta = { lamp: { name: dfT("ed.plan.ceiling_lamp"), icon: "mdi:ceiling-light" } };
       return this._markerHtml(this.byId.get(ids[0]), 50, 50);
     }));
     const stack = (icons) => box(this._mkDemo((dev) => {
       const m = icons.map((ic, i) => ({ d: dev(`s${i}`, ["network"], { demoIcon: ic }), pos: this.work.positions[`s${i}`] }));
       return this._clusterHtml({ m, x: 50, y: 50 }, m[0]);
     }));
-    const ph = (n) => box(this._mkDemo(() => this._phantomHtml("demo", { name: "House power", icon: "mdi:flash", x: 50, y: 50 }, n)));
+    const ph = (n) => box(this._mkDemo(() => this._phantomHtml("demo", { name: dfT("ed.plan.house_power"), icon: "mdi:flash", x: 50, y: 50 }, n)));
     const small = (icons, conns = ["network"], join = "") => box(this._mkDemo((dev) => icons.map((ic, i) => this._markerHtml(dev(`m${i}`, conns, { demoIcon: ic }), 50, 50)).join(join)), "few");
     const sign = (t) => `<span class="mkarr" aria-hidden="true">${t}</span>`;
     // 0.15.11: a split device, drawn by the plan's own markers: the controller (light-switch icon), its parts, the
@@ -729,10 +729,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const split = (icons) => box(this._mkDemo((dev) => {
       icons.forEach((ic, i) => {
         const id = `entity:demo.p${i}`;
-        this.byId.set(id, { id, name: "Part", conns: ["zigbee"], split: true, entity_id: `light.p${i}`, demoIcon: ic, parts: [] });
+        this.byId.set(id, { id, name: dfT("ed.plan.part"), conns: ["zigbee"], split: true, entity_id: `light.p${i}`, demoIcon: ic, parts: [] });
         this.work.positions[id] = { x: 50, y: 50, of: "ctl" };
       });
-      const c = dev("ctl", ["zigbee"], { name: "Controller", demoIcon: "mdi:light-switch" });
+      const c = dev("ctl", ["zigbee"], { name: dfT("ed.plan.controller"), demoIcon: "mdi:light-switch" });
       const line = `<svg class="mkspl" width="26" height="10" aria-hidden="true"><line x1="1" y1="5" x2="25" y2="5" stroke="var(--df-parts)" stroke-width="2" stroke-dasharray="4 3"/></svg>`;
       const parts = `<span class="mkdemo ${icons.length > 1 ? "few" : ""}">${icons.map((_, i) => this._markerHtml(this.byId.get(`entity:demo.p${i}`), 50, 50)).join("")}</span>`;
       return this._markerHtml(c, 50, 50) + line + parts;
@@ -742,24 +742,24 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const plugs = ["mdi:power-socket-eu", "mdi:power-socket-eu", "mdi:power-socket-eu"];
     // 0.15 #16: the status colours too (green = confirmed, amber dashed = approximate); the row of the
     // current Colour by comes first.
-    const stChips = `<span class="lgchip"><i style="border-color:var(--st-ok)"></i><span class="lgl">Confirmed</span></span><span class="lgchip"><i style="border-color:var(--st-ap);border-style:dashed"></i><span class="lgl">Approximate</span></span>`;
+    const stChips = `<span class="lgchip"><i style="border-color:var(--st-ok)"></i><span class="lgl">${dfH("ed.plan.confirmed")}</span></span><span class="lgchip"><i style="border-color:var(--st-ap);border-style:dashed"></i><span class="lgl">${dfH("ed.plan.approximate")}</span></span>`;
     const isSt = this.s.colorBy === "status";
-    const connRow = row(one(["network"], "mdi:router-wireless"), "Connection type", `The ring colour shows how the device connects.${isSt ? " Switch Colour by to Connection to colour the rings this way." : ""}`, "", `<span class="lgchips">${chips}</span>`);
-    const statusRow = row(one(["network"], "mdi:router-wireless", {}, false, "status"), "Status", `The ring colour shows if the position is confirmed or still approximate.${isSt ? "" : " Switch Colour by to Status to colour the rings this way."}`, "", `<span class="lgchips">${stChips}</span>`);
-    return `<div class="modal" data-act="modalbg"><div class="dialog stickyacts mkhelp" role="dialog" aria-modal="true" aria-label="Understanding device markers">
-      <div class="inchd"><span class="asi big"><ha-icon icon="mdi:map-legend"></ha-icon></span><span class="ast"><h2>Understanding device markers</h2><small>A visual guide to your floorplan</small></span><button class="small" data-act="dlgx" aria-label="Close">✕</button></div>
-      <div class="mkgrp mkapp"><div class="ash">Marker appearance</div>
+    const connRow = row(one(["network"], "mdi:router-wireless"), dfT("ed.plan.connection_type"), (isSt ? dfT("ed.plan.the_ring_colour_shows_how_the") : dfT("ed.plan.the_ring_colour_shows_how_the_2")), "", `<span class="lgchips">${chips}</span>`);
+    const statusRow = row(one(["network"], "mdi:router-wireless", {}, false, "status"), dfT("ed.plan.status"), (isSt ? dfT("ed.plan.the_ring_colour_shows_if_the") : dfT("ed.plan.the_ring_colour_shows_if_the_2")), "", `<span class="lgchips">${stChips}</span>`);
+    return `<div class="modal" data-act="modalbg"><div class="dialog stickyacts mkhelp" role="dialog" aria-modal="true" aria-label="${dfH("ed.head.understanding_device_markers")}">
+      <div class="inchd"><span class="asi big"><ha-icon icon="mdi:map-legend"></ha-icon></span><span class="ast"><h2>${dfH("ed.head.understanding_device_markers")}</h2><small>${dfH("ed.plan.a_visual_guide_to_your_floorplan")}</small></span><button class="small" data-act="dlgx" aria-label="${dfH("ed.plan.close")}">✕</button></div>
+      <div class="mkgrp mkapp"><div class="ash">${dfH("ed.plan.marker_appearance")}</div>
       ${this.s.colorBy === "status" ? statusRow + connRow : connRow + statusRow}
-      ${row(one(["matter", "network"], "mdi:lightbulb"), "Two connections", "Two rings: the device uses two connections, e.g. a Matter device that also runs on Wi-Fi.")}
-      ${row(one(["zigbee"], "mdi:thermometer", { approx: true }, false, "status"), "Approximate position", "Placed automatically in its room (dashed amber ring). Drag it to where it really is, or confirm it.")}
-      ${row(one(["network"], "mdi:router-wireless", {}, true), "Selected device", "Its name stays on the plan while its inspector is open.", "", "", "selrow")}</div>
-      <div class="mkgrp mkrel"><div class="ash">Device relationships</div>
-      ${row(`<span class="mkpair">${small(["mdi:lightbulb", "mdi:lightbulb", "mdi:lightbulb"], ["zigbee"])}${sign("→")}${bond(3)}</span>`, "Bonded devices", "Several devices or sensors representing one device on the plan, shown as one marker. E.g. three bulbs of one ceiling lamp, or a 3D printer with its filament unit.", "To create one, drag a device onto another (2 or more).")}
-      ${row(`<span class="mkpair">${stack(["mdi:hub", "mdi:router-wireless", "mdi:switch"])}${sign("⇄")}${small(["mdi:hub", "mdi:router-wireless", "mdi:switch"])}</span>`, "Same spot (stacked devices)", "Separate devices placed on the same spot; they stay separate. E.g. a hub and a router on one shelf. Click to fan them out.", "Happens when you drop a device on another and choose Keep separate.")}
-      ${row(`<span class="mkpair">${split(["mdi:lightbulb"])}</span>`, "Split device: one part", "A switch or relay that controls a light or shutter located elsewhere. Place the controller and the part where each one is; the dashed line shows while one of them is selected.", "To create one: in the device's Advanced section, choose Place a part elsewhere.")}
-      ${row(`<span class="mkpair">${split(["mdi:lightbulb", "mdi:lightbulb", "mdi:window-shutter"])}</span>`, "Split device: several parts", "A controller with several parts that aren't separate devices in Home Assistant, e.g. a relay box for lights and shutters. Place each part where it acts; parts that aren't placed don't light up the plan.", "To create one: open the device's Device parts section and place each part where it acts.")}
-      ${row(`<span class="mkpair">${small(plugs, ["zigbee"], sign("+"))}${sign("=")}<span class="mkphv">${ph(3)}<small>1.2 kW</small></span></span>`, "Phantom", "A marker you add that combines several devices into one value. E.g. “House power”: the sum of all plugs, or the average of three temperature sensors.", "Add one with the ghost button on the plan. The devices stay where they are.")}</div>
-      <div class="acts"><button class="btn" data-act="dlgx">Close</button></div>
+      ${row(one(["matter", "network"], "mdi:lightbulb"), dfT("ed.plan.two_connections"), dfT("ed.plan.two_rings_the_device_uses_two"))}
+      ${row(one(["zigbee"], "mdi:thermometer", { approx: true }, false, "status"), dfT("ed.plan.approximate_position"), dfT("ed.plan.placed_automatically_in_its_room_dashed"))}
+      ${row(one(["network"], "mdi:router-wireless", {}, true), dfT("ed.plan.selected_device"), dfT("ed.plan.its_name_stays_on_the_plan"), "", "", "selrow")}</div>
+      <div class="mkgrp mkrel"><div class="ash">${dfH("ed.plan.device_relationships")}</div>
+      ${row(`<span class="mkpair">${small(["mdi:lightbulb", "mdi:lightbulb", "mdi:lightbulb"], ["zigbee"])}${sign("→")}${bond(3)}</span>`, dfT("ed.g.bonded_devices"), dfT("ed.plan.several_devices_or_sensors_representing_one"), dfT("ed.plan.to_create_one_drag_a_device"))}
+      ${row(`<span class="mkpair">${stack(["mdi:hub", "mdi:router-wireless", "mdi:switch"])}${sign("⇄")}${small(["mdi:hub", "mdi:router-wireless", "mdi:switch"])}</span>`, dfT("ed.plan.same_spot_stacked_devices"), dfT("ed.plan.separate_devices_placed_on_the"), dfT("ed.plan.happens_when_you_drop_a_device"))}
+      ${row(`<span class="mkpair">${split(["mdi:lightbulb"])}</span>`, dfT("ed.plan.split_device_one_part"), dfT("ed.plan.a_switch_or_relay_that_controls_a"), dfT("ed.plan.to_create_one_in_the_device"))}
+      ${row(`<span class="mkpair">${split(["mdi:lightbulb", "mdi:lightbulb", "mdi:window-shutter"])}</span>`, dfT("ed.plan.split_device_several_parts"), dfT("ed.plan.a_controller_with_several_parts"), dfT("ed.plan.to_create_one_open_the_device"))}
+      ${row(`<span class="mkpair">${small(plugs, ["zigbee"], sign("+"))}${sign("=")}<span class="mkphv">${ph(3)}<small>${dfH("ed.plan.1_2_kw")}</small></span></span>`, dfT("ed.plan.phantom"), dfT("ed.plan.a_marker_you_add_that_combines"), dfT("ed.plan.add_one_with_the_ghost_button"))}</div>
+      <div class="acts"><button class="btn" data-act="dlgx">${dfH("ed.plan.close")}</button></div>
     </div></div>`;
   },
 

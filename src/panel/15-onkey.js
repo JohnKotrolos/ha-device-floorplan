@@ -75,7 +75,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._change(() => this.work.refs.splice(i, 1));
       s.refSel = null;
       this._render();
-      this._toast(`${r.dir === "h" ? "Horizontal" : "Vertical"} measurement deleted`);
+      this._toast((r.dir === "h" ? dfT("ed.act.horizontal_measurement_deleted") : dfT("ed.act.vertical_measurement_deleted")));
       return;
     }
     if ((e.key === "Delete" || e.key === "Backspace") && s.tool === "doors" && String(s.sel || "").startsWith("op:")) {
@@ -87,7 +87,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._dwRemove(o.id);
         s.sel = null;
       });
-      this._toast(`${this._dwName(o)} removed`);
+      this._toast(dfT("ed.act.removed", { dwname: this._dwName(o) }));
       return;
     }
     if ((e.key === "Delete" || e.key === "Backspace") && s.sel && this.work.positions[s.sel]) {
@@ -98,7 +98,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       // 0.15.11 (John 9 Dec): a bond member leaves the bond only (it stays on the plan, same spot); the whole bond asks
       // to Unbond; a part: as its card (Unsplit a 1:1 split, else off the plan as a part); a controller leaves alone.
       if (b && s.memberView !== sel) {
-        s.dialog = { type: "confirm", act: "unbondall", title: `Unbond all ${b[1].length} devices?`, text: "Each device gets its own marker at the same spot.", ok: "Unbond all devices" };
+        s.dialog = { type: "confirm", act: "unbondall", title: dfT("ed.act.unbond_all_devices", { n: b[1].length }), text: dfT("ed.bond.each_device_gets_its_own_marker"), ok: dfT("ed.act.unbond_all_devices_2") };
         this._render();
         return;
       }
@@ -106,7 +106,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._change(() => this._unbond(sel));
         if (!this._bondOf(sel)) s.memberView = null;
         this._render();
-        this._toast(`${d ? d.name : "Device"} left the bond · same spot, its own device`);
+        this._toast((d ? dfT("ed.act.left_the_bond_same_spot_its", { name: d.name }) : dfT("ed.act.device_left_the_bond_same_spot")));
         return;
       }
       // 0.15.12 (D3): a real box with parts on the plan: the Delete key does what its footer does
@@ -114,25 +114,25 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const a = this._partsOffAct(d);
         if (a.act === "partoff") {
           const part = this.byId.get(a.id);
-          s.dialog = { type: "confirm", act: "partoff", id: a.id, title: `Unsplit ${d.name}?`, html: `${nm(part ? part.name : "The part")} merges with ${nm(d.name)}, as one marker. Nothing changes in Home Assistant.`, ok: "Unsplit" };
+          s.dialog = { type: "confirm", act: "partoff", id: a.id, title: dfT("ed.act.unsplit", { name: d.name }), html: dfT("ed.act.merges_with_as_one_marker_nothing_2", { v: nm(part ? part.name : dfT("ed.dev.the_part")), name: nm(d.name) }), ok: dfT("ed.act.unsplit_2") };
           this._render();
           return;
         }
         // 0.15.16 (H19): several parts: the controller leaves with them, as its footer does
         this._removeWithParts(sel);
         this._render();
-        this._toast(`${d ? d.name : "Device"} removed from the plan`);
+        this._toast((d ? dfT("ed.act.removed_from_the_plan", { name: d.name }) : dfT("ed.act.device_removed_from_the_plan")));
         return;
       }
       if (sel.startsWith("entity:") && this.work.positions[sel].of) {
-        this._toast(this._partsOff([sel]) ? "Unsplit: one marker again, with its light" : `${d ? d.name : "The part"} removed from the plan: it stays a part`);
+        this._toast(this._partsOff([sel]) ? dfT("ed.act.unsplit_one_marker_again_with_its") : (d ? dfT("ed.act.removed_from_the_plan_it_stays_2", { name: d.name }) : dfT("ed.act.the_part_removed_from_the_plan")));
         this._render();
         return;
       }
       this._change(() => {
         delete this.work.positions[sel];
       });
-      this._toast(`${d ? d.name : "Device"} removed from the plan`);
+      this._toast((d ? dfT("ed.act.removed_from_the_plan", { name: d.name }) : dfT("ed.act.device_removed_from_the_plan")));
       return;
     }
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -201,7 +201,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._render();
     };
     f.name = name;
-    if (!name) return fail("Please give the plan a name.");
+    if (!name) return fail(dfT("ed.act.please_give_the_plan_a_name"));
     const body = { name, image_type: img };
     if (mode === "settings" && this.s.form && this.s.form.geo !== undefined) body.geo = this.s.form.geo; // Align on map
     if (mode === "settings" && this.s.form && this.s.form.basemap !== undefined) body.basemap = this.s.form.basemap; // the live map background
@@ -215,7 +215,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     else if (where === "level") {
       const lv = parseInt(levelEl ? levelEl.value : "0", 10);
       const clash = this.plans.find((p) => p.kind === "floor" && !p.floor_id && p.level === lv && (mode !== "settings" || p.id !== this.s.planId));
-      if (clash) return fail(`“${clash.name}” already uses level ${lv}. Open it, or choose another level.`);
+      if (clash) return fail(dfT("ed.act.already_uses_level_open_it_or", { name: clash.name, lv }));
       Object.assign(body, { kind: "floor", floor_id: null, level: Number.isNaN(lv) ? 0 : lv });
     } else Object.assign(body, { kind: "floor", floor_id: where.slice(6), level: null });
     f.busy = true;
@@ -257,7 +257,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         if (b) d.linked = [...(d.linked || []), { plan_id: plan.id, building: b }];
         this.s.dialog = d;
       }
-      if (f.image && this._laterFloor(plan)) this._toast(`This floor follows the house frame of ${this._laterFloor(plan).name}. Measure it to match the scale, then align it.`, false);
+      if (f.image && this._laterFloor(plan)) this._toast(dfT("ed.act.this_floor_follows_the_house_frame", { name: this._laterFloor(plan).name }), false);
       this.s.form = null;
       if (mode !== "settings") this.s.tool = this._firstOpenStep();
       this._signImage(plan);
@@ -271,11 +271,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!file) return;
     const f = this.s.form || (this.s.form = {});
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      f.err = "Please use a PNG, JPG or WebP image.";
+      f.err = dfT("ed.act.please_use_a_png_jpg_or");
       return this._render();
     }
     if (file.size > 15 * 1024 * 1024) {
-      f.err = "That image is larger than 15 MB.";
+      f.err = dfT("ed.act.that_image_is_larger_than_15");
       return this._render();
     }
     f.err = null;
@@ -392,7 +392,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return new Promise((resolve, reject) => {
       const im = new Image();
       im.onload = () => resolve({ w: im.naturalWidth, h: im.naturalHeight });
-      im.onerror = () => reject(new Error("Could not read that image"));
+      im.onerror = () => reject(new Error(dfT("ed.act.could_not_read_that_image")));
       im.src = src;
     });
   },
@@ -400,11 +400,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** 0.13.2 (#21): the floor's picture turned by quarter turns clockwise (q = 1 right, 3 left), as a file to upload. */
   async _turnedImage(plan, q) {
     const src = this._imgSrc(plan);
-    if (!src) throw new Error("The picture isn't loaded yet");
+    if (!src) throw new Error(dfT("ed.act.the_picture_isn_t_loaded_yet"));
     const im = await new Promise((resolve, reject) => {
       const x = new Image();
       x.onload = () => resolve(x);
-      x.onerror = () => reject(new Error("Could not read the picture"));
+      x.onerror = () => reject(new Error(dfT("ed.act.could_not_read_the_picture")));
       x.src = src;
     });
     const w = im.naturalWidth || plan.width;
@@ -419,7 +419,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // Same kind of file where possible; a drawing (SVG) becomes a PNG.
     const type = /\.jpe?g(\?|$)/i.test(plan.image_url || "") ? "image/jpeg" : /\.webp(\?|$)/i.test(plan.image_url || "") ? "image/webp" : "image/png";
     const blob = await new Promise((resolve) => cv.toBlob(resolve, type, 0.95));
-    if (!blob) throw new Error("Could not turn the picture");
+    if (!blob) throw new Error(dfT("ed.act.could_not_turn_the_picture"));
     return new File([blob], `turned.${type.split("/")[1]}`, { type });
   },
 
@@ -430,13 +430,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const size = await this._imageSize(url0).finally(() => URL.revokeObjectURL(url0));
       this.s.save = "busy";
       this._renderSave();
-      const url = `/api/${WS}/upload?plan_id=${encodeURIComponent(plan.id)}&width=${size.w}&height=${size.h}${turn ? `&turn=${turn}` : ""}${scale ? `&scale=${scale}` : ""}`;
+      const url = (turn ? (scale ? `/api/${WS}/upload?plan_id=${encodeURIComponent(plan.id)}&width=${size.w}&height=${size.h}&turn=${turn}&scale=${scale}` : `/api/${WS}/upload?plan_id=${encodeURIComponent(plan.id)}&width=${size.w}&height=${size.h}&turn=${turn}`) : (scale ? `/api/${WS}/upload?plan_id=${encodeURIComponent(plan.id)}&width=${size.w}&height=${size.h}&scale=${scale}` : `/api/${WS}/upload?plan_id=${encodeURIComponent(plan.id)}&width=${size.w}&height=${size.h}`));
       const init = { method: "POST", body: file, headers: { "Content-Type": file.type } };
       const resp = this._hass.fetchWithAuth ? await this._hass.fetchWithAuth(url, init) : await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${this._hass.auth.data.access_token}` } });
       if (!resp.ok) {
-        let msg = `Upload failed (${resp.status})`;
+        let msg = dfT("ed.dev.upload_failed", { status: resp.status });
         try {
-          msg = (await resp.json()).message || msg;
+          msg = dfSrv((await resp.json()).message) || msg;
         } catch (_e) {
           /* */
         }

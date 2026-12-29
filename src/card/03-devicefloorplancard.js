@@ -1,5 +1,6 @@
 class DeviceFloorplanCard extends HTMLElement {
-  static getConfigElement() {
+  static async getConfigElement() {
+    await dfSettingsLang();
     return document.createElement("device-floorplan-card-editor");
   }
 
@@ -58,7 +59,7 @@ class DeviceFloorplanCard extends HTMLElement {
     const first = !this._hass;
     this._live = hass;
     // 0.11.1 Home Replay: while replaying, the card sees Home Assistant as it was at the replay time.
-    this._hass = this._rpT() != null ? this._rpHass() : hass;
+    this._hass = this._rpT() != null ? this._rpHass() : this._dimHass(hass);
     if (first) this._subscribe();
     if (!this._floorSure) this._pickFloor(); // the property's floors are known once Home Assistant is
     this._update();
@@ -100,6 +101,7 @@ class DeviceFloorplanCard extends HTMLElement {
       this._onDnPv = (e) => { if (this.preview) this._dnPreviewSet(e.detail && e.detail.mode); };
       window.addEventListener("dfc-dn-preview", this._onDnPv);
     }
+    if (!this._onDim) window.addEventListener("dfc-dim", (this._onDim = () => this._update(true))); // CD59: a lamp's last brightness was read
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       const root = this.shadowRoot;
@@ -108,9 +110,14 @@ class DeviceFloorplanCard extends HTMLElement {
       root.addEventListener("input", (e) => this._onInput(e));
       root.addEventListener("pointerdown", (e) => this._llDown(e), true); // CD17: drag the tried light
       root.addEventListener("contextmenu", (e) => {
-        const t = e.target.closest && e.target.closest(DF_TAPS);
-        if (!t) return;
+        // CD61: no browser menu on the card, except in a text field, on a link or on selected text
+        const el = e.target.closest ? e.target : null, sel = (root.getSelection || document.getSelection).call(root.getSelection ? root : document);
+        if (el && el.closest("input:not([type=range]):not([type=checkbox]),textarea,a[href],[contenteditable]")) return;
+        if (sel && !sel.isCollapsed && sel.anchorNode && root.contains(sel.anchorNode)) return;
         e.preventDefault();
+        const t = el && el.closest(DF_TAPS);
+        if (!t) return this._rightAway(el);
+        if (this._dimWaits()) return; // CD58: a finger holding a lamp; its long press runs when it lifts
         if (this._held || this._xOn) return; // a touch long press already did it
         this._holdEl(t);
       });
@@ -213,13 +220,18 @@ class DeviceFloorplanCard extends HTMLElement {
         this._xOn = false;
         if (e.button > 0) return;
         const inBox = e.target.closest && e.target.closest(".box");
-        this._pd = { x: e.clientX, y: e.clientY };
+        this._pd = { x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType !== "mouse" };
         if (inBox && e.pointerType !== "mouse" && !(this._zm && this._zm.z > 1.001)) this._armT = setTimeout(() => (this._xArm = true), 300); // zoomed: one finger pans
         const t = e.target.closest && e.target.closest(DF_TAPS);
         if (!t) return;
         // A long press counts when the finger is lifted without having moved (moving = explore).
-        this._pd.t = t;
-        this._holdT = setTimeout(() => (this._pd && (this._pd.long = true)), 550);
+        this._pd.dim = this._dimAt(e, t);
+        this._pd.t = this._pd.dim ? this._pd.dim.el : t;
+        this._holdT = setTimeout(() => {
+          if (!this._pd) return;
+          this._pd.long = true;
+          this._dimOpen(); // CD58: a dimmable lamp: hold, then sweep
+        }, 550);
       });
       root.addEventListener("pointermove", (e) => {
         if (e.pointerType === "mouse" && !this._pd) return this._hoverSoon(e.clientX, e.clientY);
@@ -254,7 +266,7 @@ class DeviceFloorplanCard extends HTMLElement {
       root.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && (this._popup || this._menu)) {
           this._popup = null;
-          this._menu = false;
+          this._menuShut();
           this._update(true);
         }
       });
@@ -290,6 +302,7 @@ class DeviceFloorplanCard extends HTMLElement {
   disconnectedCallback() {
     this._connected = false;
     if (this._onDnPv) { window.removeEventListener("dfc-dn-preview", this._onDnPv); this._onDnPv = null; }
+    if (this._onDim) { window.removeEventListener("dfc-dim", this._onDim); this._onDim = null; }
     if (this._onWinResize) window.removeEventListener("resize", this._onWinResize);
     clearInterval(this._nightT);
     this._netTimer(false); // 0.11: no Network polling after the card is gone
@@ -431,7 +444,7 @@ class DeviceFloorplanCard extends HTMLElement {
     if (this._zm && !same) this._zm = { z: 1, x: 0, y: 0, n: 0 };
     this._floor = id;
     this._popup = null;
-    this._menu = false;
+    this._menuShut();
     this._pillUntil = Date.now() + 2500;
     if (this._config.remember_floor !== false) lsSet(`dfc_floor_${this._lsKey()}`, id);
     if (render) this._update(true);

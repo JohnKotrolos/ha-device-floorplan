@@ -534,7 +534,10 @@ class DeviceFloorplanMobileStrategyEditor extends HTMLElement {
   }
 }
 if (!customElements.get("device-floorplan-mobile-strategy-editor")) customElements.define("device-floorplan-mobile-strategy-editor", DeviceFloorplanMobileStrategyEditor);
-DeviceFloorplanMobileStrategy.getConfigElement = async () => document.createElement("device-floorplan-mobile-strategy-editor");
+DeviceFloorplanMobileStrategy.getConfigElement = async () => {
+  await dfSettingsLang();
+  return document.createElement("device-floorplan-mobile-strategy-editor");
+};
 if (!customElements.get("ll-strategy-dashboard-device-floorplan-mobile")) customElements.define("ll-strategy-dashboard-device-floorplan-mobile", DeviceFloorplanMobileStrategy);
 window.customStrategies = window.customStrategies || [];
 if (!window.customStrategies.some((c) => c.type === "device-floorplan-mobile")) {

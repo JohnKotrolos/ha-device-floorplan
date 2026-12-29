@@ -51,8 +51,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // 0.14.9.7 (handover pp. 4–7): only the × closes (back to the list); "‹ Back to bond" stays for bond members.
     return `<div class="ihd">${back}
       <div class="top"><span class="ico iico">${icon}</span><div style="flex:1;min-width:0">${name}<div class="sub">${sub}</div></div>
-      <button class="small" data-act="iall" data-v="${anyOpen ? "0" : "1"}" title="${anyOpen ? "Collapse all" : "Expand all"}" aria-label="${anyOpen ? "Collapse all" : "Expand all"}">${anyOpen ? "⊟" : "⊞"}</button>
-      <button class="small" data-act="desel" title="Back to the list" aria-label="Back to the list">${SVG.close}</button></div>
+      <button class="small" data-act="iall" data-v="${anyOpen ? "0" : "1"}" title="${anyOpen ? dfT("ed.dev.collapse_all") : dfT("ed.dev.expand_all")}" aria-label="${anyOpen ? dfT("ed.dev.collapse_all") : dfT("ed.dev.expand_all")}">${anyOpen ? "⊟" : "⊞"}</button>
+      <button class="small" data-act="desel" title="${dfH("ed.dev.back_to_the_list")}" aria-label="${dfH("ed.dev.back_to_the_list")}">${SVG.close}</button></div>
       ${chips ? `<div class="ichips">${chips}</div>` : ""}${what}
       ${primary.length || quick.length ? `<div class="acts">${primary.join("")}${quick.join("")}</div>` : ""}${hint}</div>`;
   },
@@ -128,69 +128,69 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const groups = WHAT.map(([h, opts]) => `<optgroup label="${esc(h)}">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</optgroup>`).join("");
     // 0.15.4: a device set up before keeps its type ("current"); a better detection is one more line to pick
     const first = d && d.ident_improve
-      ? `<option value="" ${cur ? "" : "selected"}>${esc(this._whatLabel(det))} (current)</option><option value="ident:accept">Detected: ${esc(this._whatLabel(this._identWhat(d)))}</option>`
-      : `<option value="" ${cur ? "" : "selected"}>Detected: ${esc(this._whatLabel(det))}</option>`;
-    return `<label class="iwhat"><span>What is it? ${this._tip("what")}</span><select data-act="what" data-key="${esc(optKey)}">${first}${groups}</select></label>`;
+      ? `<option value="" ${cur ? "" : "selected"}>${dfH("ed.dev.current", { whatlabel: esc(this._whatLabel(det)) })}</option><option value="ident:accept">${dfH("ed.dev.detected", { whatlabel: esc(this._whatLabel(this._identWhat(d))) })}</option>`
+      : `<option value="" ${cur ? "" : "selected"}>${dfH("ed.dev.detected", { whatlabel: esc(this._whatLabel(det)) })}</option>`;
+    return `<label class="iwhat"><span>${dfH("ed.g.what_is_it")} ${this._tip("what")}</span><select data-act="what" data-key="${esc(optKey)}">${first}${groups}</select></label>`;
   },
 
   // ------------------------------------------------------------------ section summaries
   _sumPos(st, pos) {
-    const s = { placed: "Confirmed", approx: "Approximate", unplaced: "Not on the plan", hiddenroom: "Room hidden", skipped: "Skipped", elsewhere: this._elseName() }[st] || "";
+    const s = { placed: dfT("ed.dev.confirmed"), approx: dfT("ed.dev.approximate"), unplaced: dfT("ed.dev.not_on_the_plan"), hiddenroom: dfT("ed.dev.room_hidden"), skipped: dfT("ed.dev.skipped"), elsewhere: this._elseName() }[st] || "";
     if (!pos) return s;
-    const pre = { 0: "Floor", 0.8: "Desk", 1.5: "Wall", 2.2: "High on the wall", 2.6: "Ceiling" };
+    const pre = { 0: dfT("ed.dev.floor"), 0.8: dfT("ed.dev.desk"), 1.5: dfT("ed.dev.wall"), 2.2: dfT("ed.dev.high_on_the_wall"), 2.6: dfT("ed.dev.ceiling") };
     const d = this.byId.get(this.s.sel);
     const am = { floor: 0, desk: 0.8, wall: 1.5, high: 2.2, ceiling: Number((this._plan() || {}).ceiling || 2.6) }[d && !pos.h_off && !this._bondOf(d.id) ? d.mount : ""];
-    const h = typeof pos.h === "number" ? `${pre[pos.h] ? `${pre[pos.h]} ` : ""}${pos.h} m` : am != null ? `${pre[am] || "Ceiling"} ${am} m · automatic` : "height not set";
+    const h = typeof pos.h === "number" ? `${pre[pos.h] ? `${pre[pos.h]} ` : ""}${dfNum(pos.h)} ${dfT("ed.g.m")}` : am != null ? dfT("ed.dev.m_automatic", { v: pre[am] || dfT("ed.dev.ceiling"), am }) : dfT("ed.dev.height_not_set");
     return [s, h].filter(Boolean).join(" · ");
   },
 
   _sumShow(rec) {
     if (!rec) return "";
     if (rec.pic) {
-      const nm = rec.pic.src.startsWith("lib:") ? picName(rec.pic.src.slice(4)) : "Your own picture";
-      return `Picture · ${nm} · ${rec.pic.w}% · ${rec.pic.r || 0}°`;
+      const nm = rec.pic.src.startsWith("lib:") ? picName(rec.pic.src.slice(4)) : dfT("ed.dev.your_own_picture");
+      return dfT("ed.dev.picture", { nm, w: rec.pic.w, r: rec.pic.r || 0 });
     }
-    return rec.touch ? "Touch area" : "Icon";
+    return rec.touch ? dfT("ed.dev.touch_area") : dfT("ed.dev.icon");
   },
 
   _sumLight(id) {
     const s = this._shape(id);
     if (!s) return "";
-    const L = { bulb: "Bulb", spot: "Spot", strip: "Strip", panel: "Panel", wall: "Wall lamp", xmas: "Christmas lights", screen: "Screen glow", drum: "Drum", line: "Line", none: "None" };
-    const xm = s.type === "xmas" ? [{ line: "Line", scatter: "Scattered", spiral: "Spiral", rings: "Rings" }[s.lay || "line"], { steady: "Steady", twinkle: "Twinkle", chase: "Chase", flash: "Flash" }[s.fx || "steady"]].filter(Boolean) : [];
+    const L = { bulb: dfT("ed.dev.bulb"), spot: dfT("ed.dev.spot"), strip: dfT("ed.dev.strip"), panel: dfT("ed.dev.panel"), wall: dfT("ed.dev.wall_lamp"), xmas: dfT("ed.dev.christmas_lights"), screen: dfT("ed.dev.screen_glow"), drum: dfT("ed.dev.drum"), line: dfT("ed.dev.line"), none: dfT("ed.dev.none") };
+    const xm = s.type === "xmas" ? [{ line: dfT("ed.dev.line"), scatter: dfT("ed.dev.scattered"), spiral: dfT("ed.dev.spiral"), rings: dfT("ed.dev.rings") }[s.lay || "line"], { steady: dfT("ed.dev.steady"), twinkle: dfT("ed.dev.twinkle"), chase: dfT("ed.dev.chase"), flash: dfT("ed.dev.flash") }[s.fx || "steady"]].filter(Boolean) : [];
     // 0.15.0.1: a machine says its kind too ("Washer · Drum"); Something else = Off.
     const g = !this._isTv(id) && this._glowKind(id);
-    if (g === "none_appl") return "Off";
-    const kind = g ? [{ washer: "Washer", dryer: "Dryer", dishwasher: "Dishwasher" }[g]] : [];
-    return [...kind, L[s.type] || s.type, ...xm].join(" · ") + (s.auto ? " · automatic" : "");
+    if (g === "none_appl") return dfT("ed.dev.off");
+    const kind = g ? [{ washer: dfT("ed.dev.washer"), dryer: dfT("ed.dev.dryer"), dishwasher: dfT("ed.dev.dishwasher") }[g]] : [];
+    return [...kind, L[s.type] || s.type, ...xm].join(" · ") + (s.auto ? ` · ${dfT("ed.dev.automatic")}` : "");
   },
 
   _sumAir(id) {
     const eid = this._climateEnt(id);
     if (!eid) return "";
-    if (!this._canCool(eid)) return "Warm glow while heating";
+    if (!this._canCool(eid)) return dfT("ed.dev.warm_glow_while_heating");
     const c = this._air(id);
-    return c.type === "none" ? "None" : `Air flow · ${c.s <= 40 ? "Narrow" : c.s >= 80 ? "Wide" : "Normal"}`;
+    return c.type === "none" ? dfT("ed.dev.none") : (c.s <= 40 ? dfT("ed.dev.air_flow_narrow") : (c.s >= 80 ? dfT("ed.dev.air_flow_wide") : dfT("ed.dev.air_flow_normal")));
   },
 
   _sumOpen(id) {
     const eid = this._openingEnt(id), op = eid && this._dwOf(eid), o = op && this._dwGet(op);
-    return o ? this._dwName(o) : "Not assigned";
+    return o ? this._dwName(o) : dfT("ed.dev.not_assigned");
   },
 
   _sumLooks(rec) {
     const p = rec && rec.pic;
     if (!p) return "";
     const lk = p.looks || {};
-    const nm = (k) => (PIC_LOOKS.find(([v]) => v === (lk[k] || PIC_DEF[k])) || [, ""])[1].replace(" picture", "").replace(" outline", "");
-    const hl = p.hl ? ` · ${{ glow: "Glow", breathing: "Breathing", pulse: "Breathing", flow: "Flow", tint: "Tint", sparkle: "Sparkle", spin: "Spin" }[p.hl.look] || "Highlight"}` : "";
+    const nm = (k) => dfT(`ed.dev.look_${lk[k] || PIC_DEF[k]}`);
+    const hl = p.hl ? ` · ${{ glow: dfT("ed.dev.glow"), breathing: dfT("ed.dev.breathing"), pulse: dfT("ed.dev.breathing"), flow: dfT("ed.dev.flow"), tint: dfT("ed.dev.tint"), sparkle: dfT("ed.dev.sparkle"), spin: dfT("ed.dev.spin") }[p.hl.look] || dfT("ed.dev.highlight")}` : "";
     return `${nm("on")} / ${nm("off")} / ${nm("un")}${hl}`;
   },
 
   _sumMobile(rec) {
     if (!rec) return "";
     const v = rec.mobile_pic || (rec.photo ? "photo" : rec.pic ? "plan" : "icon");
-    return { photo: "Own picture", plan: "Plan picture", icon: "Icon" }[v];
+    return { photo: dfT("ed.dev.own_picture"), plan: dfT("ed.dev.plan_picture"), icon: dfT("ed.dev.icon") }[v];
   },
 
   // ------------------------------------------------------------------ the sections of a placed spot
@@ -203,16 +203,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const others = cl.m.filter((m) => m.d.id !== id).map((m) => m.d.name).join(", ");
       const same = cl.m.filter((m) => m.d.id !== id && this._canBond(id, m.d.id));
       const byH = cl.m.every((m) => typeof m.pos.h === "number");
-      stack = `<div class="note">Same spot as ${esc(others)} · not bonded ${this._tip("stack")}<br>${byH ? `<span style="color:var(--df-sec)">Order follows the mounting height (highest on top).</span>` : `<button class="link" data-act="front">Bring to front</button><button class="link" data-act="back">Send to back</button>${this._tip("front")}`}${same.length ? `<br><button class="link" data-act="bondask" data-id="${esc(same[0].d.id)}">Bond with ${esc(same[0].d.name)}…</button>` : ""}</div>`;
+      stack = `<div class="note">${dfH("ed.dev.same_spot_as_not_bonded", { others: esc(others) })} ${this._tip("stack")}<br>${byH ? `<span style="color:var(--df-sec)">${dfH("ed.dev.order_follows_the_mounting_height_highest")}</span>` : `<button class="link" data-act="front">${dfH("ed.dev.bring_to_front")}</button><button class="link" data-act="back">${dfH("ed.dev.send_to_back")}</button>${this._tip("front")}`}${same.length ? `<br><button class="link" data-act="bondask" data-id="${esc(same[0].d.id)}">${dfH("ed.dev.bond_with", { name: esc(same[0].d.name) })}</button>` : ""}</div>`;
     }
     // 0.15.8: always there once the plan has rooms; on the wall already: shown done, so it can still be found
     const rooms = Object.values((this.work && this.work.shapes) || {}).some((sh) => Array.isArray(sh) && sh.length >= 3);
     const snap = pos && rooms ? (() => {
-      if (!this._wallSpot(this.s.sel)) return `<span class="acts"><button class="btn" disabled title="Already on the edge of its Room">${SVG.magnet}Snap to wall</button><span class="onwall">${SVG.check}On the wall</span>${this._tip("snap")}</span>`;
+      if (!this._wallSpot(this.s.sel)) return `<span class="acts"><button class="btn" disabled title="${dfH("ed.dev.already_on_the_edge_of_its")}">${dfH("ed.dev.snap_to_wall", { magnet: SVG.magnet })}</button><span class="onwall">${dfH("ed.dev.on_the_wall", { check: SVG.check })}</span>${this._tip("snap")}</span>`;
       const n = this._stackOf(this.s.sel).length;
-      return `<span class="acts"><button class="btn" data-act="snapwall" title="${n > 1 ? `Move all ${n} devices at this spot onto the nearest edge of their Room` : "Move it onto the nearest edge of its Room"}">${SVG.magnet}Snap to wall</button>${this._tip("snap")}</span>`;
+      return `<span class="acts"><button class="btn" data-act="snapwall" title="${n > 1 ? dfT("ed.dev.move_all_devices_at_this_spot", { n }) : dfT("ed.dev.move_it_onto_the_nearest_edge")}">${dfH("ed.dev.snap_to_wall", { magnet: SVG.magnet })}</button>${this._tip("snap")}</span>`;
     })() : "";
-    return this._isec("pos", { title: "Position & placement", sum: this._sumPos(st, pos), icon: "mdi:map-marker-outline", body: () => `${this._heightHtml(d, pos)}${snap}${stack}${extra}` });
+    return this._isec("pos", { title: dfT("ed.dev.position_and_placement"), sum: this._sumPos(st, pos), icon: "mdi:map-marker-outline", body: () => `${this._heightHtml(d, pos)}${snap}${stack}${extra}` });
   },
 
   /** On the plan it shows (icon / picture / touch area), State & visibility, Picture on the Mobile card. */
@@ -220,13 +220,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!rec) return "";
     const out = [];
     out.push(this._isec("show", {
-      title: "On the plan it shows", sum: this._sumShow(rec), icon: "mdi:image-outline",
+      title: dfT("ed.g.on_the_plan_it_shows"), sum: this._sumShow(rec), icon: "mdi:image-outline",
       body: () => this._showHtml(d, rec, bond),
     }));
     // 0.14.9.6: State & visibility belongs to the picture, so it sits right under it; effects follow.
-    if (rec.pic) out.push(this._isec("looks", { title: "State & visibility", sum: this._sumLooks(rec), icon: "mdi:eye-outline", body: () => this._picMainHtml(d, rec, bond, "looks") }));
+    if (rec.pic) out.push(this._isec("looks", { title: dfT("ed.dev.state_and_visibility"), sum: this._sumLooks(rec), icon: "mdi:eye-outline", body: () => this._picMainHtml(d, rec, bond, "looks") }));
     if (effects) out.push(effects);
-    out.push(this._isec("mobile", { title: "Picture on the Mobile card", sum: this._sumMobile(rec), icon: "dfp:mobile", body: () => this._photoHtml(rec, d, bond) }));
+    out.push(this._isec("mobile", { title: dfT("ed.g.picture_on_the_mobile_card"), sum: this._sumMobile(rec), icon: "dfp:mobile", body: () => this._photoHtml(rec, d, bond) }));
     return out.join("");
   },
 
@@ -235,18 +235,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const out = [];
     let L = this._lightSectionHtml(d);
     // 0.15.11: a controller lights only what is chosen here (e.g. Screen glow), from its own main entity
-    if (L && this._isController(d)) L = `<p class="fhelp">A controller lights only what you choose here, from its own main entity. Its parts light where they're placed.</p>${L}`;
+    if (L && this._isController(d)) L = `<p class="fhelp">${dfH("ed.dev.a_controller_lights_only_what_you")}</p>${L}`;
     if (L) {
       const tv = this._isTv(d.id);
       const appl = !tv && this._glowKind(d.id);
-      out.push(this._isec("light", { title: tv ? "TV glow on the plan" : appl ? "Machine glow on the plan" : "Light on the plan", sum: this._sumLight(d.id), icon: tv ? "mdi:television" : appl ? "mdi:washing-machine" : "mdi:lightbulb-on-outline", cls: "amber", body: L }));
+      out.push(this._isec("light", { title: tv ? dfT("ed.dev.tv_glow_on_the_plan") : appl ? dfT("ed.dev.machine_glow_on_the_plan") : dfT("ed.dev.light_on_the_plan"), sum: this._sumLight(d.id), icon: tv ? "mdi:television" : appl ? "mdi:washing-machine" : "mdi:lightbulb-on-outline", cls: "amber", body: L }));
     }
-    if (this._isHeater(d.id)) out.push(this._isec("heat", { title: "Heating on the plan", sum: this._heatSum(d.id), icon: "mdi:radiator", cls: "amber", body: () => this._heatSectionHtml(d) }));
+    if (this._isHeater(d.id)) out.push(this._isec("heat", { title: dfT("ed.dev.heating_on_the_plan"), sum: this._heatSum(d.id), icon: "mdi:radiator", cls: "amber", body: () => this._heatSectionHtml(d) }));
     const A = this._airSectionHtml(d);
-    if (A) out.push(this._isec("air", { title: "Air flow on the plan", sum: this._sumAir(d.id), icon: "mdi:air-conditioner", body: A }));
+    if (A) out.push(this._isec("air", { title: dfT("ed.dev.air_flow_on_the_plan"), sum: this._sumAir(d.id), icon: "mdi:air-conditioner", body: A }));
     if (lightOnly) return out.join(""); // a bond: light, and air flow when it is led by an AC (0.14.9.8)
     const O = this._openSectionHtml(d);
-    if (O) out.push(this._isec("open", { title: "Opening on the plan", sum: this._sumOpen(d.id), icon: "mdi:window-open-variant", body: O }));
+    if (O) out.push(this._isec("open", { title: dfT("ed.dev.opening_on_the_plan"), sum: this._sumOpen(d.id), icon: "mdi:window-open-variant", body: O }));
     return out.join("");
   },
 
@@ -266,57 +266,57 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // Header
     // 0.15.3: an entry that is only a router's view of the device says so on the network chip, not in its own line
     const seenBy = (d.merged_info || []).filter((m) => m.router && m.integration).map((m) => this._intName(m.integration));
-    const conns = (d.conns || []).map((c) => `<span class="ichip" ${c === "network" && seenBy.length ? `title="Seen by ${esc([...new Set(seenBy)].join(", "))}"` : ""} style="color:${(CONN[c] || CONN.other).color};background:color-mix(in srgb, ${(CONN[c] || CONN.other).color} 14%, transparent)">${(CONN[c] || CONN.other).label}</span>`).join("");
-    const stChip = { placed: ["✓ Confirmed", "ok"], approx: ["◌ Approximate", "ap"], unplaced: ["Not on the plan yet", "tp"], hiddenroom: ["Its room is hidden on this plan", ""], skipped: ["Skipped · nothing changes in HA", ""], elsewhere: [`${this._plan() && this._plan().site ? "In House ·" : "On"} ${(this._otherFloorPlan(d) || {}).name || "another floor"}`, "el"] }[st] || ["", ""];
+    const conns = (d.conns || []).map((c) => `<span class="ichip" ${c === "network" && seenBy.length ? `title="${dfT("ed.dev.seen_by", { join: esc([...new Set(seenBy)].join(", ")) })}"` : ""} style="color:${(CONN[c] || CONN.other).color};background:color-mix(in srgb, ${(CONN[c] || CONN.other).color} 14%, transparent)">${(CONN[c] || CONN.other).label}</span>`).join("");
+    const stChip = { placed: [dfT("ed.dev.confirmed_2"), "ok"], approx: [dfT("ed.dev.approximate_2"), "ap"], unplaced: [dfT("ed.dev.not_on_the_plan_yet"), "tp"], hiddenroom: [dfT("ed.side.its_room_is_hidden_on_this"), ""], skipped: [dfT("ed.dev.skipped_nothing_changes_in_ha"), ""], elsewhere: [`${this._plan() && this._plan().site ? `${dfT("ed.dev.in_house")} ·` : dfT("ed.dev.on")} ${(this._otherFloorPlan(d) || {}).name || dfT("ed.g.another_floor")}`, "el"] }[st] || ["", ""];
     const bnd0 = this._bondOf(d.id);
     const phIn = Object.values((this.work && this.work.phantoms) || {}).filter((ph) => (ph.members || []).includes(d.id));
     // 0.14.9.14: the status in the one status look; the other chips stay tags.
     // 0.15.2 header v2: room chip · status · connection (one row, wraps); "not placed" is said only by the status.
     const roomId = onPlan ? (kind === "device" || d.physical ? d.area_id || this._spotRoom(d.id) : this._spotRoom(d.id)) : null;
-    let chips = (roomId ? this._roomChip(roomId, d.id) : "") + (st === "placed" ? this._stat("ok", "Confirmed") : st === "approx" ? `<span class="ichipw">${this._stat("warn", "Approximate")}${this._tip("approx")}</span>` : this._ichip(stChip[0], stChip[1])) + conns;
+    let chips = (roomId ? this._roomChip(roomId, d.id) : "") + (st === "placed" ? this._stat("ok", dfT("ed.dev.confirmed")) : st === "approx" ? `<span class="ichipw">${this._stat("warn", dfT("ed.dev.approximate"))}${this._tip("approx")}</span>` : this._ichip(stChip[0], stChip[1])) + conns;
     // 0.15.3: model / maker / firmware on hover (HA's wording "model by maker"), and in Advanced; no header line
     const about = this._aboutLine(kind === "split" ? this.byId.get(d.of) || d : d);
-    if (phIn.length && onPlan) chips += `<span class="ichipw"><span class="ichip">Part of phantom ${phIn.map((ph) => esc(ph.name || "Phantom")).join(", ")}</span>${this._tip("phantom")}</span>`;
+    if (phIn.length && onPlan) chips += `<span class="ichipw"><span class="ichip">${dfH("ed.dev.part_of_phantom", { join: phIn.map((ph) => esc(ph.name || dfT("ed.dev.phantom"))).join(", ") })}</span>${this._tip("phantom")}</span>`;
 
     const zmem = kind === "device" ? this._zhaGroupsOf(d) : null;
     const zAll = zmem && zmem.every((m) => bnd0 && bnd0[1].includes(m));
-    if (zmem) chips += `<span class="ichipw"><span class="ichip" title="${esc(zmem.map((m) => (this.byId.get(m) || {}).name || m).join(", "))}">ZHA group of ${zmem.length}${zAll ? " · bonded" : ""}</span>${this._tip("zha")}</span>`;
+    if (zmem) chips += `<span class="ichipw"><span class="ichip" title="${esc(zmem.map((m) => (this.byId.get(m) || {}).name || m).join(", "))}">${zAll ? dfH("ed.dev.zha_group_of_bonded", { n: zmem.length }) : dfH("ed.dev.zha_group_of", { n: zmem.length })}</span>${this._tip("zha")}</span>`;
 
     const primary = [];
-    if (st === "approx") primary.push(`<button class="btn primary" data-act="confirm">Confirm position</button>`);
+    if (st === "approx") primary.push(`<button class="btn primary" data-act="confirm">${dfH("ed.dev.confirm_position")}</button>`);
     // 0.15 #1: grabbed = already being placed: say so (no button that does nothing); else the button grabs it.
     const grabbed = this.s.placing === d.id && (st === "unplaced" || st === "hiddenroom");
-    if (grabbed) primary.push(`<span class="grabbed">${this._stat("tp", "Ready to place · click on the plan to place it")}<button class="link" data-act="stopplace">Stop</button></span>`);
-    else if (st === "unplaced" || st === "hiddenroom") primary.push(`<button class="btn primary" data-act="placeit">${d.loose ? "Add to plan" : "Place on plan"}</button>`);
-    if (st === "elsewhere") primary.push(`<button class="btn primary" data-act="movehere">Move to this floor</button>`);
-    if (st === "skipped") primary.push(`<button class="btn outline" data-act="unskip">Add to plan</button>`);
+    if (grabbed) primary.push(`<span class="grabbed">${this._stat("tp", dfT("ed.dev.ready_to_place_click_on_the"))}<button class="link" data-act="stopplace">${dfH("ed.dev.stop")}</button></span>`);
+    else if (st === "unplaced" || st === "hiddenroom") primary.push(`<button class="btn primary" data-act="placeit">${d.loose ? dfT("ed.dev.add_to_plan") : dfT("ed.dev.place_on_plan")}</button>`);
+    if (st === "elsewhere") primary.push(`<button class="btn primary" data-act="movehere">${dfH("ed.dev.move_to_this_floor")}</button>`);
+    if (st === "skipped") primary.push(`<button class="btn outline" data-act="unskip">${dfH("ed.dev.add_to_plan")}</button>`);
     const mainEnt = this.mainEntity[d.id] || d.main_entity || d.entity_id;
     const mainName = (mainEnt && this._hass && this._hass.states[mainEnt] && this._hass.states[mainEnt].attributes.friendly_name) || d.name;
-    const quick = [`<button class="btn" data-act="info" data-id="${esc(d.id)}" title="Home Assistant's More info for ${esc(mainName)}: controls and history">${SVG.info}More info</button>`];
-    if (kind === "device") quick.push(`<button class="btn" data-act="devpage" title="Open this device in Home Assistant's settings">Device page${SVG.ext}</button>`);
+    const quick = [`<button class="btn" data-act="info" data-id="${esc(d.id)}" title="${dfH("ed.dev.home_assistant_s_more_info_for", { mainName: esc(mainName) })}">${dfH("ed.dev.more_info", { info: SVG.info })}</button>`];
+    if (kind === "device") quick.push(`<button class="btn" data-act="devpage" title="${dfH("ed.dev.open_this_device_in_home_assistant")}">${dfH("ed.dev.device_page", { ext: SVG.ext })}</button>`);
     // 0.15: a split part whose device is on another plan of the property (switch in the house, light outside).
     const ofPlan = kind === "split" && !(this.work && this.work.positions[d.of]) ? this.plans.find((p) => p.id !== this.s.planId && p.positions && p.positions[d.of]) : null;
-    if (kind === "split") quick.push(ofPlan ? `<button class="btn" data-act="plan" data-id="${esc(ofPlan.id)}">Open ${esc(ofPlan.name)}</button>` : `<button class="btn" data-act="selid" data-id="${esc(d.of)}">Go to ${esc((this.byId.get(d.of) || {}).name || "device")}</button>`);
-    if (onPlan) quick.push(`<button class="btn" data-act="locate" data-id="${esc(d.id)}" title="Show it on the plan">${SVG.locate}Locate</button>`);
-    if (zmem && !zAll && onPlan) quick.push(`<button class="btn" data-act="zhabond">Bond them as one marker</button>`);
+    if (kind === "split") quick.push(ofPlan ? `<button class="btn" data-act="plan" data-id="${esc(ofPlan.id)}">${dfH("ed.dev.open", { name: esc(ofPlan.name) })}</button>` : `<button class="btn" data-act="selid" data-id="${esc(d.of)}">${dfH("ed.dev.go_to", { name: esc((this.byId.get(d.of) || {}).name || dfT("ed.dev.device_low")) })}</button>`);
+    if (onPlan) quick.push(`<button class="btn" data-act="locate" data-id="${esc(d.id)}" title="${dfH("ed.dev.show_it_on_the_plan")}">${dfH("ed.dev.locate", { locate: SVG.locate })}</button>`);
+    if (zmem && !zAll && onPlan) quick.push(`<button class="btn" data-act="zhabond">${dfH("ed.dev.bond_them_as_one_marker")}</button>`);
     const bnd = this._bondOf(d.id);
-    const back = bnd && onPlan ? `<button class="link back" data-act="bondback">‹ Back to bond “${esc(this._bondName(bnd))}”</button>` : "";
+    const back = bnd && onPlan ? `<button class="link back" data-act="bondback">${dfH("ed.dev.back_to_bond", { bondname: esc(this._bondName(bnd)) })}</button>` : "";
     const dev = kind === "split" ? this.byId.get(d.of) : null;
     // 0.15.12 (D1): one pattern for a part: "Part of <device>", details after ("· 7 of 9", "· on <plan>")
-    const partOf = kind === "split" ? `Part of ${esc(dev ? dev.name : "a device")}${ofPlan ? ` · on ${esc(ofPlan.name)}` : this._partIndex(d) ? ` · ${this._partIndex(d)}` : ""}` : "";
-    const sub = kind === "split" ? partOf + (ofPlan || !(this.work && this.work.positions[d.of]) ? ` ${this._tip("splitpart")}` : "") : kind === "loose" ? `${esc(d.entity_id)} · entity without a device ${this._tip("loose")}` : onPlan ? "" : esc([d.area_name || "No area", d.manufacturer, d.model].filter(Boolean).join(" · "));
-    const name = d.parts && d.parts.length && onPlan ? `<input class="nmin" id="devlabel" value="${esc(this._pl(d))}" placeholder="${esc(d.name)}" aria-label="Name on the plan" maxlength="60" ${about ? `title="${esc(about)}"` : ""}>` : `<div class="nm" ${about ? `title="${esc(about)}"` : ""}>${esc(d.name)}</div>`;
+    const partOf = kind === "split" ? (ofPlan ? dfT("ed.dev.part_of_on", { v: esc(dev ? dev.name : dfT("ed.dev.a_device")), name: esc(ofPlan.name) }) : dfT("ed.dev.part_of", { v: esc(dev ? dev.name : dfT("ed.dev.a_device")), v2: this._partIndex(d) ? ` · ${this._partIndex(d)}` : "" })) : "";
+    const sub = kind === "split" ? partOf + (ofPlan || !(this.work && this.work.positions[d.of]) ? ` ${this._tip("splitpart")}` : "") : kind === "loose" ? `${dfT("ed.dev.entity_without_a_device", { entityid: esc(d.entity_id) })} ${this._tip("loose")}` : onPlan ? "" : esc([d.area_name || dfT("ed.dev.no_area"), d.manufacturer, d.model].filter(Boolean).join(" · "));
+    const name = d.parts && d.parts.length && onPlan ? `<input class="nmin" id="devlabel" value="${esc(this._pl(d))}" placeholder="${esc(d.name)}" aria-label="${dfH("ed.dev.name_on_the_plan")}" maxlength="60" ${about ? `title="${esc(about)}"` : ""}>` : `<div class="nm" ${about ? `title="${esc(about)}"` : ""}>${esc(d.name)}</div>`;
     let conn = "";
     if (kind === "device") {
       const kids = this.devices.filter((x) => !x.loose && x.via === d.id);
       const hub = d.via && this.byId.get(d.via);
       const bits = [];
-      if (hub) bits.push(`Connected through <button class="link" style="padding:0" data-act="selid" data-id="${esc(hub.id)}">${esc(hub.name)}</button>`);
+      if (hub) bits.push(`${dfH("ed.dev.connected_through")} <button class="link" style="padding:0" data-act="selid" data-id="${esc(hub.id)}">${esc(hub.name)}</button>`);
       // 0.15.2: a count; the names on demand (Home Assistant's "connected via").
-      if (kids.length) bits.push(s.kidsOpen === d.id ? `${kids.length} device${kids.length > 1 ? "s connect" : " connects"} through it: ${kids.map((k) => esc(k.name)).join(", ")} <button class="link" style="padding:0" data-act="kidsopen">less</button>` : `<button class="link" style="padding:0" data-act="kidsopen" title="Show their names">${kids.length} device${kids.length > 1 ? "s connect" : " connects"} through it ⓘ</button>`);
+      if (kids.length) bits.push(s.kidsOpen === d.id ? `${dfH("ed.dev.devices_connect_through_it", { n: kids.length, join: kids.map((k) => esc(k.name)).join(", ") })} <button class="link" style="padding:0" data-act="kidsopen">${dfH("ed.dev.less")}</button>` : `<button class="link" style="padding:0" data-act="kidsopen" title="${dfH("ed.dev.show_their_names")}">${dfH("ed.dev.devices_connect_through_it_i", { n: kids.length })}</button>`);
       if (bits.length) conn = `<div class="ihint">${bits.join(" · ")}</div>`;
     }
-    const hint = (st === "unplaced" || st === "hiddenroom" ? `<div class="ihint">${grabbed ? "Or drag it from the list. Skip it (Advanced) if you don't want it on the plan." : "Place it, or drag it from the list. Skip it (Advanced) if you don't want it on the plan."}</div>` : "") + conn;
+    const hint = (st === "unplaced" || st === "hiddenroom" ? `<div class="ihint">${grabbed ? dfT("ed.dev.or_drag_it_from_the_list") : dfT("ed.dev.place_it_or_drag_it_from")}</div>` : "") + conn;
     // 0.14.9.8: an entity without a device (a YAML AC, a template…) and devices named after it ("Maximos Bedroom AC" →
     // "… AC Power", "… AC Remote") look like one thing: suggest bonding them (never automatic).
     let sugg = "";
@@ -324,19 +324,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const nm = String(d.name || "").trim().toLowerCase();
       const bondNow = this._bondOf(d.id);
       const like = nm.length >= 3 ? this.devices.filter((x) => !x.loose && x.id !== d.id && !this.skipped.has(x.id) && String(x.name || "").toLowerCase().startsWith(`${nm} `) && !(bondNow && bondNow[1].includes(x.id))).slice(0, 4) : [];
-      if (like.length) sugg = `<div class="ihint sugg">Looks like one thing: <b>${like.map((x) => esc(x.name)).join(", ")}</b>${this._tip("bond")}<br><button class="btn" data-act="bondsugg" data-ids="${esc(like.map((x) => x.id).join(","))}">Bond them as one marker</button></div>`;
+      if (like.length) sugg = `<div class="ihint sugg">${dfH("ed.dev.looks_like_one_thing", { join: like.map((x) => esc(x.name)).join(", ") })}${this._tip("bond")}<br><button class="btn" data-act="bondsugg" data-ids="${esc(like.map((x) => x.id).join(","))}">${dfH("ed.dev.bond_them_as_one_marker")}</button></div>`;
     }
     const wc = kind === "device" || (kind === "loose" && d.physical) ? this._whatCompact(d, d.id) : { chip: "", row: "" };
     // 0.15.2: one context line from Home Assistant's own state, plus relationships (one line each).
     const ctx = [this._ctxLine(d)];
-    if (d.parts && d.parts.length) ctx.push(`<button class="link" style="padding:0" data-act="isec" data-key="bond">${d.parts.length + 1} linked devices · 1 marker on the plan</button>`);
+    if (d.parts && d.parts.length) ctx.push(`<button class="link" style="padding:0" data-act="isec" data-key="bond">${dfH("ed.dev.linked_devices_1_marker_on_the", { v: d.parts.length + 1 })}</button>`);
     // 0.15.11: a device taken out of DF's automatic bond, while it isn't in a bond made by hand: the way back.
     const viaD = d.part_override === "own" && !bnd0 && d.via && this.byId.get(d.via);
-    if (kind === "device" && d.part_override === "own" && !bnd0) ctx.push(`<span>Not bonded automatically${viaD ? ` with ${esc(viaD.name)}` : ""} ${this._tip("autobond")}</span> <button class="link" style="padding:0" data-act="partauto" data-id="${esc(d.id)}">Bond again</button>`);
+    if (kind === "device" && d.part_override === "own" && !bnd0) ctx.push(`<span>${viaD ? dfH("ed.dev.not_bonded_automatically_with", { name: esc(viaD.name) }) : dfH("ed.dev.not_bonded_automatically")} ${this._tip("autobond")}</span> <button class="link" style="padding:0" data-act="partauto" data-id="${esc(d.id)}">${dfH("ed.dev.bond_again")}</button>`);
     // 0.15.5: the same device listed twice is merged silently (Advanced says so); only "placed twice" needs a fix here.
     for (const o of d.placed_twice_with || []) {
       const od = this.byId.get(o);
-      if (od) ctx.push(`<span>Placed twice: ${esc(od.name)} is the same device ${this._tip("samedevice")}</span> <button class="link" style="padding:0" data-act="keepone" data-id="${esc(o)}">Keep one marker</button>`);
+      if (od) ctx.push(`<span>${dfH("ed.dev.placed_twice_is_the_same_device", { name: esc(od.name) })} ${this._tip("samedevice")}</span> <button class="link" style="padding:0" data-act="keepone" data-id="${esc(o)}">${dfH("ed.dev.keep_one_marker")}</button>`);
     }
     const ctxHtml = ctx.filter(Boolean).length ? `<div class="ictx">${ctx.filter(Boolean).join(" · ")}</div>` : "";
     const head = this._ihead({ back, icon: this._iconHtml(d), name: name + wc.chip, sub, chips: chips + ctxHtml, what: wc.row, quick, primary, hint: hint + sugg });
@@ -348,15 +348,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const v = this._ringVars(d);
       const row = (nm, sub, x) => `<div class="mem"><span class="cring" style="--c1:${v.c1}">${this._iconHtml(d)}</span><span class="mnm" title="${esc(nm)}">${esc(nm)}</span><span class="mst">${esc(sub || "")}</span>${x}</div>`;
       secs.push(this._isec("bond", {
-        title: "Bonded devices", sum: `${d.parts.length + 1} devices · bonded automatically`, icon: "mdi:link-variant",
-        body: () => `<p class="fhelp">Bonded automatically by Device Floorplan: Home Assistant connects ${d.parts.length === 1 ? "it" : "them"} through ${esc(d.name)}, so they're one device on the plan. ${this._tip("autobond")}</p>
-          <div class="mems">${row(d.name, "This device", "")}${d.parts.map((p) => row(p.name, p.model, `<button class="small" data-act="partown" data-id="${esc(p.id)}" aria-label="Take ${esc(p.name)} out of the bond" title="Take it out of the bond: it becomes its own device on the same spot">✕</button>`)).join("")}</div>
-          <div style="font-size:12px;color:var(--df-sec)">✕ takes one out of the bond; it becomes its own device, on the same spot.</div>`,
+        title: dfT("ed.g.bonded_devices"), sum: dfT("ed.dev.devices_bonded_automatically", { v: d.parts.length + 1 }), icon: "mdi:link-variant",
+        body: () => `<p class="fhelp">${dfH("ed.dev.bonded_automatically_by_device_floorplan_hom", { n: d.parts.length, name: esc(d.name) })} ${this._tip("autobond")}</p>
+          <div class="mems">${row(d.name, dfT("ed.dev.this_device"), "")}${d.parts.map((p) => row(p.name, p.model, `<button class="small" data-act="partown" data-id="${esc(p.id)}" aria-label="${dfH("ed.dev.take_out_of_the_bond", { name: esc(p.name) })}" title="${dfH("ed.dev.take_it_out_of_the_bond")}">✕</button>`)).join("")}</div>
+          <div style="font-size:12px;color:var(--df-sec)">${dfH("ed.dev.takes_one_out_of_the_bond")}</div>`,
       }));
     }
     const partsSec = kind === "device" && onPlan ? this._partsSecHtml(d) : "";
-    if (partsSec) secs.push(partsSec, `<div class="ilabel">Controller settings</div>`);
-    if (kind === "split" && !ofPlan && this.byId.get(d.of)) secs.push(this._partsSecHtml(this.byId.get(d.of), d.id), `<div class="ilabel">Part settings</div>`);
+    if (partsSec) secs.push(partsSec, `<div class="ilabel">${dfH("ed.dev.controller_settings")}</div>`);
+    if (kind === "split" && !ofPlan && this.byId.get(d.of)) secs.push(this._partsSecHtml(this.byId.get(d.of), d.id), `<div class="ilabel">${dfH("ed.dev.part_settings")}</div>`);
     if (onPlan) {
       secs.push(this._outDevHtml(d, pos)); // TB1: a thermometer placed outside
       secs.push(this._secPos(d, st, pos));
@@ -364,24 +364,24 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       else secs.push(this._secEffects(d));
     }
     // HT10: on another floor it heats, only this floor's radiators and heated rooms
-    if (st === "elsewhere" && this._heatHome(d.id)) secs.push(this._isec("heat", { title: "Heating on this floor", sum: this._heatSum(d.id), icon: "mdi:radiator", cls: "amber", body: () => this._heatSectionHtml(d) }));
+    if (st === "elsewhere" && this._heatHome(d.id)) secs.push(this._isec("heat", { title: dfT("ed.dev.heating_on_this_floor"), sum: this._heatSum(d.id), icon: "mdi:radiator", cls: "amber", body: () => this._heatSectionHtml(d) }));
     // Advanced (handover p. 22): only real settings; explanations live in the ⓘ.
     const adv = [];
     const advSum = [];
     if (kind === "split") {
       if (!d.entity_id.startsWith("light.")) {
-        adv.push(`<label class="fl">Acts as<select data-act="splitas"><option value="">${esc(d.entity_id.split(".")[0])} (as in Home Assistant)</option>${[["light", "Light"], ["switch", "Switch"], ["fan", "Fan"], ["heater", "Heater"], ["other", "Other"]].map(([k, l]) => `<option value="${k}" ${d.as === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>`);
-        if (d.as === "heater") adv.push(`<div class="ihint">Heater adds Heating on the plan; its own on / off is the heating activity.</div>`);
-        advSum.push(d.as ? `Acts as ${d.as}` : "Acts as in Home Assistant");
+        adv.push(`<label class="fl">${dfH("ed.dev.acts_as")}<select data-act="splitas"><option value="">${dfH("ed.dev.as_in_home_assistant", { v: esc(d.entity_id.split(".")[0]) })}</option>${[["light", dfT("ed.dev.light")], ["switch", dfT("ed.dev.switch")], ["fan", dfT("ed.dev.fan")], ["heater", dfT("ed.dev.heater")], ["other", dfT("ed.dev.other")]].map(([k, l]) => `<option value="${k}" ${d.as === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>`);
+        if (d.as === "heater") adv.push(`<div class="ihint">${dfH("ed.dev.heater_adds_heating_on_the_plan")}</div>`);
+        advSum.push(d.as ? dfT("ed.dev.acts_as_2", { as: d.as }) : dfT("ed.dev.acts_as_in_home_assistant"));
       }
     }
     // HT1: a switch / relay device that runs the heating is made a heater by the user
     const asMain = kind === "device" && onPlan && String(this.mainEntity[d.id] || d.main_entity || "");
     if (asMain && /^(switch|input_boolean)\./.test(asMain)) {
       const cur = (pos && pos.as) || "";
-      adv.push(`<label class="fl">Acts as<select data-act="splitas"><option value="">${esc(asMain.split(".")[0])} (as in Home Assistant)</option><option value="heater" ${cur === "heater" ? "selected" : ""}>Heater</option></select></label>`);
-      if (cur === "heater") adv.push(`<div class="ihint">Heater adds Heating on the plan; its own on / off is the heating activity.</div>`);
-      advSum.push(cur === "heater" ? "Acts as heater" : "Acts as in Home Assistant");
+      adv.push(`<label class="fl">${dfH("ed.dev.acts_as")}<select data-act="splitas"><option value="">${dfH("ed.dev.as_in_home_assistant", { v: esc(asMain.split(".")[0]) })}</option><option value="heater" ${cur === "heater" ? "selected" : ""}>${dfH("ed.dev.heater")}</option></select></label>`);
+      if (cur === "heater") adv.push(`<div class="ihint">${dfH("ed.dev.heater_adds_heating_on_the_plan")}</div>`);
+      advSum.push(cur === "heater" ? dfT("ed.dev.acts_as_heater") : dfT("ed.dev.acts_as_in_home_assistant"));
     }
     if (kind === "device") {
       // 0.15.11 (John 9 Dec): bonds are one thing for the user; a bond DF made automatically shows in its own Bonded
@@ -391,7 +391,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const spots = this._splitSpots(d.id);
         if (sw.length) {
           const open = spots.length || s.splitOpen === d.id;
-          if (!open) adv.push(`<span class="acts"><button class="btn" data-act="splitopen">Place a part elsewhere</button>${this._tip("split")}</span>`);
+          if (!open) adv.push(`<span class="acts"><button class="btn" data-act="splitopen">${dfH("ed.dev.place_a_part_elsewhere")}</button>${this._tip("split")}</span>`);
           else {
             const rows = sw.map((e) => {
               const key = `entity:${e.entity_id}`;
@@ -399,14 +399,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
               const placing = s.placingBox === `${d.id}|${e.entity_id}`;
               const nm = (e.name && e.name !== e.entity_id ? e.name : null) || entName(this._hass, e.entity_id);
               const btn = placed
-                ? `${this._stat("ok", "placed")}<button class="small" data-act="locate" data-id="${esc(key)}" title="Show on plan" aria-label="Show on plan">${SVG.locate}</button><button class="small" data-act="splitdel" data-id="${esc(key)}" title="Show with the device (no own marker; Undo brings it back)" aria-label="Show with the device"><ha-icon icon="mdi:call-merge"></ha-icon></button>`
-                : placing ? `<span style="font-size:12px">Click on the plan…</span><button class="link" data-act="boxcancel">Cancel</button>`
-                  : `<button class="link" data-act="splitplace" data-id="${esc(e.entity_id)}">Place where it acts</button>`;
+                ? `${this._stat("ok", "placed")}<button class="small" data-act="locate" data-id="${esc(key)}" title="${dfH("ed.dev.show_on_plan")}" aria-label="${dfH("ed.dev.show_on_plan")}">${SVG.locate}</button><button class="small" data-act="splitdel" data-id="${esc(key)}" title="${dfH("ed.dev.show_with_the_device_no_own")}" aria-label="${dfH("ed.dev.show_with_the_device")}"><ha-icon icon="mdi:call-merge"></ha-icon></button>`
+                : placing ? `<span style="font-size:12px">${dfH("ed.dev.click_on_the_plan")}</span><button class="link" data-act="boxcancel">${dfH("ed.dev.cancel")}</button>`
+                  : `<button class="link" data-act="splitplace" data-id="${esc(e.entity_id)}">${dfH("ed.dev.place_where_it_acts")}</button>`;
               return `<div class="srow"><span class="snm" title="${esc(e.entity_id)}">${esc(nm)}</span>${btn}</div>`;
             }).join("");
-            adv.push(`<div class="note split"><div><b>Device parts (split)</b> ${this._tip("split")}</div>${rows}</div>`);
+            adv.push(`<div class="note split"><div><b>${dfH("ed.dev.device_parts_split")}</b> ${this._tip("split")}</div>${rows}</div>`);
           }
-          advSum.push(spots.length ? `Split: ${spots.length} part${spots.length === 1 ? "" : "s"} placed` : "Can be split");
+          advSum.push(spots.length ? dfT("ed.dev.split_parts_placed", { n: spots.length }) : dfT("ed.dev.can_be_split"));
         }
       }
       // 0.15.5: the same device through another integration (same MAC): one line, and Separate if it's wrong.
@@ -414,27 +414,27 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       for (const t of d.also_as || []) {
         const m = infoOf(t);
         const where = m ? `${esc(m.name)}${m.integration ? ` (${esc(this._intName(m.integration))})` : ""}` : esc(t);
-        adv.push(`<div class="irow"><span class="rowl">Also in Home Assistant as: ${where} ${this._tip("samedevice")}</span><button class="btn" data-act="mergeoff" data-id="${esc(t)}">Separate</button></div>`);
-        advSum.push("Same device");
+        adv.push(`<div class="irow"><span class="rowl">${dfH("ed.dev.also_in_home_assistant_as", { where })} ${this._tip("samedevice")}</span><button class="btn" data-act="mergeoff" data-id="${esc(t)}">${dfH("ed.dev.separate")}</button></div>`);
+        advSum.push(dfT("ed.g.same_device"));
       }
       for (const o of d.kept_apart_from || []) {
         const od = this.byId.get(o);
-        adv.push(`<div class="irow"><span class="rowl">Kept apart from ${nm(od ? od.name : o)} (same MAC) ${this._tip("samedevice")}</span><button class="btn" data-act="mergeon" data-id="${esc(o)}">Treat as the same device</button></div>`);
-        advSum.push("Kept apart");
+        adv.push(`<div class="irow"><span class="rowl">${dfH("ed.dev.kept_apart_from_same_mac", { v: nm(od ? od.name : o) })} ${this._tip("samedevice")}</span><button class="btn" data-act="mergeon" data-id="${esc(o)}">${dfH("ed.dev.treat_as_the_same_device")}</button></div>`);
+        advSum.push(dfT("ed.dev.kept_apart"));
       }
-      if (about) adv.push(`<div class="irow"><span class="rowl">Device</span><span class="ivr">${esc(about)}</span></div>`);
+      if (about) adv.push(`<div class="irow"><span class="rowl">${dfH("ed.dev.device")}</span><span class="ivr">${esc(about)}</span></div>`);
       // 0.15.5: run device identification again for this device (after a change in Home Assistant, or to see it fresh)
       if (d.ident && !d.split && !d.loose) adv.push(this._identBlockHtml(d)); // 0.15.8: Advanced → Identification
       if (st !== "skipped") {
-        adv.push(`<span class="acts"><button class="btn" data-act="skipone">Skip this device</button>${this._tip("skip")}</span>`);
+        adv.push(`<span class="acts"><button class="btn" data-act="skipone">${dfH("ed.dev.skip_this_device")}</button>${this._tip("skip")}</span>`);
         if (d.integration) {
           const same = this.devices.filter((x) => !x.loose && x.integration === d.integration && !this.skipped.has(x.id) && !(this.work && this.work.positions[x.id]));
-          if (same.length > 1) adv.push(`<button class="link" style="align-self:flex-start;padding:0" data-act="skipint" data-int="${esc(d.integration)}">Skip all ${same.length} not on the plan from ${esc(this._intName(d.integration))}</button>`);
+          if (same.length > 1) adv.push(`<button class="link" style="align-self:flex-start;padding:0" data-act="skipint" data-int="${esc(d.integration)}">${dfH("ed.dev.skip_all_not_on_the_plan", { n: same.length, intname: esc(this._intName(d.integration)) })}</button>`);
         }
-        advSum.push("Skip");
+        advSum.push(dfT("ed.dev.skip"));
       }
     }
-    if (adv.length) secs.push(this._isec("adv", { title: "Advanced", sum: advSum.join(" · "), icon: "mdi:tune-variant", body: adv.join("") }));
+    if (adv.length) secs.push(this._isec("adv", { title: dfT("ed.dev.advanced"), sum: advSum.join(" · "), icon: "mdi:tune-variant", body: adv.join("") }));
     // Footer (0.15.11): one action. A part: Unsplit (a 1:1 split) or Remove from the plan (it stays a part); a bond
     // member seen on its own: Take out of the bond. 0.15.12 (D3): a real box with parts on the plan can't leave the
     // plan: its footer takes its parts off (Unsplit, or Remove parts); a virtual controller leaves alone, parts stay.
@@ -443,14 +443,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (kind === "split") {
       const ctl = this.byId.get(d.of);
       foot = this._oneToOne(d.of)
-        ? { act: "partoff", id: d.id, icon: "mdi:call-merge", label: "Unsplit…", noteHtml: `${esc(d.name)} merges with ${nm(ctl ? ctl.name : "its device")}, as one marker.` }
-        : { act: "partoff", id: d.id, icon: "mdi:map-marker-remove-outline", label: "Remove from the plan…", noteHtml: `Goes back to ${nm(ctl ? ctl.name : "its device")}'s list of parts, ready to place again.` };
+        ? { act: "partoff", id: d.id, icon: "mdi:call-merge", label: dfT("ed.dev.unsplit"), noteHtml: dfT("ed.dev.merges_with_as_one_marker", { name: esc(d.name), v: nm(ctl ? ctl.name : dfT("ed.dev.its_device")) }) }
+        : { act: "partoff", id: d.id, icon: "mdi:map-marker-remove-outline", label: dfT("ed.dev.remove_from_the_plan"), noteHtml: dfT("ed.dev.goes_back_to_s_list_of", { v: nm(ctl ? ctl.name : dfT("ed.dev.its_device")) }) };
     } else if (onPlan && bnd && s.memberView === d.id) {
-      foot = { act: "bout", id: d.id, icon: "mdi:link-variant-minus", label: "Take out of the bond…", note: "It keeps its own marker at the same spot. The others stay bonded." };
+      foot = { act: "bout", id: d.id, icon: "mdi:link-variant-minus", label: dfT("ed.dev.take_out_of_the_bond_2"), note: dfT("ed.dev.it_keeps_its_own_marker_at") };
     } else if (onPlan && this._boxHeld(d)) {
       foot = this._partsOffAct(d);
     } else if (onPlan) {
-      foot = { act: "remove", icon: "mdi:map-marker-remove-outline", label: "Remove from the plan", note: nSp ? `Its ${nSp} placed part${nSp === 1 ? "" : "s"} stay${nSp === 1 ? "s" : ""} on the plan. Undo brings it back.` : "Goes back to the Device Explorer. Undo brings it back." };
+      foot = { act: "remove", icon: "mdi:map-marker-remove-outline", label: dfT("ed.dev.remove_from_the_plan_2"), note: nSp ? dfT("ed.dev.its_placed_parts_stay_on_the", { n: nSp }) : dfT("ed.dev.goes_back_to_the_device_explorer") };
     }
     return `<div class="details insp">${head}<div class="ibody">${secs.join("")}</div>${this._ifoot(foot)}</div>`;
   },
@@ -458,8 +458,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** A spot whose device no longer exists in Home Assistant. */
   _removedHtml() {
     const cand = this.devices.filter((x) => this._inScope(x) && ["unplaced", "hiddenroom"].includes(this._status(x)));
-    const head = this._ihead({ icon: `<span style="font-weight:700">?</span>`, name: `<div class="nm">Device removed from Home Assistant</div>`, sub: "This spot belonged to a device that no longer exists, for example after re-pairing it." });
-    const body = `<label class="fl">Replace with (keeps this spot)<select data-act="replacedev"><option value="">Choose a device…</option>${cand.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}${x.area_name ? ` · ${esc(x.area_name)}` : ""}</option>`).join("")}</select></label>`;
-    return `<div class="details insp">${head}<div class="ibody">${body}</div>${this._ifoot({ act: "remove", icon: "mdi:map-marker-remove-outline", label: "Remove from the plan", note: "Only this spot goes; Undo brings it back." })}</div>`;
+    const head = this._ihead({ icon: `<span style="font-weight:700">?</span>`, name: `<div class="nm">${dfH("ed.plan.device_removed_from_home_assistant")}</div>`, sub: dfT("ed.dev.this_spot_belonged_to_a_device") });
+    const body = `<label class="fl">${dfH("ed.dev.replace_with_keeps_this_spot")}<select data-act="replacedev"><option value="">${dfH("ed.dev.choose_a_device")}</option>${cand.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}${x.area_name ? ` · ${esc(x.area_name)}` : ""}</option>`).join("")}</select></label>`;
+    return `<div class="details insp">${head}<div class="ibody">${body}</div>${this._ifoot({ act: "remove", icon: "mdi:map-marker-remove-outline", label: dfT("ed.dev.remove_from_the_plan_2"), note: dfT("ed.dev.only_this_spot_goes_undo_brings") })}</div>`;
   },
 });

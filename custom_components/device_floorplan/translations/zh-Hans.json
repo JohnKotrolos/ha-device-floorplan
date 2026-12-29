@@ -3,11 +3,11 @@
     "step": {
       "user": {
         "title": "Device Floorplan",
-        "description": "Device Floorplan 会在侧边栏中添加一个**平面图编辑器**。你可以在那里用图纸、照片或示例创建第一个平面图，并把设备放在上面。"
+        "description": "Device Floorplan 会在侧边栏中添加 **Floorplan Editor**。您可以在那里用图纸、照片或示例创建第一张平面图，并把设备放在上面。"
       },
       "existing": {
         "title": "Device Floorplan",
-        "description": "发现之前安装留下的 {count} 个平面图：**{plans}**。\n\n保留它们：它们会连同所有位置出现在侧边栏的**平面图编辑器**中。或者重新开始：",
+        "description": "发现之前安装留下的 {count} 张平面图：**{plans}**。\n\n保留它们：它们会连同所有位置出现在侧边栏的 **Floorplan Editor** 中。或者重新开始：",
         "data": {
           "start_fresh": "重新开始：删除这些平面图及其图片"
         }
@@ -18,8 +18,8 @@
       "already_configured": "Device Floorplan 已经设置好了。"
     },
     "create_entry": {
-      "fresh": "✓ 完成。**平面图编辑器**现在在你的侧边栏中。打开它来创建你的第一个平面图。",
-      "kept": "✓ 完成。你的 {count} 个平面图已回到侧边栏的**平面图编辑器**中。"
+      "fresh": "✓ 完成。**Floorplan Editor** 现在在您的侧边栏中。打开它来创建您的第一张平面图。",
+      "kept": "✓ 完成。您的 {count} 张平面图已回到侧边栏的 **Floorplan Editor** 中。"
     }
   },
   "options": {
@@ -37,7 +37,7 @@
   "services": {
     "get_positions": {
       "name": "获取位置",
-      "description": "返回一个平面图的设备、房间标记和比例尺。",
+      "description": "返回一张平面图的设备、房间定位点和比例。",
       "fields": {
         "plan": {
           "name": "平面图",
@@ -46,16 +46,16 @@
       }
     },
     "show_overlay": {
-      "name": "显示视图",
-      "description": "在每个屏幕上，把所有带此卡片 ID 的 Device Floorplan 卡片切换到某个视图和/或楼层。",
+      "name": "显示叠加层",
+      "description": "在每个屏幕上，把所有带此卡片 ID 的 Device Floorplan 卡片切换到某个叠加层和/或楼层。",
       "fields": {
         "card_id": {
           "name": "卡片 ID",
           "description": "在卡片编辑器中设置的卡片 ID。"
         },
         "overlay": {
-          "name": "视图",
-          "description": "plan、live、lights、comfort、security、network、health、自定义视图的 ID，或 reset（恢复卡片默认）。"
+          "name": "叠加层",
+          "description": "plan、live、lights、comfort、security、network、health、自定义叠加层的 ID，或 reset（恢复卡片默认）。"
         },
         "floor": {
           "name": "楼层",

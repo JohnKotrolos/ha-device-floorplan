@@ -311,7 +311,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   _actState(eid, s) {
     const st = this._hass.states[eid];
     try {
-      if (st && this._hass.formatEntityState) return this._hass.formatEntityState(st, s);
+      if (st && this._hass.formatEntityState) return dfEntState(this._hass, st, s);
     } catch (_e) { /* older HA */ }
     return String(s).replace(/_/g, " ");
   },
@@ -346,7 +346,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const min = Math.round((Date.now() - t) / 60000);
     if (min < 1) return dfT("act.now");
     if (min < 60) return dfT("act.min_ago", { n: min });
-    return new Date(t).toLocaleTimeString(this._hass.language || undefined, { hour: "2-digit", minute: "2-digit" });
+    return dfClock(t);
   },
 
   /** A tap never leaves Activity: a device (person, alarm, reading) Opens HA's more-info
@@ -442,7 +442,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     for (const e of robots.values()) facts.push({ tone: e.verb === "stuck" ? "red" : "appl", x: e.x, eid: e.eid, t: e.name, s: e.verb === "finished" ? dfT("act.r_robot_done") : e.verb === "stuck" ? dfT("act.r_robot_stuck") : dfT("act.r_robot_run") });
     const appl = new Map();
     for (const e of day.filter((q) => q.fam === "appl")) appl.set(e.eid, e);
-    for (const e of appl.values()) facts.push({ tone: "appl", x: e.x, eid: e.eid, t: e.name, s: dfT("act.r_finished_at", { t: this._actWhen(e.t).replace(/^.*ago$/, new Date(e.t).toLocaleTimeString(this._hass.language || undefined, { hour: "2-digit", minute: "2-digit" })) }) });
+    for (const e of appl.values()) facts.push({ tone: "appl", x: e.x, eid: e.eid, t: e.name, s: dfT("act.r_finished_at", { t: this._actWhen(e.t).replace(/^.*ago$/, dfClock(e.t)) }) });
     const arr = new Set(day.filter((e) => e.fam === "person" && e.verb === "arrived").map((e) => e.eid));
     if (arr.size) facts.push({ tone: "ppl", icon: "mdi:home-account", t: dfT("act.r_family"), s: dfT("act.r_family_s", { n: arr.size }) });
     for (const p of dur(day.filter((e) => e.fam === "off"), (e) => e.verb === "offline")) if (p.ms >= 30 * 60000) facts.push({ tone: "amber", x: p.e.x, eid: p.e.eid, t: p.e.name, s: dfT("act.r_offline_s", { d: this._actDur(p.ms) }) });
@@ -467,7 +467,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   /** HA's notifications, newest first; dismiss one. */
   _notifSheet() {
     const list = Object.values(this._notifs || {}).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-    const rows = list.map((n) => `<div class="ncard"><div class="ntop"><b>${cesc(n.title || dfT("act.notif"))}</b><button class="x" data-a="ndismiss" data-v="${cesc(n.notification_id)}" aria-label="${dfT("act.dismiss")}"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="nmsg">${cesc(String(n.message || "").replace(/[*_`#>]/g, ""))}</div><small>${cesc(new Date(n.created_at).toLocaleString(this._hass.language || undefined))}</small></div>`).join("");
+    const rows = list.map((n) => `<div class="ncard"><div class="ntop"><b>${cesc(n.title || dfT("act.notif"))}</b><button class="x" data-a="ndismiss" data-v="${cesc(n.notification_id)}" aria-label="${dfT("act.dismiss")}"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="nmsg">${cesc(String(n.message || "").replace(/[*_`#>]/g, ""))}</div><small>${cesc(dfClock(n.created_at, { day: "numeric", month: "numeric", year: "numeric" }))}</small></div>`).join("");
     return `<h3 class="sh"><button class="bk" data-a="actback" aria-label="${dfT("mob.back")}"><ha-icon icon="mdi:arrow-left"></ha-icon></button>${dfT("act.notifs", { n: list.length })}${list.length > 1 ? `<button class="x" data-a="ndismissall" title="${dfT("act.dismiss_all")}" aria-label="${dfT("act.dismiss_all")}"><ha-icon icon="mdi:notification-clear-all"></ha-icon></button>` : ""}</h3>${rows || `<p class="empty">${dfT("act.no_notifs")}</p>`}`;
   },
 });

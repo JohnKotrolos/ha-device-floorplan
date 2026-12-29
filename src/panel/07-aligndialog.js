@@ -32,24 +32,24 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const H = d.o.y2 - d.o.y1;
     const rect = (x, y, w, h) => `left:${((x - d.o.x1) / W) * 100}%;top:${((y - d.o.y1) / H) * 100}%;width:${(w / W) * 100}%;height:${(h / H) * 100}%`;
     // 0.14.9.15: the one dialog shell: header, status, limited preview, real buttons, Cancel / Save.
-    const tipTxt = `${ref.name} is shown faintly underneath. Drag ${p.name} until the stairs or the outer walls sit on top of each other. ${this._measuredPlan(p) && this._measuredPlan(ref) ? "Both floors are measured, so one metre is equally long on both." : "Measure both floors to match their scale exactly."}`;
+    const tipTxt = (this._measuredPlan(p) && this._measuredPlan(ref) ? dfT("ed.align.is_shown_faintly_underneath_drag_until", { name: ref.name, name2: p.name }) : dfT("ed.align.is_shown_faintly_underneath_drag_until_2", { name: ref.name, name2: p.name }));
     const aligned = !!(p.align && "x" in p.align);
     const split = d.measured && d.scaleOpen;
     const handles = split ? ["tl", "tr", "bl", "br"].map((c) => `<i class="sch ${c}" data-sch="1"></i>`).join("") : "";
     const nm = (id) => (this.plans.find((x) => x.id === id) || {}).name || "";
     const why = this._propScaleWhy(d);
     const tb = (q, icon, label, title) => `<button class="btn" data-act="alturn" data-q="${q}" ${this.s.turning ? "disabled" : ""} title="${title}"><ha-icon icon="${icon}"></ha-icon>${label}</button>`;
-    return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="mdi:layers-triple-outline"></ha-icon></span><span class="ast"><h2>Align ${esc(p.name)}</h2><small>Line up with ${esc(ref.name)} · drag until the stairs or outer walls match</small></span>${this._tip("align", ["Align floors", tipTxt])}<button class="small" data-act="closedlg" aria-label="Close">✕</button></div>
-      <div class="shstat">${aligned ? this._stat("ok", `Aligned with ${ref.name}`) : this._stat("warn", "Not aligned yet (centred)")}</div>
+    return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="mdi:layers-triple-outline"></ha-icon></span><span class="ast"><h2>${dfH("ed.align.align", { name: esc(p.name) })}</h2><small>${dfH("ed.align.line_up_with_drag_until_the", { name: esc(ref.name) })}</small></span>${this._tip("align", [dfT("ed.align.align_floors"), tipTxt])}<button class="small" data-act="closedlg" aria-label="${dfH("ed.align.close")}">✕</button></div>
+      <div class="shstat">${aligned ? this._stat("ok", dfT("ed.align.aligned_with", { name: ref.name })) : this._stat("warn", dfT("ed.align.not_aligned_yet_centred"))}</div>
       ${split ? '<div class="alsplit"><div class="alleft">' : ""}
       <div class="frstage alstage" id="alstage" style="--ar:${d.aspect}">
         <img class="alref" src="${esc(this._imgSrc(ref) || "")}" alt="" style="${rect(0, 0, 100, 100)}" draggable="false">
         <div class="alimgw" data-alimg="1" style="${rect(d.x, d.y, d.w, d.h)}"><img class="alimg" src="${esc(this._imgSrc(p) || "")}" alt="" draggable="false">${handles}</div>
       </div>
       <div class="stcard alctl">${this._scaleSizeRow(d)}
-      <div class="alrow"><small class="fhelp">Drag the picture · arrow keys move it a little</small><span style="flex:1"></span>${tb(3, "mdi:rotate-left-variant", "90°", "Turn this floor a quarter to the left, with everything placed on it")}${tb(1, "mdi:rotate-right-variant", "90°", "Turn this floor a quarter to the right, with everything placed on it")}<button class="btn" data-act="alcentre" title="Back to the middle of ${esc(ref.name)}"><ha-icon icon="mdi:restore"></ha-icon>Reset to centre</button></div></div>
+      <div class="alrow"><small class="fhelp">${dfH("ed.align.drag_the_picture_arrow_keys_move")}</small><span style="flex:1"></span>${tb(3, "mdi:rotate-left-variant", "90°", dfT("ed.align.turn_this_floor_a_quarter_to"))}${tb(1, "mdi:rotate-right-variant", "90°", dfT("ed.align.turn_this_floor_a_quarter_to_2"))}<button class="btn" data-act="alcentre" title="${dfH("ed.align.back_to_the_middle_of", { name: esc(ref.name) })}"><ha-icon icon="mdi:restore"></ha-icon>${dfH("ed.align.reset_to_centre")}</button></div></div>
       ${split ? `</div>${this._propScaleHtml(d, nm)}</div>` : ""}
-      <div class="acts">${why ? `<span class="alhint">${esc(why)}</span>` : ""}<button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="alsave" ${why ? `disabled title="${esc(why)}"` : ""}>Save</button></div>`, split ? 1040 : 820);
+      <div class="acts">${why ? `<span class="alhint">${esc(why)}</span>` : ""}<button class="btn" data-act="closedlg">${dfH("ed.align.cancel")}</button><button class="btn primary" data-act="alsave" ${why ? `disabled title="${esc(why)}"` : ""}>${dfH("ed.align.save")}</button></div>`, split ? 1040 : 820);
   },
 
   /** A floor's natural size on the reference (% of it), as the backend's floor_box
@@ -88,8 +88,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _rbPaceName(p) {
     const rb = Object.keys((p && p.robots) || {});
     const m = rb.filter((e) => e.startsWith("lawn_mower.")).length;
-    if (!m) return "Cleaning frequency";
-    return m === rb.length ? "Mowing frequency" : "Cleaning &amp; mowing frequency";
+    if (!m) return dfT("ed.align.cleaning_frequency");
+    return m === rb.length ? dfT("ed.align.mowing_frequency") : dfH("ed.align.cleaning_mowing");
   },
 
   /** A robot's icon: the Editor's own for each kind. */
@@ -107,7 +107,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const ownPic = (st) => /^image\./.test(st.entity_id) && !!dev(eid) && dev(st.entity_id) === dev(eid);
     const list = Object.values(this._hass.states).filter((st) => (/^(camera|image|sensor|vacuum|lawn_mower)\./.test(st.entity_id) && st.attributes && (st.attributes.vacuum_position || st.attributes.robot_position || st.attributes.calibration_points)) || ownPic(st)).map((st) => st.entity_id);
     const mine = (e) => Number(!!dev(eid) && dev(e) === dev(eid));
-    return list.sort((a, b) => mine(b) - mine(a) || Number(b.includes(obj)) - Number(a.includes(obj)) || a.localeCompare(b));
+    return list.sort((a, b) => mine(b) - mine(a) || Number(b.includes(obj)) - Number(a.includes(obj)) || a.localeCompare(b, dfLocale()));
   },
 
   /** Opacity of the robot's map picture in the dialog (%), saved with the robot: map pictures can be full colour. */
@@ -122,13 +122,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const hidden = new Set(w.hidden_rooms || []);
     const rooms = Object.keys(w.shapes || {}).filter((a) => !hidden.has(a) && (w.shapes[a] || []).length >= 3);
     const opts = [1, 2, 3, 4, 5, 7, 10, 14, 21, 30];
-    const every = (n) => (Number(n) === 0 ? "never due" : `every ${Number(n) === 1 ? "day" : `${n} days`}`);
-    const sel = (id, v, withDef) => `<select data-rbpace="${esc(id)}">${withDef ? `<option value="" ${v == null ? "selected" : ""}>Use floor default (${d.paceDef != null ? every(d.paceDef) : "not set"})</option>` : ""}${opts.map((n) => `<option value="${n}" ${Number(v) === n ? "selected" : ""}>Every ${n === 1 ? "day" : `${n} days`}</option>`).join("")}<option value="0" ${v != null && Number(v) === 0 ? "selected" : ""}>Never due</option></select>`;
+    const every = (n) => (Number(n) === 0 ? dfT("ed.align.never_due") : dfT("ed.align.every_days", { n }));
+    const sel = (id, v, withDef) => `<select data-rbpace="${esc(id)}">${withDef ? `<option value="" ${v == null ? "selected" : ""}>${d.paceDef != null ? dfH("ed.align.use_floor_default", { every: every(d.paceDef) }) : dfH("ed.align.use_floor_default_not_set")}</option>` : ""}${opts.map((n) => `<option value="${n}" ${Number(v) === n ? "selected" : ""}>${n === 1 ? dfH("ed.align.every_day") : dfH("ed.align.every_days", { n })}</option>`).join("")}<option value="0" ${v != null && Number(v) === 0 ? "selected" : ""}>${dfH("ed.align.never_due_2")}</option></select>`;
     const icon = (a) => (this.areaById.get(a) || {}).icon || "mdi:texture-box";
-    return `<div class="rbpace2"><p class="fhelp">For every robot on this ${(this._plan() || {}).kind === "view" ? "plan" : "floor"}: a room turns amber in the card's Cleaning view when it is due.</p>
-      <div class="rbprow def"><span class="rbpn"><ha-icon icon="mdi:home-outline"></ha-icon>Floor default</span>${sel("*", d.paceDef, false)}</div>
+    return `<div class="rbpace2"><p class="fhelp">${(this._plan() || {}).kind === "view" ? dfH("ed.align.for_every_robot_on_this_plan") : dfH("ed.align.for_every_robot_on_this_floor")}</p>
+      <div class="rbprow def"><span class="rbpn"><ha-icon icon="mdi:home-outline"></ha-icon>${dfH("ed.align.floor_default")}</span>${sel("*", d.paceDef, false)}</div>
       ${rooms.map((a) => `<div class="rbprow"><span class="rbpn"><ha-icon icon="${esc(icon(a))}" style="color:${this._roomCol(a)}"></ha-icon>${esc(this._areaName(a))}</span>${sel(a, d.pace[a], true)}</div>`).join("")}
-      ${rooms.length ? "" : `<p class="fhelp">Draw the room shapes in Mark rooms to set a frequency per room.</p>`}</div>`;
+      ${rooms.length ? "" : `<p class="fhelp">${dfH("ed.align.draw_the_room_shapes_in_mark")}</p>`}</div>`;
   },
 
   _rbRatio() {
@@ -161,7 +161,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _robotDialog(plan, eid) {
     eid = eid || Object.keys(plan.robots || {})[0] || null;
     const cfg = (eid && (plan.robots || {})[eid]) || {};
-    const d = { type: "robot", plan: plan.id, eid, source: cfg.source || (eid ? this._rbSources(eid)[0] : "") || "", m: cfg.m ? [...cfg.m] : null, seg: null, msg: cfg.m ? "" : eid ? "Reading the robot…" : "", op: Number.isFinite(cfg.op) ? cfg.op : 40, pace: { ...(plan.pace || {}) }, paceDef: plan.pace_default ?? 7 };
+    const d = { type: "robot", plan: plan.id, eid, source: cfg.source || (eid ? this._rbSources(eid)[0] : "") || "", m: cfg.m ? [...cfg.m] : null, seg: null, msg: cfg.m ? "" : eid ? dfT("ed.align.reading_the_robot") : "", op: Number.isFinite(cfg.op) ? cfg.op : 40, pace: { ...(plan.pace || {}) }, paceDef: plan.pace_default ?? 7 };
     if (!eid) return d;
     this._rbPic(d);
     const done = () => {
@@ -235,8 +235,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (fit) {
       d.m = fit.m;
       const k = fit.sx / fit.sy;
-      const sq = Math.abs(k - 1) > 0.015 ? ` Your plan is drawn ${Math.round(Math.abs(1 - k) * 100)}% ${k < 1 ? "narrower" : "wider"} than the robot measures it: allowed for.` : "";
-      d.msg = `Matched ${pairs.length} rooms (${pairs.map((q) => q.name).join(", ")}).${sq} Check it, then fine-tune by hand if needed.`;
+      const sq = Math.abs(k - 1) > 0.015 ? ` ${k < 1 ? dfT("ed.align.your_plan_is_drawn_narrower_than", { v: Math.round(Math.abs(1 - k) * 100) }) : dfT("ed.align.your_plan_is_drawn_wider_than", { v: Math.round(Math.abs(1 - k) * 100) })}` : "";
+      d.msg = dfT("ed.align.matched_rooms_check_it_then_fine", { n: pairs.length, join: pairs.map((q) => q.name).join(", "), sq });
       return;
     }
     if (!d.m) {
@@ -244,9 +244,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       d.guess = !d.picW;
       if (d.m && d.picW && !data.rooms.length) this._rbFit(d);
     }
-    if (!d.m) d.msg = "No position or rooms from this map entity yet. Choose another map, or wait until the robot reports one.";
-    else if (!data.rooms.length) d.msg = "This map has no rooms: drag it into place, then stretch and turn it.";
-    else d.msg = `Couldn't match enough rooms (${pairs.length} found, 2 needed). ${d.seg ? "" : "Map the robot's rooms to areas in its settings (Map vacuum segments to areas), or "}line it up by hand.`;
+    if (!d.m) d.msg = dfT("ed.align.no_position_or_rooms_from_this");
+    else if (!data.rooms.length) d.msg = dfT("ed.align.this_map_has_no_rooms_drag");
+    else d.msg = (d.seg ? dfT("ed.align.couldn_t_match_enough_rooms_found", { n: pairs.length }) : dfT("ed.align.couldn_t_match_enough_rooms_found_2", { n: pairs.length }));
   },
 
   /** First guess without matches: everything the robot knows, fitted into the plan. */
@@ -372,7 +372,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       svg += `<polygon points="${c.map((q) => `${f(q.x)},${f(q.y)}`).join(" ")}"></polygon>`;
       const m = A({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 });
       // The robot's room number too: it is what "Map vacuum segments to areas" lists.
-      const nm = r.name && r.name !== r.id ? `${r.name} · ${r.id}` : `Room ${r.id}`;
+      const nm = r.name && r.name !== r.id ? `${r.name} · ${r.id}` : dfT("ed.align.room", { id: r.id });
       html += `<span class="rbname" style="left:${f(m.x)}%;top:${f(m.y)}%">${esc(nm)}</span>`;
     }
     for (const line of data.lines) {
@@ -381,11 +381,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     if (data.dock) {
       const q = A(data.dock);
-      html += `<span class="rbdot dock" style="left:${f(q.x)}%;top:${f(q.y)}%" title="Dock">⚡</span>`;
+      html += `<span class="rbdot dock" style="left:${f(q.x)}%;top:${f(q.y)}%" title="${dfH("ed.align.dock")}">⚡</span>`;
     }
     if (data.pos) {
       const q = A(data.pos);
-      html += `<span class="rbdot bot" style="left:${f(q.x)}%;top:${f(q.y)}%" title="Robot"></span>`;
+      html += `<span class="rbdot bot" style="left:${f(q.x)}%;top:${f(q.y)}%" title="${dfH("ed.align.robot")}"></span>`;
     }
     const fr = this._rbFrame(d, data);
     if (fr) {
@@ -393,7 +393,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const my = (fr.y0 + fr.y1) / 2;
       html += `<div class="rbframe" style="left:${f(fr.x0)}%;top:${f(fr.y0)}%;width:${f(fr.x1 - fr.x0)}%;height:${f(fr.y1 - fr.y0)}%"></div>`;
       const hs = { nw: [fr.x0, fr.y0], n: [mx, fr.y0], ne: [fr.x1, fr.y0], e: [fr.x1, my], se: [fr.x1, fr.y1], s: [mx, fr.y1], sw: [fr.x0, fr.y1], w: [fr.x0, my] };
-      for (const [h, [x, y]] of Object.entries(hs)) html += `<i class="rbh ${h.length === 2 ? "c" : "e"}" data-h="${h}" style="left:${f(x)}%;top:${f(y)}%;cursor:${h}-resize" title="${h.length === 2 ? "Drag to resize" : "Drag to stretch or squeeze"}"></i>`;
+      for (const [h, [x, y]] of Object.entries(hs)) html += `<i class="rbh ${h.length === 2 ? "c" : "e"}" data-h="${h}" style="left:${f(x)}%;top:${f(y)}%;cursor:${h}-resize" title="${h.length === 2 ? dfT("ed.align.drag_to_resize") : dfT("ed.align.drag_to_stretch_or_squeeze")}"></i>`;
     }
     return `<svg class="rbsvg" viewBox="0 0 100 100" preserveAspectRatio="none">${img}${svg}</svg>${html}`;
   },
@@ -406,18 +406,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (d.eid && !onPlan.includes(d.eid)) onPlan.push(d.eid);
     const others = this._rbVacuums().filter((e) => !onPlan.includes(e));
     // 0.14.9.14: the editor's one look: robot chips with the status style, Add as a button.
-    const chips = onPlan.map((e) => `<button class="rbchip ${e === d.eid ? "on" : ""}" data-act="rbpick" data-eid="${esc(e)}"><ha-icon icon="${this._rbIcon(e)}"></ha-icon><span>${esc(this._rbName(e))}${robots[e] && robots[e].m ? this._stat("ok", "Aligned") : this._stat("warn", "Not aligned")}</span></button>`).join("");
-    const add = others.length ? `<span class="rbaddw"><button class="btn" data-act="rbaddtog" aria-expanded="${!!d.addOpen}"><ha-icon icon="mdi:plus"></ha-icon>Add robot</button>${d.addOpen ? `<span class="rbaddl" role="menu">${others.map((e) => `<button class="asrow" role="menuitem" data-act="rbaddpick" data-eid="${esc(e)}"><span class="asi"><ha-icon icon="${this._rbIcon(e)}"></ha-icon></span><span class="ast"><b>${esc(this._rbName(e))}</b></span></button>`).join("")}</span>` : ""}</span>` : "";
-    const tipTxt = "Robot vacuums and robot lawn mowers. The card shows each robot where it really is while it cleans or mows, with its path. This needs an integration that reports the robot's position on its own map: for vacuums Xiaomi Cloud Map Extractor, Dreame Vacuum, Roborock Custom Map, Valetudo (MQTT), AnyVac, Ecovacs (Home Assistant's own integration: its map picture)…; for a mower, any integration that does the same. A mower that only reports GPS (latitude and longitude) can't be lined up here yet: that comes with a map as the site plan's background. Auto-align lines the robot's map up when its rooms or areas match yours. By hand: drag the map into place, drag the sides of its frame to stretch or squeeze it, drag a corner to resize it, and use the buttons to turn or mirror it.";
+    const chips = onPlan.map((e) => `<button class="rbchip ${e === d.eid ? "on" : ""}" data-act="rbpick" data-eid="${esc(e)}"><ha-icon icon="${this._rbIcon(e)}"></ha-icon><span>${esc(this._rbName(e))}${robots[e] && robots[e].m ? this._stat("ok", dfT("ed.align.aligned")) : this._stat("warn", dfT("ed.align.not_aligned"))}</span></button>`).join("");
+    const add = others.length ? `<span class="rbaddw"><button class="btn" data-act="rbaddtog" aria-expanded="${!!d.addOpen}"><ha-icon icon="mdi:plus"></ha-icon>${dfH("ed.align.add_robot")}</button>${d.addOpen ? `<span class="rbaddl" role="menu">${others.map((e) => `<button class="asrow" role="menuitem" data-act="rbaddpick" data-eid="${esc(e)}"><span class="asi"><ha-icon icon="${this._rbIcon(e)}"></ha-icon></span><span class="ast"><b>${esc(this._rbName(e))}</b></span></button>`).join("")}</span>` : ""}</span>` : "";
+    const tipTxt = dfT("ed.align.robot_vacuums_and_robot_lawn");
     const tab = this.s.rbTab === "pace" && d.eid ? "pace" : "align";
-    const head = `<div class="inchd"><span class="asi big"><ha-icon icon="mdi:robot-outline"></ha-icon></span><span class="ast"><h2>Robots</h2><small>${esc(p.name)} · Cleaning overlay</small></span>${this._tip("robot", ["Robots", tipTxt])}<button class="small" data-act="closedlg" aria-label="Close">✕</button></div>`;
+    const head = `<div class="inchd"><span class="asi big"><ha-icon icon="mdi:robot-outline"></ha-icon></span><span class="ast"><h2>${dfH("ed.align.robots")}</h2><small>${dfH("ed.align.cleaning_overlay", { name: esc(p.name) })}</small></span>${this._tip("robot", [dfT("ed.align.robots"), tipTxt])}<button class="small" data-act="closedlg" aria-label="${dfH("ed.align.close")}">✕</button></div>`;
     const bar = `<div class="rbbar">${chips}${add}</div>`;
     if (!d.eid) {
-      const none = this._rbVacuums().length ? "No robot on this plan yet. Add one to line its map up with your plan." : "There is no robot vacuum or lawn mower in Home Assistant.";
-      return wrap(`${head}${bar}<p class="rbempty">${onPlan.length ? "Choose a robot above." : none}</p><div class="acts"><button class="btn" data-act="closedlg">Close</button></div>`, 880);
+      const none = this._rbVacuums().length ? dfT("ed.align.no_robot_on_this_plan_yet") : dfT("ed.align.there_is_no_robot_vacuum_or");
+      return wrap(`${head}${bar}<p class="rbempty">${onPlan.length ? dfT("ed.align.choose_a_robot_above") : none}</p><div class="acts"><button class="btn" data-act="closedlg">${dfH("ed.align.close")}</button></div>`, 880);
     }
-    const tabs = `<div class="steps rbtabs" role="tablist"><button role="tab" class="step ${tab === "align" ? "on" : ""}" aria-selected="${tab === "align"}" data-act="rbtab" data-v="align">Map alignment</button><button role="tab" class="step ${tab === "pace" ? "on" : ""}" aria-selected="${tab === "pace"}" data-act="rbtab" data-v="pace">${this._rbPaceName(p)}</button></div>`;
-    const foot = `<div class="acts">${robots[d.eid] ? `<button class="btn danger" data-act="rbdel" style="margin-right:auto">Remove from the plan</button>` : ""}<button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="rbsave">Save</button></div>`;
+    const tabs = `<div class="steps rbtabs" role="tablist"><button role="tab" class="step ${tab === "align" ? "on" : ""}" aria-selected="${tab === "align"}" data-act="rbtab" data-v="align">${dfH("ed.align.map_alignment")}</button><button role="tab" class="step ${tab === "pace" ? "on" : ""}" aria-selected="${tab === "pace"}" data-act="rbtab" data-v="pace">${this._rbPaceName(p)}</button></div>`;
+    const foot = `<div class="acts">${robots[d.eid] ? `<button class="btn danger" data-act="rbdel" style="margin-right:auto">${dfH("ed.dev.remove_from_the_plan_2")}</button>` : ""}<button class="btn" data-act="closedlg">${dfH("ed.align.cancel")}</button><button class="btn primary" data-act="rbsave">${dfH("ed.align.save")}</button></div>`;
     if (tab === "pace") return wrap(`${head}${tabs}${this._rbPaceHtml(d)}${foot}`, 880);
     const data = this._rbData(d);
     const srcs = this._rbSources(d.eid);
@@ -427,16 +427,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // RB-2 (River84): moved by hand and not saved yet: say so, instead of "Not aligned" while the user lines it up
     const unsaved = !!d.hand && !!d.m && JSON.stringify(d.m) !== JSON.stringify((robots[d.eid] || {}).m || null);
     return wrap(`${head}${tabs}${bar}
-      <div class="rbrow"><label class="f">Robot map entity<select id="rbsrc">${srcs.length ? srcs.map((e) => `<option value="${esc(e)}" ${e === d.source ? "selected" : ""}>${esc(this._rbName(e))}</option>`).join("") : `<option value="">No map entity found</option>`}</select></label></div>
-      <div class="shstat">${unsaved ? this._stat("tp", "Lined up: Save to keep it") : aligned ? this._stat("ok", "Map aligned with the floorplan") : this._stat("warn", "Not aligned yet: Auto-align, or line it up by hand")}</div>
+      <div class="rbrow"><label class="f">${dfH("ed.align.robot_map_entity")}<select id="rbsrc">${srcs.length ? srcs.map((e) => `<option value="${esc(e)}" ${e === d.source ? "selected" : ""}>${esc(this._rbName(e))}</option>`).join("") : `<option value="">${dfH("ed.align.no_map_entity_found")}</option>`}</select></label></div>
+      <div class="shstat">${unsaved ? this._stat("tp", dfT("ed.align.lined_up_save_to_keep_it")) : aligned ? this._stat("ok", dfT("ed.align.map_aligned_with_the_floorplan")) : this._stat("warn", dfT("ed.align.not_aligned_yet_auto_align_or"))}</div>
       <div class="frstage rbstage" id="rbstage" style="--ar:${this._rbRatio()}"><img src="${esc(this._imgSrc(p) || "")}" alt="" style="left:0;top:0;width:100%;height:100%" draggable="false"><div id="rbdraw">${this._rbDraw(d, data)}</div></div>
       ${d.msg ? `<div class="frvals"><span>${esc(d.msg)}</span></div>` : ""}
-      ${!d.source ? `<p class="rbp">No map: the robot can still be saved. Place it on the plan in the Editor; the card shows it there, and its rooms count as cleaned when you start them from the card (vacuum.clean_area).</p>` : !data.dock ? `<p class="rbp">The map shows no dock: place the robot on the plan in the Editor, and that spot is its dock.</p>` : ""}
-      <div class="rbmain"><button class="btn primary" data-act="rbauto" ${data.rooms.length ? "" : 'disabled title="The robot reports no rooms"'}><ha-icon icon="mdi:auto-fix"></ha-icon>Auto-align from rooms</button>${btn("fit", 0, '<ha-icon icon="mdi:fit-to-screen-outline"></ha-icon>Fit to plan', "Make the whole map fit inside your plan")}</div>
-      <div class="aisec"><button class="aisech" data-act="aisec" data-k="manual" aria-expanded="${!!d.manual}"><ha-icon icon="mdi:tune-variant"></ha-icon><span class="ast"><b>Manual alignment</b><small>Turn, nudge or mirror the robot's map · drag it on the plan</small></span><span class="${d.manual ? "flip" : ""}" style="display:flex">${SVG.down}</span></button>
-        ${d.manual ? `<div class="aisecb"><div class="rbtools">${btn("rot", -90, '<ha-icon icon="mdi:rotate-left-variant"></ha-icon>90°', "Turn left")}${btn("rot", -1, '<ha-icon icon="mdi:rotate-left-variant"></ha-icon>1°', "Turn a little left")}${btn("rot", 1, '<ha-icon icon="mdi:rotate-right-variant"></ha-icon>1°', "Turn a little right")}${btn("rot", 90, '<ha-icon icon="mdi:rotate-right-variant"></ha-icon>90°', "Turn right")}${btn("flip", 0, '<ha-icon icon="mdi:flip-horizontal"></ha-icon>Mirror', "Mirror")}</div>
-        ${data.pic && data.calib.length >= 3 ? `<label class="rbpic2"><span>Map overlay opacity</span><input type="range" id="rbpicop" min="0" max="100" step="5" value="${this._rbPicOp(d)}"></label>` : ""}</div>` : ""}</div>
-      <div class="fnote safe"><ha-icon icon="mdi:shield-check-outline"></ha-icon>The robot's original map is never modified.</div>
+      ${!d.source ? `<p class="rbp">${dfH("ed.align.no_map_the_robot_can_still")}</p>` : !data.dock ? `<p class="rbp">${dfH("ed.align.the_map_shows_no_dock_place")}</p>` : ""}
+      <div class="rbmain"><button class="btn primary" data-act="rbauto" ${data.rooms.length ? "" : `disabled title="${dfH("ed.align.the_robot_reports_no_rooms")}"`}><ha-icon icon="mdi:auto-fix"></ha-icon>${dfH("ed.align.auto_align_from_rooms")}</button>${btn("fit", 0, `<ha-icon icon="mdi:fit-to-screen-outline"></ha-icon>${dfH("ed.align.fit_to_plan")}`, dfT("ed.align.make_the_whole_map_fit_inside"))}</div>
+      <div class="aisec"><button class="aisech" data-act="aisec" data-k="manual" aria-expanded="${!!d.manual}"><ha-icon icon="mdi:tune-variant"></ha-icon><span class="ast"><b>${dfH("ed.align.manual_alignment")}</b><small>${dfH("ed.align.turn_nudge_or_mirror_the_robot")}</small></span><span class="${d.manual ? "flip" : ""}" style="display:flex">${SVG.down}</span></button>
+        ${d.manual ? `<div class="aisecb"><div class="rbtools">${btn("rot", -90, '<ha-icon icon="mdi:rotate-left-variant"></ha-icon>90°', dfT("ed.align.turn_left"))}${btn("rot", -1, '<ha-icon icon="mdi:rotate-left-variant"></ha-icon>1°', dfT("ed.align.turn_a_little_left"))}${btn("rot", 1, '<ha-icon icon="mdi:rotate-right-variant"></ha-icon>1°', dfT("ed.align.turn_a_little_right"))}${btn("rot", 90, '<ha-icon icon="mdi:rotate-right-variant"></ha-icon>90°', dfT("ed.align.turn_right"))}${btn("flip", 0, `<ha-icon icon="mdi:flip-horizontal"></ha-icon>${dfH("ed.align.mirror")}`, dfT("ed.align.mirror"))}</div>
+        ${data.pic && data.calib.length >= 3 ? `<label class="rbpic2"><span>${dfH("ed.align.map_overlay_opacity")}</span><input type="range" id="rbpicop" min="0" max="100" step="5" value="${this._rbPicOp(d)}"></label>` : ""}</div>` : ""}</div>
+      <div class="fnote safe"><ha-icon icon="mdi:shield-check-outline"></ha-icon>${dfH("ed.align.the_robot_s_original_map_is")}</div>
       ${foot}`, 880);
   },
 
@@ -461,19 +461,19 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const v = (k) => `${d[k] > 0 ? "+" : ""}${Math.round(d[k])} %`;
     const lab = (k, st) => `<span class="frlab" data-frlab="${k}" style="${st}">${v(k)}</span>`;
     const inp = (k, name) => `<label class="f">${name} (%)<input type="number" id="frin_${k}" data-frin="${k}" value="${Math.round(d[k])}" min="-45" max="33" step="1"></label>`;
-    return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="mdi:crop-free"></ha-icon></span><span class="ast"><h2>${p && p.kind === "floor" ? "Frame the house" : "Frame the plan"}</h2><small>Space around the plan on the dashboard cards</small></span>${this._tip("frame", ["Frame the plan", "Drag the dashed lines: outwards adds space around the plan (room for labels and buttons), inwards trims empty margin. Every dashboard card uses this frame unless it sets its own."])}<button class="small" data-act="closedlg" aria-label="Close">✕</button></div>
+    return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="mdi:crop-free"></ha-icon></span><span class="ast"><h2>${p && p.kind === "floor" ? dfT("ed.head.frame_the_house") : dfT("ed.head.frame_the_plan")}</h2><small>${dfH("ed.align.space_around_the_plan_on_the")}</small></span>${this._tip("frame", [dfT("ed.head.frame_the_plan"), dfT("ed.align.drag_the_dashed_lines_outwards_adds")])}<button class="small" data-act="closedlg" aria-label="${dfH("ed.align.close")}">✕</button></div>
       <div class="frstage" id="frstage" style="--ar:${ratio}">
         <img src="${esc(this._imgSrc(p) || "")}" alt="" style="left:20%;top:20%;width:60%;height:60%" draggable="false">
         <div class="frbox" style="left:${g.x1}%;top:${g.y1}%;width:${g.x2 - g.x1}%;height:${g.y2 - g.y1}%"></div>
-        <div class="frl v" data-frl="l" style="left:${g.x1}%" title="Left"></div><div class="frl v" data-frl="r" style="left:${g.x2}%" title="Right"></div>
-        <div class="frl h" data-frl="t" style="top:${g.y1}%" title="Top"></div><div class="frl h" data-frl="b" style="top:${g.y2}%" title="Bottom"></div>
+        <div class="frl v" data-frl="l" style="left:${g.x1}%" title="${dfH("ed.align.left")}"></div><div class="frl v" data-frl="r" style="left:${g.x2}%" title="${dfH("ed.align.right")}"></div>
+        <div class="frl h" data-frl="t" style="top:${g.y1}%" title="${dfH("ed.align.top")}"></div><div class="frl h" data-frl="b" style="top:${g.y2}%" title="${dfH("ed.align.bottom")}"></div>
         ${lab("t", `left:50%;top:${g.y1}%`)}${lab("b", `left:50%;top:${g.y2}%`)}${lab("l", `left:${g.x1}%;top:50%`)}${lab("r", `left:${g.x2}%;top:50%`)}
       </div>
-      <div class="fsec"><div class="fsh"><ha-icon icon="mdi:crop-free"></ha-icon><b>Canvas margins</b><span style="flex:1"></span><button class="link" data-act="frreset">Reset</button></div>
-        <div class="frgrid"><div class="frins">${inp("t", "Top")}${inp("r", "Right")}${inp("b", "Bottom")}${inp("l", "Left")}</div></div>
-        <div class="frfoot"><label class="chk"><input type="checkbox" data-act="frlink" ${d.linked ? "checked" : ""}> Same on all four sides</label><small class="fhelp">+ adds space · − trims empty margin</small></div>
-        <div class="fnote safe"><ha-icon icon="mdi:shield-check-outline"></ha-icon>Device and room positions remain unchanged.</div></div>
-      <div class="acts"><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="frsave">Save frame</button></div>`, 760);
+      <div class="fsec"><div class="fsh"><ha-icon icon="mdi:crop-free"></ha-icon><b>${dfH("ed.align.canvas_margins")}</b><span style="flex:1"></span><button class="link" data-act="frreset">${dfH("ed.align.reset")}</button></div>
+        <div class="frgrid"><div class="frins">${inp("t", dfT("ed.align.top"))}${inp("r", dfT("ed.align.right"))}${inp("b", dfT("ed.align.bottom"))}${inp("l", dfT("ed.align.left"))}</div></div>
+        <div class="frfoot"><label class="chk"><input type="checkbox" data-act="frlink" ${d.linked ? "checked" : ""}> ${dfH("ed.align.same_on_all_four_sides")}</label><small class="fhelp">+ ${dfH("ed.align.adds_space_trims_empty_margin")}</small></div>
+        <div class="fnote safe"><ha-icon icon="mdi:shield-check-outline"></ha-icon>${dfH("ed.align.device_and_room_positions_remain_unchanged")}</div></div>
+      <div class="acts"><button class="btn" data-act="closedlg">${dfH("ed.align.cancel")}</button><button class="btn primary" data-act="frsave">${dfH("ed.align.save_frame")}</button></div>`, 760);
   },
 
   /** 0.14.9.10: show the frame values (lines, box, labels, fields) without a full redraw: while dragging and typing. */

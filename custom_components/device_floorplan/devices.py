@@ -1784,7 +1784,7 @@ def _card_openings(plan: dict[str, Any]) -> dict[str, Any]:
         if not dr.get("dw"):
             continue
         out[oid] = {
-            **{k: o[k] for k in ("k", "x1", "y1", "x2", "y2", "mo", "pn", "mt", "sh", "cv", "sd", "fo", "ns") if k in o},
+            **{k: o[k] for k in ("k", "x1", "y1", "x2", "y2", "mo", "pn", "mt", "sh", "cv", "sd", "fo", "ns", "nm", "no", "a", "b") if k in o},
             "h": (o.get("sw") or {}).get("h", 1),
             "c": [[c[0], c[1]] for c in (o.get("c") or []) if isinstance(c, list) and len(c) >= 2],
             "dr": dr,

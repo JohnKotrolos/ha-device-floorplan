@@ -1,10 +1,101 @@
-// Device Floorplan 0.16.3: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
+// Device Floorplan 0.17.0: the Floorplan card and the Mobile card. Built from src/ by tools/build.mjs (comments are in the sources).
 // Includes Re-Shape (src/reshape), the floorplan geometry engine, Copyright 2026 John Kotrolos, licensed under the Apache License 2.0: see LICENSE-ReShape and NOTICE in custom_components/device_floorplan.
 
-const CARD_VERSION = "0.16.3";
-const RELEASE_TIP = { v: "0.16", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
+const DF_LANGS = {"de":1,"el":1,"en":1,"uk":1,"zh":1};
+const DF_I18N = {"de":{"action":"Aktion","actions":"Aktionen","admin.new_place":"{n} neu · Platzieren","admin.new_short":"{n} neu","admin.new_title":{"one":"{n} neues Gerät · nur Admins sehen das","other":"{n} neue Geräte · nur Admins sehen das"},"alloff.n_on":{"one":"{n} Licht ist an.","other":"{n} Lichter sind an."},"alloff.none":"Gerade ist kein Licht an.","alloff.q":"Alle Lichter ausschalten?","appl.appliances":"Haushaltsgeräte","appl.done_unload":"Fertig · zum Ausräumen tippen","appl.door_open":"Tür offen","appl.drying":"Trocknet","appl.error":"Fehler","appl.finished":"Fertig","appl.idle":"Inaktiv","appl.min_elapsed":"seit {n} Min.","appl.min_left":"noch {n} Min.","appl.hm_left":"noch {h} Std. {m} Min.","appl.hm_elapsed":"seit {h} Std. {m} Min.","appl.paused":"Pausiert","appl.pct_done":"{n}% erledigt","appl.run_coffee":"Brüht","appl.run_oven":"Gart","appl.run_printer":"Druckt","appl.running":"Läuft","appl.unavailable":"Status nicht verfügbar","appl.unloaded":"Ausgeräumt","bar.more":"Weitere Schaltflächen","bar.overlays":"Ansichten","bar.scroll_back":"Zurückscrollen","battery":"Batterie","bond":"Verbund","cancel":"Abbrechen","card.choose_plan":"Wähle einen Grundriss (plan: <plan id>)","card.description":"Dein Grundriss mit Live-Ansichten: Live, Licht, Komfort, Sicherheit, Netzwerk, Zustand und deine eigenen.","card.plan_missing":"Grundriss „{p}“ nicht gefunden. Prüfe die Plan-ID oder öffne den Floorplan Editor in der Seitenleiste.","chip.n_of_on":"{n} von {t} an","chip.n_of_open":"{n} von {t} offen","chip.n_on":"{n} an","chip.n_open":"{n} offen","chip.off":"Aus","chip.on":"An","clean.cant_room":"Dein Roboter kann aus Home Assistant keinen einzelnen Raum reinigen (braucht seine Raumzuordnung, Home Assistant 2026.3+).","clean.clean_now":"Jetzt reinigen","clean.cleaned":"Gereinigt {t}.","clean.cleaned_by":"Gereinigt {t} von {by}.","clean.cleaning_l":"wird gereinigt","clean.cleaning_now":"Wird gerade gereinigt","clean.due":"Fällig","room.size":"Raumgröße","clean.every_d":"alle {n} T.","clean.in_d":"in {n} T.","clean.last7":"Letzte 7 Tage","clean.last_cleaned":"Zuletzt gereinigt","clean.last_time":"Beim letzten Mal gereinigt","clean.leg_fresh":"Frisch","clean.leg_now":"Jetzt","clean.map_hint":"Ordne diesen Raum in den Einstellungen des Roboters einem seiner Räume zu (Staubsaugersegmente Bereichen zuordnen), um die Reinigung von hier aus zu starten.","clean.never":"nie","clean.none_yet":"Hier wurde noch keine Reinigung erfasst.","clean.not_cleaned":"nicht gereinigt","clean.now":"jetzt","clean.now_with":"Jetzt mit {r} reinigen","clean.robot_usually":"Roboter reinigt meist","clean.usually_takes":"Dauert meist","climate.auto":"Auto","climate.cooling":"Kühlen","climate.defrosting":"Abtauen","climate.dry":"Entfeuchten","climate.drying":"Entfeuchten","climate.fan":"Lüfter","climate.heating":"Heizen","climate.idle":"Inaktiv","climate.off":"Aus","climate.preheating":"Vorheizen","close":"Schließen","conn.radio":"Funk","cover.all":"Alle","cover.close":"Schließen","cover.close_all":"Alle schließen","cover.open":"Öffnen","cover.open_all":"Alle öffnen","cover.position":"Position","cover.stop":"Stopp","cover.stop_all":"Alle stoppen","details":"Details","details_more":"Details ›","edit.hide_here":"Hier ausblenden (nur in dieser Ansicht)","energy.grid":"Netz","energy.last24":"Letzte 24 h","energy.loading":"Energie wird geladen…","energy.no_data":"Energiedaten nicht verfügbar","energy.none_yet":"Noch keine Geräte in den Energie-Einstellungen von Home Assistant. Füge sie unter Einstellungen → Dashboards → Energie hinzu, dann erscheinen sie hier.","energy.not_on_plan":"Nicht auf diesem Grundriss","energy.now_live":"Jetzt (live)","energy.on_plan":"Auf dem Grundriss","energy.panel":"Stromverteiler","energy.place_panel":"Platziere den Stromverteiler im Floorplan Editor ({@ed.g.place_devices} → {@ed.side.overlay_points}), damit die Flusslinien sichtbar werden.","energy.rooms_darker":"Räume: dunkler = mehr Energie","energy.scrub":"Energie: die letzten 24 Stunden, Stunde für Stunde","energy.solar":"Solar","floor.change_a":"Etage {f}, Etage wechseln","floor.change_t":"{f}: Etage wechseln","floor.down":"Etage nach unten","floor.floors":"Etagen","floor.left":"Grundriss links","floor.right":"Grundriss rechts","floor.up":"Etage nach oben","graphs_more":"Verläufe ›","heat.estimated":"Geschätzt zwischen den Sensoren","heat.room_temp":"Raumtemperatur","heat.strength":"Stärke der Heatmap","hist.not_enough":"Noch nicht genug Verlauf","humidity":"Luftfeuchtigkeit","humidity_details":"Details zur Luftfeuchtigkeit","humidity_l":"Luftfeuchtigkeit","lay.air":"Luftstrom der Klimageräte","lay.heating":"Heizung","lay.hc":"Heizen & Kühlen","lay.hc_air":"Klimaanlage","lay.hc_rads":"Heizkörper","lay.hc_ufh":"Fußbodenheizung","lay.all_sensors":"Alle Sensoren","lay.cams":"Kameras","lay.clim":"Klimageräte","lay.fill":"Raumschattierung","lay.flow":"Flusslinien","lay.heat":"Heatmap","lay.house":"Grundriss des Hauses","lay.night":"Nacht (dieser Bildschirm)","lay.sunpath":"Sonne & Mond","sun.rise":"Sonnenaufgang","sun.set":"Sonnenuntergang","sun.day":"Tageslicht","sun.elev":"Höhe","sun.az":"Az.","sun.north":"Norden","sun.n":"N","moon.rise":"Mondaufgang","moon.set":"Monduntergang","moon.phase":"Phase","moon.p0":"Neumond","moon.p1":"Zunehmende Sichel","moon.p2":"Erstes Viertel","moon.p3":"Zunehmender Mond","moon.p4":"Vollmond","moon.p5":"Abnehmender Mond","moon.p6":"Letztes Viertel","moon.p7":"Abnehmende Sichel","lay.labels":"Temperaturanzeigen","lay.pall":"Ringe um alle Proxys","lay.path":"Reinigungsweg","lay.path_last":"Weg der letzten Reinigung","lay.pdist":"Abstand von Personen","lay.reset":"Zurück zu den Standards der Karte","lay.rooms":"Raumnamen","lay.activity":"Raumaktivität","lay.lmarkers":"Lichtmarker","lay.lux":"Helligkeitssensoren","lay.levels":"Lichtniveau","ll.live":"Live","ll.sim":"Nachtsimulation","ll.dark":"Dunkel","ll.moderate":"Mittel","ll.bright":"Hell","ll.try":"Hier ein Testlicht ausprobieren","ll.output":"Lichtstrom","ll.preview":"Vorschau","ll.sim_only":"Nur Simulation","ll.estimated":"Geschätzt, nicht gemessen","lux.light":"Hell","lux.dark":"Dunkel","ll.one_virtual":"1 Testlicht","ll.n_virtual":"{n} Testlichter","ll.reset_all":"Alle zurücksetzen","ll.remove":"Dieses Licht entfernen","ll.m_ceiling":"Decke","ll.m_wall":"Wand","ll.m_table":"Tisch","ll.m_floor":"Stehlampe","ll.rooms":"Lichtniveau je Raum","ll.drag_hint":"Ziehe das Testlicht, um es zu verschieben.","ll.sug":"Beleuchtungsvorschläge","ll.live_what":"Aktuelle Beleuchtung, einschließlich natürlichem Licht.","ll.sim_what":"Alle Lichter simuliert an, Innentüren offen, kein Tageslicht.","ll.back_live":"Zurück zum Live-Lichtniveau","ll.sim_note":"Alle Lichter an · Innentüren offen","layers":"Ebenen","leg.colour_strength":"Farbstärke","mob.afternoon":"Guten Tag","mob.air_good":"Luft gut","mob.air_l":"Luft","mob.air_mod":"Luft mäßig","mob.air_poor":"Luft schlecht","mob.alarm_panel":"Alarmanlage","mob.alert":"Alarm","mob.all_closed":"Alles zu","mob.all_devices":"Alle Geräte","mob.all_fine":"Alles in Ordnung","mob.all_good":"Alles gut","mob.all_good_s":"alles gut","mob.all_off":"Alles aus","mob.all_online":"Alles online","mob.appliances":"Haushaltsgeräte","mob.aq_0":"Gut","mob.aq_1":"Mäßig","mob.aq_2":"Schlecht","mob.as_grid":"Als Raster zeigen","mob.as_row":"Als Reihe zeigen","mob.away":"Unterwegs","mob.back":"Zurück","mob.battery":"Batterie {n}%","mob.brightness":"Helligkeit","mob.cameras":"Kameras","mob.card_desc":"Dein Zuhause auf dem Handy: Räume, Geräte und Ansichten aus dem Grundriss.","mob.card_name":"Device Floorplan (Handy)","mob.cfg_hide_header":"Obere Leiste von Home Assistant auf Handys ausblenden","mob.cfg_hide_help":"Nur auf diesem Dashboard und solange es offen ist; ☰ unten öffnet das Menü. Zum Bearbeiten ?edit=1 an die Adresse anhängen.","mob.cfg_layout":"Layout","mob.cfg_layout_help":"Automatisch: der Haus-Explorer, wenn das Handy quer gehalten wird.","mob.cfg_people":"Haushalt","mob.cfg_people_help":"Die Personen, die als zu Hause / weg zählen. Leer: alle in Home Assistant.","mob.cfg_room_order":"Reihenfolge der Räume","mob.cfg_sections":"Abschnitte der Startseite","mob.cfg_sections_help":"Welche Abschnitte die Startseite zeigt, in dieser Reihenfolge.","mob.cfg_source":"Einstellungen von","mob.cfg_source_own":"Die eigenen Einstellungen des Grundrisses","mob.cfg_source_help":"Die Grundrisskarte, von der die mobile Karte Ansichten, Geräte, Personen, Szenen und Aussehen übernimmt (nicht das Layout).","mob.climate_to":"{s} auf {t}°","mob.control":"Steuerung","mob.details":"Details","mob.devices":"Geräte","mob.door":"Tür","mob.door_open":"Tür offen","mob.energy":"Energie","mob.evening":"Guten Abend","mob.floor_down":"Etage darunter","mob.floor_up":"Etage darüber","mob.floors":"Etagen","mob.g_appl":"Haushaltsgeräte","mob.g_comfort":"Komfort","mob.g_lights":"Licht","mob.g_media":"Medien","mob.g_other":"Sonstiges","mob.g_security":"Sicherheit","mob.hide":"Ausblenden","mob.hint_land":"Tippe auf einen Raum, um ihn zu öffnen, oder auf ein Gerät, um es zu steuern","mob.hint_port":"Tippe auf einen Raum, um ihn zu öffnen","mob.home":"Zuhause","mob.home_control":"Haussteuerung","mob.house_hint":"Tippe auf eine Etage, um sie zu öffnen","mob.in_room":"in {room}","mob.inside":"Drinnen","mob.k_of_n_home":"{k}/{n} zu Hause","mob.last":"Zuletzt","mob.last_run":"Zuletzt {t}","mob.layout_auto":"Automatisch","mob.layout_landscape":"Immer quer","mob.layout_portrait":"Immer hochkant","mob.lights_on":{"one":"{n} Licht an","other":"{n} Lichter an"},"mob.measured":"jetzt, aus den Geräten mit Leistungsmessung","mob.menu":"Home-Assistant-Menü","mob.morning":"Guten Morgen","mob.n_attention":{"one":"{n} braucht Aufmerksamkeit","other":"{n} brauchen Aufmerksamkeit"},"mob.n_devices":{"one":"{n} Gerät","other":"{n} Geräte"},"mob.n_floors":{"one":"{n} Etage","other":"{n} Etagen"},"mob.n_home":{"one":"{n} Person zu Hause","other":"{n} Personen zu Hause"},"mob.n_low":{"one":"{n} Batterie schwach","other":"{n} Batterien schwach"},"mob.n_offline":{"one":"{n} offline","other":"{n} offline"},"mob.n_on":{"one":"{n} an","other":"{n} an"},"mob.n_rooms":{"one":"{n} Raum","other":"{n} Räume"},"mob.n_shown":{"one":"{n} angezeigt","other":"{n} angezeigt"},"mob.n_warn":{"one":"{n} Warnung","other":"{n} Warnungen"},"mob.need_att":{"one":"{n} braucht Aufmerksamkeit","other":"{n} brauchen Aufmerksamkeit"},"mob.needs_look":"Braucht Aufmerksamkeit","mob.next_room":"Nächster Raum","mob.no_people":"Keine Personen","mob.no_plans":"Noch keine Grundrisse: Zeichne einen im Floorplan Editor.","mob.no_room":"Kein Raum","mob.nothing":"Nichts hier","mob.now_n":{"one":"{n} Sache läuft","other":"{n} Sachen laufen"},"mob.offline":"Offline","mob.open":"Offen","mob.open_n":{"one":"{n} offen","other":"{n} offen"},"mob.openings":"Öffnungen","mob.order_active":"Aktivste zuerst","mob.order_alpha":"Alphabetisch","mob.order_plan":"Reihenfolge im Grundriss","mob.outside":"draußen","mob.outside_l":"Draußen","mob.people":"Personen","mob.power":"Leistung","mob.prev_room":"Vorheriger Raum","mob.program":"Programm","mob.quiet":"Ruhig","mob.rooms":"Räume","mob.search":"Geräte oder Räume suchen","mob.sec_appliances":"Haushaltsgeräte","mob.sec_cameras":"Kameras","mob.sec_control":"Haussteuerung","mob.sec_rooms":"Räume","mob.see_all":"Alle","mob.show_plan":"Grundriss zeigen","mob.shutters":"Rollläden","mob.status":"Status","mob.too_cold":"Kälter als der angenehme Bereich","mob.too_dry":"Trockener als der angenehme Bereich","mob.too_humid":"Feuchter als der angenehme Bereich","mob.too_warm":"Wärmer als der angenehme Bereich","mob.whole_home":"ganzes Zuhause","motion.clear":"Keine Bewegung","motion.detected":"Bewegung","occ.clear":"Keine Anwesenheit","occ.detected":"Anwesenheit","smoke.clear":"Kein Rauch","smoke.detected":"Rauch","gas.clear":"Kein Gas","gas.detected":"Gas","co.clear":"Kein Kohlenmonoxid","co.detected":"Kohlenmonoxid","sound.clear":"Kein Geräusch","sound.detected":"Geräusch","vibration.clear":"Keine Vibration","vibration.detected":"Vibration","mow.cleaned":"Gemäht {t}.","mow.cleaned_by":"Gemäht {t} von {by}.","mow.cleaning_l":"wird gemäht","mow.cleaning_now":"Mäht gerade","mow.last_cleaned":"Zuletzt gemäht","mow.last_cleaning":"Letztes Mähen","mow.last_time":"Beim letzten Mal gemäht","n_devices":{"one":"{n} Gerät","other":"{n} Geräte"},"net.ap":"Access Point","net.cable":"Kabel","net.cable_lan":"Kabel (LAN)","net.connected_devices":"Verbundene Geräte ({n})","net.connected_here":"Hier verbunden","net.connection":"Verbindung","net.connections":"Verbindungen","net.default":"Standard","net.fair":"mittel","net.good":"gut","net.hub_links":"Verbindungen über Hub / Bridge","net.includes":"Enthält","net.legend":"Legende","net.link":"Verbindung","net.no_lqi":"Noch keine Verbindungsqualität bekannt (Zigbee-Daten werden für Admins geladen).","net.no_signal":"Kein Signalwert: Aktiviere den Signalsensor dieses Geräts in Home Assistant, damit der Wert hier angezeigt wird.","net.not_connected":"nicht verbunden","net.not_on_floor":"nicht auf dieser Etage","net.on_floor":"auf dieser Etage","net.path":"Weg","net.refresh":"Aktualisieren","net.rescan":"Zigbee-Netzwerk neu scannen","net.role":"Rolle","net.router":"Router","net.scanning":"Scannt…","net.show_hide":"Ein- / ausblenden","net.show_hide_range":"Verbindungen in diesem Bereich ein- / ausblenden","net.signal":"Signal","net.through":"Über {d}","net.through_k":"Über","net.via_hub":"über Hub / Bridge","net.weak":"schwach","net.wifi_links":"WLAN- / LAN-Verbindungen","net.wifi_net":"WLAN-Netz","net.zha_at":"Zigbee-Daten aktualisiert um {t}","net.z2m_first":"Aktualisieren drücken, um die Verbindungen zu lesen","net.z2m_scan":"Zigbee2MQTT scannt das Netzwerk. Das kann einige Minuten dauern; Geräte reagieren währenddessen eventuell langsamer.","net.z2m_failed":"Keine neue Karte erhalten","net.zigbee_links":"Zigbee-Verbindungen","newov.add":"Zu dieser Karte hinzufügen","newov.energy":". Platziere anschließend deine Energiesensoren im Floorplan Editor ({@ed.g.place_devices} → {@ed.side.overlay_points}), damit die Flusslinien sichtbar werden.","newov.not_now":"Nicht jetzt","newov.text":"Neu: Ansicht {o}","offline":"Offline","open_more":"Öffnen ›","ov.cleaning":"Reinigung","ov.comfort":"Komfort","ov.custom":"Eigene","ov.energy":"Energie","ov.health":"Zustand","ov.lights":"Licht","ov.live":"Live","ov.network":"Netzwerk","ov.people":"Personen","ov.plan":"Grundriss","ov.security":"Sicherheit","people.home":"Zuhause","people.home_unknown":"zuhause, Raum unbekannt","people.not_sure":"unsicher","ph.average":"Durchschnitt","ph.highest":"höchster Wert","ph.lowest":"niedrigster Wert","ph.one":"ein Sensor","phantom":"Virtuelles Gerät","phantom.place_hint":"Platziere diese Geräte im Floorplan Editor auf dem Grundriss, um jedes einzeln zu sehen.","press.do":"Drücken","press.q":"„{b}“ drücken?","robot.area":"Fläche","robot.charging":"Lädt","robot.charging_l":"lädt","robot.cleaning":"Reinigt","robot.consumables":"Verschleißteile","robot.continue":"Fortsetzen","robot.dock":"Ladestation","robot.docked":"In der Ladestation","robot.error":"Fehler","robot.idle":"Inaktiv","robot.last_cleaning":"Letzte Reinigung","robot.pause":"Pause","robot.paused":"Pausiert","robot.returning":"Kehrt zurück","robot.settings":"Einstellungen","robot.start":"Start","robot.this_run":"Dieser Durchgang","robot.took":"Dauer","role.ap":"Router / Access Point","role.btproxy":"Bluetooth-Proxy","role.coordinator":"Koordinator","role.device":"Gerät","role.end":"Endgerät","role.gp":"Batterielos (Green Power)","role.hub":"Hub / Bridge","role.router":"Router / Repeater","role.unavailable":"Nicht verfügbar","role.unknown":"Unbekannt","rp.avg_temp":"Durchschnittliche Raumtemperatur ({u}), niedrigste–höchste","rp.back_now":"Zurück zu jetzt","rp.before":"Vor den geladenen {n} h: ihr Anfang wird gezeigt","rp.close":"Home Replay schließen","rp.day":"Tag","rp.future":"Diese Zeit liegt noch in der Zukunft: Jetzt wird gezeigt","rp.go":"Los","rp.goto":"Zu Tag und Uhrzeit springen","rp.name":"Home Replay","rp.next":"Nächstes Ereignis","rp.no_switch":"Replay: tippe auf ← Jetzt, um Geräte zu schalten","rp.now":"Jetzt","rp.overlay":"Ansicht für das Replay","rp.pause":"Pause","rp.play":"Abspielen","rp.prev":"Vorheriges Ereignis","rp.range":"Zeitraum","rp.short":"Replay","rp.speed":"Geschwindigkeit","rp.tap_goto":"Tippen, um zu Tag und Uhrzeit zu springen","rp.time":"Replay-Zeit","rp.time_input":"Uhrzeit (Sekunden optional)","rp.today":"Heute","rp.yesterday":"Gestern","save.cam_failed":"Die Kameraposition konnte nicht gespeichert werden.","scene.all_off":"Alle aus","scene.all_on":"Alle an","scene.bar":"Lichtszenen","scene.n":"Szene {n}","sec.all_closed":"Alles zu","sec.all_secure":"Alles sicher","sec.n_open":"{n} offen","shortcut":"Kurzbefehl","temperature":"Temperatur","temperature_details":"Details zur Temperatur","temperature_l":"Temperatur","this_device":"Dieses Gerät","time.ago":"vor {t}","time.just_now":"gerade eben","time.now":"jetzt","tip.close":"Tipp schließen","tip.go":"Ausprobieren","tip.new_in":"Neu in {v}","tip.text":"Fünf Sprachen, direkte Helligkeitssteuerung und einfachere {@layers}","toast.cleaning_started":"Reinigung gestartet","toast.no_shortcuts_editing":"Kurzbefehle laufen beim Bearbeiten nicht","toast.pressed":"Gedrückt · {b}","toast.preview_not_run":"Vorschau: „{b}“ läuft beim Bearbeiten nicht","toast.unavailable":"{d} ist nicht verfügbar","toast.gone":"{d} wird von Home Assistant nicht mehr bereitgestellt. Gibt es das Gerät nicht mehr, entferne es im Floorplan Editor vom Grundriss.","toast.would_open":"Würde öffnen: {u}","toast.would_press":"Würde drücken: {b}","turn_off":"Ausschalten","turn_on":"Einschalten","unavailable_l":"nicht verfügbar","unit.d":"{n} T.","unit.h":"{n} Std.","unit.min":"{n} Min.","yes":"ja","mob.cfg_scope":"Was das Dashboard enthält","mob.cfg_scope_help":"„Das ganze Grundstück“ berücksichtigt neue und geänderte Etagen automatisch. „Nur ausgewählte Grundrisse“ zeigt genau die unten ausgewählten Grundrisse.","mob.scope_property":"Das ganze Grundstück","mob.scope_selected":"Nur ausgewählte Grundrisse","mob.cfg_plans":"Grundrisse","mob.cfg_plans_help":"Gilt für „Nur ausgewählte Grundrisse“ (und wenn kein Grundstück festgelegt ist). Leer: alle Grundrisse.","mob.cfg_open_floor":"Öffnet mit","mob.cfg_open_floor_help":"Wo die Startseite beginnt.","mob.open_main":"Hauptetage","mob.open_card":"Wie die Grundrisskarte","mob.open_devices":"Etage mit den meisten Geräten","people.on_plan":"{room}, auf {plan}","mob.site_floors":{"one":"Lageplan + {n} Etage","other":"Lageplan + {n} Etagen"},"mob.whole_property":"{name} (ganzes Grundstück)","zoom.fit":"Einpassen","mob.cfg_zoom":"Zoomen mit zwei Fingern","mob.cfg_zoom_help":"Querformat: Mit zwei Fingern den Grundriss zoomen und mit einem Finger den vergrößerten Ausschnitt verschieben.","mob.zoom_on":"An (Standard)","mob.zoom_off":"Aus","mob.close":"Schließen","act.title":"Aktivität","act.tab_just":"Gerade passiert","act.tab_review":"Tagesrückblick","act.live":"Live · letzte 2 Stunden","act.filter":"Anzeigen","act.f_all":"Alle Aktivitäten","act.f_att":"Braucht Aufmerksamkeit","act.h_hour":"Letzte Stunde","act.h_earlier":"Früher","act.h_review":"Rückblick auf heute","act.h_notable":"Wichtiges heute","act.more":"Frühere Aktivität zeigen","act.empty":"In den letzten 2 Stunden ist nichts passiert.","act.empty_att":"In den letzten 2 Stunden brauchte nichts Aufmerksamkeit.","act.loading":"Wird geladen…","act.now":"gerade eben","act.min_ago":"vor {n} Min.","act.dur_m":"{m} Min.","act.dur_h":"{h} Std.","act.dur_hm":"{h} Std. {m} Min.","act.opened":"{n} geöffnet","act.closed":"{n} geschlossen","act.on":"{n} eingeschaltet","act.off":"{n} ausgeschaltet","act.openclose_opened":"{n} geöffnet und geschlossen","act.openclose_closed":"{n} geschlossen und geöffnet","act.onoff_on":"{n} ein- und ausgeschaltet","act.onoff_off":"{n} aus- und eingeschaltet","act.lock_locked":"{n} ver- und entriegelt","act.lock_unlocked":"{n} ent- und verriegelt","act.times":"{n} {k}-mal geschaltet","act.locked":"{n} verriegelt","act.unlocked":"{n} entriegelt","act.jammed":"{n} blockiert","act.leak_detected":"Leck erkannt","act.leak_cleared":"Leck behoben","act.smoke_detected":"Rauch erkannt","act.smoke_cleared":"Kein Rauch mehr","act.gas_detected":"Gas erkannt","act.gas_cleared":"Kein Gas mehr","act.co_detected":"Kohlenmonoxid erkannt","act.co_cleared":"Kein Kohlenmonoxid mehr","act.heat_detected":"Hitze erkannt","act.heat_cleared":"Hitze vorbei","act.safety_detected":"Sicherheitsalarm","act.safety_cleared":"Sicherheitsalarm beendet","act.clean_start":"{n} reinigt","act.mow_start":"{n} mäht","act.robot_finished":"{n} fertig","act.robot_stuck":"{n} steckt fest","act.finished":"{n} fertig","act.mode":"{n} auf {s}","act.armed":"Alarm scharf ({s})","act.alarm_disarmed":"Alarm unscharf","act.alarm_triggered":"Alarm ausgelöst","act.arrived":"{n} ist nach Hause gekommen","act.left":"{n} ist gegangen","act.zone":"{n} ist am Ort „{z}“","act.offline":"{n} offline","act.online":"{n} wieder online","act.air_good":"Luftqualität wieder gut","act.air_mod":"Luftqualität mäßig","act.air_poor":"Luftqualität schlecht","act.t_low":"Kälter als angenehm","act.t_high":"Wärmer als angenehm","act.t_ok":"Wieder angenehm","act.h_low":"Trockener als angenehm","act.h_high":"Feuchter als angenehm","act.h_ok":"Wieder angenehm","act.g_light_on":"{k} Lichter eingeschaltet","act.g_light_off":"{k} Lichter ausgeschaltet","act.g_cover_opened":"{k} Rollläden geöffnet","act.g_cover_closed":"{k} Rollläden geschlossen","act.g_opening_opened":"{k} Türen und Fenster geöffnet","act.g_opening_closed":"{k} Türen und Fenster geschlossen","act.notifs":{"one":"{n} Benachrichtigung","other":"{n} Benachrichtigungen"},"act.notifs_sub":"Von Home Assistant","act.notif":"Benachrichtigung","act.no_notifs":"Keine Benachrichtigungen.","act.dismiss":"Verwerfen","act.dismiss_all":"Alle verwerfen","act.r_issues":"Aktuelle Probleme","act.r_issues_s":"Was jetzt Aufmerksamkeit braucht","act.r_air":"Luftqualität {r}","act.r_air_s":"Heute {d} schlecht","act.r_open_s":"Insgesamt {d} offen","act.r_resolved":"Heute, nach {d} behoben","act.r_active":"Heute, noch aktiv","act.r_today":"Heute","act.r_robot_done":"Reinigung abgeschlossen","act.r_robot_stuck":"Heute stecken geblieben","act.r_robot_run":"Heute gestartet","act.r_finished_at":"Fertig um {t}","act.r_family":"Ankünfte der Familie","act.r_family_s":{"one":"{n} Person nach Hause gekommen","other":"{n} Personen nach Hause gekommen"},"act.r_offline_s":"Heute {d} offline","act.r_quiet":"Ein ruhiger Tag: bisher nichts Besonderes.","ps.title":"Anzeige","ps.lead":"Nur du siehst diese Änderungen, auf jedem Handy, das du nutzt.","ps.density":"Dichte","ps.density_compact":"Kompakt","ps.density_balanced":"Ausgewogen","ps.density_detailed":"Ausführlich","ps.look":"Aussehen","ps.look_light":"Hell","ps.look_dark":"Dunkel","ps.look_auto":"Wie HA","ps.sections":"Abschnitte der Startseite","ps.up":"Nach oben","ps.down":"Nach unten","ps.hide":"Ausblenden","ps.show":"Einblenden","ps.reset":"Auf die Einstellungen des Dashboards zurücksetzen","appl.since_restart":"Seit HA-Neustart","act.ha_restart":"Home Assistant neu gestartet","act.down":"{d} nicht erreichbar","act.r_ha":{"one":"Home Assistant neu gestartet","other":"Home Assistant {n}-mal neu gestartet"},"act.t_drop":"Temperatur um {d}° gefallen","act.t_rise":"Temperatur um {d}° gestiegen","act.h_drop":"Luftfeuchte um {d}% gefallen","act.h_rise":"Luftfeuchte um {d}% gestiegen","floor.views":"Seitenansichten","mob.no_issues":"Gerade braucht nichts Aufmerksamkeit.","op.leg":"Türen & Fenster","op.leg_open":"Offen","op.leg_alert":"Offen, Alarm","op.leg_mis":"Rollladen zu, Kontakt offen","op.leg_lock":"Verriegelt / entriegelt","op.left":"Links","op.right":"Rechts","op.shutter":"Rollladen","op.h_shs_open":"Rollläden offen","op.h_shs_closed":"Rollläden geschlossen","op.h_shs_part":"Rollläden teilweise offen","op.h_sh_open":"Rollladen offen","op.h_sh_closed":"Rollladen geschlossen","op.h_sh_part":"Rollladen teilweise offen","op.h_open":"Offen","op.h_closed":"Geschlossen","op.h_x_locked":"{s} und verriegelt","op.h_x_unlocked":"{s} und entriegelt","op.h_locked":"Verriegelt","op.h_unlocked":"Entriegelt","op.s_all_closed":"Alles geschlossen","op.s_n_open":"{n} von {m} offen","op.sh_left":"Linker Rollladen","op.sh_right":"Rechter Rollladen","op.sh_one":"Rollladen","op.both":"Beide steuern","op.sens":"Fenster & Sensoren","op.sens_n":"{n} Sensoren · {s}","op.lock":"Verriegeln","op.unlock":"Entriegeln","op.w_open":"Fenster offen","op.w_closed":"Fenster geschlossen","op.d_open":"Tür offen","op.d_closed":"Tür geschlossen","op.sens_d":"Tür & Sensoren","op.sh_sens_open":"Rollladensensor offen","op.sens_open":"Sensor offen","op.cv_curtain":"Vorhang","op.cv_curtains":"Vorhänge","op.cv_roller":"Rollo","op.cv_rollers":"Rollos","op.h_cv_open":"Vorhang offen","op.h_cv_closed":"Vorhang geschlossen","op.h_cv_part":"Vorhang teilweise offen","op.h_cvs_open":"Vorhänge offen","op.h_cvs_closed":"Vorhänge geschlossen","op.h_cvs_part":"Vorhänge teilweise offen","op.h_rl_open":"Rollo offen","op.h_rl_closed":"Rollo geschlossen","op.h_rl_part":"Rollo teilweise offen","op.h_rls_open":"Rollos offen","op.h_rls_closed":"Rollos geschlossen","op.h_rls_part":"Rollos teilweise offen","mob.n_win_open":{"one":"{n} Fenster offen","other":"{n} Fenster offen"},"mob.n_door_open":{"one":"{n} Tür offen","other":"{n} Türen offen"},"mob.cap_lights":"lx = gemessenes Licht · Hell / Dunkel = Lichtsensoren","mob.cap_comfort":"Temperatur · Luftfeuchte · Luftqualität","mob.cap_security":"Türen, Fenster, Schlösser und die Alarmanlage","mob.cap_network":"Verbindung und Signal jedes Geräts","mob.cap_health":"Batterien und Geräte, die Aufmerksamkeit brauchen","mob.cap_cleaning":"Zeit seit der letzten Reinigung jedes Raums","mob.cap_energy":"Leistung jetzt, je Gerät","mob.k_of_n_on":"{k} von {n} an","mob.n_issues":{"one":"{n} Problem","other":"{n} Probleme"},"mob.k_of_n_online":"{k}/{n} online","mob.today":"{v} heute","mob.w_house":"{w} Haus","mob.on_plan":"Auf dem Grundriss · {w}","tb.thermal":"Thermisches Verhalten","tb.cools_down":"Kühlt ab","tb.warms_up":"Erwärmt sich","tb.cools_ac":"Kühlt mit Klimaanlage","tb.warms_no_ac":"Erwärmt sich ohne Klimaanlage","tb.what_d":"In 2 Stunden ohne Heizung","tb.what_w":"In 1 Stunde mit Heizung","tb.what_c":"In 1 Stunde mit Klimaanlage","tb.what_u":"In 2 Stunden ohne Klimaanlage","tb.t_d":"Abkühlung in 2 Stunden ohne Heizung","tb.t_w":"Erwärmung in 1 Stunde mit Heizung","tb.t_c":"Abkühlung in 1 Stunde mit Klimaanlage","tb.t_u":"Erwärmung in 2 Stunden ohne Klimaanlage","tb.t_o":"Abkühlung bei offener Tür oder offenem Fenster","tb.n_outside":"{r} draußen","tb.now_v":"jetzt {v}","tb.last_days":{"one":"Letzter {n} Tag","other":"Letzte {n} Tage"},"tb.not_yet":"Noch nicht genug Messungen","tb.only_n":{"one":"Bisher nur {n}-mal","other":"Bisher nur {n}-mal"},"tb.reading":"Verlauf von Home Assistant wird gelesen…","tb.no_answer":"Konnte gerade nicht gelesen werden. Später erneut versuchen.","tb.room":"Raum","tb.outside":"Draußen","tb.prev_day":"Vorheriger Tag","tb.next_day":"Nächster Tag","tb.heating":"Heizung","tb.cooling":"Kühlung","tb.central":"Zentralheizung","tb.ac":"Klimaanlage","tb.sunlight":"Sonnenlicht","tb.doors":"Türen & Fenster","tb.closed":"geschlossen","tb.not_on":"aus","tb.no_data":"keine Daten","tb.n_opened":"{n} geöffnet","tb.h_min":"{h} Std. {m} Min.","tb.sliding":"Schiebetür","tb.door":"Tür","tb.window":"Fenster","tb.the_sliding":"die Schiebetür","tb.the_door":"die Tür","tb.the_window":"das Fenster","tb.i_heat_open":"Die Heizung lief {n} Minuten, während offen war: {o}.","tb.i_cool_open":"Die Kühlung lief {n} Minuten, während offen war: {o}.","tb.i_fast":"Dieser Raum kühlt schneller ab als jeder andere vergleichbare Raum.","tb.i_slow":"Dieser Raum kühlt langsamer ab als jeder andere vergleichbare Raum.","tb.no_temp":"Keine Temperatur für diesen Raum: keines seiner Thermometer ist nutzbar.","tb.show_health":"In Zustand anzeigen","tb.stuck_at":"Hängt bei {v}","tb.for_day":"seit mehr als einem Tag","tb.for_days":{"one":"seit {n} Tag","other":"seit {n} Tagen"},"tb.more_10":"seit mehr als 10 Tagen","tb.stuck_what":"Dieser Messwert ändert sich nicht mehr und wird daher unter „Komfort“ und „Thermisches Verhalten“ nicht berücksichtigt. Versuche, das Gerät erneut zu koppeln.","tb.device_page":"Geräteseite","tb.row_cools":"Kühlt {v}","tb.row_warms":"Erwärmt {v}","op.nm_door":"Tür{n}","op.nmr_door":"Tür {room}{n}","op.nm_window":"Fenster{n}","op.nmr_window":"Fenster {room}{n}","op.nm_garage":"Garagentor{n}","op.nmr_garage":"Garagentor {room}{n}","op.nm_gate":"Tor{n}","op.nmr_gate":"Tor {room}{n}","op.nm_passage":"Durchgang{n}","op.nmr_passage":"Durchgang {room}{n}","op.nm_opening":"Öffnung{n}","op.nmr_opening":"Öffnung {room}{n}","chip.card_name":"Device Floorplan chip","chip.card_desc":"Ein Chip für deine obere Leiste: schaltet die Ansicht einer Grundrisskarte um und leuchtet, solange sie gezeigt wird; kann einen Wert oder ein virtuelles Gerät zeigen.","per.set_t":"Soll {v}°","per.set_range":"Soll {lo}–{hi}°","per.set_h":"Soll {v} %","per.n_active":"{n} aktiv","energy.room_devices":{"one":"{room} · {n} Gerät","other":"{room} · {n} Geräte"},"op.says_open":"{shutter} · {contact}: offen","sx.person":"{name} (Person in Sextant)","ed.g.place_devices":"Geräte platzieren","ed.side.overlay_points":"Ansichtspunkte"},"el":{"action":"Ενέργεια","actions":"Ενέργειες","admin.new_place":"{n} νέες · Τοποθέτηση","admin.new_short":"{n} νέες","admin.new_title":{"one":"{n} νέα συσκευή · τη βλέπουν μόνο οι διαχειριστές","other":"{n} νέες συσκευές · τις βλέπουν μόνο οι διαχειριστές"},"alloff.n_on":{"one":"{n} φως είναι αναμμένο.","other":"{n} φώτα είναι αναμμένα."},"alloff.none":"Κανένα φως δεν είναι αναμμένο αυτή τη στιγμή.","alloff.q":"Να σβήσουν όλα τα φώτα;","appl.appliances":"Οικιακές συσκευές","appl.done_unload":"Ολοκληρώθηκε · πατήστε μετά το άδειασμα","appl.door_open":"Ανοιχτή πόρτα","appl.drying":"Στεγνώνει","appl.error":"Σφάλμα","appl.finished":"Ολοκληρώθηκε","appl.idle":"Σε αναμονή","appl.min_elapsed":"{n} λεπ. από την έναρξη","appl.min_left":"απομένουν {n} λεπ.","appl.hm_left":"απομένουν {h} ώρ. {m} λεπ.","appl.hm_elapsed":"{h} ώρ. {m} λεπ. από την έναρξη","appl.paused":"Σε παύση","appl.pct_done":"{n}% ολοκληρώθηκε","appl.run_coffee":"Παρασκευή","appl.run_oven":"Μαγείρεμα","appl.run_printer":"Εκτύπωση","appl.running":"Λειτουργεί","appl.unavailable":"Η κατάσταση δεν είναι διαθέσιμη","appl.unloaded":"Αδειάστηκε","bar.more":"Περισσότερα κουμπιά","bar.overlays":"Προβολές","bar.scroll_back":"Κύλιση πίσω","battery":"Μπαταρία","bond":"Ενοποίηση","cancel":"Ακύρωση","card.choose_plan":"Επιλέξτε κάτοψη (plan: <plan id>)","card.description":"Η κάτοψή σας με προβολές σε πραγματικό χρόνο: Live, Φώτα, Άνεση, Ασφάλεια, Δίκτυο, Συντήρηση και τις δικές σας προβολές.","card.plan_missing":"Η κάτοψη «{p}» δεν βρέθηκε. Ελέγξτε το ID της κάτοψης ή ανοίξτε το Floorplan Editor από την πλαϊνή μπάρα.","chip.n_of_on":"{n} από {t} αναμμένα","chip.n_of_open":"{n} από {t} ανοιχτά","chip.n_on":"{n} αναμμένα","chip.n_open":"{n} ανοιχτά","chip.off":"Σβηστά","chip.on":"Αναμμένα","clean.cant_room":"Το ρομπότ σας δεν μπορεί να καθαρίσει μεμονωμένο δωμάτιο από το Home Assistant (απαιτείται αντιστοίχιση δωματίων, Home Assistant 2026.3+).","clean.clean_now":"Καθαρισμός τώρα","clean.cleaned":"Καθαρίστηκε {t}.","clean.cleaned_by":"Καθαρίστηκε {t} από {by}.","clean.cleaning_l":"καθαρίζεται","clean.cleaning_now":"Καθαρίζεται τώρα","clean.due":"Χρειάζεται καθαρισμό","room.size":"Εμβαδόν","clean.every_d":"κάθε {n} ημ.","clean.in_d":"σε {n} ημ.","clean.last7":"Τελευταίες 7 ημέρες","clean.last_cleaned":"Τελευταίος καθαρισμός","clean.last_time":"Καθαρίστηκε την τελευταία φορά","clean.leg_fresh":"Πρόσφατα","clean.leg_now":"Τώρα","clean.map_hint":"Αντιστοιχίστε αυτό το δωμάτιο με ένα από τα δωμάτια του ρομπότ στις ρυθμίσεις του (Αντιστοίχιση τμημάτων σκούπας με περιοχές) για να καθαρίζεται από εδώ.","clean.never":"ποτέ","clean.none_yet":"Δεν έχει καταγραφεί καθαρισμός εδώ ακόμα.","clean.not_cleaned":"δεν καθαρίστηκε","clean.now":"τώρα","clean.now_with":"Καθαρισμός τώρα με {r}","clean.robot_usually":"Το ρομπότ καθαρίζει συνήθως","clean.usually_takes":"Διαρκεί συνήθως","climate.auto":"Αυτόματο","climate.cooling":"Ψύξη","climate.defrosting":"Απόψυξη","climate.dry":"Αφύγρανση","climate.drying":"Αφύγρανση","climate.fan":"Ανεμιστήρας","climate.heating":"Θέρμανση","climate.idle":"Σε αναμονή","climate.off":"Κλειστό","climate.preheating":"Προθέρμανση","close":"Κλείσιμο","conn.radio":"Ασύρματο","cover.all":"Όλα","cover.close":"Κλείσιμο","cover.close_all":"Κλείσιμο όλων","cover.open":"Άνοιγμα","cover.open_all":"Άνοιγμα όλων","cover.position":"Θέση","cover.stop":"Διακοπή","cover.stop_all":"Διακοπή όλων","details":"Λεπτομέρειες","details_more":"Λεπτομέρειες ›","edit.hide_here":"Απόκρυψη εδώ (μόνο σε αυτή την προβολή)","energy.grid":"Δίκτυο ρεύματος","energy.last24":"Τελευταίες 24 ώρες","energy.loading":"Φόρτωση ενέργειας…","energy.no_data":"Τα δεδομένα ενέργειας δεν είναι διαθέσιμα","energy.none_yet":"Δεν υπάρχουν ακόμη συσκευές στις ρυθμίσεις Ενέργειας του Home Assistant. Προσθέστε τες στις Ρυθμίσεις → Ταμπλό → Ενέργεια και θα εμφανιστούν εδώ.","energy.not_on_plan":"Εκτός κάτοψης","energy.now_live":"Τώρα (live)","energy.on_plan":"Στην κάτοψη","energy.panel":"Ηλεκτρικός πίνακας","energy.place_panel":"Τοποθετήστε τον Ηλεκτρικό πίνακα στο Floorplan Editor ({@ed.g.place_devices} → {@ed.side.overlay_points}) για να εμφανιστούν οι γραμμές ροής.","energy.rooms_darker":"Δωμάτια: πιο σκούρο χρώμα = περισσότερη ενέργεια","energy.scrub":"Ενέργεια: οι τελευταίες 24 ώρες, ώρα με την ώρα","energy.solar":"Ηλιακή ενέργεια","floor.change_a":"Όροφος {f}, αλλαγή ορόφου","floor.change_t":"{f}: αλλαγή ορόφου","floor.down":"Κάτω όροφος","floor.floors":"Όροφοι","floor.left":"Κάτοψη αριστερά","floor.right":"Κάτοψη δεξιά","floor.up":"Πάνω όροφος","graphs_more":"Γραφήματα ›","heat.estimated":"Εκτίμηση ανάμεσα στους αισθητήρες","heat.room_temp":"Θερμοκρασία δωματίων","heat.strength":"Ένταση θερμικού χάρτη","hist.not_enough":"Δεν υπάρχει ακόμα αρκετό ιστορικό","humidity":"Υγρασία","humidity_details":"Λεπτομέρειες υγρασίας","humidity_l":"υγρασία","lay.air":"Ροή αέρα κλιματιστικών","lay.heating":"Θέρμανση","lay.hc":"Θέρμανση & ψύξη","lay.hc_air":"Κλιματισμός","lay.hc_rads":"Καλοριφέρ","lay.hc_ufh":"Ενδοδαπέδια θέρμανση","lay.all_sensors":"Όλοι οι αισθητήρες","lay.cams":"Κάμερες","lay.clim":"Συσκευές κλιματισμού","lay.fill":"Σκίαση δωματίων","lay.flow":"Γραμμές ροής","lay.heat":"Θερμικός χάρτης","lay.house":"Κάτοψη σπιτιού","lay.night":"Νύχτα (μόνο εδώ)","lay.sunpath":"Ήλιος & Σελήνη","sun.rise":"Ανατολή","sun.set":"Δύση","sun.day":"Φως ημέρας","sun.elev":"Ύψος","sun.az":"Αζιμ.","sun.north":"Βορράς","sun.n":"Β","moon.rise":"Ανατολή σελήνης","moon.set":"Δύση σελήνης","moon.phase":"Φάση","moon.p0":"Νέα Σελήνη","moon.p1":"Αύξων μηνίσκος","moon.p2":"Πρώτο τέταρτο","moon.p3":"Αύξουσα αμφίκυρτη","moon.p4":"Πανσέληνος","moon.p5":"Φθίνουσα αμφίκυρτη","moon.p6":"Τελευταίο τέταρτο","moon.p7":"Φθίνων μηνίσκος","lay.labels":"Ετικέτες θερμοκρασίας","lay.pall":"Κύκλοι γύρω από όλα τα proxy","lay.path":"Διαδρομή καθαρισμού","lay.path_last":"Διαδρομή τελευταίου καθαρισμού","lay.pdist":"Απόσταση ατόμων","lay.reset":"Επαναφορά προεπιλογών κάρτας","lay.rooms":"Ονόματα δωματίων","lay.activity":"Δραστηριότητα δωματίων","lay.lmarkers":"Δείκτες φώτων","lay.lux":"Αισθητήρες φωτεινότητας","lay.levels":"Επίπεδα φωτισμού","ll.live":"Live","ll.sim":"Προσομοίωση νύχτας","ll.dark":"Σκοτεινό","ll.moderate":"Μέτριο","ll.bright":"Φωτεινό","ll.try":"Δοκιμάστε ένα φως εδώ","ll.output":"Φωτεινή ροή","ll.preview":"Προεπισκόπηση","ll.sim_only":"Μόνο προσομοίωση","ll.estimated":"Εκτίμηση, όχι μέτρηση","lux.light":"Φως","lux.dark":"Σκοτάδι","ll.one_virtual":"1 δοκιμαστικό φως","ll.n_virtual":"{n} δοκιμαστικά φώτα","ll.reset_all":"Επαναφορά όλων","ll.remove":"Αφαίρεση δοκιμαστικού φωτός","ll.m_ceiling":"Οροφή","ll.m_wall":"Τοίχος","ll.m_table":"Τραπέζι","ll.m_floor":"Λαμπατέρ","ll.rooms":"Επίπεδα ανά δωμάτιο","ll.drag_hint":"Σύρετε το δοκιμαστικό φως για να το μετακινήσετε.","ll.sug":"Προτάσεις φωτισμού","ll.live_what":"Ο τωρινός φωτισμός, μαζί με το φυσικό φως.","ll.sim_what":"Όλα τα φώτα αναμμένα σε προσομοίωση, με τις εσωτερικές πόρτες ανοιχτές και χωρίς φως ημέρας.","ll.back_live":"Επιστροφή στα τρέχοντα επίπεδα φωτισμού","ll.sim_note":"Όλα τα φώτα αναμμένα · Εσωτερικές πόρτες ανοιχτές","layers":"Επίπεδα","leg.colour_strength":"Ένταση χρώματος","mob.afternoon":"Καλό απόγευμα","mob.air_good":"Καλή ποιότητα αέρα","mob.air_l":"Αέρας","mob.air_mod":"Μέτρια ποιότητα αέρα","mob.air_poor":"Κακή ποιότητα αέρα","mob.alarm_panel":"Συναγερμός","mob.alert":"Ειδοποίηση","mob.all_closed":"Όλα κλειστά","mob.all_devices":"Όλες οι συσκευές","mob.all_fine":"Όλα εντάξει","mob.all_good":"Όλα εντάξει","mob.all_good_s":"όλα καλά","mob.all_off":"Όλα σβηστά","mob.all_online":"Όλα συνδεδεμένα","mob.appliances":"Οικιακές συσκευές","mob.aq_0":"Καλός","mob.aq_1":"Μέτριος","mob.aq_2":"Κακός","mob.as_grid":"Εμφάνιση σε πλέγμα","mob.as_row":"Εμφάνιση σε σειρά","mob.away":"Εκτός","mob.back":"Πίσω","mob.battery":"Μπαταρία {n}%","mob.brightness":"Φωτεινότητα","mob.cameras":"Κάμερες","mob.card_desc":"Το σπίτι σας στο κινητό: δωμάτια, συσκευές και προβολές της κάτοψης.","mob.card_name":"Device Floorplan (κινητό)","mob.cfg_hide_header":"Απόκρυψη επάνω γραμμής του Home Assistant στα κινητά","mob.cfg_hide_help":"Μόνο σε αυτό το ταμπλό και όσο είναι ανοιχτό. Το ☰ στο κάτω μέρος ανοίγει το μενού. Για επεξεργασία του ταμπλό, προσθέστε ?edit=1 στη διεύθυνσή του.","mob.cfg_layout":"Διάταξη","mob.cfg_layout_help":"Αυτόματα: η εξερεύνηση του σπιτιού όταν γυρίζετε το κινητό οριζόντια.","mob.cfg_people":"Νοικοκυριό","mob.cfg_people_help":"Τα άτομα που υπολογίζονται ως παρόντα στο σπίτι ή απόντα. Κενό: όλα τα άτομα του Home Assistant.","mob.cfg_room_order":"Σειρά δωματίων","mob.cfg_sections":"Ενότητες αρχικής σελίδας","mob.cfg_sections_help":"Ποιες ενότητες δείχνει η αρχική σελίδα, με αυτή τη σειρά.","mob.cfg_source":"Πηγή ρυθμίσεων","mob.cfg_source_own":"Οι ρυθμίσεις της κάτοψης","mob.cfg_source_help":"Η κάρτα κάτοψης που παρέχει στην κάρτα κινητού προβολές, συσκευές, άτομα, σκηνές και εμφάνιση (όχι τη διάταξη).","mob.climate_to":"{s} στους {t}°","mob.control":"Έλεγχος","mob.details":"Λεπτομέρειες","mob.devices":"Συσκευές","mob.door":"Πόρτα","mob.door_open":"Πόρτα ανοιχτή","mob.energy":"Ενέργεια","mob.evening":"Καλησπέρα","mob.floor_down":"Όροφος από κάτω","mob.floor_up":"Όροφος από πάνω","mob.floors":"Όροφοι","mob.g_appl":"Οικιακές συσκευές","mob.g_comfort":"Άνεση","mob.g_lights":"Φώτα","mob.g_media":"Πολυμέσα","mob.g_other":"Άλλα","mob.g_security":"Ασφάλεια","mob.hide":"Απόκρυψη","mob.hint_land":"Πατήστε ένα δωμάτιο για να το ανοίξετε ή μια συσκευή για να τη χειριστείτε","mob.hint_port":"Πατήστε ένα δωμάτιο για άνοιγμα","mob.home":"Αρχική","mob.home_control":"Έλεγχος σπιτιού","mob.house_hint":"Πατήστε έναν όροφο για άνοιγμα","mob.in_room":"στο {room}","mob.inside":"Μέσα","mob.k_of_n_home":"{k}/{n} στο σπίτι","mob.last":"Τελευταία λειτουργία","mob.last_run":"Τελευταία λειτουργία {t}","mob.layout_auto":"Αυτόματα","mob.layout_landscape":"Πάντα οριζόντια","mob.layout_portrait":"Πάντα κάθετα","mob.lights_on":{"one":"{n} φως αναμμένο","other":"{n} φώτα αναμμένα"},"mob.measured":"τώρα, από τις συσκευές με μέτρηση ισχύος","mob.menu":"Μενού Home Assistant","mob.morning":"Καλημέρα","mob.n_attention":{"one":"{n} θέλει προσοχή","other":"{n} θέλουν προσοχή"},"mob.n_devices":{"one":"{n} συσκευή","other":"{n} συσκευές"},"mob.n_floors":{"one":"{n} όροφος","other":"{n} όροφοι"},"mob.n_home":{"one":"{n} άτομο στο σπίτι","other":"{n} άτομα στο σπίτι"},"mob.n_low":{"one":"{n} χαμηλή μπαταρία","other":"{n} χαμηλές μπαταρίες"},"mob.n_offline":{"one":"{n} εκτός σύνδεσης","other":"{n} εκτός σύνδεσης"},"mob.n_on":{"one":"{n} ενεργό","other":"{n} ενεργά"},"mob.n_rooms":{"one":"{n} δωμάτιο","other":"{n} δωμάτια"},"mob.n_shown":{"one":"{n} εμφανίζεται","other":"{n} εμφανίζονται"},"mob.n_warn":{"one":"{n} προειδοποίηση","other":"{n} προειδοποιήσεις"},"mob.need_att":{"one":"{n} θέλει προσοχή","other":"{n} θέλουν προσοχή"},"mob.needs_look":"Θέλει προσοχή","mob.next_room":"Επόμενο δωμάτιο","mob.no_people":"Κανένα άτομο","mob.no_plans":"Δεν υπάρχουν ακόμη κατόψεις: σχεδιάστε μία στο Floorplan Editor.","mob.no_room":"Χωρίς δωμάτιο","mob.nothing":"Τίποτα εδώ","mob.now_n":{"one":"{n} δραστηριότητα σε εξέλιξη","other":"{n} δραστηριότητες σε εξέλιξη"},"mob.offline":"Εκτός σύνδεσης","mob.open":"Ανοιχτό","mob.open_n":{"one":"{n} ανοιχτό","other":"{n} ανοιχτά"},"mob.openings":"Ανοίγματα","mob.order_active":"Πιο ενεργά πρώτα","mob.order_alpha":"Αλφαβητικά","mob.order_plan":"Σειρά στην κάτοψη","mob.outside":"έξω","mob.outside_l":"Έξω","mob.people":"Άτομα","mob.power":"Ισχύς","mob.prev_room":"Προηγούμενο δωμάτιο","mob.program":"Πρόγραμμα","mob.quiet":"Ήσυχα","mob.rooms":"Δωμάτια","mob.search":"Αναζήτηση συσκευών ή δωματίων","mob.sec_appliances":"Οικιακές συσκευές","mob.sec_cameras":"Κάμερες","mob.sec_control":"Έλεγχος σπιτιού","mob.sec_rooms":"Δωμάτια","mob.see_all":"Όλα","mob.show_plan":"Εμφάνιση κάτοψης","mob.shutters":"Ρολά","mob.status":"Κατάσταση","mob.too_cold":"Κάτω από το εύρος άνεσης","mob.too_dry":"Ξηρότερο από το εύρος άνεσης","mob.too_humid":"Υγρότερο από το εύρος άνεσης","mob.too_warm":"Πάνω από το εύρος άνεσης","mob.whole_home":"όλο το σπίτι","motion.clear":"Καμία κίνηση","motion.detected":"Κίνηση","occ.clear":"Καμία παρουσία","occ.detected":"Παρουσία","smoke.clear":"Χωρίς καπνό","smoke.detected":"Καπνός","gas.clear":"Χωρίς αέριο","gas.detected":"Αέριο","co.clear":"Χωρίς μονοξείδιο","co.detected":"Μονοξείδιο","sound.clear":"Χωρίς ήχο","sound.detected":"Ήχος","vibration.clear":"Χωρίς δόνηση","vibration.detected":"Δόνηση","mow.cleaned":"Κουρεύτηκε {t}.","mow.cleaned_by":"Κουρεύτηκε {t} από {by}.","mow.cleaning_l":"κουρεύεται","mow.cleaning_now":"Κουρεύεται τώρα","mow.last_cleaned":"Τελευταίο κούρεμα","mow.last_cleaning":"Τελευταίο κούρεμα","mow.last_time":"Κουρεύτηκε την τελευταία φορά","n_devices":{"one":"{n} συσκευή","other":"{n} συσκευές"},"net.ap":"Σημείο πρόσβασης","net.cable":"καλώδιο","net.cable_lan":"Καλώδιο (LAN)","net.connected_devices":"Συνδεδεμένες συσκευές ({n})","net.connected_here":"Συνδεδεμένες εδώ","net.connection":"Σύνδεση","net.connections":"Συνδέσεις","net.default":"Προεπιλογή","net.fair":"μέτριο","net.good":"καλό","net.hub_links":"Συνδέσεις μέσω hub / γέφυρας","net.includes":"Περιλαμβάνει","net.legend":"Υπόμνημα","net.link":"Σύνδεσμος","net.no_lqi":"Άγνωστη ποιότητα σύνδεσης προς το παρόν (τα δεδομένα Zigbee φορτώνονται για διαχειριστές).","net.no_signal":"Δεν υπάρχει τιμή σήματος. Ενεργοποιήστε τον αισθητήρα σήματος της συσκευής στο Home Assistant για να εμφανιστεί εδώ.","net.not_connected":"δεν είναι συνδεδεμένο","net.not_on_floor":"όχι σε αυτόν τον όροφο","net.on_floor":"σε αυτόν τον όροφο","net.path":"Διαδρομή","net.refresh":"Ανανέωση","net.rescan":"Νέα σάρωση του δικτύου Zigbee","net.role":"Ρόλος","net.router":"Router","net.scanning":"Σάρωση…","net.show_hide":"Εμφάνιση / απόκρυψη","net.show_hide_range":"Εμφάνιση / απόκρυψη συνδέσεων σε αυτό το εύρος","net.signal":"Σήμα","net.through":"Μέσω {d}","net.through_k":"Μέσω","net.via_hub":"μέσω hub / γέφυρας","net.weak":"αδύναμο","net.wifi_links":"Συνδέσεις Wi-Fi / LAN","net.wifi_net":"Δίκτυο Wi-Fi","net.zha_at":"Τα δεδομένα Zigbee ενημερώθηκαν στις {t}","net.z2m_first":"Πατήστε «Ανανέωση» για να φορτωθούν οι συνδέσεις","net.z2m_scan":"Το Zigbee2MQTT σαρώνει το δίκτυο. Μπορεί να χρειαστούν λίγα λεπτά και στο μεταξύ οι συσκευές ίσως ανταποκρίνονται πιο αργά.","net.z2m_failed":"Δεν ελήφθη νέος χάρτης","net.zigbee_links":"Συνδέσεις Zigbee","newov.add":"Προσθήκη σε αυτή την κάρτα","newov.energy":". Στη συνέχεια, τοποθετήστε τους αισθητήρες ενέργειας στο Floorplan Editor ({@ed.g.place_devices} → {@ed.side.overlay_points}) για να εμφανιστούν οι γραμμές ροής.","newov.not_now":"Όχι τώρα","newov.text":"Νέο: προβολή {o}","offline":"Εκτός σύνδεσης","open_more":"Άνοιγμα ›","ov.cleaning":"Καθαρισμός","ov.comfort":"Άνεση","ov.custom":"Δική σας","ov.energy":"Ενέργεια","ov.health":"Συντήρηση","ov.lights":"Φώτα","ov.live":"Live","ov.network":"Δίκτυο","ov.people":"Άτομα","ov.plan":"Κάτοψη","ov.security":"Ασφάλεια","people.home":"Σπίτι","people.home_unknown":"στο σπίτι, άγνωστο δωμάτιο","people.not_sure":"όχι σίγουρο","ph.average":"μέσος όρος","ph.highest":"υψηλότερη","ph.lowest":"χαμηλότερη","ph.one":"ένας αισθητήρας","phantom":"Εικονική συσκευή","phantom.place_hint":"Τοποθετήστε αυτές τις συσκευές στην κάτοψη στο Floorplan Editor για να εμφανίζεται καθεμία ξεχωριστά.","press.do":"Πάτημα","press.q":"Πάτημα «{b}»;","robot.area":"Επιφάνεια","robot.charging":"Φορτίζει","robot.charging_l":"φορτίζει","robot.cleaning":"Καθαρίζει","robot.consumables":"Αναλώσιμα","robot.continue":"Συνέχεια","robot.dock":"Βάση","robot.docked":"Στη βάση","robot.error":"Σφάλμα","robot.idle":"Σε αναμονή","robot.last_cleaning":"Τελευταίος καθαρισμός","robot.pause":"Παύση","robot.paused":"Σε παύση","robot.returning":"Επιστρέφει","robot.settings":"Ρυθμίσεις","robot.start":"Έναρξη","robot.this_run":"Αυτός ο κύκλος","robot.took":"Διάρκεια","role.ap":"Router / σημείο πρόσβασης","role.btproxy":"Bluetooth proxy","role.coordinator":"Συντονιστής","role.device":"Συσκευή","role.end":"Τελική συσκευή","role.gp":"Χωρίς μπαταρία (Green Power)","role.hub":"Hub / γέφυρα","role.router":"Router / αναμεταδότης","role.unavailable":"Μη διαθέσιμη","role.unknown":"Άγνωστο","rp.avg_temp":"Μέση θερμοκρασία δωματίων ({u}), χαμηλότερη–υψηλότερη","rp.back_now":"Πίσω στο τώρα","rp.before":"Πριν από τις {n} ώρες που φορτώθηκαν: εμφανίζεται η αρχή τους","rp.close":"Κλείσιμο Home Replay","rp.day":"Ημέρα","rp.future":"Αυτή η ώρα δεν έχει έρθει ακόμα: εμφανίζεται το Τώρα","rp.go":"Μετάβαση","rp.goto":"Μετάβαση σε ημέρα και ώρα","rp.name":"Home Replay","rp.next":"Επόμενο συμβάν","rp.no_switch":"Home Replay: πατήστε ← Τώρα για χειρισμό συσκευών","rp.now":"Τώρα","rp.overlay":"Προβολή για αναπαραγωγή","rp.pause":"Παύση","rp.play":"Αναπαραγωγή","rp.prev":"Προηγούμενο συμβάν","rp.range":"Εύρος","rp.short":"Αναπαραγωγή","rp.speed":"Ταχύτητα","rp.tap_goto":"Πατήστε για επιλογή ημέρας και ώρας","rp.time":"Ώρα αναπαραγωγής","rp.time_input":"Ώρα (τα δευτερόλεπτα προαιρετικά)","rp.today":"Σήμερα","rp.yesterday":"Χθες","save.cam_failed":"Δεν ήταν δυνατή η αποθήκευση της θέσης της κάμερας.","scene.all_off":"Όλα σβηστά","scene.all_on":"Όλα αναμμένα","scene.bar":"Σκηνές φωτισμού","scene.n":"Σκηνή {n}","sec.all_closed":"Όλα κλειστά","sec.all_secure":"Όλα ασφαλή","sec.n_open":"{n} ανοιχτά","shortcut":"Συντόμευση","temperature":"Θερμοκρασία","temperature_details":"Λεπτομέρειες θερμοκρασίας","temperature_l":"θερμοκρασία","this_device":"Αυτή η συσκευή","time.ago":"πριν από {t}","time.just_now":"μόλις τώρα","time.now":"τώρα","tip.close":"Κλείσιμο συμβουλής","tip.go":"Δοκιμάστε τα","tip.new_in":"Νέο στην {v}","tip.text":"Πέντε γλώσσες, φωτεινότητα πάνω στην κάτοψη και πιο απλά «{@layers}»","toast.cleaning_started":"Ο καθαρισμός ξεκίνησε","toast.no_shortcuts_editing":"Οι συντομεύσεις δεν εκτελούνται κατά την επεξεργασία","toast.pressed":"Πατήθηκε · {b}","toast.preview_not_run":"Προεπισκόπηση: το «{b}» δεν εκτελείται κατά την επεξεργασία","toast.unavailable":"{d}: μη διαθέσιμη","toast.gone":"Το Home Assistant δεν παρέχει πλέον τη συσκευή {d}. Αν την έχετε αφαιρέσει, αφαιρέστε τη και από την κάτοψη στο Floorplan Editor.","toast.would_open":"Θα άνοιγε: {u}","toast.would_press":"Θα πατούσε: {b}","turn_off":"Σβήσιμο","turn_on":"Άναμμα","unavailable_l":"μη διαθέσιμο","unit.d":"{n} ημ.","unit.h":"{n} ώρ.","unit.min":"{n} λεπ.","yes":"ναι","mob.cfg_scope":"Τι περιλαμβάνει το ταμπλό","mob.cfg_scope_help":"«Όλο το ακίνητο»: περιλαμβάνει αυτόματα τους ορόφους που προσθέτετε ή αλλάζετε. «Μόνο επιλεγμένες κατόψεις»: εμφανίζει ακριβώς τις κατόψεις που επιλέγετε παρακάτω.","mob.scope_property":"Όλο το ακίνητο","mob.scope_selected":"Μόνο επιλεγμένες κατόψεις","mob.cfg_plans":"Κατόψεις","mob.cfg_plans_help":"Ισχύει για «Μόνο επιλεγμένες κατόψεις» (και όταν δεν υπάρχει ακίνητο). Αν μείνει κενό, εμφανίζονται όλες οι κατόψεις.","mob.cfg_open_floor":"Ανοίγει στον","mob.cfg_open_floor_help":"Από πού ξεκινά η Αρχική σελίδα.","mob.open_main":"Κύριο όροφο","mob.open_card":"Όπως η κάρτα κάτοψης","mob.open_devices":"Όροφο με τις περισσότερες συσκευές","people.on_plan":"{room}, στο {plan}","mob.site_floors":{"one":"Οικόπεδο + {n} όροφος","other":"Οικόπεδο + {n} όροφοι"},"mob.whole_property":"{name} (όλο το ακίνητο)","zoom.fit":"Επαναφορά στο 100%","mob.cfg_zoom":"Ζουμ με δύο δάχτυλα","mob.cfg_zoom_help":"Οριζόντια: δύο δάχτυλα μεγεθύνουν την κάτοψη, ένα δάχτυλο τη μετακινεί όσο είναι μεγεθυμένη.","mob.zoom_on":"Ενεργό (προεπιλογή)","mob.zoom_off":"Ανενεργό","mob.close":"Κλείσιμο","act.title":"Δραστηριότητα σπιτιού","act.tab_just":"Μόλις έγιναν","act.tab_review":"Ανασκόπηση","act.live":"Live · τελευταίες 2 ώρες","act.filter":"Εμφάνιση","act.f_all":"Όλη η δραστηριότητα","act.f_att":"Χρειάζονται προσοχή","act.h_hour":"Τελευταία ώρα","act.h_earlier":"Νωρίτερα","act.h_review":"Η σημερινή ανασκόπηση","act.h_notable":"Αξιοσημείωτα σήμερα","act.more":"Παλαιότερη δραστηριότητα","act.empty":"Τίποτα δεν έγινε τις τελευταίες 2 ώρες.","act.empty_att":"Τίποτα δεν χρειάστηκε προσοχή τις τελευταίες 2 ώρες.","act.loading":"Φόρτωση…","act.now":"μόλις τώρα","act.min_ago":"πριν {n} λεπ.","act.dur_m":"{m} λεπ.","act.dur_h":"{h} ώρ.","act.dur_hm":"{h} ώρ. {m} λεπ.","act.opened":"Άνοιξε: {n}","act.closed":"Έκλεισε: {n}","act.on":"Άναψε: {n}","act.off":"Έσβησε: {n}","act.openclose_opened":"Άνοιξε και έκλεισε: {n}","act.openclose_closed":"Έκλεισε και άνοιξε: {n}","act.onoff_on":"Άναψε και έσβησε: {n}","act.onoff_off":"Έσβησε και άναψε: {n}","act.lock_locked":"Κλείδωσε και ξεκλείδωσε: {n}","act.lock_unlocked":"Ξεκλείδωσε και κλείδωσε: {n}","act.times":"{n}: άλλαξε {k} φορές","act.locked":"Κλείδωσε: {n}","act.unlocked":"Ξεκλείδωσε: {n}","act.jammed":"Μπλοκαρισμένη κλειδαριά: {n}","act.leak_detected":"Εντοπίστηκε διαρροή","act.leak_cleared":"Η διαρροή σταμάτησε","act.smoke_detected":"Εντοπίστηκε καπνός","act.smoke_cleared":"Ο καπνός καθάρισε","act.gas_detected":"Εντοπίστηκε αέριο","act.gas_cleared":"Το αέριο καθάρισε","act.co_detected":"Εντοπίστηκε μονοξείδιο","act.co_cleared":"Το μονοξείδιο καθάρισε","act.heat_detected":"Εντοπίστηκε θερμότητα","act.heat_cleared":"Η θερμότητα έπεσε","act.safety_detected":"Ειδοποίηση ασφαλείας","act.safety_cleared":"Η ειδοποίηση ασφαλείας έληξε","act.clean_start":"{n}: ξεκίνησε καθαρισμό","act.mow_start":"{n}: ξεκίνησε κούρεμα","act.robot_finished":"{n}: ολοκλήρωσε","act.robot_stuck":"{n}: κόλλησε","act.finished":"{n}: ολοκληρώθηκε","act.mode":"{n}: {s}","act.armed":"Ο συναγερμός οπλίστηκε ({s})","act.alarm_disarmed":"Ο συναγερμός αφοπλίστηκε","act.alarm_triggered":"Ο συναγερμός χτύπησε","act.arrived":"{n}: ήρθε σπίτι","act.left":"{n}: έφυγε από το σπίτι","act.zone":"{n}: {z}","act.offline":"{n}: εκτός σύνδεσης","act.online":"{n}: ξανά σε σύνδεση","act.air_good":"Η ποιότητα αέρα είναι ξανά καλή","act.air_mod":"Η ποιότητα αέρα έγινε μέτρια","act.air_poor":"Η ποιότητα αέρα έγινε κακή","act.t_low":"Πιο κρύο από το άνετο","act.t_high":"Πιο ζεστό από το άνετο","act.t_ok":"Ξανά άνετα","act.h_low":"Πιο ξηρό από το άνετο","act.h_high":"Πιο υγρό από το άνετο","act.h_ok":"Ξανά άνετα","act.g_light_on":"Άναψαν {k} φώτα","act.g_light_off":"Έσβησαν {k} φώτα","act.g_cover_opened":"Άνοιξαν {k} ρολά","act.g_cover_closed":"Έκλεισαν {k} ρολά","act.g_opening_opened":"Άνοιξαν {k} πόρτες και παράθυρα","act.g_opening_closed":"Έκλεισαν {k} πόρτες και παράθυρα","act.notifs":{"one":"{n} ειδοποίηση","other":"{n} ειδοποιήσεις"},"act.notifs_sub":"Από το Home Assistant","act.notif":"Ειδοποίηση","act.no_notifs":"Καμία ειδοποίηση.","act.dismiss":"Απόρριψη","act.dismiss_all":"Απόρριψη όλων","act.r_issues":"Τρέχοντα θέματα","act.r_issues_s":"Δείτε τι χρειάζεται προσοχή","act.r_air":"Αέρας: {r}","act.r_air_s":"Κακός για {d} σήμερα","act.r_open_s":"Ανοιχτό συνολικά {d}","act.r_resolved":"Σήμερα, λύθηκε μετά από {d}","act.r_active":"Σήμερα, ακόμα ενεργό","act.r_today":"Σήμερα","act.r_robot_done":"Ο καθαρισμός ολοκληρώθηκε","act.r_robot_stuck":"Κόλλησε σήμερα","act.r_robot_run":"Ξεκίνησε σήμερα","act.r_finished_at":"Ολοκληρώθηκε στις {t}","act.r_family":"Αφίξεις οικογένειας","act.r_family_s":{"one":"{n} άτομο ήρθε σπίτι","other":"{n} άτομα ήρθαν σπίτι"},"act.r_offline_s":"Εκτός σύνδεσης {d} σήμερα","act.r_quiet":"Ήσυχη μέρα: τίποτα αξιοσημείωτο ακόμα.","ps.title":"Ρυθμίσεις εμφάνισης","ps.lead":"Αυτές οι αλλαγές είναι ορατές μόνο σε εσάς, σε όλα τα κινητά που χρησιμοποιείτε.","ps.density":"Πυκνότητα","ps.density_compact":"Συμπαγής","ps.density_balanced":"Ισορροπημένη","ps.density_detailed":"Αναλυτική","ps.look":"Εμφάνιση","ps.look_light":"Φωτεινή","ps.look_dark":"Σκοτεινή","ps.look_auto":"Όπως το HA","ps.sections":"Ενότητες Αρχικής","ps.up":"Επάνω","ps.down":"Κάτω","ps.hide":"Απόκρυψη","ps.show":"Εμφάνιση","ps.reset":"Επαναφορά στις ρυθμίσεις του ταμπλό","appl.since_restart":"Από την επανεκκίνηση του HA","act.ha_restart":"Επανεκκίνηση του Home Assistant","act.down":"εκτός για {d}","act.r_ha":{"one":"Επανεκκίνηση του Home Assistant","other":"{n} επανεκκινήσεις του Home Assistant"},"act.t_drop":"Η θερμοκρασία έπεσε {d}°","act.t_rise":"Η θερμοκρασία ανέβηκε {d}°","act.h_drop":"Η υγρασία έπεσε {d}%","act.h_rise":"Η υγρασία ανέβηκε {d}%","floor.views":"Όψεις","mob.no_issues":"Τίποτα δεν χρειάζεται προσοχή αυτή τη στιγμή.","op.leg":"Πόρτες & παράθυρα","op.leg_open":"Ανοιχτό","op.leg_alert":"Ανοιχτό, ειδοποίηση","op.leg_mis":"Ρολό κλειστό, επαφή ανοιχτή","op.leg_lock":"Κλειδωμένο / ξεκλείδωτο","op.left":"Αριστερά","op.right":"Δεξιά","op.shutter":"Ρολό","op.h_shs_open":"Ρολά ανοιχτά","op.h_shs_closed":"Ρολά κλειστά","op.h_shs_part":"Ρολά μισάνοιχτα","op.h_sh_open":"Ρολό ανοιχτό","op.h_sh_closed":"Ρολό κλειστό","op.h_sh_part":"Ρολό μισάνοιχτο","op.h_open":"Ανοιχτό","op.h_closed":"Κλειστό","op.h_x_locked":"{s} και κλειδωμένο","op.h_x_unlocked":"{s} και ξεκλείδωτο","op.h_locked":"Κλειδωμένο","op.h_unlocked":"Ξεκλείδωτο","op.s_all_closed":"Όλα κλειστά","op.s_n_open":"{n} από {m} ανοιχτά","op.sh_left":"Αριστερό ρολό","op.sh_right":"Δεξί ρολό","op.sh_one":"Ρολό","op.both":"Έλεγχος και των δύο","op.sens":"Παράθυρο & αισθητήρες","op.sens_n":"{n} αισθητήρες · {s}","op.lock":"Κλείδωμα","op.unlock":"Ξεκλείδωμα","op.w_open":"Παράθυρο ανοιχτό","op.w_closed":"Παράθυρο κλειστό","op.d_open":"Πόρτα ανοιχτή","op.d_closed":"Πόρτα κλειστή","op.sens_d":"Πόρτα & αισθητήρες","op.sh_sens_open":"Αισθητήρας ρολού ανοιχτός","op.sens_open":"Αισθητήρας ανοιχτός","op.cv_curtain":"Κουρτίνα","op.cv_curtains":"Κουρτίνες","op.cv_roller":"Στόρι","op.cv_rollers":"Στόρια","op.h_cv_open":"Κουρτίνα ανοιχτή","op.h_cv_closed":"Κουρτίνα κλειστή","op.h_cv_part":"Κουρτίνα μισάνοιχτη","op.h_cvs_open":"Κουρτίνες ανοιχτές","op.h_cvs_closed":"Κουρτίνες κλειστές","op.h_cvs_part":"Κουρτίνες μισάνοιχτες","op.h_rl_open":"Στόρι ανοιχτό","op.h_rl_closed":"Στόρι κλειστό","op.h_rl_part":"Στόρι μισάνοιχτο","op.h_rls_open":"Στόρια ανοιχτά","op.h_rls_closed":"Στόρια κλειστά","op.h_rls_part":"Στόρια μισάνοιχτα","mob.n_win_open":{"one":"{n} παράθυρο ανοιχτό","other":"{n} παράθυρα ανοιχτά"},"mob.n_door_open":{"one":"{n} πόρτα ανοιχτή","other":"{n} πόρτες ανοιχτές"},"mob.cap_lights":"lx = μετρημένο φως · Φως / Σκοτάδι = αισθητήρες φωτός","mob.cap_comfort":"θερμοκρασία · υγρασία · ποιότητα αέρα","mob.cap_security":"πόρτες, παράθυρα, κλειδαριές και ο συναγερμός","mob.cap_network":"η σύνδεση και το σήμα κάθε συσκευής","mob.cap_health":"κατάσταση συσκευών: μπαταρίες και ό,τι θέλει προσοχή","mob.cap_cleaning":"χρόνος από τον τελευταίο καθαρισμό κάθε δωματίου","mob.cap_energy":"ισχύς τώρα, ανά συσκευή","mob.k_of_n_on":"{k} από {n} αναμμένα","mob.n_issues":{"one":"{n} θέμα","other":"{n} θέματα"},"mob.k_of_n_online":"{k}/{n} συνδεδεμένα","mob.today":"{v} σήμερα","mob.w_house":"{w} σπίτι","mob.on_plan":"Στην κάτοψη · {w}","tb.thermal":"Θερμική συμπεριφορά","tb.cools_down":"Ψύχεται","tb.warms_up":"Θερμαίνεται","tb.cools_ac":"Ψύχεται με κλιματισμό","tb.warms_no_ac":"Θερμαίνεται χωρίς κλιματισμό","tb.what_d":"Σε 2 ώρες χωρίς θέρμανση","tb.what_w":"Σε 1 ώρα με θέρμανση","tb.what_c":"Σε 1 ώρα με κλιματισμό","tb.what_u":"Σε 2 ώρες χωρίς κλιματισμό","tb.t_d":"Πόσο ψύχεται σε 2 ώρες χωρίς θέρμανση","tb.t_w":"Πόσο θερμαίνεται σε 1 ώρα με θέρμανση","tb.t_c":"Πόσο ψύχεται σε 1 ώρα με κλιματισμό","tb.t_u":"Πόσο θερμαίνεται σε 2 ώρες χωρίς κλιματισμό","tb.t_o":"Πόσο ψύχθηκε με ανοιχτή πόρτα ή παράθυρο","tb.n_outside":"{r} έξω","tb.now_v":"τώρα {v}","tb.last_days":{"one":"Τελευταία {n} ημέρα","other":"Τελευταίες {n} ημέρες"},"tb.not_yet":"Δεν υπάρχουν ακόμη αρκετές μετρήσεις","tb.only_n":{"one":"Μόνο {n} φορά έως τώρα","other":"Μόνο {n} φορές έως τώρα"},"tb.reading":"Ανάγνωση του ιστορικού του Home Assistant…","tb.no_answer":"Δεν ήταν δυνατή η ανάγνωση τώρα. Δοκιμάστε ξανά αργότερα.","tb.room":"Δωμάτιο","tb.outside":"Έξω","tb.prev_day":"Προηγούμενη ημέρα","tb.next_day":"Επόμενη ημέρα","tb.heating":"Θέρμανση","tb.cooling":"Ψύξη","tb.central":"Κεντρική θέρμανση","tb.ac":"Κλιματιστικό","tb.sunlight":"Ηλιακό φως","tb.doors":"Πόρτες & παράθυρα","tb.closed":"κλειστά","tb.not_on":"ανενεργή","tb.no_data":"χωρίς δεδομένα","tb.n_opened":"{n} άνοιξαν","tb.h_min":"{h} ώ {m} λεπ","tb.sliding":"Συρόμενη πόρτα","tb.door":"Πόρτα","tb.window":"Παράθυρο","tb.the_sliding":"η συρόμενη πόρτα","tb.the_door":"η πόρτα","tb.the_window":"το παράθυρο","tb.i_heat_open":"Η θέρμανση λειτούργησε {n} λεπτά ενώ ήταν ανοιχτά: {o}.","tb.i_cool_open":"Η ψύξη λειτούργησε {n} λεπτά ενώ ήταν ανοιχτά: {o}.","tb.i_fast":"Αυτό το δωμάτιο ψύχεται πιο γρήγορα από κάθε άλλο συγκρίσιμο δωμάτιο.","tb.i_slow":"Αυτό το δωμάτιο ψύχεται πιο αργά από κάθε άλλο συγκρίσιμο δωμάτιο.","tb.no_temp":"Δεν υπάρχει θερμοκρασία για αυτό το δωμάτιο: κανένα θερμόμετρό του δεν μπορεί να χρησιμοποιηθεί.","tb.show_health":"Εμφάνιση στη Συντήρηση","tb.stuck_at":"Κολλημένο στους {v}","tb.for_day":"για πάνω από μία ημέρα","tb.for_days":{"one":"εδώ και {n} ημέρα","other":"εδώ και {n} ημέρες"},"tb.more_10":"για πάνω από 10 ημέρες","tb.stuck_what":"Αυτή η ένδειξη δεν αλλάζει πια, γι’ αυτό η Άνεση και η Θερμική συμπεριφορά δεν τη χρησιμοποιούν. Δοκιμάστε νέα σύζευξη της συσκευής.","tb.device_page":"Σελίδα συσκευής","tb.row_cools":"Ψύχεται {v}","tb.row_warms":"Θερμαίνεται {v}","op.nm_door":"Πόρτα{n}","op.nmr_door":"Πόρτα {room}{n}","op.nm_window":"Παράθυρο{n}","op.nmr_window":"Παράθυρο {room}{n}","op.nm_garage":"Γκαραζόπορτα{n}","op.nmr_garage":"Γκαραζόπορτα {room}{n}","op.nm_gate":"Αυλόπορτα{n}","op.nmr_gate":"Αυλόπορτα {room}{n}","op.nm_passage":"Πέρασμα{n}","op.nmr_passage":"Πέρασμα {room}{n}","op.nm_opening":"Άνοιγμα{n}","op.nmr_opening":"Άνοιγμα {room}{n}","chip.card_name":"Chip του Device Floorplan","chip.card_desc":"Ένα chip για την επάνω γραμμή: αλλάζει την προβολή μιας κάρτας κάτοψης και φωτίζεται όταν η προβολή είναι ενεργή. Μπορεί να δείχνει μια τιμή ή μια εικονική συσκευή.","per.set_t":"Στόχος {v}°","per.set_range":"Στόχος {lo}–{hi}°","per.set_h":"Στόχος {v}%","per.n_active":"{n} ενεργά","energy.room_devices":{"one":"{room} · {n} συσκευή","other":"{room} · {n} συσκευές"},"op.says_open":"{shutter} · {contact}: ανοιχτό","sx.person":"{name} (άτομο στο Sextant)","ed.g.place_devices":"Τοποθέτηση συσκευών","ed.side.overlay_points":"Σημεία προβολών"},"en":{"action":"Action","actions":"Actions","admin.new_place":"{n} new · Place them","admin.new_short":"{n} new","admin.new_title":{"one":"{n} new device · only admins see this","other":"{n} new devices · only admins see this"},"alloff.n_on":{"one":"{n} light is on.","other":"{n} lights are on."},"alloff.none":"No light is on right now.","alloff.q":"Turn all lights off?","appl.appliances":"Appliances","appl.done_unload":"Done · tap to unload","appl.door_open":"Door open","appl.drying":"Drying","appl.error":"Error","appl.finished":"Finished","appl.idle":"Idle","appl.min_elapsed":"{n} min elapsed","appl.min_left":"{n} min remaining","appl.hm_left":"{h} h {m} min remaining","appl.hm_elapsed":"{h} h {m} min elapsed","appl.paused":"Paused","appl.pct_done":"{n}% done","appl.run_coffee":"Brewing","appl.run_oven":"Cooking","appl.run_printer":"Printing","appl.running":"Running","appl.unavailable":"Status unavailable","appl.unloaded":"Unloaded","bar.more":"More buttons","bar.overlays":"Overlays","bar.scroll_back":"Scroll back","battery":"Battery","bond":"Bond","cancel":"Cancel","card.choose_plan":"Choose a plan (plan: <plan id>)","card.description":"Your floorplan with live overlays: Live, Lights, Comfort, Security, Network, Health and your own.","card.plan_missing":"Plan “{p}” not found. Check the plan id, or open the Floorplan Editor in the sidebar.","chip.n_of_on":"{n} of {t} on","chip.n_of_open":"{n} of {t} open","chip.n_on":"{n} on","chip.n_open":"{n} open","chip.off":"Off","chip.on":"On","clean.cant_room":"Your robot can't clean a single room from Home Assistant (needs its room mapping, Home Assistant 2026.3+).","clean.clean_now":"Clean now","clean.cleaned":"Cleaned {t}.","clean.cleaned_by":"Cleaned {t} by {by}.","clean.cleaning_l":"cleaning","clean.cleaning_now":"Cleaning now","clean.due":"Due","room.size":"Room size","clean.every_d":"every {n} d","clean.in_d":"in {n} d","clean.last7":"Last 7 days","clean.last_cleaned":"Last cleaned","clean.last_time":"Cleaned last time","clean.leg_fresh":"Fresh","clean.leg_now":"Now","clean.map_hint":"Map this room to one of the robot's rooms in its settings (Map vacuum segments to areas) to clean it from here.","clean.never":"never","clean.none_yet":"No cleaning recorded here yet.","clean.not_cleaned":"not cleaned","clean.now":"now","clean.now_with":"Clean now with {r}","clean.robot_usually":"Robot usually cleans","clean.usually_takes":"Usually takes","climate.auto":"Auto","climate.cooling":"Cooling","climate.defrosting":"Defrosting","climate.dry":"Dry","climate.drying":"Drying","climate.fan":"Fan","climate.heating":"Heating","climate.idle":"Idle","climate.off":"Off","climate.preheating":"Preheating","close":"Close","conn.radio":"Wireless","cover.all":"All","cover.close":"Close","cover.close_all":"Close all","cover.open":"Open","cover.open_all":"Open all","cover.position":"Position","cover.stop":"Stop","cover.stop_all":"Stop all","details":"Details","details_more":"Details ›","edit.hide_here":"Hide it here (in this overlay only)","energy.grid":"Grid","energy.last24":"Last 24 h","energy.loading":"Loading energy…","energy.no_data":"Energy data not available","energy.none_yet":"No devices in Home Assistant's Energy settings yet. Add them under Settings → Dashboards → Energy, and they show here.","energy.not_on_plan":"Not on this plan","energy.now_live":"Now (live)","energy.on_plan":"On the plan","energy.panel":"Electrical panel","energy.place_panel":"Place the Electrical panel in the Floorplan Editor ({@ed.g.place_devices} → {@ed.side.overlay_points}) to see the flow lines.","energy.rooms_darker":"Rooms: darker = more energy","energy.scrub":"Energy: the last 24 hours, hour by hour","energy.solar":"Solar","floor.change_a":"Floor {f}, change floor","floor.change_t":"{f}: change floor","floor.down":"Floor down","floor.floors":"Floors","floor.left":"Plan to the left","floor.right":"Plan to the right","floor.up":"Floor up","graphs_more":"Graphs ›","heat.estimated":"Estimated between sensors","heat.room_temp":"Room temperature","heat.strength":"Heatmap strength","hist.not_enough":"Not enough history yet","humidity":"Humidity","humidity_details":"Humidity details","humidity_l":"humidity","lay.air":"AC air flow","lay.heating":"Heating","lay.hc":"Heating & cooling","lay.hc_air":"Air conditioning","lay.hc_rads":"Radiators","lay.hc_ufh":"Underfloor heating","lay.all_sensors":"All sensors","lay.cams":"Cameras","lay.clim":"Climate devices","lay.fill":"Room shading","lay.flow":"Flow lines","lay.heat":"Heatmap","lay.house":"House plan","lay.night":"Night (this screen)","lay.sunpath":"Sun & Moon","sun.rise":"Sunrise","sun.set":"Sunset","sun.day":"Daylight","sun.elev":"Elev.","sun.az":"Az.","sun.north":"North","sun.n":"N","moon.rise":"Moonrise","moon.set":"Moonset","moon.phase":"Phase","moon.p0":"New moon","moon.p1":"Waxing crescent","moon.p2":"First quarter","moon.p3":"Waxing gibbous","moon.p4":"Full moon","moon.p5":"Waning gibbous","moon.p6":"Last quarter","moon.p7":"Waning crescent","lay.labels":"Temperature labels","lay.pall":"Rings around all proxies","lay.path":"Cleaning path","lay.path_last":"Path of the last run","lay.pdist":"People distance","lay.reset":"Back to the card's defaults","lay.rooms":"Room names","lay.activity":"Room activity","lay.lmarkers":"Light markers","lay.lux":"Illuminance sensors","lay.levels":"Light levels","ll.live":"Live","ll.sim":"Night simulation","ll.dark":"Dark","ll.moderate":"Moderate","ll.bright":"Bright","ll.try":"Try a light here","ll.output":"Light output","ll.preview":"Preview","ll.sim_only":"Simulation only","ll.estimated":"Estimated, not measured","lux.light":"Light","lux.dark":"Dark","ll.one_virtual":"1 virtual light","ll.n_virtual":"{n} virtual lights","ll.reset_all":"Reset all","ll.remove":"Remove this light","ll.m_ceiling":"Ceiling","ll.m_wall":"Wall","ll.m_table":"Table","ll.m_floor":"Floor lamp","ll.rooms":"Room levels","ll.drag_hint":"Drag the virtual light to reposition it.","ll.sug":"Lighting suggestions","ll.live_what":"Current lighting, including natural light.","ll.sim_what":"All lights simulated on, with inside doors open and no daylight.","ll.back_live":"Back to Live light levels","ll.sim_note":"All lights on · Inside doors open","layers":"Layers","leg.colour_strength":"Colour strength","mob.afternoon":"Good afternoon","mob.air_good":"Air good","mob.air_l":"Air","mob.air_mod":"Air moderate","mob.air_poor":"Air poor","mob.alarm_panel":"Alarm","mob.alert":"Alert","mob.all_closed":"All closed","mob.all_devices":"All devices","mob.all_fine":"All fine","mob.all_good":"All good","mob.all_good_s":"all good","mob.all_off":"All off","mob.all_online":"All online","mob.appliances":"Appliances","mob.aq_0":"Good","mob.aq_1":"Moderate","mob.aq_2":"Poor","mob.as_grid":"Show as a grid","mob.as_row":"Show as a row","mob.away":"Away","mob.back":"Back","mob.battery":"Battery {n}%","mob.brightness":"Brightness","mob.cameras":"Cameras","mob.card_desc":"Your home on the phone: rooms, devices and overlays from the Floorplan.","mob.card_name":"Device Floorplan (mobile)","mob.cfg_hide_header":"Hide Home Assistant's top bar on phones","mob.cfg_hide_help":"Only on this dashboard and while it is open; ☰ at the bottom opens the menu. To edit the dashboard, add ?edit=1 to its address.","mob.cfg_layout":"Layout","mob.cfg_layout_help":"Automatic: the house explorer when a phone is turned sideways.","mob.cfg_people":"Household","mob.cfg_people_help":"The people counted as home / away. Empty: everyone in Home Assistant.","mob.cfg_room_order":"Room order","mob.cfg_sections":"Home page sections","mob.cfg_sections_help":"Which sections the Home page shows, in this order.","mob.cfg_source":"Settings from","mob.cfg_source_own":"The plan's own settings","mob.cfg_source_help":"The Floorplan card whose overlays, devices, people, scenes and look the mobile card uses (never its layout).","mob.climate_to":"{s} to {t}°","mob.control":"Control","mob.details":"Details","mob.devices":"Devices","mob.door":"Door","mob.door_open":"Door open","mob.energy":"Energy","mob.evening":"Good evening","mob.floor_down":"Floor below","mob.floor_up":"Floor above","mob.floors":"Floors","mob.g_appl":"Appliances","mob.g_comfort":"Comfort","mob.g_lights":"Lights","mob.g_media":"Media","mob.g_other":"Other","mob.g_security":"Security","mob.hide":"Hide","mob.hint_land":"Tap a room to open it, or a device to control it","mob.hint_port":"Tap a room to open it","mob.home":"Home","mob.home_control":"Home control","mob.house_hint":"Tap a floor to open it","mob.in_room":"in {room}","mob.inside":"Inside","mob.k_of_n_home":"{k}/{n} home","mob.last":"Last run","mob.last_run":"Last run {t}","mob.layout_auto":"Automatic","mob.layout_landscape":"Always landscape","mob.layout_portrait":"Always portrait","mob.lights_on":{"one":"{n} light on","other":"{n} lights on"},"mob.measured":"now, from the devices with a power reading","mob.menu":"Home Assistant menu","mob.morning":"Good morning","mob.n_attention":{"one":"{n} needs a look","other":"{n} need a look"},"mob.n_devices":{"one":"{n} device","other":"{n} devices"},"mob.n_floors":{"one":"{n} floor","other":"{n} floors"},"mob.n_home":{"one":"{n} person home","other":"{n} people home"},"mob.n_low":{"one":"{n} low battery","other":"{n} low batteries"},"mob.n_offline":{"one":"{n} offline","other":"{n} offline"},"mob.n_on":{"one":"{n} on","other":"{n} on"},"mob.n_rooms":{"one":"{n} room","other":"{n} rooms"},"mob.n_shown":{"one":"{n} shown","other":"{n} shown"},"mob.n_warn":{"one":"{n} warning","other":"{n} warnings"},"mob.need_att":{"one":"{n} needs attention","other":"{n} need attention"},"mob.needs_look":"Needs a look","mob.next_room":"Next room","mob.no_people":"No people","mob.no_plans":"No Floorplan plans yet: draw one in the Floorplan Editor.","mob.no_room":"No room","mob.nothing":"Nothing here","mob.now_n":{"one":"{n} thing going on","other":"{n} things going on"},"mob.offline":"Offline","mob.open":"Open","mob.open_n":{"one":"{n} open","other":"{n} open"},"mob.openings":"Openings","mob.order_active":"Most active first","mob.order_alpha":"Alphabetical","mob.order_plan":"Plan order","mob.outside":"outside","mob.outside_l":"Outside","mob.people":"People","mob.power":"Power","mob.prev_room":"Previous room","mob.program":"Program","mob.quiet":"Quiet","mob.rooms":"Rooms","mob.search":"Search devices or rooms","mob.sec_appliances":"Appliances","mob.sec_cameras":"Cameras","mob.sec_control":"Home control","mob.sec_rooms":"Rooms","mob.see_all":"See all","mob.show_plan":"Show the plan","mob.shutters":"Shutters","mob.status":"Status","mob.too_cold":"Colder than the comfortable range","mob.too_dry":"Drier than the comfortable range","mob.too_humid":"More humid than the comfortable range","mob.too_warm":"Warmer than the comfortable range","mob.whole_home":"whole home","motion.clear":"Clear","motion.detected":"Detected","occ.clear":"Clear","occ.detected":"Detected","smoke.clear":"Clear","smoke.detected":"Detected","gas.clear":"Clear","gas.detected":"Detected","co.clear":"Clear","co.detected":"Detected","sound.clear":"Clear","sound.detected":"Detected","vibration.clear":"Clear","vibration.detected":"Detected","mow.cleaned":"Mowed {t}.","mow.cleaned_by":"Mowed {t} by {by}.","mow.cleaning_l":"mowing","mow.cleaning_now":"Mowing now","mow.last_cleaned":"Last mowed","mow.last_cleaning":"Last mowing","mow.last_time":"Mowed last time","n_devices":{"one":"{n} device","other":"{n} devices"},"net.ap":"Access point","net.cable":"cable","net.cable_lan":"Cable (LAN)","net.connected_devices":"Connected devices ({n})","net.connected_here":"Connected here","net.connection":"Connection","net.connections":"Connections","net.default":"Default","net.fair":"fair","net.good":"good","net.hub_links":"Hub / bridge links","net.includes":"Includes","net.legend":"Legend","net.link":"Link","net.no_lqi":"No link quality known yet (Zigbee data is loaded for admins).","net.no_signal":"No signal value: enable this device's signal sensor in Home Assistant to see it here.","net.not_connected":"not connected","net.not_on_floor":"not on this floor","net.on_floor":"on this floor","net.path":"Path","net.refresh":"Refresh","net.rescan":"Scan the Zigbee network again","net.role":"Role","net.router":"Router","net.scanning":"Scanning…","net.show_hide":"Show / hide","net.show_hide_range":"Show / hide links in this range","net.signal":"Signal","net.through":"Through {d}","net.through_k":"Through","net.via_hub":"through hub / bridge","net.weak":"weak","net.wifi_links":"Wi-Fi / LAN links","net.wifi_net":"Wi-Fi network","net.zha_at":"Zigbee data updated at {t}","net.z2m_first":"Press Refresh to read the links","net.z2m_scan":"Zigbee2MQTT scans the network. This can take a few minutes; devices may respond more slowly meanwhile.","net.z2m_failed":"No new map received","net.zigbee_links":"Zigbee links","newov.add":"Add to this card","newov.energy":". Then place your energy sensors in the Floorplan Editor ({@ed.g.place_devices} → {@ed.side.overlay_points}) for the flow lines.","newov.not_now":"Not now","newov.text":"New: {o} overlay","offline":"Offline","open_more":"Open ›","ov.cleaning":"Cleaning","ov.comfort":"Comfort","ov.custom":"Custom","ov.energy":"Energy","ov.health":"Health","ov.lights":"Lights","ov.live":"Live","ov.network":"Network","ov.people":"People","ov.plan":"Plan","ov.security":"Security","people.home":"Home","people.home_unknown":"home, room unknown","people.not_sure":"not sure","ph.average":"average","ph.highest":"highest","ph.lowest":"lowest","ph.one":"one sensor","phantom":"Phantom","phantom.place_hint":"Place these devices on the plan in the Floorplan Editor to see each one on its own.","press.do":"Press","press.q":"Press “{b}”?","robot.area":"Area","robot.charging":"Charging","robot.charging_l":"charging","robot.cleaning":"Cleaning","robot.consumables":"Consumables","robot.continue":"Continue","robot.dock":"Dock","robot.docked":"Docked","robot.error":"Error","robot.idle":"Idle","robot.last_cleaning":"Last cleaning","robot.pause":"Pause","robot.paused":"Paused","robot.returning":"Returning","robot.settings":"Settings","robot.start":"Start","robot.this_run":"This run","robot.took":"Took","role.ap":"Router / access point","role.btproxy":"Bluetooth proxy","role.coordinator":"Coordinator","role.device":"Device","role.end":"End device","role.gp":"Battery-free (Green Power)","role.hub":"Hub / bridge","role.router":"Router / repeater","role.unavailable":"Unavailable","role.unknown":"Unknown","rp.avg_temp":"Average room temperature ({u}), lowest–highest","rp.back_now":"Back to now","rp.before":"Before the loaded {n} h: showing their start","rp.close":"Close Home Replay","rp.day":"Day","rp.future":"That time is still to come: showing Now","rp.go":"Go","rp.goto":"Go to a day and time","rp.name":"Home Replay","rp.next":"Next event","rp.no_switch":"Replay: tap ← Now to switch devices","rp.now":"Now","rp.overlay":"Overlay to replay","rp.pause":"Pause","rp.play":"Play","rp.prev":"Previous event","rp.range":"Range","rp.short":"Replay","rp.speed":"Speed","rp.tap_goto":"Tap to go to a day and time","rp.time":"Replay time","rp.time_input":"Time (seconds optional)","rp.today":"Today","rp.yesterday":"Yesterday","save.cam_failed":"Couldn't save the camera spot.","scene.all_off":"All off","scene.all_on":"All on","scene.bar":"Light scenes","scene.n":"Scene {n}","sec.all_closed":"All closed","sec.all_secure":"All secure","sec.n_open":"{n} open","shortcut":"Shortcut","temperature":"Temperature","temperature_details":"Temperature details","temperature_l":"temperature","this_device":"This device","time.ago":"{t} ago","time.just_now":"just now","time.now":"now","tip.close":"Close this tip","tip.go":"Try them","tip.new_in":"New in {v}","tip.text":"Five languages, direct brightness control and simpler {@layers}","toast.cleaning_started":"Cleaning started","toast.no_shortcuts_editing":"Shortcuts aren't run while editing","toast.pressed":"Pressed · {b}","toast.preview_not_run":"Preview: “{b}” isn't run while editing","toast.unavailable":"{d} is unavailable","toast.gone":"{d} is no longer provided by Home Assistant. If you removed it, remove it from the plan in the Floorplan Editor.","toast.would_open":"Would open: {u}","toast.would_press":"Would press: {b}","turn_off":"Turn off","turn_on":"Turn on","unavailable_l":"unavailable","unit.d":"{n} d","unit.h":"{n} h","unit.min":"{n} min","yes":"yes","mob.cfg_scope":"What the dashboard includes","mob.cfg_scope_help":"The whole property follows your property when you add or change floors. Only selected plans shows exactly the floorplans below.","mob.scope_property":"The whole property","mob.scope_selected":"Only selected plans","mob.cfg_plans":"Floorplans","mob.cfg_plans_help":"Used with Only selected plans (and when there is no property). Empty: every floorplan.","mob.cfg_open_floor":"Opens on","mob.cfg_open_floor_help":"Where the Home page starts.","mob.open_main":"Main floor","mob.open_card":"Same as the Floorplan card","mob.open_devices":"Floor with the most devices","people.on_plan":"{room}, on {plan}","mob.site_floors":{"one":"Site + {n} floor","other":"Site + {n} floors"},"mob.whole_property":"{name} (whole property)","zoom.fit":"Fit","mob.cfg_zoom":"Pinch to zoom","mob.cfg_zoom_help":"Landscape: two fingers zoom the plan, one finger moves it while zoomed.","mob.zoom_on":"On (default)","mob.zoom_off":"Off","mob.close":"Close","act.title":"Home activity","act.tab_just":"Just happened","act.tab_review":"Home review","act.live":"Live · last 2 hours","act.filter":"Show","act.f_all":"All activity","act.f_att":"Needs attention","act.h_hour":"Last hour","act.h_earlier":"Earlier","act.h_review":"Today's home review","act.h_notable":"Notable events today","act.more":"Show earlier activity","act.empty":"Nothing happened in the last 2 hours.","act.empty_att":"Nothing needed attention in the last 2 hours.","act.loading":"Loading…","act.now":"just now","act.min_ago":"{n} min ago","act.dur_m":"{m} min","act.dur_h":"{h} h","act.dur_hm":"{h} h {m} min","act.opened":"{n} opened","act.closed":"{n} closed","act.on":"{n} turned on","act.off":"{n} turned off","act.openclose_opened":"{n} opened and closed","act.openclose_closed":"{n} closed and opened","act.onoff_on":"{n} turned on and off","act.onoff_off":"{n} turned off and on","act.lock_locked":"{n} locked and unlocked","act.lock_unlocked":"{n} unlocked and locked","act.times":"{n} switched {k} times","act.locked":"{n} locked","act.unlocked":"{n} unlocked","act.jammed":"{n} is jammed","act.leak_detected":"Leak detected","act.leak_cleared":"Leak cleared","act.smoke_detected":"Smoke detected","act.smoke_cleared":"Smoke cleared","act.gas_detected":"Gas detected","act.gas_cleared":"Gas cleared","act.co_detected":"Carbon monoxide detected","act.co_cleared":"Carbon monoxide cleared","act.heat_detected":"Heat detected","act.heat_cleared":"Heat cleared","act.safety_detected":"Safety alert","act.safety_cleared":"Safety alert cleared","act.clean_start":"{n} started cleaning","act.mow_start":"{n} started mowing","act.robot_finished":"{n} finished","act.robot_stuck":"{n} is stuck","act.finished":"{n} finished","act.mode":"{n} set to {s}","act.armed":"Alarm armed ({s})","act.alarm_disarmed":"Alarm disarmed","act.alarm_triggered":"Alarm triggered","act.arrived":"{n} arrived home","act.left":"{n} left home","act.zone":"{n} is at {z}","act.offline":"{n} went offline","act.online":"{n} is back online","act.air_good":"Air quality is good again","act.air_mod":"Air quality became moderate","act.air_poor":"Air quality became poor","act.t_low":"Colder than comfort","act.t_high":"Warmer than comfort","act.t_ok":"Back to comfort","act.h_low":"Drier than comfort","act.h_high":"More humid than comfort","act.h_ok":"Back to comfort","act.g_light_on":"{k} lights turned on","act.g_light_off":"{k} lights turned off","act.g_cover_opened":"{k} shutters opened","act.g_cover_closed":"{k} shutters closed","act.g_opening_opened":"{k} doors and windows opened","act.g_opening_closed":"{k} doors and windows closed","act.notifs":{"one":"{n} notification","other":"{n} notifications"},"act.notifs_sub":"From Home Assistant","act.notif":"Notification","act.no_notifs":"No notifications.","act.dismiss":"Dismiss","act.dismiss_all":"Dismiss all","act.r_issues":"Current issues","act.r_issues_s":"See what needs attention now","act.r_air":"{r} air quality","act.r_air_s":"Poor for {d} today","act.r_open_s":"Open for a total of {d}","act.r_resolved":"Today, resolved after {d}","act.r_active":"Today, still active","act.r_today":"Today","act.r_robot_done":"Cleaning completed","act.r_robot_stuck":"Got stuck today","act.r_robot_run":"Started today","act.r_finished_at":"Finished at {t}","act.r_family":"Family arrivals","act.r_family_s":{"one":"{n} person returned home","other":"{n} people returned home"},"act.r_offline_s":"Offline for {d} today","act.r_quiet":"A quiet day: nothing notable so far.","ps.title":"Display settings","ps.lead":"Only you see these changes, on every phone you use.","ps.density":"Density","ps.density_compact":"Compact","ps.density_balanced":"Balanced","ps.density_detailed":"Detailed","ps.look":"Look","ps.look_light":"Light","ps.look_dark":"Dark","ps.look_auto":"Follow HA","ps.sections":"Home sections","ps.up":"Move up","ps.down":"Move down","ps.hide":"Hide","ps.show":"Show","ps.reset":"Reset to the dashboard's settings","appl.since_restart":"Since HA restarted","act.ha_restart":"Home Assistant restarted","act.down":"down {d}","act.r_ha":{"one":"Home Assistant restarted","other":"Home Assistant restarted {n} times"},"act.t_drop":"Temperature dropped {d}°","act.t_rise":"Temperature rose {d}°","act.h_drop":"Humidity dropped {d}%","act.h_rise":"Humidity rose {d}%","floor.views":"Views","mob.no_issues":"Nothing needs a look right now.","op.leg":"Doors & windows","op.leg_open":"Open","op.leg_alert":"Open, alert","op.leg_mis":"Shutter closed, contact open","op.leg_lock":"Locked / unlocked","op.left":"Left","op.right":"Right","op.shutter":"Shutter","op.h_shs_open":"Shutters open","op.h_shs_closed":"Shutters closed","op.h_shs_part":"Shutters partly open","op.h_sh_open":"Shutter open","op.h_sh_closed":"Shutter closed","op.h_sh_part":"Shutter partly open","op.h_open":"Open","op.h_closed":"Closed","op.h_x_locked":"{s} and locked","op.h_x_unlocked":"{s} and unlocked","op.h_locked":"Locked","op.h_unlocked":"Unlocked","op.s_all_closed":"All closed","op.s_n_open":"{n} of {m} open","op.sh_left":"Left shutter","op.sh_right":"Right shutter","op.sh_one":"Shutter","op.both":"Control both","op.sens":"Window & sensors","op.sens_n":"{n} sensors · {s}","op.lock":"Lock","op.unlock":"Unlock","op.w_open":"Window open","op.w_closed":"Window closed","op.d_open":"Door open","op.d_closed":"Door closed","op.sens_d":"Door & sensors","op.sh_sens_open":"Shutter sensor open","op.sens_open":"Sensor open","op.cv_curtain":"Curtain","op.cv_curtains":"Curtains","op.cv_roller":"Roller","op.cv_rollers":"Rollers","op.h_cv_open":"Curtain open","op.h_cv_closed":"Curtain closed","op.h_cv_part":"Curtain partly open","op.h_cvs_open":"Curtains open","op.h_cvs_closed":"Curtains closed","op.h_cvs_part":"Curtains partly open","op.h_rl_open":"Roller open","op.h_rl_closed":"Roller closed","op.h_rl_part":"Roller partly open","op.h_rls_open":"Rollers open","op.h_rls_closed":"Rollers closed","op.h_rls_part":"Rollers partly open","mob.n_win_open":{"one":"{n} window open","other":"{n} windows open"},"mob.n_door_open":{"one":"{n} door open","other":"{n} doors open"},"mob.cap_lights":"lx = measured light · Light / Dark = light sensors","mob.cap_comfort":"temperature · humidity · air quality","mob.cap_security":"doors, windows, locks and the alarm","mob.cap_network":"each device's connection and signal","mob.cap_health":"batteries and devices that need attention","mob.cap_cleaning":"time since each room was last cleaned","mob.cap_energy":"power now, by device","mob.k_of_n_on":"{k} of {n} on","mob.n_issues":{"one":"{n} issue","other":"{n} issues"},"mob.k_of_n_online":"{k}/{n} online","mob.today":"{v} today","mob.w_house":"{w} house","mob.on_plan":"On the plan · {w}","tb.thermal":"Thermal behaviour","tb.cools_down":"Cools down","tb.warms_up":"Warms up","tb.cools_ac":"Cools with AC","tb.warms_no_ac":"Warms up without AC","tb.what_d":"In 2 hours without heating","tb.what_w":"In 1 hour with heating","tb.what_c":"In 1 hour with AC","tb.what_u":"In 2 hours without AC","tb.t_d":"How much it cools in 2 hours without heating","tb.t_w":"How much it warms in 1 hour with heating","tb.t_c":"How much it cools in 1 hour with AC","tb.t_u":"How much it warms up in 2 hours without AC","tb.t_o":"How much it cooled with a door or window open","tb.n_outside":"{r} outside","tb.now_v":"now {v}","tb.last_days":{"one":"Last {n} day","other":"Last {n} days"},"tb.not_yet":"Not enough measurements yet","tb.only_n":{"one":"Only {n} time so far","other":"Only {n} times so far"},"tb.reading":"Reading Home Assistant's history…","tb.no_answer":"Could not read it now. Try again later.","tb.room":"Room","tb.outside":"Outside","tb.prev_day":"Previous day","tb.next_day":"Next day","tb.heating":"Heating","tb.cooling":"Cooling","tb.central":"Central heating","tb.ac":"AC","tb.sunlight":"Sunlight","tb.doors":"Doors & windows","tb.closed":"closed","tb.not_on":"off","tb.no_data":"no data","tb.n_opened":"{n} opened","tb.h_min":"{h} h {m} min","tb.sliding":"Sliding door","tb.door":"Door","tb.window":"Window","tb.the_sliding":"the sliding door","tb.the_door":"the door","tb.the_window":"the window","tb.i_heat_open":"The heating ran for {n} minutes while {o} was open.","tb.i_cool_open":"The cooling ran for {n} minutes while {o} was open.","tb.i_fast":"This room cools down faster than any other comparable room.","tb.i_slow":"This room cools down slower than any other comparable room.","tb.no_temp":"No temperature for this room: none of its thermometers can be used.","tb.show_health":"Show in Health","tb.stuck_at":"Stuck at {v}","tb.for_day":"for more than a day","tb.for_days":{"one":"for {n} day","other":"for {n} days"},"tb.more_10":"for more than 10 days","tb.stuck_what":"This reading no longer changes, so Comfort and Thermal behaviour leave it out. Try pairing the device again.","tb.device_page":"Device page","tb.row_cools":"Cools {v}","tb.row_warms":"Warms {v}","set.it_s_running":"it's running","set.it_s_open":"it's open","set.motion_is_detected":"motion is detected","set.someone_is_there":"someone is there","set.it_s_playing":"it's playing","set.it_s_unlocked":"it's unlocked","set.it_s_on":"it's on","set.not_found":"{id} (not found)","set.what_the_card_includes":"What the card includes","set.whole_property":"Whole property","set.only_selected_plans":"Only selected plans","set.plan_of_this_floor":"Plan of this floor","set.move_left":"Move left","set.move_right":"Move right","set.remove_this_floor_from_the_card":"Remove this floor from the card","set.to_add_other_plans_choose_only":"To add other plans, choose {@set.only_selected_plans}","set.add_a_floor":"Add a floor","set.part_of_your_property_the_card":"Part of your property: the card shows its plans in this order. Change them in the Floorplan Editor → {@ed.head.settings_and_tools} → {@ed.head.property} → {@ed.act.buildings_and_floors}.","set.to_add_other_plans_choose_only_2":"To add other plans, choose {@set.only_selected_plans}.","set.the_markers_and_rooms_below_belong":"The Markers and Rooms below belong to this floor. On the card, the floor button under {@layers} switches floors.","set.add_floors_with_to_switch_between":"Add floors with + to switch between them on the card.","set.open_the_card_editor":"Open the Card Editor","set.no_plan_yet":"No plan yet","set.overlays_overlay_bar":"{join} · {n} overlays · Overlay Bar: {pos}","set.site_plan":"site plan","set.show_the_whole_property_site_plan":"Show the whole property ({name}: site plan, House floors and buildings)","set.the_last_one_shown_on_this":"The last one shown on this screen","set.floor_when_the_card_opens":"Floor when the card opens","set.new":"{label} ✨ new","set.custom":"Custom","set.all_connections":"All connections","set.below_the_plan":"Below the plan","set.above_the_plan":"Above the plan","set.left_of_the_plan":"Left of the plan","set.right_of_the_plan":"Right of the plan","set.side_rail_left_full_height_at":"Side Rail, left (full height, at the card's edge)","set.side_rail_right_full_height_at":"Side Rail, right (full height, at the card's edge)","set.hidden_switch_from_other_cards_see":"Hidden (switch from other cards, see Card ID)","set.contrast_dark_on_a_light_theme":"Contrast (dark on a light theme, light on a dark theme)","set.theme_colour":"Theme colour","set.dark":"Dark","set.transparent_the_buttons_alone":"Transparent (the buttons alone)","set.pill":"Pill","set.tiles":"Tiles","set.circles":"Circles","set.small":"Small","set.medium":"Medium","set.large":"Large","set.icons_and_labels":"Icons and labels","set.icons_only":"Icons only","set.reserve_space_the_plan_fits_beside":"Reserve space (the plan fits beside it)","set.float_over_the_plan":"Float over the plan","set.automatic_away_from_a_side_overlay":"Automatic (away from a side Overlay Bar)","set.top_right_of_the_plan":"Top right of the plan","set.top_left_of_the_plan":"Top left of the plan","set.bottom_right_of_the_plan":"Bottom right of the plan","set.bottom_left_of_the_plan":"Bottom left of the plan","set.in_the_overlay_buttons":"In the overlay buttons","set.hidden":"Hidden","set.next_to_the_layers_button_round":"Next to the {@layers} button (round, on the plan)","set.in_the_overlay_bar_its_last":"In the Overlay Bar (its last button)","set.overlay_names":"Overlay names","set.the_plan_s_default_set_in":"The plan's default (set in the Floorplan Editor)","set.custom_for_this_card":"Custom for this card","set.top_space_left_below":"Top (space left below)","set.centred":"Centred","set.live_what_it_shows":"Live: what it shows","set.glow_only_tap_the_glow_to":"Glow only (tap the glow to switch off)","set.markers":"Markers","set.classic_bars_as_before":"Classic (bars, as before)","set.realistic_doors_windows_and_shutters_as":"Realistic (doors, windows and shutters as they are)","set.hidden_live_shows_only_what_s":"Hidden ({@ov.live} shows only what's on or happening)","set.faint":"Faint","set.flash_when_you_tap_the_plan":"Flash when you tap the plan where there is nothing","set.a_faint_outline":"A faint outline","set.nothing":"Nothing","set.room_pulse_the_room_s_edges":"Room pulse (the room's edges glow)","set.icons":"Icons","set.both":"Both","set.cameras_live_and_security":"Cameras ({@ov.live} and {@ov.security})","set.on_the_plan_next_to_each":"On the plan, next to each camera","set.in_a_strip_film_in_the":"In a strip (film), in the space around the plan","set.lights":"Lights","set.small_and_faint":"Small and faint","set.normal":"Normal","set.comfort":"Comfort","set.average":"Average","set.lowest":"Lowest","set.highest":"Highest","set.security":"Security","set.always":"Always","set.at_night_sunset_to_sunrise":"At night (sunset to sunrise)","set.during_specific_hours":"During specific hours","set.same_as_live":"Same as {@ov.live}","set.network":"Network","set.health":"Health","set.energy":"Energy","set.cleaning":"Cleaning","set.look":"Look","set.icon_and_value_e_g_45":"Icon and value (e.g. 45 % next to a shutter)","set.icon_only":"Icon only","set.on_hover":"On hover","set.off":"Off","set.info_chips_temperatures_ac_battery_energy":"Info chips (temperatures, AC, battery, energy…)","set.dark_glass_default":"Dark glass (default)","set.light":"Light","set.follow_the_theme":"Follow the theme","set.custom_colour":"Custom colour","set.solid":"Solid","set.normal_default":"Normal (default)","set.see_through":"See-through","set.extra_large":"Extra large","set.tap":"Tap","set.long_press":"Long press","set.pinch_to_zoom_and_swipe":"Pinch to zoom & swipe","set.plan":"Plan","set.title_on_the_card_optional_empty":"Title on the card (optional, empty = none)","set.which_buttons_in_which_order_drag":"Which buttons, in which order (drag to reorder). New overlays from updates appear here, marked ✨","set.overlay_when_the_card_opens":"Overlay when the card opens","set.where_the_overlay_bar_is":"Where the Overlay Bar is","set.labels":"Labels","set.overlay_bar_background":"Overlay Bar background","set.buttons":"Buttons","set.size":"Size","set.automatic_status_on_the_card_s":"Automatic status on the card's overlay buttons (lights on, doors open, low batteries, offline devices)","set.plan_position_in_a_fixed_height":"Plan position in a fixed-height card (wall panel, sections)","set.space_for_the_overlay_bar":"Space for the Overlay Bar","set.space_around_the_plan":"Space around the plan","set.same_on_all_four_sides":"Same on all four sides","set.all_sides_space_trim":"All sides (+ space, − trim)","set.top":"Top","set.right":"Right","set.bottom":"Bottom","set.left":"Left","set.layers_button_viewers_switch_room_names":"Layers button (viewers switch room names and other layers). Beside a side Overlay Bar it always sits on the plan's other side","set.home_replay_button":"Home Replay button","set.show_release_tips_admins_only_one":"Show release tips (admins only: one tip per new version, until closed)","set.size_of_the_camera_pictures":"Size of the camera pictures","set.where_the_camera_pictures_are":"Where the camera pictures are","set.lights_show_as":"Lights show as","set.doors_and_windows_show_as":"Doors & windows show as","set.motion_and_presence_show_as":"Motion and presence show as","set.things_that_are_off":"Things that are off","set.touch_areas_devices_drawn_in_your":"Touch areas (devices drawn in your plan) show","set.show":"Show","set.closed_doors_and_idle_sensors_small":"Closed doors and idle sensors: small and faint","set.values_next_to_icons_thermostat_temperature":"Values next to icons (thermostat temperature, open lamps)","set.include_switches_and_plugs_that_run":"Include switches and plugs that run lights","set.show_brightness_of_lights_that_are":"Show brightness % next to lights that are on","set.lights_that_are_off":"Lights that are off","set.all_off_button":"“All off” button","set.all_on_button":"“All on” button","set.heatmap_shown_by_default_viewers_can":"Heatmap shown by default (viewers can switch it under {@layers})","set.heatmap_strength_viewers_can_change_it":"Heatmap strength (viewers can change it with the slider under the plan)","set.strength_of_the_last_cleaned_colours":"Strength of the Last cleaned colours (viewers can change it with the slider under the plan)","set.temperature_labels_shown_by_default":"Temperature labels shown by default","set.climate_devices_acs_thermostats_shown_by":"Climate devices (ACs, thermostats) shown by default","set.ac_air_flow_shown_by_default":"AC air flow shown by default","set.comfortable_temperature_from_empty_19":"Comfortable temperature from (empty: 19°)","set.up_to_empty_25":"… up to (empty: 25°)","set.comfortable_humidity_from_empty_30":"Comfortable humidity from (empty: 30%)","set.up_to_empty_60":"… up to (empty: 60%)","set.show_humidity":"Show humidity","set.also_devices_with_humidity_only":"Also devices with humidity only","set.bonds_and_phantoms_with_several_sensors":"Bonds and phantoms with several sensors show","set.acs_and_thermostats_as_climate_chips":"ACs and thermostats as climate chips (mode, room temperature, target)","set.background":"Background","set.house_picture_strength":"House picture strength","set.swipe_up_down_on_the_plan":"Swipe up / down on the plan to change floor, left / right between plans of one floor (touch screens)","set.size_separate_from_the_marker_size":"Size (separate from the marker size)","set.colour":"Colour","set.now_show_devices_from_w":"Now: show devices from (W)","set.flow_lines_shown_by_default_viewers":"Flow lines shown by default (viewers can switch them under {@layers})","set.alert_me_when_doors_or_windows":"Alert me when doors or windows are open","set.from":"From","set.until":"Until","set.also_show_alerts_in":"Also show alerts in","set.show_all_sensors_when_security_opens":"Show all sensors when {@ov.security} opens","set.show_cameras":"Show cameras","set.connections_shown_by_default":"Connections shown by default","set.layers_button_next_to_the_overlay":"Layers button next to the overlay buttons (viewers can switch connections)","set.draw_zigbee_links":"Draw Zigbee links","set.hide_zigbee_links_below_this_lqi":"Hide Zigbee links below this LQI","set.draw_hub_bridge_links_matter_bridges":"Draw hub / bridge links (Matter bridges, hubs)","set.draw_wi_fi_lan_links_to":"Draw Wi-Fi / LAN links to the router / access point (needs router device tracking)","set.legend_under_the_plan":"Legend under the plan","set.connection_names_next_to_icons":"Connection names next to icons","set.only_weak_and_fair_signals":"Only weak and fair signals","set.battery_is_low_below":"Battery is low below","set.only_low_batteries_and_offline_devices":"Only low batteries and offline devices","set.values_next_to_marker_icons_overlays":"Values next to marker icons (overlays that show values)","set.style":"Style","set.device_names":"Device names","set.card_id_lets_other_cards_switch":"Card ID (lets other cards switch this card's overlay)","set.hide_the_n_new_place_them":"Hide the “N new · Place them” button (admins only see it)","set.guide":"Guide","set.new_home_replay_the_round_button":"New: Home Replay (the round button beside {@layers}), and camera pictures in a strip.","set.card_settings":"Card settings","set.how_the_whole_card_looks_and":"How the whole card looks and works: the Overlay Bar, the overlays and what each shows, rooms and people. Floors: settings per floor.","set.card":"Card","set.floors":"Floors","set.rooms_on_this_floor":"Rooms on this floor","set.rooms_from_the_floorplan_editor_rename":"Rooms from the Floorplan Editor: rename them for the card or hide them.","set.buttons_on_this_floor":"Buttons on this floor","set.overlay_actions_and_light_scenes_shown":"Overlay actions and light scenes shown only on this floor. Those for every floor are under Card settings.","set.overlay_actions":"Overlay actions","set.light_scenes":"Light scenes","set.overlay_bar":"Overlay Bar","set.which_buttons_their_order_where_the":"Which buttons, their order, where the Overlay Bar sits and how it looks.","set.overlay_bar_hold_status_and_shortcuts":"Overlay Bar: hold, status and shortcuts","set.each_overlay_button_can_run_an":"Each overlay button can run an action on hold and show a status (dot, count, value, colour or another icon). Shortcuts are your own buttons: tap and hold run any Home Assistant action (open a page, a popup on this browser, reload…). A faint line separates card overlays, your own overlays and shortcuts; what doesn't fit scrolls in the bar.","set.overlay_actions_on_every_floor":"Overlay actions on every floor","set.your_own_buttons_under_the_plan":"Your own buttons under the plan, shown in one overlay (buttons for one floor are in the floor menu above): run any Home Assistant action (a script, a scene, the robot, another integration), open a page or a popup. Cleaning also shows the robot's own Start / Pause / Dock.","set.overlays":"Overlays","set.your_own_overlays_first_then_what":"Your own overlays first, then what each overlay shows.","set.your_own_overlays":"Your own overlays","set.overlay_buttons_of_your_own_e":"Overlay buttons of your own, e.g. “Downstairs lights” or “Plants”: pick the kinds of devices it shows; add single devices in Edit markers.","set.light_scenes_on_every_floor":"Light scenes on every floor","set.buttons_in_the_lights_overlay_scenes":"Buttons in the {@ov.lights} overlay (scenes for one floor are in the floor menu above). Stored in this card only, nothing is created in Home Assistant.","set.rooms":"Rooms","set.how_room_names_look_on_the":"How Room names look on the plan, and in which overlays they show by default.","set.people":"People","set.day_and_night":"Day & night","set.look_and_tap_behaviour":"Look and tap behaviour","set.reset_info_chips":"Reset Info chips","set.frame":"Frame","set.space_around_the_plan_or_trimmed":"Space around the plan (+) or trimmed margin (−), % of the image: markers and Rooms never move.","set.off_only_open_active_or_unavailable":"Off: only open, active or unavailable sensors show. Viewers can change it in {@layers} → {@lay.all_sensors}.","set.alerts_are_always_shown_in_security":"Alerts are always shown in {@ov.security} and in any additional overlays you select.","set.person":"Person","set.room_sensor_1":"Room sensor 1","set.room_sensor_2_fallback":"Room sensor 2 (fallback)","set.remove":"Remove","set.add_person":"Add person","set.show_people_in_these_overlays":"Show people in these overlays","set.let_your_home_follow_the_natural":"Let your home follow the natural rhythm of day and night.","set.preview":"Preview","set.appearance":"Appearance","set.night_begins":"Night begins","set.night_starts":"Night starts","set.night_ends":"Night ends","set.darkness":"Darkness","set.night_tone":"Night tone","set.natural_light":"Natural light","set.natural_light_enters_through_your_windows":"Natural light enters through your windows, following the position of the sun and moon.","set.set_your_home_s_orientation":"Set your home's orientation","set.df_uses_true_north_to_calculate":"DF uses True North to calculate where sunlight and moonlight enter your home.","set.set_true_north_in_floorplan_editor":"Set True North in Floorplan Editor","set.weather":"Weather","set.automatic":"Automatic","set.daylight_comes_in_through_your_doors":"Daylight comes in through your doors and windows and fades into your rooms. Closed shutters and curtains keep it out.","set.day":"Day","set.live":"Live","set.night":"Night","set.follow_the_sun":"Follow the sun","set.scheduled":"Scheduled","set.match_ha_theme":"Match HA theme","set.always_night":"Always night","set.cool_blue":"Cool blue","set.neutral":"Neutral","set.dim_inactive_devices":"Dim inactive devices","set.sunrise_and_sunset_colours":"Sunrise & sunset colours","set.sunlight_and_moonlight":"Sunlight & moonlight","set.doors_and_windows":"Doors & windows","set.apply_to_overlays":"Apply to overlays","set.devices_you_add":"devices you add","set.kinds":{"one":"{n} kind","other":"{n} kinds"},"set.add_overlay":"Add overlay","set.custom_2":"Custom {n}","set.by_kinds_new_devices_join_automatically":"By kinds (new devices join automatically)","set.only_devices_i_add_in_edit":"Only devices I add (in Edit markers)","set.glow_only":"Glow only","set.button_name":"Button name","set.icon":"Icon","set.which_devices":"Which devices","set.shows_these_kinds_the_order_below":"Shows these kinds (the order below decides what leads)","set.what_leads_first_match_the_rest":"What leads (first match) · the rest show as small lines","set.move_up":"Move up","set.remove_this_overlay":"Remove this overlay","set.none":"None","set.from_entities_i_pick":"From entities I pick","set.icon_colour":"Icon colour","set.dot":"Dot","set.badge_how_many_are_active":"Badge: how many are active","set.badge_short_value_e_g_62":"Badge: short value (e.g. 62%)","set.action":"Action {v}","set.every_floor":"every floor","set.add_action":"Add action","set.cleaning_the_robot_s_start_pause":"Cleaning: the robot's Start / Pause / Dock under the plan","set.action_2":"Action","set.name":"Name","set.shown_in":"Shown in","set.floors_none_ticked_every_floor":"Floors (none ticked = every floor)","set.tap_action":"Tap action","set.popup_title":"Popup title","set.card_in_the_popup_yaml_like":"Card in the popup (YAML, like any card)","set.hold":"Hold","set.hold_action":"Hold action","set.status_on_the_button":"Status on the button","set.entities":"Entities","set.shows":"Shows","set.colour_e_g_green_e5534b":"Colour (e.g. green, #E5534B)","set.else_when":"Else when","set.details_of_the_status_entity":"Details of the status entity","set.a_home_assistant_action_script_scene":"A Home Assistant action (script, scene, service, page…)","set.popup_on_this_browser_only_browser":"Popup on this browser only (browser_mod)","set.a_home_assistant_action":"A Home Assistant action","set.pick_a_card":"Pick a card","set.up":"Up","set.down":"Down","set.badge_with_how_many_of_the":"badge with how many of the lights the {@ov.lights} overlay shows are on","set.red_dot_when_a_door_or":"red dot when a door or window is open, the alarm armed or a lock unlocked (not shutters)","set.amber_dot_when_a_battery_is":"amber dot when a battery is low or a device offline","set.red_dot_when_a_device_is":"red dot when a device is offline","set.red_dot_when_a_robot_reports":"red dot when a robot reports an error, amber when it needs attention","set.reload_page":"reload page","set.open_a_page":"open a page","set.open_a_link":"open a link","set.assist":"Assist","set.no_status":"no status","set.auto_status":"auto status","set.icon_colour_2":"icon colour","set.shortcut":"Shortcut {v}","set.hidden_shortcut":"hidden shortcut","set.add_shortcut":"Add shortcut","set.shortcut_2":"Shortcut","set.show_in_the_overlay_bar_off":"Show in the Overlay Bar (off: it stays here with all its settings)","set.reload_this_page":"Reload this page","set.back_to_where_you_were":"Back to where you were","set.automatic_for_the_floor_shown_a":"Automatic: {v}, for the floor shown. A button you haven't set follows {i}Automatic status{/i} above.","set.a_home_assistant_action_page_link":"A Home Assistant action (page, link, action…)","set.scene":"Scene {v}","set.lights_saved_state":"{n} lights · saved state","set.lights_2":"{n} lights","set.add_scene":"Add scene","set.movie_night":"Movie night","set.lights_in_this_scene":"Lights in this scene","set.brightness_0_off_unless_the_state":"Brightness (0 = off), unless the state is saved below","set.or_run_a_home_assistant_scene":"…or run a Home Assistant scene / script instead","set.save_the_lights_current_state":"Save the lights' current state","set.remove_scene":"Remove scene","set.forget_saved_state":"Forget saved state","set.saved_on_off_brightness_and_colour":"Saved: on/off, brightness and colour of {n} light(s).","set.tip_set_the_lights_the_way":"Tip: set the lights the way you want them, then save their current state.","set.text_only":"Text only","set.text_on_a_chip":"Text on a chip","set.chip_with_the_room_s_icon":"Chip with the room's icon","set.room_names_shown_by_default_in":"Room names shown by default in (viewers can switch them under {@layers})","set.no_rooms_on_this_floor_yet":"No Rooms on this floor yet. Place them in the Floorplan Editor (step Rooms).","set.hide_these_rooms_on_the_card":"Hide these Rooms on the card","set.name_on_the_card":"{name}: name on the card","set.custom_room_names":"Custom Room names","set.choose_a_plan_first":"Choose a plan first.","set.all_overlays":"All overlays","set.only_in":"Only in {label}","set.same_device":"{name} (same device)","set.bonded":"{name} (bonded)","set.phantom":"{name} (phantom)","set.robot":"{nm} (robot)","set.hidden_2":"hidden","set.no_devices_match":"No devices match.","set.above":"above","set.on_open_home_automatic":"on / open / home… (automatic)","set.automatic_2":"Automatic: {short} · {val}","set.automatic_its_own_state":"Automatic: its own state","set.another_entity":"Another entity…","set.automatic_while_it_is_on":"Automatic: while it is On","set.this_device":"This device","set.is":"is","set.shows_as_on_when":"Shows as On when","set.highlight_when":"Highlight when","set.only_while_it_is_on":"Only while it is On","set.any_entity":"Any entity","set.no_value":"no value","set.hidden_here":"hidden here","set.added_by_you":"added by you","set.not_shown":"not shown","set.no_overlay_on_this_card_shows":"No overlay on this card shows this device.","set.automatic_3":"automatic","set.these_settings_are_for_only":"These settings are for {b}{lbl}{/b} only","set.shown_with_in_it_is_drawn":{"door":"Shown with {b}{name}{/b}: in {lbl} it is drawn as part of the door, with the door's settings.","window":"Shown with {b}{name}{/b}: in {lbl} it is drawn as part of the window, with the window's settings.","garage":"Shown with {b}{name}{/b}: in {lbl} it is drawn as part of the garage door, with the garage door's settings.","gate":"Shown with {b}{name}{/b}: in {lbl} it is drawn as part of the gate, with the gate's settings.","opening":"Shown with {b}{name}{/b}: in {lbl} it is drawn as part of the opening, with the opening's settings."},"set.open":"Open {name}","set.show_on_the_plan_in":"Show on the plan in {lbl}","set.added_by_you_2":"Added by you","set.shown_by_default":"Shown by default","set.for_all_overlays":"For all overlays","set.name_on_the_card_automatic":"Name on the card (automatic: {name})","set.automatic_comfort_setting_or_the_editor":"Automatic ({@ov.comfort} setting, or the Editor's choice for phantoms)","set.one_sensor":"One sensor","set.value_on_the_plan":"Value on the plan","set.which_sensor":"Which sensor","set.count_this_unit_s_own_temperature":"Count this unit's own temperature in {@ov.comfort} and the heatmap (a bonded room thermometer always wins)","set.use_its_temperature_in_comfort_even":"Use its temperature in {@ov.comfort} (even if it's a device's internal sensor)","set.no_battery_of_its_own":"no battery of its own","set.its_own_state":"its own state","set.follows":"Follows","set.automatic_4":"Automatic: {v}","set.if_any_is_on":"if any {part} is on","set.how_many_are_on_2_of":"how many are on (2 of 3)","set.counts_as_on":"Counts as on","set.a_dot_in_the_camera_s":"a dot in the camera's colour, its camera beside it when it shows","set.an_offline_chip_with_its_icon":"an “{@offline}” chip with its icon, only while it is offline","set.chip_with_its_values":"chip with its values","set.chip_with_its_icon":"chip with its icon","set.touch_area":"touch area","set.its_glow_lights_as_glow":"its glow ({@ov.lights} as: Glow)","set.an_icon":"an icon","set.icon_empty_home_assistant_s_own":"Icon (empty = Home Assistant's own)","set.the_icon_is_hidden_your_earlier":"The icon is hidden (your earlier choice).","set.show_it_again":"Show it again","set.its_value_without_its_icon":"its value, without its icon","set.no_icon":"no icon","set.shown_as":"Shown as","set.only_while_it_is_offline":"only while it is offline","set.only_when_its_battery_is_low":"only when its battery is low or it is offline (card setting)","set.always_marked_when_its_battery_is":"always (marked when its battery is low)","set.when_it_shows":"When it shows","set.when_something_happens":"when something happens","set.only_with_layers_cameras":"only with {@layers} → {@lay.cams}","set.shows_the_camera":"Shows the camera","set.automatic_its_picture_refreshed_every_10":"Automatic (its picture, refreshed every 10 s)","set.live_video":"Live video","set.when_fires":"when {short} fires","set.nothing_no_sensor_of_its_own":"nothing (no sensor of its own)","set.always_you_added_it":"always (you added it)","set.automatic_5":"Automatic: {auto}","set.automatic_1_min_after_it_fires":"Automatic (1 min after it fires)","set.automatic_while_it_is_on_then":"Automatic (while it is on, then 30 s)","set.only_briefly_1_min_after_it":"Only briefly (1 min after it fires)","set.only_while_it_is_on_2":"Only while it is on","set.10_s_after_it_ends":"10 s after it ends","set.30_s_after_it_ends":"30 s after it ends","set.1_min_after_it_ends":"1 min after it ends","set.2_min_after_it_ends":"2 min after it ends","set.5_min_after_it_ends":"5 min after it ends","set.until_i_close_it":"Until I close it (✕)","set.stays_open":"Stays open","set.automatic_shown":"Automatic (shown)","set.automatic_faint":"Automatic (faint)","set.automatic_hidden":"Automatic (hidden)","set.faint_so_it_can_be_tapped":"Faint, so it can be tapped on again","set.shown":"Shown","set.when_it_is_off":"When it is off","set.for_a_few_minutes_after_it":"For a few minutes after it changes","set.never":"Never","set.after_30_minutes":"After 30 minutes","set.after_1_hour":"After 1 hour","set.only_when_unloaded_tap_or_the":"Only when unloaded (tap, or the door opens)","set.status_label_on_the_plan":"Status label on the plan","set.done_clears_by_itself":"“Done” clears by itself","set.not_shown_it_no_longer_exists":"not shown: it no longer exists","set.not_shown_it_has_no_value":"not shown: it has no value (it is an action)","set.not_shown_already_part_of_this":"not shown: already part of this bond","set.not_shown_already_part_of_this_2":"not shown: already part of this marker","set.icon_for_this_line":"Icon for this line","set.show_as":"Show as","set.label_under_it":"Label under it","set.badge_on_it":"Badge on it","set.add_a_reading":"Add a reading","set.lvl_number":"Number","set.lvl_dark_light":"Dark / Light","set.lvl_up_to":"Dark up to","set.config_diagnostic":"Configuration & diagnostic","set.back_to_automatic":"Back to automatic","set.also_shows":"Also shows","set.icon_for_empty_its_own":"Icon for “{short}” (empty = its own)","set.switches_all_its_lamps":"switches all its lamps","set.switches_it_on_off":"switches it on / off","set.opens_its_details":"opens its details","set.opens_its_info_card":"opens its info card","set.opens_its_graphs":"opens its graphs","set.opens_its_readings_with_history":"opens its readings with history","set.opens_a_dashboard":"opens a dashboard","set.opens_a_popup_card":"opens a popup card","set.presses_a_button":"presses a button","set.opens_the_robot_panel":"opens the robot panel","set.shows_its_network_info":"shows its network info","set.automatic_6":"Automatic ({say})","set.dashboard_to_open":"Dashboard to open","set.the_device_s_first_button":"the device's first button","set.button_empty":"Button (empty: {v})","set.ask_first":"Ask first","set.tap_all_overlays":"Tap (all overlays)","set.open_a_dashboard":"Open a dashboard","set.popup_with_a_card_browser_mod":"Popup with a card (browser_mod)","set.press_a_button":"Press a button","set.doors_and_windows_show_in_live":"Doors and windows show in {@ov.live} and {@ov.security}: neither is on this card.","set.drawn":"Drawn","set.its_devices_show_as_their_own":"Its devices show as their own markers, with their own settings.","set.does_nothing":"does nothing","set.opens_its_popup":"opens its popup","set.from_s_marker":"From {from}'s marker","set.its_devices_changed_in_the_floorplan":"Its devices: {join}. Changed in the Floorplan Editor, {@ed.g.doors_and_windows}.","set.this_person_isn_t_in_this":"This person isn't in this card's {@ov.people} list.","set.room_sensor_2_when_1_is":"Room sensor 2 (when 1 is unknown or not a room here)","set.show_people_in_these_overlays_all":"Show people in these overlays (all people)","set.remove_this_person_from_the_card":"Remove this person from the card","set.card_editor":"Card Editor","set.close":"Close","set.zoom_out":"Zoom out","set.zoom_in":"Zoom in","set.fit":"Fit","set.settings":"Settings","set.done":"Done","set.close_the_window_and_press_save":"Close the window and Press Save","set.search":"Search…","set.pick_an_overlay_under_the_plan":"Pick an overlay under the plan to edit its markers.","set.every_device_in_pick_one_here":"Every device in {ovName}. Pick one here or on the plan to change what it shows, its icon and what a tap does.","set.bonded_2":"bonded","set.phantom_2":"phantom","set.no_room":"No room","set.shown_in_2":"Shown in {lbl}","set.hidden_in":"Hidden in {lbl}","set.show_2":"↩ Show","set.not_shown_in":"Not shown in {lbl}","set.add":"Add","set.their_floor":"their floor","set.also_shown_here_devices_from_change":{"one":"Also shown here: {n} device from {pn}. Change them on {go}.","other":"Also shown here: {n} devices from {pn}. Change them on {go}."},"set.devices_that_aren_t_on_the":"Devices that aren't on the plan yet: place them in the Floorplan Editor first.","set.full_3_of_8_on":"Full: 3 of 8 on","set.short_3_on_all_off":"Short: 3 on / All off","set.standard_while_something_is_on_amber":"Standard: while something is on (amber lights, blue openings)","set.custom_a_template_returns_the_colour":"Custom: a template returns the colour","set.switch_the_floorplan_to_this_overlay":"Switch the floorplan to this overlay","set.open_the_value_s_details":"Open the value's details","set.switch_the_bond_all_together":"Switch the bond (all together)","set.overlay_it_opens_and_glows_for":"Overlay it opens (and glows for)","set.card_id_of_the_floorplan_card":"Card ID of the floorplan card (empty = any on this screen)","set.label":"Label","set.value_from_an_entity_optional":"Value from an entity (optional)","set.or_from_a_phantom_optional":"…or from a phantom (optional)","set.or_from_a_bond_optional":"…or from a bond (optional)","set.value_big_label_small":"Value big, label small","set.value_style":"Value style","set.icon_glow":"Icon glow","set.template_returns_a_colour_e_g":"Template: returns a colour (e.g. #E5534B) or nothing","set.tap_again_goes_back_to_the":"Tap again goes back to the default overlay","set.hold_long_press":"Hold (long press)","set.switches_and_plugs_and_fans":"Switches & plugs (and fans)","set.covers_and_garage_doors_gates":"Covers (and garage doors, gates)","set.climate":"Climate","set.motion_and_presence":"Motion & presence","set.security_locks_alarm":"Security (locks, alarm)","set.media_and_screens":"Media & screens","set.appliances_and_moving_things_robots":"Appliances and moving things (robots)","set.cameras":"Cameras","set.safety_smoke_leak_gas_siren":"Safety (smoke, leak, gas, siren)","set.temperature":"Temperature","set.humidity":"Humidity","set.battery":"Battery","set.switches_plugs_and_fans":"Switches, plugs & fans","set.covers_and_blinds":"Covers & blinds","set.climate_acs_thermostats":"Climate (ACs, thermostats)","set.locks":"Locks","set.readings_temperature_humidity_battery":"Readings (temperature, humidity, battery)","set.everything_else":"Everything else","set.switch_on_off":"Switch on / off","set.open_details_controls_more_info":"Open details / controls (more-info)","set.readings_popup_with_history":"Readings popup with history","set.details_default_a_bond_of_lamps":"Details (default; a bond of lamps: its info card)","set.info_card":"Info card","op.nm_door":"Door{n}","op.nmr_door":"{room} door{n}","op.nm_window":"Window{n}","op.nmr_window":"{room} window{n}","op.nm_garage":"Garage door{n}","op.nmr_garage":"{room} garage door{n}","op.nm_gate":"Gate{n}","op.nmr_gate":"{room} gate{n}","op.nm_passage":"Passage{n}","op.nmr_passage":"{room} passage{n}","op.nm_opening":"Opening{n}","op.nmr_opening":"{room} opening{n}","set.house_picture_over_the_site_plan":"House picture over the site plan (as set in the property until changed here; viewers can switch it under {@layers})","set.pinch_to_zoom_two_fingers_ctrl":"Pinch to zoom (two fingers; Ctrl + wheel on a computer). Off by default, so wall panels stay as they are","set.marker_size_icons_in_every":"Marker size (icons in every overlay; chips have their own size below)","set.each_person_at_the_room_pin_of":"Each person at the room pin of the room they are in. Room sensor: any entity whose state is a room (Bermuda, ESPresense, a template sensor…); sensor 2 is used when 1 is unknown or not a room on this plan.","set.position_from_sextant_first_then":"Position from Sextant (first; then the room sensors)","set.distance_sensor_bermuda_test":"Distance sensor (Bermuda; test: Network → Bluetooth)","set.when_states_like_cleaning_on_or_a":"When (states like cleaning, on, or a number test like >50; empty = on / open / armed / unlocked)","set.when_states_like_running_prepare":"When (states like running, prepare, or a number test like >50; empty = on / open / armed / unlocked)","set.the_door_or_window_itself_in_the":"The door or window itself, in the card's style ({@set.doors_and_windows_show_as}).","set.glow_colour_optional_e_g_f2b84b":"Glow colour (optional, e.g. #F2B84B; empty = by kind)","chip.card_name":"Device Floorplan chip","chip.card_desc":"A chip for your top bar: switches a floorplan card's overlay and glows while it shows; can show a value or a phantom.","set.pos_bottom":"bottom","set.pos_top":"top","set.pos_left":"left","set.pos_right":"right","set.pos_rail_left":"rail left","set.pos_rail_right":"rail right","set.pos_hidden":"hidden","set.act_back":"back","set.act_details":"details","set.act_action":"action","set.act_toggle":"toggle","set.act_popup":"popup","set.show_dot":"dot","set.show_badge":"badge","set.shortcut_low":"shortcut","set.overlay_low":"overlay","set.status_is":"status: {what}","set.hold_is":"hold: {what}","set.tap_is":"tap: {what}","set.shown_low":"shown","set.chip_low":"chip","set.nothing_low":"nothing","set.label_low":"label","set.picture_low":"picture","set.while_on":"while {what}","per.set_t":"Set {v}°","per.set_range":"Set {lo}–{hi}°","per.set_h":"Set {v}%","per.n_active":"{n} active","energy.room_devices":{"one":"{room} · {n} device","other":"{room} · {n} devices"},"op.says_open":"{shutter} · {contact}: open","sx.person":"{name} (Sextant person)","ed.g.place_devices":"Place devices","ed.side.overlay_points":"Overlay points","ed.head.settings_and_tools":"Settings & tools","ed.head.property":"Property","ed.act.buildings_and_floors":"Buildings & floors","ed.g.doors_and_windows":"Doors & windows"},"uk":{"action":"Дія","actions":"Дії","admin.new_place":"{n} нових · Розмістити","admin.new_short":"{n} нових","admin.new_title":{"one":"{n} новий пристрій · лише для адміністраторів","few":"{n} нові пристрої · лише для адміністраторів","many":"{n} нових пристроїв · лише для адміністраторів","other":"{n} нового пристрою · лише для адміністраторів"},"alloff.n_on":{"one":"Увімкнено {n} світильник.","few":"Увімкнено {n} світильники.","many":"Увімкнено {n} світильників.","other":"Увімкнено {n} світильники."},"alloff.none":"Зараз усе освітлення вимкнене.","alloff.q":"Вимкнути все освітлення?","appl.appliances":"Побутова техніка","appl.done_unload":"Готово · торкніться, щоб вигрузити","appl.door_open":"Двері відчинені","appl.drying":"Сушіння","appl.error":"Помилка","appl.finished":"Завершено","appl.idle":"Очікування","appl.min_elapsed":"Минуло {n} хв","appl.min_left":"Залишилося {n} хв","appl.hm_left":"Залишилося {h} год {m} хв","appl.hm_elapsed":"Минуло {h} год {m} хв","appl.paused":"Призупинено","appl.pct_done":"Виконано {n}%","appl.run_coffee":"Варить каву","appl.run_oven":"Готує","appl.run_printer":"Друкує","appl.running":"Працює","appl.unavailable":"Статус недоступний","appl.unloaded":"Розвантажено","bar.more":"Ще","bar.overlays":"Режими","bar.scroll_back":"Прокрутити назад","battery":"Батарея","bond":"Об’єднання","cancel":"Скасувати","card.choose_plan":"Виберіть план (plan: <plan id>)","card.description":"Ваш план із режимами в реальному часі: «Наживо», «Освітлення», «Комфорт», «Безпека», «Мережа», «Стан» і власні режими.","card.plan_missing":"План «{p}» не знайдено. Перевірте його ID або відкрийте Floorplan Editor на бічній панелі.","chip.n_of_on":"Увімкнено {n} із {t}","chip.n_of_open":"Відчинено {n} із {t}","chip.n_on":"Увімкнено {n}","chip.n_open":"Відчинено {n}","chip.off":"Вимкнено","chip.on":"Увімкнено","clean.cant_room":"Home Assistant не може запустити прибирання окремої кімнати цим роботом (потрібне налаштування кімнат і Home Assistant 2026.3 або новіший).","clean.clean_now":"Прибрати зараз","clean.cleaned":"Прибрано {t}.","clean.cleaned_by":"Прибрано {t} · {by}.","clean.cleaning_l":"прибирання","clean.cleaning_now":"Прибирає зараз","clean.due":"Час прибирати","room.size":"Площа кімнати","clean.every_d":"кожні {n} дн.","clean.in_d":"через {n} дн.","clean.last7":"Останні 7 днів","clean.last_cleaned":"Останнє прибирання","clean.last_time":"Коли прибирали востаннє","clean.leg_fresh":"Нещодавно","clean.leg_now":"Зараз","clean.map_hint":"Щоб запускати прибирання цієї кімнати звідси, зіставте її з однією з кімнат робота в його налаштуваннях (зіставлення сегментів пилососа з приміщеннями).","clean.never":"ніколи","clean.none_yet":"Прибирань тут іще не зафіксовано.","clean.not_cleaned":"не прибрано","clean.now":"зараз","clean.now_with":"Прибрати зараз роботом {r}","clean.robot_usually":"Зазвичай робот прибирає","clean.usually_takes":"Зазвичай триває","climate.auto":"Автоматично","climate.cooling":"Охолодження","climate.defrosting":"Розморожування","climate.dry":"Осушення","climate.drying":"Осушення","climate.fan":"Вентилятор","climate.heating":"Обігрів","climate.idle":"Очікування","climate.off":"Вимкнено","climate.preheating":"Попередній нагрів","close":"Закрити","conn.radio":"Бездротове з’єднання","cover.all":"Усі","cover.close":"Закрити","cover.close_all":"Закрити все","cover.open":"Відкрити","cover.open_all":"Відкрити все","cover.position":"Положення","cover.stop":"Зупинити","cover.stop_all":"Зупинити все","details":"Докладніше","details_more":"Докладніше ›","edit.hide_here":"Приховати тут (лише в цьому режимі)","energy.grid":"Електромережа","energy.last24":"Останні 24 год","energy.loading":"Завантаження даних енергії…","energy.no_data":"Дані енергії недоступні","energy.none_yet":"У розділі «Енергія» Home Assistant ще немає пристроїв. Додайте їх у Налаштування → Панелі керування → Енергія — і вони з’являться тут.","energy.not_on_plan":"Немає на цьому плані","energy.now_live":"Зараз (наживо)","energy.on_plan":"Є на плані","energy.panel":"Електрощит","energy.place_panel":"Розмістіть електрощит у Floorplan Editor ({@ed.g.place_devices} → {@ed.side.overlay_points}), щоб побачити лінії потоків.","energy.rooms_darker":"Кімнати: темніший колір означає більше споживання","energy.scrub":"Енергія за останні 24 години, погодинно","energy.solar":"Сонячна енергія","floor.change_a":"Поверх {f}, змінити поверх","floor.change_t":"{f}: змінити поверх","floor.down":"Поверх нижче","floor.floors":"Поверхи","floor.left":"План ліворуч","floor.right":"План праворуч","floor.up":"Поверх вище","graphs_more":"Графіки ›","heat.estimated":"Оцінка між датчиками","heat.room_temp":"Температура в кімнаті","heat.strength":"Інтенсивність теплокарти","hist.not_enough":"Історії поки недостатньо","humidity":"Вологість","humidity_details":"Докладно про вологість","humidity_l":"вологість","lay.air":"Потік повітря від кондиціонера","lay.heating":"Опалення","lay.hc":"Опалення та охолодження","lay.hc_air":"Кондиціонування","lay.hc_rads":"Радіатори","lay.hc_ufh":"Тепла підлога","lay.all_sensors":"Усі датчики","lay.cams":"Камери","lay.clim":"Кліматичні пристрої","lay.fill":"Заливка кімнат","lay.flow":"Лінії потоків","lay.heat":"Теплокарта","lay.house":"План будинку","lay.night":"Ніч (цей екран)","lay.sunpath":"Сонце й Місяць","sun.rise":"Схід","sun.set":"Захід","sun.day":"Світловий день","sun.elev":"Висота","sun.az":"Азим.","sun.north":"Північ","sun.n":"Пн","moon.rise":"Схід місяця","moon.set":"Захід місяця","moon.phase":"Фаза","moon.p0":"Молодик","moon.p1":"Молодий місяць","moon.p2":"Перша чверть","moon.p3":"Прибутний місяць","moon.p4":"Повня","moon.p5":"Спадний місяць","moon.p6":"Остання чверть","moon.p7":"Старий місяць","lay.labels":"Підписи температури","lay.pall":"Кільця навколо всіх проксі","lay.path":"Маршрут прибирання","lay.path_last":"Маршрут останнього прибирання","lay.pdist":"Відстань до людей","lay.reset":"Відновити стандартні налаштування картки","lay.rooms":"Назви кімнат","lay.activity":"Активність у кімнатах","lay.lmarkers":"Позначки світла","lay.lux":"Датчики освітленості","lay.levels":"Освітленість","ll.live":"Наживо","ll.sim":"Нічна симуляція","ll.dark":"Темно","ll.moderate":"Помірно","ll.bright":"Яскраво","ll.try":"Спробувати світло тут","ll.output":"Світловий потік","ll.preview":"Попередній перегляд","ll.sim_only":"Лише симуляція","ll.estimated":"Оцінка, не вимірювання","lux.light":"Світло","lux.dark":"Темно","ll.one_virtual":"1 пробне світло","ll.n_virtual":"Пробне світло: {n}","ll.reset_all":"Скинути все","ll.remove":"Прибрати це світло","ll.m_ceiling":"Стеля","ll.m_wall":"Стіна","ll.m_table":"Стіл","ll.m_floor":"Торшер","ll.rooms":"Освітленість кімнат","ll.drag_hint":"Перетягніть пробне світло на потрібне місце.","ll.sug":"Пропозиції освітлення","ll.live_what":"Поточне освітлення, разом із природним світлом.","ll.sim_what":"Усе світло ввімкнено в симуляції, внутрішні двері відчинені, без денного світла.","ll.back_live":"Назад до поточної освітленості","ll.sim_note":"Усе світло ввімкнено · Внутрішні двері відчинені","layers":"Шари","leg.colour_strength":"Інтенсивність кольору","mob.afternoon":"Добрий день","mob.air_good":"Якість повітря добра","mob.air_l":"Повітря","mob.air_mod":"Якість повітря середня","mob.air_poor":"Якість повітря погана","mob.alarm_panel":"Сигналізація","mob.alert":"Тривога","mob.all_closed":"Усе зачинено","mob.all_devices":"Усі пристрої","mob.all_fine":"Усе гаразд","mob.all_good":"Усе добре","mob.all_good_s":"усе гаразд","mob.all_off":"Усе вимкнено","mob.all_online":"Усі в мережі","mob.appliances":"Побутова техніка","mob.aq_0":"Добра","mob.aq_1":"Помірна","mob.aq_2":"Погана","mob.as_grid":"Показати сіткою","mob.as_row":"Показати в рядок","mob.away":"Не вдома","mob.back":"Назад","mob.battery":"Батарея: {n}%","mob.brightness":"Яскравість","mob.cameras":"Камери","mob.card_desc":"Дім у телефоні: кімнати, пристрої та режими з плану.","mob.card_name":"Device Floorplan (мобільна версія)","mob.cfg_hide_header":"Приховувати верхню панель Home Assistant на телефоні","mob.cfg_hide_help":"Лише на цій панелі керування, поки вона відкрита; кнопка ☰ внизу відкриває меню. Щоб редагувати панель, додайте ?edit=1 до адреси.","mob.cfg_layout":"Розташування","mob.cfg_layout_help":"Автоматично: показувати огляд будинку, коли телефон повернуто горизонтально.","mob.cfg_people":"Домогосподарство","mob.cfg_people_help":"Кого враховувати як тих, хто вдома або пішов. Якщо поле порожнє — усіх у Home Assistant.","mob.cfg_room_order":"Порядок кімнат","mob.cfg_sections":"Розділи головної сторінки","mob.cfg_sections_help":"Які розділи показувати на головній сторінці та в якому порядку.","mob.cfg_source":"Взяти налаштування з","mob.cfg_source_own":"Власні налаштування плану","mob.cfg_source_help":"Картка плану, з якої мобільна картка бере режими, пристрої, людей, сцени й вигляд (але не розкладку).","mob.climate_to":"{s} до {t}°","mob.control":"Керування","mob.details":"Докладніше","mob.devices":"Пристрої","mob.door":"Двері","mob.door_open":"Двері відчинені","mob.energy":"Енергія","mob.evening":"Добрий вечір","mob.floor_down":"Поверх нижче","mob.floor_up":"Поверх вище","mob.floors":"Поверхи","mob.g_appl":"Техніка","mob.g_comfort":"Комфорт","mob.g_lights":"Освітлення","mob.g_media":"Медіа","mob.g_other":"Інше","mob.g_security":"Безпека","mob.hide":"Приховати","mob.hint_land":"Торкніться кімнати, щоб відкрити її, або пристрою, щоб керувати ним","mob.hint_port":"Торкніться кімнати, щоб відкрити її","mob.home":"Дім","mob.home_control":"Керування домом","mob.house_hint":"Торкніться поверху, щоб відкрити його","mob.in_room":"У кімнаті: {room}","mob.inside":"У приміщенні","mob.k_of_n_home":"Вдома: {k}/{n}","mob.last":"Останній запуск","mob.last_run":"Останній запуск: {t}","mob.layout_auto":"Автоматично","mob.layout_landscape":"Завжди горизонтально","mob.layout_portrait":"Завжди вертикально","mob.lights_on":{"one":"Увімкнено {n} світильник","few":"Увімкнено {n} світильники","many":"Увімкнено {n} світильників","other":"Увімкнено {n} світильника"},"mob.measured":"зараз, за показами пристроїв із вимірюванням потужності","mob.menu":"Меню Home Assistant","mob.morning":"Доброго ранку","mob.n_attention":{"one":"Потребує уваги: {n}","other":"Потребує уваги: {n}"},"mob.n_devices":{"one":"{n} пристрій","few":"{n} пристрої","many":"{n} пристроїв","other":"{n} пристрою"},"mob.n_floors":{"one":"{n} поверх","few":"{n} поверхи","many":"{n} поверхів","other":"{n} поверху"},"mob.n_home":{"one":"Вдома {n} людина","few":"Вдома {n} людини","many":"Вдома {n} людей","other":"Вдома {n} людини"},"mob.n_low":{"one":"Низький заряд: {n} пристрій","few":"Низький заряд: {n} пристрої","many":"Низький заряд: {n} пристроїв","other":"Низький заряд: {n} пристрою"},"mob.n_offline":{"one":"Не в мережі: {n}","other":"Не в мережі: {n}"},"mob.n_on":{"one":"Увімкнено: {n}","other":"Увімкнено: {n}"},"mob.n_rooms":{"one":"{n} кімната","few":"{n} кімнати","many":"{n} кімнат","other":"{n} кімнати"},"mob.n_shown":{"one":"Показано: {n}","other":"Показано: {n}"},"mob.n_warn":{"one":"Попередження: {n}","other":"Попередження: {n}"},"mob.need_att":{"one":"Потребує уваги: {n}","other":"Потребують уваги: {n}"},"mob.needs_look":"Потребує уваги","mob.next_room":"Наступна кімната","mob.no_people":"Немає людей","mob.no_plans":"Планів ще немає: накресліть план у Floorplan Editor.","mob.no_room":"Немає кімнати","mob.nothing":"Тут нічого немає","mob.now_n":{"one":"Активність: {n}","other":"Активність: {n}"},"mob.offline":"Не в мережі","mob.open":"Відчинено","mob.open_n":{"one":"Відчинено: {n}","other":"Відчинено: {n}"},"mob.openings":"Прорізи","mob.order_active":"Спочатку найактивніші","mob.order_alpha":"За абеткою","mob.order_plan":"У порядку на плані","mob.outside":"надворі","mob.outside_l":"Надворі","mob.people":"Люди","mob.power":"Потужність","mob.prev_room":"Попередня кімната","mob.program":"Програма","mob.quiet":"Без активності","mob.rooms":"Кімнати","mob.search":"Пошук пристроїв або кімнат","mob.sec_appliances":"Побутова техніка","mob.sec_cameras":"Камери","mob.sec_control":"Керування домом","mob.sec_rooms":"Кімнати","mob.see_all":"Показати всі","mob.show_plan":"Показати план","mob.shutters":"Ролети","mob.status":"Стан","mob.too_cold":"Холодніше за комфортний діапазон","mob.too_dry":"Вологість нижча за комфортний рівень","mob.too_humid":"Вологість вища за комфортний рівень","mob.too_warm":"Тепліше за комфортний діапазон","mob.whole_home":"увесь дім","motion.clear":"Немає руху","motion.detected":"Виявлено рух","occ.clear":"Немає присутності","occ.detected":"Виявлено присутність","smoke.clear":"Немає диму","smoke.detected":"Виявлено дим","gas.clear":"Немає газу","gas.detected":"Виявлено газ","co.clear":"Немає чадного газу","co.detected":"Виявлено чадний газ","sound.clear":"Немає звуку","sound.detected":"Виявлено звук","vibration.clear":"Немає вібрації","vibration.detected":"Виявлено вібрацію","mow.cleaned":"Скошено {t}.","mow.cleaned_by":"Скошено {t} · {by}.","mow.cleaning_l":"косіння","mow.cleaning_now":"Косить зараз","mow.last_cleaned":"Останнє косіння","mow.last_cleaning":"Останнє косіння","mow.last_time":"Косили востаннє","n_devices":{"one":"{n} пристрій","few":"{n} пристрої","many":"{n} пристроїв","other":"{n} пристрою"},"net.ap":"Точка доступу","net.cable":"кабель","net.cable_lan":"Кабель (LAN)","net.connected_devices":"Під’єднані пристрої ({n})","net.connected_here":"Під’єднано тут","net.connection":"З’єднання","net.connections":"З’єднання","net.default":"Типові","net.fair":"середній","net.good":"добрий","net.hub_links":"Зв’язки з хабами та мостами","net.includes":"Містить","net.legend":"Умовні позначення","net.link":"Зв’язок","net.no_lqi":"Якість зв’язку ще невідома (дані Zigbee завантажуються для адміністраторів).","net.no_signal":"Немає значення сигналу. Увімкніть датчик сигналу цього пристрою в Home Assistant, щоб побачити його тут.","net.not_connected":"не під’єднано","net.not_on_floor":"не на цьому поверсі","net.on_floor":"на цьому поверсі","net.path":"Маршрут","net.refresh":"Оновити","net.rescan":"Повторно сканувати мережу Zigbee","net.role":"Роль","net.router":"Маршрутизатор","net.scanning":"Сканування…","net.show_hide":"Показати / приховати","net.show_hide_range":"Показати / приховати зв’язки в цьому діапазоні","net.signal":"Сигнал","net.through":"Через {d}","net.through_k":"Через","net.via_hub":"через хаб або міст","net.weak":"слабкий","net.wifi_links":"Зв’язки Wi-Fi / LAN","net.wifi_net":"Мережа Wi-Fi","net.zha_at":"Дані Zigbee оновлено: {t}","net.z2m_first":"Натисніть «Оновити», щоб завантажити дані про зв’язки","net.z2m_scan":"Zigbee2MQTT сканує мережу. Це може тривати кілька хвилин; пристрої тим часом можуть відповідати повільніше.","net.z2m_failed":"Нову карту не отримано","net.zigbee_links":"Зв’язки Zigbee","newov.add":"Додати до цієї картки","newov.energy":". Потім розмістіть датчики енергії у Floorplan Editor ({@ed.g.place_devices} → {@ed.side.overlay_points}), щоб побачити лінії потоків.","newov.not_now":"Не зараз","newov.text":"Нове: режим «{o}»","offline":"Не в мережі","open_more":"Відкрити ›","ov.cleaning":"Прибирання","ov.comfort":"Комфорт","ov.custom":"Власний","ov.energy":"Енергія","ov.health":"Стан","ov.lights":"Освітлення","ov.live":"Наживо","ov.network":"Мережа","ov.people":"Люди","ov.plan":"План","ov.security":"Безпека","people.home":"Вдома","people.home_unknown":"вдома, кімната невідома","people.not_sure":"невідомо","ph.average":"середнє","ph.highest":"найвище","ph.lowest":"найнижче","ph.one":"один датчик","phantom":"Віртуальний пристрій","phantom.place_hint":"Розмістіть ці пристрої на плані у Floorplan Editor, щоб бачити кожен окремо.","press.do":"Натиснути","press.q":"Натиснути «{b}»?","robot.area":"Площа","robot.charging":"Заряджається","robot.charging_l":"заряджається","robot.cleaning":"Прибирає","robot.consumables":"Витратні матеріали","robot.continue":"Продовжити","robot.dock":"База","robot.docked":"На базі","robot.error":"Помилка","robot.idle":"Очікує","robot.last_cleaning":"Останнє прибирання","robot.pause":"Призупинити","robot.paused":"Призупинено","robot.returning":"Повертається","robot.settings":"Налаштування","robot.start":"Запустити","robot.this_run":"Цей запуск","robot.took":"Тривалість","role.ap":"Маршрутизатор / точка доступу","role.btproxy":"Bluetooth-проксі","role.coordinator":"Координатор","role.device":"Пристрій","role.end":"Кінцевий пристрій","role.gp":"Без батареї (Green Power)","role.hub":"Хаб / міст","role.router":"Маршрутизатор / ретранслятор","role.unavailable":"Недоступний","role.unknown":"Невідомо","rp.avg_temp":"Середня температура кімнат ({u}), від найнижчої до найвищої","rp.back_now":"Повернутися до поточного часу","rp.before":"До завантаженого періоду {n} год: показано його початок","rp.close":"Закрити Home Replay","rp.day":"День","rp.future":"Цей час іще не настав: показано поточний момент","rp.go":"Перейти","rp.goto":"Перейти до дати й часу","rp.name":"Home Replay","rp.next":"Наступна подія","rp.no_switch":"Home Replay: торкніться «← Зараз», щоб керувати пристроями","rp.now":"Зараз","rp.overlay":"Режим для відтворення","rp.pause":"Призупинити","rp.play":"Відтворити","rp.prev":"Попередня подія","rp.range":"Проміжок","rp.short":"Відтворення","rp.speed":"Швидкість","rp.tap_goto":"Торкніться, щоб перейти до дати й часу","rp.time":"Час відтворення","rp.time_input":"Час (секунди необов’язкові)","rp.today":"Сьогодні","rp.yesterday":"Учора","save.cam_failed":"Не вдалося зберегти розташування камери.","scene.all_off":"Усе вимкнути","scene.all_on":"Усе ввімкнути","scene.bar":"Світлові сцени","scene.n":"Сцена {n}","sec.all_closed":"Усе зачинено","sec.all_secure":"Усе в безпеці","sec.n_open":"Відчинено: {n}","shortcut":"Швидка дія","temperature":"Температура","temperature_details":"Докладно про температуру","temperature_l":"температура","this_device":"Цей пристрій","time.ago":"{t} тому","time.just_now":"щойно","time.now":"зараз","tip.close":"Закрити цю підказку","tip.go":"Спробувати","tip.new_in":"Нове у версії {v}","tip.text":"П’ять мов, керування яскравістю на плані та простіші {@layers}","toast.cleaning_started":"Прибирання розпочато","toast.no_shortcuts_editing":"Швидкі дії не запускаються в режимі редагування","toast.pressed":"Натиснуто · {b}","toast.preview_not_run":"Попередній перегляд: «{b}» не запускається в режимі редагування","toast.unavailable":"{d}: недоступно","toast.gone":"{d}: Home Assistant більше не надає цей пристрій. Якщо його вже немає, видаліть його з плану у Floorplan Editor.","toast.would_open":"Мало б відкритися: {u}","toast.would_press":"Мало б натиснутися: {b}","turn_off":"Вимкнути","turn_on":"Увімкнути","unavailable_l":"недоступний","unit.d":"{n} дн.","unit.h":"{n} год","unit.min":"{n} хв","yes":"так","mob.cfg_scope":"Що містить панель","mob.cfg_scope_help":"«Увесь об’єкт» автоматично враховує додані або змінені поверхи. «Лише вибрані плани» показує тільки плани, вибрані нижче.","mob.scope_property":"Увесь об’єкт","mob.scope_selected":"Лише вибрані плани","mob.cfg_plans":"Плани","mob.cfg_plans_help":"Для варіанта «Лише вибрані плани» та коли об’єкт не задано. Порожньо: усі плани.","mob.cfg_open_floor":"Початковий поверх","mob.cfg_open_floor_help":"Поверх, із якого відкривається головна сторінка.","mob.open_main":"Основний поверх","mob.open_card":"Як у картці плану","mob.open_devices":"Поверх із найбільшою кількістю пристроїв","people.on_plan":"Кімната: {room}, план: {plan}","mob.site_floors":{"one":"Ділянка · поверхів: {n}","other":"Ділянка · поверхів: {n}"},"mob.whole_property":"{name} (увесь об’єкт)","zoom.fit":"Умістити","mob.cfg_zoom":"Масштабування двома пальцями","mob.cfg_zoom_help":"В альбомній орієнтації план масштабується двома пальцями; збільшений план можна пересувати одним пальцем.","mob.zoom_on":"Увімкнено (типово)","mob.zoom_off":"Вимкнено","mob.close":"Закрити","act.title":"Події вдома","act.tab_just":"Щойно","act.tab_review":"Огляд дому","act.live":"Наживо · останні 2 год","act.filter":"Показати","act.f_all":"Усі події","act.f_att":"Потребують уваги","act.h_hour":"За останню годину","act.h_earlier":"Раніше","act.h_review":"Огляд дому за сьогодні","act.h_notable":"Важливе за сьогодні","act.more":"Показати давніші події","act.empty":"За останні 2 год подій не було.","act.empty_att":"За останні 2 год нічого не потребувало уваги.","act.loading":"Завантаження…","act.now":"щойно","act.min_ago":"{n} хв тому","act.dur_m":"{m} хв","act.dur_h":"{h} год","act.dur_hm":"{h} год {m} хв","act.opened":"{n}: відчинено","act.closed":"{n}: зачинено","act.on":"{n}: увімкнено","act.off":"{n}: вимкнено","act.openclose_opened":"{n}: відчинено, потім зачинено","act.openclose_closed":"{n}: зачинено, потім відчинено","act.onoff_on":"{n}: увімкнено, потім вимкнено","act.onoff_off":"{n}: вимкнено, потім увімкнено","act.lock_locked":"{n}: замкнено й відімкнено","act.lock_unlocked":"{n}: відімкнено й замкнено","act.times":"{n}: перемикань: {k}","act.locked":"{n}: замкнено","act.unlocked":"{n}: відімкнено","act.jammed":"{n}: заклинило","act.leak_detected":"Виявлено витік","act.leak_cleared":"Витік більше не виявляється","act.smoke_detected":"Виявлено дим","act.smoke_cleared":"Диму більше не виявлено","act.gas_detected":"Виявлено газ","act.gas_cleared":"Газу більше не виявлено","act.co_detected":"Виявлено чадний газ","act.co_cleared":"Чадного газу більше не виявлено","act.heat_detected":"Виявлено перегрівання","act.heat_cleared":"Перегрівання більше не виявлено","act.safety_detected":"Попередження про небезпеку","act.safety_cleared":"Попередження знято","act.clean_start":"{n}: розпочато прибирання","act.mow_start":"{n}: розпочато косіння","act.robot_finished":"{n}: роботу завершено","act.robot_stuck":"Застряг: {n}","act.finished":"{n}: завершено","act.mode":"{n}: встановлено режим «{s}»","act.armed":"Сигналізацію ввімкнено ({s})","act.alarm_disarmed":"Сигналізацію вимкнено","act.alarm_triggered":"Спрацювала сигналізація","act.arrived":"Повернення додому: {n}","act.left":"Вихід з дому: {n}","act.zone":"{n}: у зоні «{z}»","act.offline":"{n}: поза мережею","act.online":"{n}: знову в мережі","act.air_good":"Якість повітря знову добра","act.air_mod":"Якість повітря стала помірною","act.air_poor":"Якість повітря погіршилася","act.t_low":"Температура нижча за комфортний рівень","act.t_high":"Температура вища за комфортний рівень","act.t_ok":"Температура знову комфортна","act.h_low":"Вологість нижча за комфортний рівень","act.h_high":"Вологість вища за комфортний рівень","act.h_ok":"Вологість знову комфортна","act.g_light_on":"Світильників увімкнено: {k}","act.g_light_off":"Світильників вимкнено: {k}","act.g_cover_opened":"Ролет відкрито: {k}","act.g_cover_closed":"Ролет закрито: {k}","act.g_opening_opened":"Дверей і вікон відчинено: {k}","act.g_opening_closed":"Дверей і вікон зачинено: {k}","act.notifs":{"one":"Сповіщення: {n}","other":"Сповіщення: {n}"},"act.notifs_sub":"Від Home Assistant","act.notif":"Сповіщення","act.no_notifs":"Сповіщень немає.","act.dismiss":"Відхилити","act.dismiss_all":"Відхилити всі","act.r_issues":"Поточні проблеми","act.r_issues_s":"Перегляньте, що зараз потребує уваги","act.r_air":"Якість повітря: {r}","act.r_air_s":"Сьогодні повітря було поганим протягом {d}","act.r_open_s":"Загалом відчинено протягом {d}","act.r_resolved":"Сьогодні проблему усунуто за {d}","act.r_active":"Сьогодні досі не усунуто","act.r_today":"Сьогодні","act.r_robot_done":"Прибирання завершено","act.r_robot_stuck":"Застряг сьогодні","act.r_robot_run":"Початок роботи сьогодні","act.r_finished_at":"Завершено о {t}","act.r_family":"Повернення додому","act.r_family_s":{"one":"{n} людина повернулася додому","few":"{n} людини повернулися додому","many":"{n} людей повернулися додому","other":"{n} людини повернулося додому"},"act.r_offline_s":"Не було в мережі {d} сьогодні","act.r_quiet":"Спокійний день: поки без помітних подій.","ps.title":"Налаштування відображення","ps.lead":"Ці зміни бачите лише ви, на кожному вашому телефоні.","ps.density":"Щільність","ps.density_compact":"Компактна","ps.density_balanced":"Збалансована","ps.density_detailed":"Докладна","ps.look":"Тема","ps.look_light":"Світла","ps.look_dark":"Темна","ps.look_auto":"Як у Home Assistant","ps.sections":"Розділи головної сторінки","ps.up":"Перемістити вище","ps.down":"Перемістити нижче","ps.hide":"Приховати","ps.show":"Показати","ps.reset":"Скинути до налаштувань панелі","appl.since_restart":"Від останнього перезапуску Home Assistant","act.ha_restart":"Home Assistant перезапущено","act.down":"Не працював {d}","act.r_ha":{"one":"Home Assistant перезапустився","other":"Перезапусків Home Assistant: {n}"},"act.t_drop":"Температура знизилася на {d}°","act.t_rise":"Температура підвищилася на {d}°","act.h_drop":"Вологість знизилася на {d}%","act.h_rise":"Вологість підвищилася на {d}%","floor.views":"Ракурси","mob.no_issues":"Зараз нічого не потребує уваги.","op.leg":"Двері та вікна","op.leg_open":"Відчинено","op.leg_alert":"Відчинено, тривога","op.leg_mis":"Ролету закрито, контакт відчинено","op.leg_lock":"Замкнено / відімкнено","op.left":"Ліворуч","op.right":"Праворуч","op.shutter":"Ролета","op.h_shs_open":"Ролети відкриті","op.h_shs_closed":"Ролети закриті","op.h_shs_part":"Ролети частково відкриті","op.h_sh_open":"Ролета відкрита","op.h_sh_closed":"Ролета закрита","op.h_sh_part":"Ролета частково відкрита","op.h_open":"Відчинено","op.h_closed":"Зачинено","op.h_x_locked":"{s} і замкнено","op.h_x_unlocked":"{s} і відімкнено","op.h_locked":"Замкнено","op.h_unlocked":"Відімкнено","op.s_all_closed":"Усе зачинено","op.s_n_open":"{n} з {m} відчинено","op.sh_left":"Ліва ролета","op.sh_right":"Права ролета","op.sh_one":"Ролета","op.both":"Керувати обома","op.sens":"Вікно та датчики","op.sens_n":"{n} датчики · {s}","op.lock":"Замкнути","op.unlock":"Відімкнути","op.w_open":"Вікно відчинене","op.w_closed":"Вікно зачинене","op.d_open":"Двері відчинені","op.d_closed":"Двері зачинені","op.sens_d":"Двері та датчики","op.sh_sens_open":"Датчик ролети відкритий","op.sens_open":"Датчик відкритий","op.cv_curtain":"Штора","op.cv_curtains":"Штори","op.cv_roller":"Рулонна штора","op.cv_rollers":"Рулонні штори","op.h_cv_open":"Штора відкрита","op.h_cv_closed":"Штора закрита","op.h_cv_part":"Штора частково відкрита","op.h_cvs_open":"Штори відкриті","op.h_cvs_closed":"Штори закриті","op.h_cvs_part":"Штори частково відкриті","op.h_rl_open":"Рулонна штора відкрита","op.h_rl_closed":"Рулонна штора закрита","op.h_rl_part":"Рулонна штора частково відкрита","op.h_rls_open":"Рулонні штори відкриті","op.h_rls_closed":"Рулонні штори закриті","op.h_rls_part":"Рулонні штори частково відкриті","mob.n_win_open":{"one":"Відчинено {n} вікно","few":"Відчинено {n} вікна","many":"Відчинено {n} вікон","other":"Відчинено {n} вікна"},"mob.n_door_open":{"one":"Відчинено дверей: {n}","few":"Відчинено дверей: {n}","many":"Відчинено дверей: {n}","other":"Відчинено дверей: {n}"},"mob.cap_lights":"лк = виміряне світло · Світло / Темно = датчики світла","mob.cap_comfort":"температура · вологість · якість повітря","mob.cap_security":"двері, вікна, замки та сигналізація","mob.cap_network":"з’єднання та сигнал кожного пристрою","mob.cap_health":"батареї та пристрої, що потребують уваги","mob.cap_cleaning":"час від останнього прибирання кожної кімнати","mob.cap_energy":"потужність зараз, за пристроями","mob.k_of_n_on":"Увімкнено {k} з {n}","mob.n_issues":{"one":"{n} проблема","few":"{n} проблеми","many":"{n} проблем","other":"{n} проблеми"},"mob.k_of_n_online":"{k}/{n} у мережі","mob.today":"{v} сьогодні","mob.w_house":"Будинок: {w}","mob.on_plan":"На плані · {w}","tb.thermal":"Теплова поведінка","tb.cools_down":"Остигає","tb.warms_up":"Нагрівається","tb.cools_ac":"Охолоджується з кондиціонером","tb.warms_no_ac":"Нагрівається без кондиціонера","tb.what_d":"За 2 години без опалення","tb.what_w":"За 1 годину з опаленням","tb.what_c":"За 1 годину з кондиціонером","tb.what_u":"За 2 години без кондиціонера","tb.t_d":"Наскільки остигає за 2 години без опалення","tb.t_w":"Наскільки нагрівається за 1 годину з опаленням","tb.t_c":"Наскільки охолоджується за 1 годину з кондиціонером","tb.t_u":"Наскільки нагрівається за 2 години без кондиціонера","tb.t_o":"Наскільки охололо з відчиненими дверима чи вікном","tb.n_outside":"{r} надворі","tb.now_v":"зараз {v}","tb.last_days":{"one":"Останній {n} день","few":"Останні {n} дні","many":"Останні {n} днів","other":"Останні {n} дня"},"tb.not_yet":"Ще недостатньо вимірювань","tb.only_n":{"one":"Поки лише {n} раз","few":"Поки лише {n} рази","many":"Поки лише {n} разів","other":"Поки лише {n} раза"},"tb.reading":"Читання історії Home Assistant…","tb.no_answer":"Зараз не вдалося прочитати. Спробуйте пізніше.","tb.room":"Кімната","tb.outside":"Надворі","tb.prev_day":"Попередній день","tb.next_day":"Наступний день","tb.heating":"Опалення","tb.cooling":"Охолодження","tb.central":"Центральне опалення","tb.ac":"Кондиціонер","tb.sunlight":"Сонячне світло","tb.doors":"Двері та вікна","tb.closed":"зачинено","tb.not_on":"вимкнено","tb.no_data":"немає даних","tb.n_opened":"відчинялися: {n}","tb.h_min":"{h} год {m} хв","tb.sliding":"Розсувні двері","tb.door":"Двері","tb.window":"Вікно","tb.the_sliding":"розсувні двері","tb.the_door":"двері","tb.the_window":"вікно","tb.i_heat_open":"Опалення працювало {n} хв, поки було відчинено: {o}.","tb.i_cool_open":"Охолодження працювало {n} хв, поки було відчинено: {o}.","tb.i_fast":"Ця кімната остигає швидше за будь-яку іншу порівнянну кімнату.","tb.i_slow":"Ця кімната остигає повільніше за будь-яку іншу порівнянну кімнату.","tb.no_temp":"Немає температури для цієї кімнати: жоден її термометр не придатний.","tb.show_health":"Показати в режимі «Стан»","tb.stuck_at":"Застрягло на {v}","tb.for_day":"понад добу","tb.for_days":{"one":"вже {n} день","few":"вже {n} дні","many":"вже {n} днів","other":"вже {n} дня"},"tb.more_10":"понад 10 днів","tb.stuck_what":"Це показання більше не змінюється, тому «Комфорт» і «Теплова поведінка» його не враховують. Спробуйте повторно сполучити пристрій.","tb.device_page":"Сторінка пристрою","tb.row_cools":"Остигає на {v}","tb.row_warms":"Нагрівається на {v}","op.nm_door":"Двері{n}","op.nmr_door":"Двері {room}{n}","op.nm_window":"Вікно{n}","op.nmr_window":"Вікно {room}{n}","op.nm_garage":"Гаражні ворота{n}","op.nmr_garage":"Гаражні ворота {room}{n}","op.nm_gate":"Ворота{n}","op.nmr_gate":"Ворота {room}{n}","op.nm_passage":"Прохід{n}","op.nmr_passage":"Прохід {room}{n}","op.nm_opening":"Проріз{n}","op.nmr_opening":"Проріз {room}{n}","chip.card_name":"Чип Device Floorplan","chip.card_desc":"Чип для верхньої панелі: перемикає режим картки плану й сяє, поки його показано; може показувати значення або віртуальний пристрій.","per.set_t":"Ціль {v}°","per.set_range":"Ціль {lo}–{hi}°","per.set_h":"Ціль {v}%","per.n_active":"активних: {n}","energy.room_devices":{"one":"{room} · {n} пристрій","few":"{room} · {n} пристрої","many":"{room} · {n} пристроїв","other":"{room} · {n} пристроїв"},"op.says_open":"{shutter} · {contact}: відчинено","sx.person":"{name} (людина в Sextant)","ed.g.place_devices":"Розміщення пристроїв","ed.side.overlay_points":"Точки режимів"},"zh":{"action":"操作","actions":"操作","admin.new_place":"新增 {n} 个 · 放置它们","admin.new_short":"新增 {n} 个","admin.new_title":{"other":"新增 {n} 台设备 · 仅管理员可见"},"alloff.n_on":{"other":"有 {n} 盏灯亮着。"},"alloff.none":"当前没有灯亮着。","alloff.q":"关闭所有灯？","appl.appliances":"家电","appl.done_unload":"已完成 · 点按取出","appl.door_open":"舱门打开","appl.drying":"烘干中","appl.error":"错误","appl.finished":"已完成","appl.idle":"空闲","appl.min_elapsed":"已运行 {n} 分钟","appl.min_left":"剩余 {n} 分钟","appl.hm_left":"剩余 {h} 小时 {m} 分钟","appl.hm_elapsed":"已运行 {h} 小时 {m} 分钟","appl.paused":"已暂停","appl.pct_done":"已完成 {n}%","appl.run_coffee":"正在冲泡","appl.run_oven":"正在烹饪","appl.run_printer":"正在打印","appl.running":"运行中","appl.unavailable":"状态不可用","appl.unloaded":"已取出","bar.more":"更多按钮","bar.overlays":"叠加层","bar.scroll_back":"向回滚动","battery":"电池","bond":"合并","cancel":"取消","card.choose_plan":"请选择平面图（plan: <plan id>）","card.description":"带实时叠加层的平面图：实时、灯光、舒适、安防、网络、健康以及自定义叠加层。","card.plan_missing":"未找到平面图“{p}”。请检查平面图 ID，或在侧边栏中打开 Floorplan Editor。","chip.n_of_on":"{t} 个中有 {n} 个开启","chip.n_of_open":"{t} 个中有 {n} 个打开","chip.n_on":"{n} 个开启","chip.n_open":"{n} 个打开","chip.off":"关闭","chip.on":"开启","clean.cant_room":"您的扫地机器人无法通过 Home Assistant 清洁单个房间（需要房间映射，Home Assistant 2026.3+）。","clean.clean_now":"立即清洁","clean.cleaned":"{t}已清洁。","clean.cleaned_by":"{t}由 {by} 清洁。","clean.cleaning_l":"清洁中","clean.cleaning_now":"正在清洁","clean.due":"到期","room.size":"房间面积","clean.every_d":"每 {n} 天","clean.in_d":"{n} 天后","clean.last7":"最近 7 天","clean.last_cleaned":"上次清洁时间","clean.last_time":"上次清洁","clean.leg_fresh":"较新","clean.leg_now":"现在","clean.map_hint":"请在机器人设置中将此房间映射到机器人的某个房间（将扫地机分区映射到区域），以便从这里清洁。","clean.never":"从未","clean.none_yet":"此处尚无清洁记录。","clean.not_cleaned":"未清洁","clean.now":"现在","clean.now_with":"立即使用 {r} 清洁","clean.robot_usually":"机器人通常清洁","clean.usually_takes":"通常耗时","climate.auto":"自动","climate.cooling":"制冷","climate.defrosting":"除霜","climate.dry":"除湿","climate.drying":"干燥","climate.fan":"送风","climate.heating":"制热","climate.idle":"空闲","climate.off":"关闭","climate.preheating":"预热","close":"关闭","conn.radio":"无线","cover.all":"全部","cover.close":"关闭","cover.close_all":"全部关闭","cover.open":"打开","cover.open_all":"全部打开","cover.position":"位置","cover.stop":"停止","cover.stop_all":"全部停止","details":"详情","details_more":"详情 ›","edit.hide_here":"在此处隐藏（仅当前叠加层）","energy.grid":"电网","energy.last24":"最近 24 小时","energy.loading":"正在加载能源数据…","energy.no_data":"能源数据不可用","energy.none_yet":"Home Assistant 的能源设置中尚未添加设备。请在“设置 → 仪表盘 → 能源”中添加，设备即可在此显示。","energy.not_on_plan":"不在此平面图上","energy.now_live":"现在（实时）","energy.on_plan":"已在平面图上","energy.panel":"配电箱","energy.place_panel":"请在 Floorplan Editor（{@ed.g.place_devices} → {@ed.side.overlay_points}）中放置配电箱，以查看流向线。","energy.rooms_darker":"房间：颜色越深，能耗越高","energy.scrub":"能源：过去 24 小时，按小时查看","energy.solar":"太阳能","floor.change_a":"第 {f} 层，切换楼层","floor.change_t":"{f}：切换楼层","floor.down":"向下一层","floor.floors":"楼层","floor.left":"左侧的平面图","floor.right":"右侧的平面图","floor.up":"向上一层","graphs_more":"图表 ›","heat.estimated":"根据传感器估算","heat.room_temp":"室内温度","heat.strength":"热力图强度","hist.not_enough":"历史数据不足","humidity":"湿度","humidity_details":"湿度详情","humidity_l":"湿度","lay.air":"空调气流","lay.heating":"供暖","lay.hc":"供暖与制冷","lay.hc_air":"空调","lay.hc_rads":"暖气片","lay.hc_ufh":"地暖","lay.all_sensors":"所有传感器","lay.cams":"摄像头","lay.clim":"温控设备","lay.fill":"房间底色","lay.flow":"流向线","lay.heat":"热力图","lay.house":"房屋平面图","lay.night":"夜晚（仅此屏幕）","lay.sunpath":"太阳与月亮","sun.rise":"日出","sun.set":"日落","sun.day":"日照","sun.elev":"高度","sun.az":"方位","sun.north":"北","sun.n":"北","moon.rise":"月出","moon.set":"月落","moon.phase":"月相","moon.p0":"新月","moon.p1":"蛾眉月","moon.p2":"上弦月","moon.p3":"盈凸月","moon.p4":"满月","moon.p5":"亏凸月","moon.p6":"下弦月","moon.p7":"残月","lay.labels":"温度标签","lay.pall":"所有代理外围圆环","lay.path":"清洁路径","lay.path_last":"上次运行的路径","lay.pdist":"人员间距","lay.reset":"恢复卡片的默认设置","lay.rooms":"房间名称","lay.activity":"房间活动","lay.lmarkers":"灯光标记","lay.lux":"照度传感器","lay.levels":"光照水平","ll.live":"实时","ll.sim":"夜间模拟","ll.dark":"暗","ll.moderate":"适中","ll.bright":"明亮","ll.try":"在这里试一盏灯","ll.output":"光通量","ll.preview":"预览","ll.sim_only":"仅为模拟","ll.estimated":"估算值，非测量值","lux.light":"明亮","lux.dark":"黑暗","ll.one_virtual":"1 盏测试灯","ll.n_virtual":"{n} 盏测试灯","ll.reset_all":"全部重置","ll.remove":"移除这盏灯","ll.m_ceiling":"吸顶","ll.m_wall":"壁挂","ll.m_table":"台灯","ll.m_floor":"落地灯","ll.rooms":"房间光照","ll.drag_hint":"拖动测试灯以调整位置。","ll.sug":"照明建议","ll.live_what":"当前照明，包括自然光。","ll.sim_what":"模拟全部灯开启，室内门打开，无日光。","ll.back_live":"返回实时光照水平","ll.sim_note":"全部灯开启 · 室内门打开","layers":"图层","leg.colour_strength":"颜色强度","mob.afternoon":"下午好","mob.air_good":"空气良好","mob.air_l":"空气","mob.air_mod":"空气一般","mob.air_poor":"空气较差","mob.alarm_panel":"警报","mob.alert":"提醒","mob.all_closed":"全部已关闭","mob.all_devices":"所有设备","mob.all_fine":"一切正常","mob.all_good":"一切良好","mob.all_good_s":"一切良好","mob.all_off":"全部已关闭","mob.all_online":"全部在线","mob.appliances":"家电","mob.aq_0":"良好","mob.aq_1":"一般","mob.aq_2":"较差","mob.as_grid":"以网格显示","mob.as_row":"以行显示","mob.away":"离家","mob.back":"返回","mob.battery":"电量 {n}%","mob.brightness":"亮度","mob.cameras":"摄像头","mob.card_desc":"手机上的家：来自平面图的房间、设备和叠加层。","mob.card_name":"Device Floorplan（移动端）","mob.cfg_hide_header":"在手机上隐藏 Home Assistant 顶栏","mob.cfg_hide_help":"仅在此仪表盘打开期间生效；底部的 ☰ 可打开菜单。要编辑仪表盘，请在地址后添加 ?edit=1。","mob.cfg_layout":"布局","mob.cfg_layout_help":"自动：手机横屏时显示房屋浏览器。","mob.cfg_people":"家庭成员","mob.cfg_people_help":"计为在家/离家的成员。留空则包含 Home Assistant 中的所有人。","mob.cfg_room_order":"房间顺序","mob.cfg_sections":"主页分区","mob.cfg_sections_help":"主页显示的分区及其排列顺序。","mob.cfg_source":"设置来源","mob.cfg_source_own":"平面图自己的设置","mob.cfg_source_help":"移动卡片采用此平面图卡片的叠加层、设备、人员、场景和外观（不采用其布局）。","mob.climate_to":"{s} 调至 {t}°","mob.control":"控制","mob.details":"详情","mob.devices":"设备","mob.door":"门","mob.door_open":"门已打开","mob.energy":"能源","mob.evening":"晚上好","mob.floor_down":"下一层","mob.floor_up":"上一层","mob.floors":"楼层","mob.g_appl":"家电","mob.g_comfort":"舒适","mob.g_lights":"灯光","mob.g_media":"媒体","mob.g_other":"其他","mob.g_security":"安防","mob.hide":"隐藏","mob.hint_land":"点按房间即可打开，点按设备即可控制","mob.hint_port":"点按房间即可打开","mob.home":"家","mob.home_control":"家居控制","mob.house_hint":"点按楼层即可打开","mob.in_room":"在 {room}","mob.inside":"室内","mob.k_of_n_home":"{k}/{n} 在家","mob.last":"上次运行","mob.last_run":"上次运行 {t}","mob.layout_auto":"自动","mob.layout_landscape":"始终横屏","mob.layout_portrait":"始终竖屏","mob.lights_on":{"other":"{n} 盏灯亮着"},"mob.measured":"现在，来自带功率读数的设备","mob.menu":"Home Assistant 菜单","mob.morning":"早上好","mob.n_attention":{"other":"{n} 项需要查看"},"mob.n_devices":{"other":"{n} 台设备"},"mob.n_floors":{"other":"{n} 个楼层"},"mob.n_home":{"other":"{n} 人在家"},"mob.n_low":{"other":"{n} 个电量低"},"mob.n_offline":{"other":"{n} 个离线"},"mob.n_on":{"other":"{n} 个开启"},"mob.n_rooms":{"other":"{n} 个房间"},"mob.n_shown":{"other":"显示 {n} 个"},"mob.n_warn":{"other":"{n} 条警告"},"mob.need_att":{"other":"{n} 项需要注意"},"mob.needs_look":"需要查看","mob.next_room":"下一个房间","mob.no_people":"无人员","mob.no_plans":"还没有平面图：请在 Floorplan Editor 中绘制一张。","mob.no_room":"无房间","mob.nothing":"这里没有内容","mob.now_n":{"other":"有 {n} 项动态"},"mob.offline":"离线","mob.open":"打开","mob.open_n":{"other":"{n} 个打开"},"mob.openings":"门窗及通道","mob.order_active":"最活跃优先","mob.order_alpha":"按字母顺序","mob.order_plan":"按平面图顺序","mob.outside":"室外","mob.outside_l":"室外","mob.people":"人员","mob.power":"功率","mob.prev_room":"上一个房间","mob.program":"程序","mob.quiet":"安静","mob.rooms":"房间","mob.search":"搜索设备或房间","mob.sec_appliances":"家电","mob.sec_cameras":"摄像头","mob.sec_control":"家居控制","mob.sec_rooms":"房间","mob.see_all":"查看全部","mob.show_plan":"显示平面图","mob.shutters":"遮阳帘","mob.status":"状态","mob.too_cold":"低于舒适范围","mob.too_dry":"比舒适范围更干燥","mob.too_humid":"比舒适范围更潮湿","mob.too_warm":"高于舒适范围","mob.whole_home":"全屋","motion.clear":"无人活动","motion.detected":"检测到活动","occ.clear":"无人","occ.detected":"有人","smoke.clear":"无烟雾","smoke.detected":"检测到烟雾","gas.clear":"无燃气","gas.detected":"检测到燃气","co.clear":"无一氧化碳","co.detected":"检测到一氧化碳","sound.clear":"无声音","sound.detected":"检测到声音","vibration.clear":"无振动","vibration.detected":"检测到振动","mow.cleaned":"{t}已割草。","mow.cleaned_by":"{t}由 {by} 割草。","mow.cleaning_l":"割草中","mow.cleaning_now":"正在割草","mow.last_cleaned":"上次割草时间","mow.last_cleaning":"上次割草","mow.last_time":"上次割草","n_devices":{"other":"{n} 台设备"},"net.ap":"接入点","net.cable":"有线","net.cable_lan":"有线（LAN）","net.connected_devices":"已连接设备（{n}）","net.connected_here":"此处已连接","net.connection":"连接","net.connections":"连接","net.default":"默认","net.fair":"一般","net.good":"良好","net.hub_links":"集线器 / 网桥连接","net.includes":"包含","net.legend":"图例","net.link":"连接","net.no_lqi":"连接质量暂未知（仅为管理员加载 Zigbee 数据）。","net.no_signal":"没有信号值：请在 Home Assistant 中启用此设备的信号传感器，以便在这里查看。","net.not_connected":"未连接","net.not_on_floor":"不在此楼层","net.on_floor":"在此楼层","net.path":"路径","net.refresh":"刷新","net.rescan":"重新扫描 Zigbee 网络","net.role":"角色","net.router":"路由器","net.scanning":"正在扫描…","net.show_hide":"显示 / 隐藏","net.show_hide_range":"显示 / 隐藏此范围内的连接","net.signal":"信号","net.through":"经由 {d}","net.through_k":"经由","net.via_hub":"经由集线器 / 网桥","net.weak":"较弱","net.wifi_links":"Wi-Fi / LAN 连接","net.wifi_net":"Wi-Fi 网络","net.zha_at":"Zigbee 数据更新于 {t}","net.z2m_first":"点按“刷新”以加载连接信息","net.z2m_scan":"Zigbee2MQTT 正在扫描网络，可能需要几分钟，期间设备响应可能变慢。","net.z2m_failed":"未收到新的网络图","net.zigbee_links":"Zigbee 连接","newov.add":"添加到此卡片","newov.energy":"。然后在 Floorplan Editor（{@ed.g.place_devices} → {@ed.side.overlay_points}）中放置能源传感器，以显示流向线。","newov.not_now":"暂不","newov.text":"新功能：{o} 叠加层","offline":"离线","open_more":"打开 ›","ov.cleaning":"清洁","ov.comfort":"舒适","ov.custom":"自定义","ov.energy":"能源","ov.health":"健康","ov.lights":"灯光","ov.live":"实时","ov.network":"网络","ov.people":"人员","ov.plan":"平面图","ov.security":"安防","people.home":"在家","people.home_unknown":"在家，房间未知","people.not_sure":"不确定","ph.average":"平均值","ph.highest":"最高值","ph.lowest":"最低值","ph.one":"单个传感器","phantom":"虚拟设备","phantom.place_hint":"请在 Floorplan Editor 中将这些设备放置到平面图上，以便单独查看每个设备。","press.do":"按下","press.q":"按下“{b}”？","robot.area":"区域","robot.charging":"充电中","robot.charging_l":"充电中","robot.cleaning":"清洁中","robot.consumables":"耗材","robot.continue":"继续","robot.dock":"回充座","robot.docked":"已回充","robot.error":"错误","robot.idle":"空闲","robot.last_cleaning":"上次清洁","robot.pause":"暂停","robot.paused":"已暂停","robot.returning":"返回中","robot.settings":"设置","robot.start":"启动","robot.this_run":"本次运行","robot.took":"耗时","role.ap":"路由器 / 接入点","role.btproxy":"蓝牙代理","role.coordinator":"协调器","role.device":"设备","role.end":"终端设备","role.gp":"无电池（Green Power）","role.hub":"集线器 / 网桥","role.router":"路由器 / 中继器","role.unavailable":"不可用","role.unknown":"未知","rp.avg_temp":"房间平均温度（{u}），最低至最高","rp.back_now":"返回现在","rp.before":"早于已加载的 {n} 小时范围：显示该范围起始时的状态","rp.close":"关闭 Home Replay","rp.day":"日期","rp.future":"该时间尚未到来：正在显示现在","rp.go":"前往","rp.goto":"前往指定日期和时间","rp.name":"Home Replay","rp.next":"下一个事件","rp.no_switch":"Home Replay：点按“← 现在”即可控制设备","rp.now":"现在","rp.overlay":"要回放的叠加层","rp.pause":"暂停","rp.play":"播放","rp.prev":"上一个事件","rp.range":"范围","rp.short":"回放","rp.speed":"速度","rp.tap_goto":"点按以前往指定日期和时间","rp.time":"回放时间","rp.time_input":"时间（秒可选填）","rp.today":"今天","rp.yesterday":"昨天","save.cam_failed":"无法保存摄像头位置。","scene.all_off":"全部关闭","scene.all_on":"全部打开","scene.bar":"灯光场景","scene.n":"场景 {n}","sec.all_closed":"全部关闭","sec.all_secure":"全部安全","sec.n_open":"{n} 个打开","shortcut":"快捷方式","temperature":"温度","temperature_details":"温度详情","temperature_l":"温度","this_device":"此设备","time.ago":"{t}前","time.just_now":"刚刚","time.now":"现在","tip.close":"关闭此提示","tip.go":"试试看","tip.new_in":"{v} 新功能","tip.text":"五种语言、直接调光、更简单的{@layers}","toast.cleaning_started":"已开始清洁","toast.no_shortcuts_editing":"编辑时不会运行快捷方式","toast.pressed":"已按下 · {b}","toast.preview_not_run":"预览：编辑时不会运行“{b}”","toast.unavailable":"{d} 不可用","toast.gone":"Home Assistant 不再提供 {d}。如果您已移除此设备，请在 Floorplan Editor 中将其从平面图中移除。","toast.would_open":"将打开：{u}","toast.would_press":"将按下：{b}","turn_off":"关闭","turn_on":"开启","unavailable_l":"不可用","unit.d":"{n} 天","unit.h":"{n} 小时","unit.min":"{n} 分钟","yes":"是","mob.cfg_scope":"仪表盘包含的内容","mob.cfg_scope_help":"添加或更改楼层时，“整个物业”会跟随您的物业更新。“仅所选平面图”则只显示下方指定的平面图。","mob.scope_property":"整个物业","mob.scope_selected":"仅所选平面图","mob.cfg_plans":"平面图","mob.cfg_plans_help":"与“仅所选平面图”配合使用（在没有物业时也会使用）。留空则包含所有平面图。","mob.cfg_open_floor":"打开时显示","mob.cfg_open_floor_help":"主页的起始位置。","mob.open_main":"主楼层","mob.open_card":"与平面图卡片相同","mob.open_devices":"设备最多的楼层","people.on_plan":"{room}，位于 {plan}","mob.site_floors":{"other":"总平面图 + {n} 层"},"mob.whole_property":"{name}（整个物业）","zoom.fit":"适应窗口","mob.cfg_zoom":"双指缩放","mob.cfg_zoom_help":"横屏：双指缩放平面图，放大后单指可移动平面图。","mob.zoom_on":"开启（默认）","mob.zoom_off":"关闭","mob.close":"关闭","act.title":"家庭动态","act.tab_just":"刚刚发生","act.tab_review":"家庭回顾","act.live":"实时 · 最近 2 小时","act.filter":"显示","act.f_all":"全部动态","act.f_att":"需要关注","act.h_hour":"最近一小时","act.h_earlier":"更早","act.h_review":"今日家庭回顾","act.h_notable":"今日重要事件","act.more":"显示更早的动态","act.empty":"最近 2 小时内没有发生任何事。","act.empty_att":"最近 2 小时内没有需要关注的事项。","act.loading":"加载中…","act.now":"刚刚","act.min_ago":"{n} 分钟前","act.dur_m":"{m} 分钟","act.dur_h":"{h} 小时","act.dur_hm":"{h} 小时 {m} 分钟","act.opened":"{n} 已打开","act.closed":"{n} 已关闭","act.on":"{n} 已开启","act.off":"{n} 已关闭","act.openclose_opened":"{n} 已打开又关闭","act.openclose_closed":"{n} 已关闭又打开","act.onoff_on":"{n} 已开启又关闭","act.onoff_off":"{n} 已关闭又开启","act.lock_locked":"{n} 已上锁又解锁","act.lock_unlocked":"{n} 已解锁又上锁","act.times":"{n} 切换了 {k} 次","act.locked":"{n} 已上锁","act.unlocked":"{n} 已解锁","act.jammed":"{n} 卡住了","act.leak_detected":"检测到漏水","act.leak_cleared":"漏水已解除","act.smoke_detected":"检测到烟雾","act.smoke_cleared":"烟雾已解除","act.gas_detected":"检测到燃气","act.gas_cleared":"燃气已解除","act.co_detected":"检测到一氧化碳","act.co_cleared":"一氧化碳已解除","act.heat_detected":"检测到高温","act.heat_cleared":"高温已解除","act.safety_detected":"安全警报","act.safety_cleared":"安全警报已解除","act.clean_start":"{n} 开始清洁","act.mow_start":"{n} 开始割草","act.robot_finished":"{n} 已完成","act.robot_stuck":"{n} 被卡住","act.finished":"{n} 已完成","act.mode":"{n} 设为 {s}","act.armed":"警报已布防（{s}）","act.alarm_disarmed":"警报已撤防","act.alarm_triggered":"警报已触发","act.arrived":"{n} 已到家","act.left":"{n} 已离家","act.zone":"{n} 位于 {z}","act.offline":"{n} 已离线","act.online":"{n} 已重新在线","act.air_good":"空气质量恢复良好","act.air_mod":"空气质量变为一般","act.air_poor":"空气质量变差","act.t_low":"低于舒适温度","act.t_high":"高于舒适温度","act.t_ok":"恢复舒适","act.h_low":"比舒适范围更干燥","act.h_high":"比舒适范围更潮湿","act.h_ok":"恢复舒适","act.g_light_on":"{k} 盏灯已打开","act.g_light_off":"{k} 盏灯已关闭","act.g_cover_opened":"{k} 个遮阳帘已打开","act.g_cover_closed":"{k} 个遮阳帘已关闭","act.g_opening_opened":"{k} 扇门窗已打开","act.g_opening_closed":"{k} 扇门窗已关闭","act.notifs":{"other":"{n} 条通知"},"act.notifs_sub":"来自 Home Assistant","act.notif":"通知","act.no_notifs":"没有通知。","act.dismiss":"忽略","act.dismiss_all":"全部忽略","act.r_issues":"当前问题","act.r_issues_s":"查看现在需要关注的事项","act.r_air":"{r} 空气质量","act.r_air_s":"今日有 {d} 空气质量较差","act.r_open_s":"累计打开 {d}","act.r_resolved":"今日，在 {d} 后解决","act.r_active":"今日，仍处于活动状态","act.r_today":"今天","act.r_robot_done":"清洁完成","act.r_robot_stuck":"今日被卡住","act.r_robot_run":"今日开始","act.r_finished_at":"完成于 {t}","act.r_family":"家庭成员到家","act.r_family_s":{"other":"{n} 人回到家中"},"act.r_offline_s":"今日离线 {d}","act.r_quiet":"安静的一天：目前没有值得关注的事情。","ps.title":"显示设置","ps.lead":"这些更改仅您本人可见，并适用于您使用的每部手机。","ps.density":"信息密度","ps.density_compact":"紧凑","ps.density_balanced":"均衡","ps.density_detailed":"详细","ps.look":"外观","ps.look_light":"浅色","ps.look_dark":"深色","ps.look_auto":"跟随 HA","ps.sections":"主页分区","ps.up":"上移","ps.down":"下移","ps.hide":"隐藏","ps.show":"显示","ps.reset":"恢复仪表盘的设置","appl.since_restart":"自 HA 重启以来","act.ha_restart":"Home Assistant 已重启","act.down":"停机 {d}","act.r_ha":{"other":"Home Assistant 已重启 {n} 次"},"act.t_drop":"温度下降 {d}°","act.t_rise":"温度上升 {d}°","act.h_drop":"湿度下降 {d}%","act.h_rise":"湿度上升 {d}%","floor.views":"视图","mob.no_issues":"目前没有需要关注的事项。","op.leg":"门窗","op.leg_open":"打开","op.leg_alert":"打开，警报","op.leg_mis":"遮阳帘关闭，门磁打开","op.leg_lock":"已上锁 / 已解锁","op.left":"左","op.right":"右","op.shutter":"遮阳帘","op.h_shs_open":"遮阳帘打开","op.h_shs_closed":"遮阳帘关闭","op.h_shs_part":"遮阳帘部分打开","op.h_sh_open":"遮阳帘打开","op.h_sh_closed":"遮阳帘关闭","op.h_sh_part":"遮阳帘部分打开","op.h_open":"打开","op.h_closed":"关闭","op.h_x_locked":"{s}并已上锁","op.h_x_unlocked":"{s}并已解锁","op.h_locked":"已上锁","op.h_unlocked":"已解锁","op.s_all_closed":"全部关闭","op.s_n_open":"{m} 个中有 {n} 个打开","op.sh_left":"左遮阳帘","op.sh_right":"右遮阳帘","op.sh_one":"遮阳帘","op.both":"同时控制两者","op.sens":"窗户与传感器","op.sens_n":"{n} 个传感器 · {s}","op.lock":"上锁","op.unlock":"解锁","op.w_open":"窗户打开","op.w_closed":"窗户关闭","op.d_open":"门打开","op.d_closed":"门关闭","op.sens_d":"门与传感器","op.sh_sens_open":"遮阳帘传感器打开","op.sens_open":"传感器打开","op.cv_curtain":"窗帘","op.cv_curtains":"窗帘","op.cv_roller":"卷帘","op.cv_rollers":"卷帘","op.h_cv_open":"窗帘打开","op.h_cv_closed":"窗帘关闭","op.h_cv_part":"窗帘部分打开","op.h_cvs_open":"窗帘打开","op.h_cvs_closed":"窗帘关闭","op.h_cvs_part":"窗帘部分打开","op.h_rl_open":"卷帘打开","op.h_rl_closed":"卷帘关闭","op.h_rl_part":"卷帘部分打开","op.h_rls_open":"卷帘打开","op.h_rls_closed":"卷帘关闭","op.h_rls_part":"卷帘部分打开","mob.n_win_open":{"other":"{n} 扇窗开着"},"mob.n_door_open":{"other":"{n} 扇门开着"},"mob.cap_lights":"lx = 实测照度 · 明亮 / 黑暗 = 光照传感器读数","mob.cap_comfort":"温度 · 湿度 · 空气质量","mob.cap_security":"门、窗、锁和警报","mob.cap_network":"每台设备的连接和信号","mob.cap_health":"需要关注的电池和设备","mob.cap_cleaning":"每个房间距上次清洁的时间","mob.cap_energy":"当前功率，按设备","mob.k_of_n_on":"{n} 盏中 {k} 盏亮着","mob.n_issues":{"other":"{n} 个问题"},"mob.k_of_n_online":"{k}/{n} 在线","mob.today":"今天 {v}","mob.w_house":"全屋 {w}","mob.on_plan":"平面图上 · {w}","tb.thermal":"热特性","tb.cools_down":"降温","tb.warms_up":"升温","tb.cools_ac":"空调降温","tb.warms_no_ac":"无空调升温","tb.what_d":"无供暖时 2 小时内","tb.what_w":"供暖时 1 小时内","tb.what_c":"开空调时 1 小时内","tb.what_u":"不开空调时 2 小时内","tb.t_d":"无供暖 2 小时降温幅度","tb.t_w":"供暖 1 小时升温幅度","tb.t_c":"空调 1 小时降温幅度","tb.t_u":"无空调 2 小时升温幅度","tb.t_o":"门窗打开时的降温幅度","tb.n_outside":"室外 {r}","tb.now_v":"现在 {v}","tb.last_days":{"other":"最近 {n} 天"},"tb.not_yet":"测量数据还不够","tb.only_n":{"other":"目前仅 {n} 次"},"tb.reading":"正在读取 Home Assistant 历史记录…","tb.no_answer":"暂时无法读取，请稍后再试。","tb.room":"房间","tb.outside":"室外","tb.prev_day":"前一天","tb.next_day":"后一天","tb.heating":"供暖","tb.cooling":"制冷","tb.central":"集中供暖","tb.ac":"空调","tb.sunlight":"阳光","tb.doors":"门窗","tb.closed":"已关闭","tb.not_on":"关闭","tb.no_data":"无数据","tb.n_opened":"{n} 个打开过","tb.h_min":"{h} 小时 {m} 分钟","tb.sliding":"推拉门","tb.door":"门","tb.window":"窗户","tb.the_sliding":"推拉门","tb.the_door":"门","tb.the_window":"窗户","tb.i_heat_open":"{o}打开时，供暖运行了 {n} 分钟。","tb.i_cool_open":"{o}打开时，制冷运行了 {n} 分钟。","tb.i_fast":"该房间比其他所有可比房间降温更快。","tb.i_slow":"该房间比其他所有可比房间降温更慢。","tb.no_temp":"该房间没有温度：其温度计均不可用。","tb.show_health":"在“健康”中显示","tb.stuck_at":"停在 {v}","tb.for_day":"已超过一天","tb.for_days":{"other":"已 {n} 天"},"tb.more_10":"已超过 10 天","tb.stuck_what":"该读数不再变化，因此舒适度和热特性不再使用它。请尝试重新配对设备。","tb.device_page":"设备页面","tb.row_cools":"降温 {v}","tb.row_warms":"升温 {v}","op.nm_door":"门{n}","op.nmr_door":"{room}门{n}","op.nm_window":"窗{n}","op.nmr_window":"{room}窗{n}","op.nm_garage":"车库门{n}","op.nmr_garage":"{room}车库门{n}","op.nm_gate":"大门{n}","op.nmr_gate":"{room}大门{n}","op.nm_passage":"通道{n}","op.nmr_passage":"{room}通道{n}","op.nm_opening":"开口{n}","op.nmr_opening":"{room}开口{n}","chip.card_name":"Device Floorplan 信息条","chip.card_desc":"用于顶部栏的信息条：切换平面图卡片的叠加层，并在其显示期间发光；可显示数值或虚拟设备。","per.set_t":"设定 {v}°","per.set_range":"设定 {lo}–{hi}°","per.set_h":"设定 {v}%","per.n_active":"{n} 个活动","energy.room_devices":{"other":"{room} · {n} 台设备"},"op.says_open":"{shutter} · {contact}：打开","sx.person":"{name}（Sextant 人员）","ed.g.place_devices":"放置设备","ed.side.overlay_points":"叠加层点位"}};
+let dfLang = "en";
+let dfLoc = "en";
+const DF_LIVE = [];
+function dfPickLang(lang) {
+  const low = String(lang || "en").toLowerCase(), base = low.split("-")[0];
+  if (base === "zh" && /^zh-(hant|tw|hk|mo)\b/.test(low)) return "en";
+  return DF_LANGS[low] ? low : DF_LANGS[base] ? base : "en";
+}
+function dfSetLang(lang) {
+  const was = dfLang;
+  dfLoc = String(lang || "en");
+  dfLang = dfPickLang(lang);
+  if (dfLang !== was) dfRefill();
+}
+function dfLive(make) {
+  const o = make();
+  DF_LIVE.push([o, make]);
+  return o;
+}
+function dfRefill() {
+  for (const [o, make] of DF_LIVE) {
+    const v = make();
+    if (Array.isArray(o)) o.splice(0, o.length, ...v);
+    else {
+      for (const k of Object.keys(o)) if (!(k in v)) delete o[k];
+      Object.assign(o, v);
+    }
+  }
+}
+const DF_LOADED = {};
+function dfLoadLang(lang, base, version) {
+  const l = dfPickLang(lang);
+  if (l === "en") return Promise.resolve();
+  DF_LOADED[l] = DF_LOADED[l] || fetch(`${base}/lang/${l}.json?v=${version}`).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((j) => {
+    DF_I18N[l] = { ...DF_I18N[l], ...j };
+    if (dfLang === l) dfRefill();
+  }).catch(() => {
+    delete DF_LOADED[l];
+  });
+  return DF_LOADED[l];
+}
+const dfHassLang = (hass) => (hass && ((hass.locale && hass.locale.language) || hass.language)) || "en";
+const dfLocale = () => dfLoc;
+let dfTf = "";
+const dfSetTime = (hass) => {
+  dfTf = (hass && hass.locale && hass.locale.time_format) || "";
+};
+const dfH12 = () => ({ 12: true, 24: false })[dfTf] ?? !!new Intl.DateTimeFormat(dfTf === "system" ? undefined : dfLocale(), { hour: "numeric" }).resolvedOptions().hour12;
+const dfClock = (t, more = {}) => new Date(t).toLocaleString(dfLocale(), { hour: "2-digit", minute: "2-digit", ...(dfH12() ? { hour12: true } : { hourCycle: "h23" }), ...more });
+function dfRaw(key, vars) {
+  let s = (DF_I18N[dfLang] || {})[key], lang = dfLang;
+  if (s == null) {
+    s = DF_I18N.en[key];
+    lang = "en";
+  }
+  if (s == null) return key;
+  if (typeof s === "object" && vars && vars.sel != null && s[vars.sel] != null) s = s[vars.sel];
+  if (typeof s === "object") {
+    let cat = "other";
+    try {
+      cat = new Intl.PluralRules(lang).select(Number(vars && vars.n));
+    } catch (_e) {
+      cat = "other";
+    }
+    s = s[cat] ?? s.other;
+  }
+  return s.includes("{@") ? s.replace(/\{@([\w.]+)\}/g, (_m, k) => dfRaw(k)) : s;
+}
+function dfNum(v, d) {
+  if (dfLang === "en") return d == null ? String(v) : Number(v).toFixed(d);
+  return Number(v).toLocaleString(dfLang, { useGrouping: false, minimumFractionDigits: d || 0, maximumFractionDigits: d == null ? 6 : d });
+}
+const dfVar = (v) => (typeof v === "number" && !Number.isInteger(v) && Number.isFinite(v) ? dfNum(v) : String(v));
+const dfFill = (s, vars) => (vars ? s.replace(/\{(\/?\w+)\}/g, (m, k) => (vars[k] != null ? dfVar(vars[k]) : m)) : s);
+function dfT(key, vars) {
+  return dfFill(dfRaw(key, vars), vars);
+}
+function dfH(key, vars) {
+  const s = dfRaw(key, vars).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  return dfFill(s.replace(/\{(\/?)(b|i|em|strong|kbd|code)\}/g, "<$1$2>"), vars);
+}
+dfSetLang(typeof document !== "undefined" && document.documentElement ? document.documentElement.lang : "en");
+
+const CARD_VERSION = "0.17.0";
+const RELEASE_TIP = { v: "0.17", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
 const TIP_KEY = "device_floorplan_release_tip";
 const PANEL_PATH = "/device-floorplan";
+function dfLangOf(hass) {
+  if (!hass) return;
+  dfSetLang(dfHassLang(hass));
+  dfSetTime(hass);
+}
+const dfSettingsLang = () => dfLoadLang((document.documentElement && document.documentElement.lang) || dfLocale(), STATIC_BASE, CARD_VERSION);
 
 const OVERLAYS = {
   plan: { get label() { return dfT("ov.plan"); }, icon: "mdi:floor-plan" },
@@ -76,52 +167,52 @@ function barStatus(hass, st) {
   return null;
 }
 
-const LIVE_KINDS = {
-  lights: "Lights",
-  switches: "Switches & plugs (and fans)",
-  covers: "Covers (and garage doors, gates)",
-  climate: "Climate",
-  motion: "Motion & presence",
-  openings: "Doors & windows",
-  locks: "Security (locks, alarm)",
-  media: "Media & screens",
-  appliances: "Appliances and moving things (robots)",
-  cameras: "Cameras",
-  safety: "Safety (smoke, leak, gas, siren)",
-};
+const LIVE_KINDS = dfLive(() => ({
+  lights: dfT("set.lights"),
+  switches: dfT("set.switches_and_plugs_and_fans"),
+  covers: dfT("set.covers_and_garage_doors_gates"),
+  climate: dfT("set.climate"),
+  motion: dfT("set.motion_and_presence"),
+  openings: dfT("set.doors_and_windows"),
+  locks: dfT("set.security_locks_alarm"),
+  media: dfT("set.media_and_screens"),
+  appliances: dfT("set.appliances_and_moving_things_robots"),
+  cameras: dfT("set.cameras"),
+  safety: dfT("set.safety_smoke_leak_gas_siren"),
+}));
 const LIVE_DEFAULT = ["lights", "switches", "covers", "climate", "motion", "openings", "locks", "media", "appliances"];
-const READING_KINDS = { temperature: "Temperature", humidity: "Humidity", battery: "Battery" };
-const CUSTOM_KINDS = { ...LIVE_KINDS, ...READING_KINDS };
+const READING_KINDS = dfLive(() => ({ temperature: dfT("set.temperature"), humidity: dfT("set.humidity"), battery: dfT("set.battery") }));
+const CUSTOM_KINDS = dfLive(() => ({ ...LIVE_KINDS, ...READING_KINDS }));
 const NO_VALUE = new Set(["button", "input_button", "update", "event", "scene", "script"]);
 const READ_KIND = new Set(["temperature", "humidity", "battery", "sensor", "reading"]);
 
-const TAP_KINDS = {
-  light: "Lights",
-  switch: "Switches, plugs & fans",
-  cover: "Covers & blinds",
-  climate: "Climate (ACs, thermostats)",
-  lock: "Locks",
-  reading: "Readings (temperature, humidity, battery)",
-  other: "Everything else",
-};
+const TAP_KINDS = dfLive(() => ({
+  light: dfT("set.lights"),
+  switch: dfT("set.switches_plugs_and_fans"),
+  cover: dfT("set.covers_and_blinds"),
+  climate: dfT("set.climate_acs_thermostats"),
+  lock: dfT("set.locks"),
+  reading: dfT("set.readings_temperature_humidity_battery"),
+  other: dfT("set.everything_else"),
+}));
 const TAP_DEFAULT = { light: "toggle", switch: "toggle", cover: "more-info", climate: "more-info", lock: "more-info", reading: "readings", other: "more-info" };
-const TAP_OPTIONS = [
-  { value: "toggle", label: "Switch on / off" },
-  { value: "more-info", label: "Open details / controls (more-info)" },
-  { value: "readings", label: "Readings popup with history" },
-  { value: "navigate", label: "Open a dashboard" },
-  { value: "popup", label: "Popup with a card (browser_mod)" },
-  { value: "press", label: "Press a button" },
-  { value: "none", label: "Nothing" },
-];
-const HOLD_OPTIONS = [
-  { value: "default", label: "Details (default; a bond of lamps: its info card)" },
-  { value: "info", label: "Info card" },
-  { value: "toggle", label: "Switch on / off" },
-  { value: "more-info", label: "Open details / controls (more-info)" },
-  { value: "readings", label: "Readings popup with history" },
-  { value: "none", label: "Nothing" },
-];
+const TAP_OPTIONS = dfLive(() => ([
+  { value: "toggle", label: dfT("set.switch_on_off") },
+  { value: "more-info", label: dfT("set.open_details_controls_more_info") },
+  { value: "readings", label: dfT("set.readings_popup_with_history") },
+  { value: "navigate", label: dfT("set.open_a_dashboard") },
+  { value: "popup", label: dfT("set.popup_with_a_card_browser_mod") },
+  { value: "press", label: dfT("set.press_a_button") },
+  { value: "none", label: dfT("set.nothing") },
+]));
+const HOLD_OPTIONS = dfLive(() => ([
+  { value: "default", label: dfT("set.details_default_a_bond_of_lamps") },
+  { value: "info", label: dfT("set.info_card") },
+  { value: "toggle", label: dfT("set.switch_on_off") },
+  { value: "more-info", label: dfT("set.open_details_controls_more_info") },
+  { value: "readings", label: dfT("set.readings_popup_with_history") },
+  { value: "none", label: dfT("set.nothing") },
+]));
 const HOLD_DEFAULT = Object.fromEntries(Object.keys(TAP_KINDS).map((k) => [k, "default"]));
 const CLEAN_AREA = 16384;
 
@@ -224,7 +315,7 @@ function entName(hass, e) {
 const RP_RANGES = [6, 12, 24, 48];
 const RP_SKIP = new Set(["plan", "energy"]);
 const CAM_SIZES = { s: [120, 0.22], m: [160, 0.3], l: [240, 0.42] };
-const rpClock = (t) => new Date(t).toLocaleTimeString(dfLocale(), { hour: "2-digit", minute: "2-digit" });
+const rpClock = (t) => dfClock(t);
 const RP_COL = {
   lt: "var(--dfc-accent)", dv: "color-mix(in srgb, var(--dfc-accent) 55%, #9aa4ae)", op: "var(--warning-color, #f0a020)", mv: "#9aa4ae",
   off: "#9aa4ae", bat: "var(--warning-color, #f0a020)",
@@ -345,7 +436,23 @@ const domainOf = (eid) => (eid ? eid.split(".")[0] : "");
 const DF_TAPS = "[data-k],[data-appl],[data-airent],[data-bh],[data-touch],[data-oplk],[data-op]";
 const ieeeKey = (i) => String(i || "").toLowerCase().replace(/^0x/, "").replace(/:/g, "");
 
+const dfOpName = (rooms, kind, no, not = null) => {
+  const l = rooms.filter((r) => r && r !== not), n = no ? ` ${no}` : "";
+  return l.length ? dfT(`op.nmr_${kind}`, { room: l.join(" ↔ "), n }) : dfT(`op.nm_${kind}`, { n });
+};
 const dfName = () => `<span class="dfname"><b>D</b>evice <b>F</b>loorplan</span>`;
+const DF_DETECT = {
+  motion: ["motion.clear", "motion.detected"], occupancy: ["occ.clear", "occ.detected"],
+  smoke: ["smoke.clear", "smoke.detected"], gas: ["gas.clear", "gas.detected"], carbon_monoxide: ["co.clear", "co.detected"],
+  sound: ["sound.clear", "sound.detected"], vibration: ["vibration.clear", "vibration.detected"],
+};
+function dfEntState(hass, st, s) {
+  const v = s === undefined ? st.state : s;
+  const w = (v === "on" || v === "off") && String(st.entity_id).startsWith("binary_sensor.") && DF_DETECT[(st.attributes || {}).device_class];
+  if (w) return dfT(w[v === "on" ? 1 : 0]);
+  return hass.formatEntityState ? (s === undefined ? hass.formatEntityState(st) : hass.formatEntityState(st, s)) : v;
+}
+
 const OP_AGLOW = '<defs><filter id="dfAGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter></defs>';
 const OP_BOXO = '<defs><linearGradient id="dfBoxO" x1="0" y1="0" x2="1" y2="1"><stop class="dfbo0" offset="0" stop-color="#dcefff"/><stop class="dfbo1" offset="1" stop-color="#a9d3f5"/></linearGradient></defs>';
 const OPC = {
@@ -753,8 +860,8 @@ const DF_GEO = (() => {
 })();
 
 const DF_TILE_SOURCES = {
-  street: { name: "Street", attr: "© OpenStreetMap contributors", maxZ: 19, minZ: 1, ha: true },
-  aerial: { name: "Aerial", attr: "", maxZ: 23, minZ: 1, off: true, why: "Aerial imagery isn't available yet." },
+  street: { attr: "© OpenStreetMap contributors", maxZ: 19, minZ: 1, ha: true },
+  aerial: { attr: "", maxZ: 23, minZ: 1, off: true },
 };
 
 const dfTiles = {
@@ -762,7 +869,7 @@ const dfTiles = {
   async get(hass, id = "street", fresh = false) {
     if (typeof window !== "undefined" && window.__dfTileFixture) return { minZ: 1, ...window.__dfTileFixture };
     const src = DF_TILE_SOURCES[id];
-    if (!src || src.off) return { none: true, why: src ? src.why : "Unknown map." };
+    if (!src || src.off) return { none: true, why: src ? dfT("ed.geo.why_aerial") : dfT("ed.geo.why_unknown") };
     const c = this._c[id];
     if (c && !fresh && (c.none || Date.now() - c.at < 30 * 60000)) return c.p ? c.p : c;
     if (c && fresh && Date.now() - c.at < 60000) return c.p ? c.p : c;
@@ -776,7 +883,7 @@ const dfTiles = {
           : (z, x, y) => `/api/map_tiles/raster/${z}/${x}/${y}.png?token=${encodeURIComponent(tok)}`;
         return { url, attr: src.attr, maxZ: src.maxZ, minZ: src.minZ, at: Date.now() };
       } catch (_e) {
-        return { none: true, why: "The map needs Home Assistant 2026.9 or newer, with its Map tiles.", at: Date.now() };
+        return { none: true, why: dfT("ed.geo.why_ha"), at: Date.now() };
       }
     })();
     this._c[id] = { p, at: Date.now() };
@@ -937,27 +1044,28 @@ function lmRound(lm) {
 function dfHeatNow(hass, main, heat) {
   const st = (hass && hass.states) || {};
   const h = heat || {};
+  const w = (k, v) => dfT(`ed.heat.w_${k}`, v);
   const live = (s) => s && !["unavailable", "unknown"].includes(s.state);
   const fromClimate = (s, reportedOnly) => {
-    if (!live(s)) return { on: false, assumed: false, why: "Unavailable" };
+    if (!live(s)) return { on: false, assumed: false, why: w("unavailable") };
     const a = s.attributes || {};
     if (a.hvac_action) {
       const on = a.hvac_action === "heating" || a.hvac_action === "preheating";
-      return { on, assumed: false, why: on ? "Heating" : a.hvac_action === "idle" ? "Idle" : a.hvac_action === "off" ? "Off" : a.hvac_action };
+      return { on, assumed: false, why: on ? w("heating") : a.hvac_action === "idle" ? w("idle") : a.hvac_action === "off" ? w("off") : a.hvac_action };
     }
-    if (reportedOnly) return { on: false, assumed: false, why: "Not reported" };
+    if (reportedOnly) return { on: false, assumed: false, why: w("not_reported") };
     const modes = a.hvac_modes || [];
     const heatOnly = !modes.some((m) => ["cool", "heat_cool", "dry", "fan_only"].includes(m));
     const on = s.state === "heat" || (s.state === "auto" && heatOnly);
-    return { on, assumed: on, why: on ? `Assumed heating (${s.state} mode)` : s.state === "off" ? "Off" : "Not heating" };
+    return { on, assumed: on, why: on ? w("assumed", { mode: s.state }) : s.state === "off" ? w("off") : w("not_heating") };
   };
-  const onOff = (s) => (!live(s) ? { on: false, assumed: false, why: "Unavailable" } : { on: s.state === "on", assumed: false, why: s.state === "on" ? "Heating" : "Off" });
+  const onOff = (s) => (!live(s) ? { on: false, assumed: false, why: w("unavailable") } : { on: s.state === "on", assumed: false, why: s.state === "on" ? w("heating") : w("off") });
   if (h.src === "entity" && h.ent) {
     const s = st[h.ent];
     return h.ent.startsWith("climate.") ? fromClimate(s, true) : onOff(s);
   }
   const s = main && st[main];
-  if (!main) return { on: false, assumed: false, why: "No entity" };
+  if (!main) return { on: false, assumed: false, why: w("no_entity") };
   if (main.startsWith("climate.")) return fromClimate(s, h.src === "reported");
   return onOff(s);
 }
@@ -2206,36 +2314,6 @@ function wlUnpack(p) {
   return o;
 }
 
-const DF_I18N = {"de":{"action":"Aktion","actions":"Aktionen","admin.new_place":"{n} neu · Platzieren","admin.new_short":"{n} neu","admin.new_title":{"one":"{n} neues Gerät · nur Admins sehen das","other":"{n} neue Geräte · nur Admins sehen das"},"alloff.n_on":{"one":"{n} Licht ist an.","other":"{n} Lichter sind an."},"alloff.none":"Gerade ist kein Licht an.","alloff.q":"Alle Lichter ausschalten?","appl.appliances":"Haushaltsgeräte","appl.done_unload":"Fertig · zum Ausräumen tippen","appl.door_open":"Tür offen","appl.drying":"Trocknet","appl.error":"Fehler","appl.finished":"Fertig","appl.idle":"Inaktiv","appl.min_elapsed":"seit {n} Min.","appl.min_left":"noch {n} Min.","appl.hm_left":"noch {h} Std. {m} Min.","appl.hm_elapsed":"seit {h} Std. {m} Min.","appl.paused":"Pausiert","appl.pct_done":"{n}% erledigt","appl.run_coffee":"Brüht","appl.run_oven":"Gart","appl.run_printer":"Druckt","appl.running":"Läuft","appl.unavailable":"Status nicht verfügbar","appl.unloaded":"Ausgeräumt","bar.more":"Weitere Schaltflächen","bar.overlays":"Ansichten","bar.scroll_back":"Zurückscrollen","battery":"Batterie","bond":"Gruppe","cancel":"Abbrechen","card.choose_plan":"Wähle einen Plan (plan: <plan id>)","card.description":"Dein Grundriss mit Live-Ansichten: Live, Licht, Komfort, Sicherheit, Netzwerk, Zustand und deine eigenen.","card.plan_missing":"Plan „{p}“ nicht gefunden. Prüfe die Plan-ID oder öffne den Floorplan Editor in der Seitenleiste.","chip.n_of_on":"{n} von {t} an","chip.n_of_open":"{n} von {t} offen","chip.n_on":"{n} an","chip.n_open":"{n} offen","chip.off":"Aus","chip.on":"An","clean.cant_room":"Dein Roboter kann aus Home Assistant keinen einzelnen Raum reinigen (braucht seine Raumzuordnung, Home Assistant 2026.3+).","clean.clean_now":"Jetzt reinigen","clean.cleaned":"Gereinigt {t}.","clean.cleaned_by":"Gereinigt {t} von {by}.","clean.cleaning_l":"wird gereinigt","clean.cleaning_now":"Wird gerade gereinigt","clean.due":"Fällig","room.size":"Raumgröße","clean.every_d":"alle {n} T.","clean.in_d":"in {n} T.","clean.last7":"Letzte 7 Tage","clean.last_cleaned":"Zuletzt gereinigt","clean.last_time":"Beim letzten Mal gereinigt","clean.leg_fresh":"Frisch","clean.leg_now":"Jetzt","clean.map_hint":"Ordne diesen Raum in den Einstellungen des Roboters einem seiner Räume zu (Map vacuum segments to areas), um ihn von hier zu reinigen.","clean.never":"nie","clean.none_yet":"Hier wurde noch keine Reinigung erfasst.","clean.not_cleaned":"nicht gereinigt","clean.now":"jetzt","clean.now_with":"Jetzt mit {r} reinigen","clean.robot_usually":"Roboter reinigt meist","clean.usually_takes":"Dauert meist","climate.auto":"Auto","climate.cooling":"Kühlen","climate.defrosting":"Abtauen","climate.dry":"Entfeuchten","climate.drying":"Entfeuchten","climate.fan":"Lüfter","climate.heating":"Heizen","climate.idle":"Inaktiv","climate.off":"Aus","climate.preheating":"Vorheizen","close":"Schließen","conn.radio":"Funk","cover.all":"Alle","cover.close":"Schließen","cover.close_all":"Alle schließen","cover.open":"Öffnen","cover.open_all":"Alle öffnen","cover.position":"Position","cover.stop":"Stopp","cover.stop_all":"Alle stoppen","details":"Details","details_more":"Details ›","edit.hide_here":"Hier ausblenden (nur in dieser Ansicht)","energy.grid":"Netz","energy.last24":"Letzte 24 h","energy.loading":"Energie wird geladen…","energy.no_data":"Energiedaten nicht verfügbar","energy.none_yet":"Noch keine Geräte in den Energie-Einstellungen von Home Assistant. Füge sie unter Einstellungen → Dashboards → Energie hinzu, dann erscheinen sie hier.","energy.not_on_plan":"Nicht auf diesem Plan","energy.now_live":"Jetzt (live)","energy.on_plan":"Auf dem Plan","energy.panel":"Stromverteiler","energy.place_panel":"Platziere den Stromverteiler im Floorplan Editor (Schritt 3, Energiepunkte), um die Flusslinien zu sehen.","energy.rooms_darker":"Räume: dunkler = mehr Energie","energy.scrub":"Energie: die letzten 24 Stunden, Stunde für Stunde","energy.solar":"Solar","floor.change_a":"Etage {f}, Etage wechseln","floor.change_t":"{f}: Etage wechseln","floor.down":"Etage nach unten","floor.floors":"Etagen","floor.left":"Plan links","floor.right":"Plan rechts","floor.up":"Etage nach oben","graphs_more":"Verläufe ›","heat.estimated":"Geschätzt zwischen den Sensoren","heat.room_temp":"Raumtemperatur","heat.strength":"Stärke der Heatmap","hist.not_enough":"Noch nicht genug Verlauf","humidity":"Luftfeuchtigkeit","humidity_details":"Details zur Luftfeuchtigkeit","humidity_l":"Luftfeuchtigkeit","lay.air":"Luftstrom der Klimageräte","lay.heating":"Heizung","lay.hc":"Heizen & Kühlen","lay.hc_air":"Klimaanlage","lay.hc_rads":"Heizkörper","lay.hc_ufh":"Fußbodenheizung","lay.all_sensors":"Alle Sensoren","lay.cams":"Kameras","lay.cams_not_replay":"Kameras (nicht im Replay)","lay.clim":"Klimageräte","lay.fill":"Raumschattierung","lay.flow":"Flusslinien","lay.heat":"Heatmap","lay.house":"Hausplan","lay.night":"Nacht (dieser Bildschirm)","lay.sunpath":"Sonne & Mond","sun.rise":"Sonnenaufgang","sun.set":"Sonnenuntergang","sun.day":"Tageslicht","sun.elev":"Höhe","sun.az":"Az.","sun.north":"Norden","moon.rise":"Mondaufgang","moon.set":"Monduntergang","moon.phase":"Phase","moon.p0":"Neumond","moon.p1":"Zunehmende Sichel","moon.p2":"Erstes Viertel","moon.p3":"Zunehmender Mond","moon.p4":"Vollmond","moon.p5":"Abnehmender Mond","moon.p6":"Letztes Viertel","moon.p7":"Abnehmende Sichel","lay.labels":"Temperaturanzeigen","lay.no_cam_replay":"Kein Kameravideo im Replay","lay.pall":"Ringe um alle Proxys","lay.path":"Reinigungsweg","lay.path_last":"Weg der letzten Reinigung","lay.pdist":"Abstand von Personen","lay.reset":"Zurück zu den Standards der Karte","lay.rooms":"Raumnamen","lay.activity":"Raumaktivität","lay.lmarkers":"Lichtmarker","lay.lux":"Helligkeitssensoren","lay.levels":"Lichtniveau","ll.live":"Live","ll.sim":"Nachtsimulation","ll.dark":"Dunkel","ll.moderate":"Mittel","ll.bright":"Hell","ll.try":"Hier ein Licht ausprobieren","ll.output":"Lichtleistung","ll.preview":"Vorschau","ll.sim_only":"Nur Simulation","ll.estimated":"Geschätzt, nicht gemessen","lux.light":"Hell","lux.dark":"Dunkel","ll.one_virtual":"1 virtuelles Licht","ll.n_virtual":"{n} virtuelle Lichter","ll.reset_all":"Alle zurücksetzen","ll.remove":"Dieses Licht entfernen","ll.m_ceiling":"Decke","ll.m_wall":"Wand","ll.m_table":"Tisch","ll.m_floor":"Stehlampe","ll.rooms":"Raumwerte","ll.drag_hint":"Zieh das virtuelle Licht, um es zu verschieben.","ll.sug":"Beleuchtungsvorschläge","ll.live_what":"Aktuelle Beleuchtung, einschließlich natürlichem Licht.","ll.sim_what":"Alle Lichter simuliert an, Innentüren offen, kein Tageslicht.","ll.back_live":"Zurück zum Live-Lichtniveau","ll.sim_note":"Alle Lichter an · Innentüren offen","layers":"Ebenen","leg.colour_strength":"Farbstärke","mob.afternoon":"Guten Tag","mob.air_good":"Luft gut","mob.air_l":"Luft","mob.air_mod":"Luft mäßig","mob.air_poor":"Luft schlecht","mob.alarm_panel":"Alarmanlage","mob.alert":"Alarm","mob.all_closed":"Alles zu","mob.all_devices":"Alle Geräte","mob.all_fine":"Alles in Ordnung","mob.all_good":"Alles gut","mob.all_good_s":"alles gut","mob.all_off":"Alles aus","mob.all_online":"Alles online","mob.appliances":"Haushaltsgeräte","mob.aq_0":"Gut","mob.aq_1":"Mäßig","mob.aq_2":"Schlecht","mob.as_grid":"Als Raster zeigen","mob.as_row":"Als Reihe zeigen","mob.away":"Unterwegs","mob.back":"Zurück","mob.battery":"Batterie {n}%","mob.brightness":"Helligkeit","mob.cameras":"Kameras","mob.card_desc":"Dein Zuhause auf dem Handy: Räume, Geräte und Ebenen aus dem Floorplan.","mob.card_name":"Device Floorplan (Handy)","mob.cfg_hide_header":"Obere Leiste von Home Assistant auf Handys ausblenden","mob.cfg_hide_help":"Nur auf diesem Dashboard und solange es offen ist; ☰ unten öffnet das Menü. Zum Bearbeiten ?edit=1 an die Adresse anhängen.","mob.cfg_layout":"Layout","mob.cfg_layout_help":"Automatisch: der Haus-Explorer, wenn das Handy quer gehalten wird.","mob.cfg_people":"Haushalt","mob.cfg_people_help":"Die Personen, die als zu Hause / weg zählen. Leer: alle in Home Assistant.","mob.cfg_room_order":"Reihenfolge der Räume","mob.cfg_sections":"Abschnitte der Startseite","mob.cfg_sections_help":"Welche Abschnitte die Startseite zeigt, in dieser Reihenfolge.","mob.cfg_source":"Einstellungen von","mob.cfg_source_auto":"Automatisch (die erste gefundene Floorplan-Karte)","mob.cfg_source_help":"Die Floorplan-Karte, deren Overlays, Geräte, Personen, Szenen und Aussehen die Mobilkarte übernimmt (nie ihr Layout).","mob.climate_to":"{s} auf {t}°","mob.control":"Steuerung","mob.details":"Details","mob.devices":"Geräte","mob.door":"Tür","mob.door_open":"Tür offen","mob.energy":"Energie","mob.evening":"Guten Abend","mob.floor_down":"Etage darunter","mob.floor_up":"Etage darüber","mob.floors":"Etagen","mob.g_appl":"Haushaltsgeräte","mob.g_comfort":"Komfort","mob.g_lights":"Licht","mob.g_media":"Medien","mob.g_other":"Sonstiges","mob.g_security":"Sicherheit","mob.hide":"Ausblenden","mob.hint_land":"Tippen Sie auf einen Raum, um ihn zu öffnen, oder auf ein Gerät, um es zu steuern","mob.hint_port":"Tippen Sie auf einen Raum, um ihn zu öffnen","mob.home":"Zuhause","mob.home_control":"Haussteuerung","mob.house_hint":"Tippe auf eine Etage, um sie zu öffnen","mob.in_room":"in {room}","mob.inside":"Drinnen","mob.k_of_n_home":"{k}/{n} zu Hause","mob.last":"Zuletzt","mob.last_run":"Zuletzt {t}","mob.layout_auto":"Automatisch","mob.layout_landscape":"Immer quer","mob.layout_portrait":"Immer hochkant","mob.lights_on":{"one":"{n} Licht an","other":"{n} Lichter an"},"mob.measured":"jetzt, aus den Geräten mit Leistungsmessung","mob.menu":"Home-Assistant-Menü","mob.morning":"Guten Morgen","mob.n_attention":{"one":"{n} braucht Aufmerksamkeit","other":"{n} brauchen Aufmerksamkeit"},"mob.n_devices":{"one":"{n} Gerät","other":"{n} Geräte"},"mob.n_floors":{"one":"{n} Etage","other":"{n} Etagen"},"mob.n_home":{"one":"{n} Person zu Hause","other":"{n} Personen zu Hause"},"mob.n_low":{"one":"{n} Batterie schwach","other":"{n} Batterien schwach"},"mob.n_offline":{"one":"{n} offline","other":"{n} offline"},"mob.n_on":{"one":"{n} an","other":"{n} an"},"mob.n_rooms":{"one":"{n} Raum","other":"{n} Räume"},"mob.n_shown":{"one":"{n} angezeigt","other":"{n} angezeigt"},"mob.n_warn":{"one":"{n} Warnung","other":"{n} Warnungen"},"mob.need_att":{"one":"{n} braucht Aufmerksamkeit","other":"{n} brauchen Aufmerksamkeit"},"mob.needs_look":"Braucht Aufmerksamkeit","mob.next_room":"Nächster Raum","mob.no_people":"Keine Personen","mob.no_plans":"Noch keine Pläne: zeichne einen im Floorplan Editor.","mob.no_room":"Kein Raum","mob.nothing":"Nichts hier","mob.now_n":{"one":"{n} Sache läuft","other":"{n} Sachen laufen"},"mob.offline":"Offline","mob.open":"Offen","mob.open_n":{"one":"{n} offen","other":"{n} offen"},"mob.openings":"Öffnungen","mob.order_active":"Aktivste zuerst","mob.order_alpha":"Alphabetisch","mob.order_plan":"Reihenfolge im Plan","mob.outside":"draußen","mob.outside_l":"Draußen","mob.people":"Personen","mob.power":"Leistung","mob.prev_room":"Vorheriger Raum","mob.program":"Programm","mob.quiet":"Ruhig","mob.rooms":"Räume","mob.search":"Geräte oder Räume suchen","mob.sec_appliances":"Haushaltsgeräte","mob.sec_cameras":"Kameras","mob.sec_control":"Haussteuerung","mob.sec_rooms":"Räume","mob.see_all":"Alle","mob.show_plan":"Plan zeigen","mob.shutters":"Rollläden","mob.status":"Status","mob.too_cold":"Kälter als der angenehme Bereich","mob.too_dry":"Trockener als der angenehme Bereich","mob.too_humid":"Feuchter als der angenehme Bereich","mob.too_warm":"Wärmer als der angenehme Bereich","mob.whole_home":"ganzes Zuhause","motion.clear":"Keine Bewegung","motion.detected":"Bewegung","mow.cleaned":"Gemäht {t}.","mow.cleaned_by":"Gemäht {t} von {by}.","mow.cleaning_l":"wird gemäht","mow.cleaning_now":"Mäht gerade","mow.last_cleaned":"Zuletzt gemäht","mow.last_cleaning":"Letztes Mähen","mow.last_time":"Beim letzten Mal gemäht","n_devices":{"one":"{n} Gerät","other":"{n} Geräte"},"net.ap":"Zugangspunkt","net.cable":"Kabel","net.cable_lan":"Kabel (LAN)","net.connected_devices":"Verbundene Geräte ({n})","net.connected_here":"Hier verbunden","net.connection":"Verbindung","net.connections":"Verbindungen","net.default":"Standard","net.fair":"mittel","net.good":"gut","net.hub_links":"Verbindungen über Hub / Bridge","net.includes":"Enthält","net.legend":"Legende","net.link":"Verbindung","net.no_lqi":"Noch keine Verbindungsqualität bekannt (Zigbee-Daten werden für Admins geladen).","net.no_signal":"Kein Signalwert: aktiviere den Signalsensor dieses Geräts in Home Assistant, um ihn hier zu sehen.","net.not_connected":"nicht verbunden","net.not_on_floor":"nicht auf dieser Etage","net.on_floor":"auf dieser Etage","net.path":"Weg","net.refresh":"Aktualisieren","net.rescan":"Zigbee-Netzwerk neu scannen","net.role":"Rolle","net.router":"Router","net.scanning":"Scannt…","net.show_hide":"Ein- / ausblenden","net.show_hide_range":"Verbindungen in diesem Bereich ein- / ausblenden","net.signal":"Signal","net.through":"Über {d}","net.through_k":"Über","net.via_hub":"über Hub / Bridge","net.weak":"schwach","net.wifi_links":"WLAN- / LAN-Verbindungen","net.wifi_net":"WLAN-Netz","net.zha_at":"Zigbee-Daten aktualisiert um {t}","net.z2m_first":"Aktualisieren drücken, um die Verbindungen zu lesen","net.z2m_scan":"Zigbee2MQTT scannt das Netzwerk. Das kann einige Minuten dauern; Geräte reagieren währenddessen eventuell langsamer.","net.z2m_failed":"Keine neue Karte erhalten","net.zigbee_links":"Zigbee-Verbindungen","newov.add":"Zu dieser Karte hinzufügen","newov.energy":". Platziere dann deine Energiesensoren im Floorplan Editor (Schritt 3, Energiepunkte) für die Flusslinien.","newov.not_now":"Nicht jetzt","newov.text":"Neu: Ansicht {o}","offline":"Offline","open_more":"Öffnen ›","ov.cleaning":"Reinigung","ov.comfort":"Komfort","ov.custom":"Eigene","ov.energy":"Energie","ov.health":"Zustand","ov.lights":"Licht","ov.live":"Live","ov.network":"Netzwerk","ov.people":"Personen","ov.plan":"Plan","ov.security":"Sicherheit","people.home":"Zuhause","people.home_unknown":"zuhause, Raum unbekannt","people.not_sure":"unsicher","ph.average":"Durchschnitt","ph.highest":"höchster Wert","ph.lowest":"niedrigster Wert","ph.one":"ein Sensor","phantom":"Phantom","phantom.place_hint":"Platziere diese Geräte im Floorplan Editor auf dem Plan, um jedes einzeln zu sehen.","press.do":"Drücken","press.q":"„{b}“ drücken?","robot.area":"Fläche","robot.charging":"Lädt","robot.charging_l":"lädt","robot.cleaning":"Reinigt","robot.consumables":"Verschleißteile","robot.continue":"Fortsetzen","robot.dock":"Station","robot.docked":"In der Station","robot.error":"Fehler","robot.idle":"Inaktiv","robot.last_cleaning":"Letzte Reinigung","robot.pause":"Pause","robot.paused":"Pausiert","robot.returning":"Kehrt zurück","robot.settings":"Einstellungen","robot.start":"Start","robot.this_run":"Dieser Durchgang","robot.took":"Dauer","role.ap":"Router / Zugangspunkt","role.btproxy":"Bluetooth-Proxy","role.coordinator":"Koordinator","role.device":"Gerät","role.end":"Endgerät","role.gp":"Batterielos (Green Power)","role.hub":"Hub / Bridge","role.router":"Router / Repeater","role.unavailable":"Nicht verfügbar","role.unknown":"Unbekannt","rp.avg_temp":"Durchschnittliche Raumtemperatur ({u}), niedrigste–höchste","rp.back_now":"Zurück zu jetzt","rp.before":"Vor den geladenen {n} h: ihr Anfang wird gezeigt","rp.close":"Home Replay schließen","rp.day":"Tag","rp.future":"Diese Zeit liegt noch in der Zukunft: Jetzt wird gezeigt","rp.go":"Los","rp.goto":"Zu Tag und Uhrzeit springen","rp.name":"Home Replay","rp.next":"Nächstes Ereignis","rp.no_switch":"Replay: tippe auf ← Jetzt, um Geräte zu schalten","rp.now":"Jetzt","rp.overlay":"Ansicht für das Replay","rp.pause":"Pause","rp.play":"Abspielen","rp.prev":"Vorheriges Ereignis","rp.range":"Zeitraum","rp.short":"Replay","rp.speed":"Geschwindigkeit","rp.tap_goto":"Tippen, um zu Tag und Uhrzeit zu springen","rp.time":"Replay-Zeit","rp.time_input":"Uhrzeit (Sekunden optional)","rp.today":"Heute","rp.yesterday":"Gestern","save.cam_failed":"Die Kameraposition konnte nicht gespeichert werden.","scene.all_off":"Alle aus","scene.all_on":"Alle an","scene.bar":"Lichtszenen","scene.n":"Szene {n}","sec.all_closed":"Alles zu","sec.all_secure":"Alles sicher","sec.n_open":"{n} offen","shortcut":"Kurzbefehl","temperature":"Temperatur","temperature_details":"Details zur Temperatur","temperature_l":"Temperatur","this_device":"Dieses Gerät","time.ago":"vor {t}","time.just_now":"gerade eben","time.now":"jetzt","tip.close":"Tipp schließen","tip.go":"Ausprobieren","tip.new_in":"Neu in {v}","tip.text":"Türen & Fenster werden lebendig, klügeres Licht und ein geführter Editor","toast.cleaning_started":"Reinigung gestartet","toast.no_shortcuts_editing":"Kurzbefehle laufen beim Bearbeiten nicht","toast.pressed":"Gedrückt · {b}","toast.preview_not_run":"Vorschau: „{b}“ läuft beim Bearbeiten nicht","toast.unavailable":"{d} ist nicht verfügbar","toast.gone":"{d} wird von Home Assistant nicht mehr bereitgestellt. Wenn du es entfernt hast, entferne es im Floorplan Editor vom Plan.","toast.would_open":"Würde öffnen: {u}","toast.would_press":"Würde drücken: {b}","turn_off":"Ausschalten","turn_on":"Einschalten","unavailable_l":"nicht verfügbar","unit.d":"{n} T.","unit.h":"{n} Std.","unit.min":"{n} Min.","yes":"ja","mob.cfg_scope":"Was das Dashboard zeigt","mob.cfg_scope_help":"Das ganze Grundstück folgt Ihrem Grundstück, wenn Sie Etagen hinzufügen oder ändern. Nur ausgewählte Pläne zeigt genau die Grundrisse unten.","mob.scope_property":"Das ganze Grundstück","mob.scope_selected":"Nur ausgewählte Pläne","mob.cfg_plans":"Grundrisse","mob.cfg_plans_help":"Gilt mit „Nur ausgewählte Pläne“ (und ohne Grundstück). Leer: alle Grundrisse.","mob.cfg_open_floor":"Öffnet auf","mob.cfg_open_floor_help":"Wo die Startseite beginnt.","mob.open_main":"Hauptetage","mob.open_card":"Wie die Floorplan-Karte","mob.open_devices":"Etage mit den meisten Geräten","people.on_plan":"{room}, auf {plan}","mob.site_floors":{"one":"Grundstück + {n} Etage","other":"Grundstück + {n} Etagen"},"mob.whole_property":"{name} (ganzes Grundstück)","zoom.fit":"Einpassen","mob.cfg_zoom":"Zoomen mit zwei Fingern","mob.cfg_zoom_help":"Querformat: zwei Finger zoomen den Plan, ein Finger verschiebt ihn, solange gezoomt ist.","mob.zoom_on":"An (Standard)","mob.zoom_off":"Aus","mob.close":"Schließen","act.title":"Aktivität","act.tab_just":"Gerade passiert","act.tab_review":"Tagesrückblick","act.live":"Live · letzte 2 Stunden","act.filter":"Anzeigen","act.f_all":"Alle Aktivitäten","act.f_att":"Braucht Aufmerksamkeit","act.h_hour":"Letzte Stunde","act.h_earlier":"Früher","act.h_review":"Rückblick auf heute","act.h_notable":"Wichtiges heute","act.more":"Frühere Aktivität zeigen","act.empty":"In den letzten 2 Stunden ist nichts passiert.","act.empty_att":"In den letzten 2 Stunden brauchte nichts Aufmerksamkeit.","act.loading":"Wird geladen…","act.now":"gerade eben","act.min_ago":"vor {n} Min.","act.dur_m":"{m} Min.","act.dur_h":"{h} Std.","act.dur_hm":"{h} Std. {m} Min.","act.opened":"{n} geöffnet","act.closed":"{n} geschlossen","act.on":"{n} eingeschaltet","act.off":"{n} ausgeschaltet","act.openclose_opened":"{n} geöffnet und geschlossen","act.openclose_closed":"{n} geschlossen und geöffnet","act.onoff_on":"{n} ein- und ausgeschaltet","act.onoff_off":"{n} aus- und eingeschaltet","act.lock_locked":"{n} ver- und entriegelt","act.lock_unlocked":"{n} ent- und verriegelt","act.times":"{n} {k}-mal geschaltet","act.locked":"{n} verriegelt","act.unlocked":"{n} entriegelt","act.jammed":"{n} blockiert","act.leak_detected":"Leck erkannt","act.leak_cleared":"Leck behoben","act.smoke_detected":"Rauch erkannt","act.smoke_cleared":"Kein Rauch mehr","act.gas_detected":"Gas erkannt","act.gas_cleared":"Kein Gas mehr","act.co_detected":"Kohlenmonoxid erkannt","act.co_cleared":"Kein Kohlenmonoxid mehr","act.heat_detected":"Hitze erkannt","act.heat_cleared":"Hitze vorbei","act.safety_detected":"Sicherheitsalarm","act.safety_cleared":"Sicherheitsalarm beendet","act.clean_start":"{n} reinigt","act.mow_start":"{n} mäht","act.robot_finished":"{n} fertig","act.robot_stuck":"{n} steckt fest","act.finished":"{n} fertig","act.mode":"{n} auf {s}","act.armed":"Alarm scharf ({s})","act.alarm_disarmed":"Alarm unscharf","act.alarm_triggered":"Alarm ausgelöst","act.arrived":"{n} ist nach Hause gekommen","act.left":"{n} ist gegangen","act.zone":"{n} ist in {z}","act.offline":"{n} offline","act.online":"{n} wieder online","act.air_good":"Luftqualität wieder gut","act.air_mod":"Luftqualität mäßig","act.air_poor":"Luftqualität schlecht","act.t_low":"Kälter als angenehm","act.t_high":"Wärmer als angenehm","act.t_ok":"Wieder angenehm","act.h_low":"Trockener als angenehm","act.h_high":"Feuchter als angenehm","act.h_ok":"Wieder angenehm","act.g_light_on":"{k} Lichter eingeschaltet","act.g_light_off":"{k} Lichter ausgeschaltet","act.g_cover_opened":"{k} Rollläden geöffnet","act.g_cover_closed":"{k} Rollläden geschlossen","act.g_opening_opened":"{k} Türen und Fenster geöffnet","act.g_opening_closed":"{k} Türen und Fenster geschlossen","act.notifs":{"one":"{n} Benachrichtigung","other":"{n} Benachrichtigungen"},"act.notifs_sub":"Von Home Assistant","act.notif":"Benachrichtigung","act.no_notifs":"Keine Benachrichtigungen.","act.dismiss":"Verwerfen","act.dismiss_all":"Alle verwerfen","act.r_issues":"Aktuelle Probleme","act.r_issues_s":"Was jetzt Aufmerksamkeit braucht","act.r_air":"Luftqualität {r}","act.r_air_s":"Heute {d} schlecht","act.r_open_s":"Insgesamt {d} offen","act.r_resolved":"Heute, nach {d} behoben","act.r_active":"Heute, noch aktiv","act.r_today":"Heute","act.r_robot_done":"Reinigung abgeschlossen","act.r_robot_stuck":"Heute stecken geblieben","act.r_robot_run":"Heute gestartet","act.r_finished_at":"Fertig um {t}","act.r_family":"Ankünfte der Familie","act.r_family_s":{"one":"{n} Person nach Hause gekommen","other":"{n} Personen nach Hause gekommen"},"act.r_offline_s":"Heute {d} offline","act.r_quiet":"Ein ruhiger Tag: bisher nichts Besonderes.","ps.title":"Anzeige","ps.lead":"Nur du siehst diese Änderungen, auf jedem Handy, das du nutzt.","ps.density":"Dichte","ps.density_compact":"Kompakt","ps.density_balanced":"Ausgewogen","ps.density_detailed":"Ausführlich","ps.look":"Aussehen","ps.look_light":"Hell","ps.look_dark":"Dunkel","ps.look_auto":"Wie HA","ps.sections":"Bereiche der Startseite","ps.up":"Nach oben","ps.down":"Nach unten","ps.hide":"Ausblenden","ps.show":"Einblenden","ps.reset":"Auf die Einstellungen des Dashboards zurücksetzen","appl.since_restart":"Seit HA-Neustart","act.ha_restart":"Home Assistant neu gestartet","act.down":"{d} aus","act.r_ha":{"one":"Home Assistant neu gestartet","other":"Home Assistant {n}-mal neu gestartet"},"act.t_drop":"Temperatur um {d}° gefallen","act.t_rise":"Temperatur um {d}° gestiegen","act.h_drop":"Luftfeuchte um {d}% gefallen","act.h_rise":"Luftfeuchte um {d}% gestiegen","floor.views":"Ansichten","mob.no_issues":"Gerade braucht nichts Aufmerksamkeit.","op.leg":"Türen & Fenster","op.leg_open":"Offen","op.leg_alert":"Offen, Alarm","op.leg_mis":"Rollladen zu, Kontakt offen","op.leg_lock":"Verriegelt / entriegelt","op.left":"Links","op.right":"Rechts","op.shutter":"Rollladen","op.h_shs_open":"Rollläden offen","op.h_shs_closed":"Rollläden geschlossen","op.h_shs_part":"Rollläden teilweise offen","op.h_sh_open":"Rollladen offen","op.h_sh_closed":"Rollladen geschlossen","op.h_sh_part":"Rollladen teilweise offen","op.h_open":"Offen","op.h_closed":"Geschlossen","op.h_x_locked":"{s} und verriegelt","op.h_x_unlocked":"{s} und entriegelt","op.h_locked":"Verriegelt","op.h_unlocked":"Entriegelt","op.s_all_closed":"Alles geschlossen","op.s_n_open":"{n} von {m} offen","op.sh_left":"Linker Rollladen","op.sh_right":"Rechter Rollladen","op.sh_one":"Rollladen","op.both":"Beide steuern","op.sens":"Fenster & Sensoren","op.sens_n":"{n} Sensoren · {s}","op.lock":"Verriegeln","op.unlock":"Entriegeln","op.w_open":"Fenster offen","op.w_closed":"Fenster geschlossen","op.d_open":"Tür offen","op.d_closed":"Tür geschlossen","op.sens_d":"Tür & Sensoren","op.sh_sens_open":"Rollladensensor offen","op.sens_open":"Sensor offen","op.cv_curtain":"Vorhang","op.cv_curtains":"Vorhänge","op.cv_roller":"Rollo","op.cv_rollers":"Rollos","op.h_cv_open":"Vorhang offen","op.h_cv_closed":"Vorhang geschlossen","op.h_cv_part":"Vorhang teilweise offen","op.h_cvs_open":"Vorhänge offen","op.h_cvs_closed":"Vorhänge geschlossen","op.h_cvs_part":"Vorhänge teilweise offen","op.h_rl_open":"Rollo offen","op.h_rl_closed":"Rollo geschlossen","op.h_rl_part":"Rollo teilweise offen","op.h_rls_open":"Rollos offen","op.h_rls_closed":"Rollos geschlossen","op.h_rls_part":"Rollos teilweise offen","mob.n_win_open":{"one":"{n} Fenster offen","other":"{n} Fenster offen"},"mob.n_door_open":{"one":"{n} Tür offen","other":"{n} Türen offen"},"mob.cap_lights":"lx = gemessenes Licht · Hell / Dunkel = Lichtsensoren","mob.cap_comfort":"Temperatur · Luftfeuchte · Luftqualität","mob.cap_security":"Türen, Fenster, Schlösser und die Alarmanlage","mob.cap_network":"Verbindung und Signal jedes Geräts","mob.cap_health":"Batterien und Geräte, die Aufmerksamkeit brauchen","mob.cap_cleaning":"Zeit seit der letzten Reinigung jedes Raums","mob.cap_energy":"Leistung jetzt, je Gerät","mob.k_of_n_on":"{k} von {n} an","mob.n_issues":{"one":"{n} Problem","other":"{n} Probleme"},"mob.k_of_n_online":"{k}/{n} online","mob.today":"{v} heute","mob.w_house":"{w} Haus","mob.on_plan":"Auf dem Plan · {w}","tb.thermal":"Thermisches Verhalten","tb.cools_down":"Kühlt ab","tb.warms_up":"Erwärmt sich","tb.cools_ac":"Kühlt mit Klimaanlage","tb.warms_no_ac":"Erwärmt sich ohne Klimaanlage","tb.what_d":"In 2 Stunden ohne Heizung","tb.what_w":"In 1 Stunde mit Heizung","tb.what_c":"In 1 Stunde mit Klimaanlage","tb.what_u":"In 2 Stunden ohne Klimaanlage","tb.t_d":"Abkühlung in 2 Stunden ohne Heizung","tb.t_w":"Erwärmung in 1 Stunde mit Heizung","tb.t_c":"Abkühlung in 1 Stunde mit Klimaanlage","tb.t_u":"Erwärmung in 2 Stunden ohne Klimaanlage","tb.t_o":"Abkühlung bei offener Tür oder offenem Fenster","tb.n_outside":"{r} draußen","tb.now_v":"jetzt {v}","tb.last_days":{"one":"Letzter {n} Tag","other":"Letzte {n} Tage"},"tb.not_yet":"Noch nicht genug Messungen","tb.only_n":{"one":"Bisher nur {n}-mal","other":"Bisher nur {n}-mal"},"tb.reading":"Verlauf von Home Assistant wird gelesen…","tb.no_answer":"Konnte gerade nicht gelesen werden. Später erneut versuchen.","tb.room":"Raum","tb.outside":"Draußen","tb.prev_day":"Vorheriger Tag","tb.next_day":"Nächster Tag","tb.heating":"Heizung","tb.cooling":"Kühlung","tb.central":"Zentralheizung","tb.ac":"Klimaanlage","tb.sunlight":"Sonnenlicht","tb.doors":"Türen & Fenster","tb.closed":"geschlossen","tb.not_on":"aus","tb.no_data":"keine Daten","tb.n_opened":"{n} geöffnet","tb.h_min":"{h} Std. {m} Min.","tb.sliding":"Schiebetür","tb.door":"Tür","tb.window":"Fenster","tb.the_sliding":"die Schiebetür","tb.the_door":"die Tür","tb.the_window":"das Fenster","tb.i_heat_open":"Die Heizung lief {n} Minuten, während offen war: {o}.","tb.i_cool_open":"Die Kühlung lief {n} Minuten, während offen war: {o}.","tb.i_fast":"Dieser Raum kühlt schneller ab als jeder andere vergleichbare Raum.","tb.i_slow":"Dieser Raum kühlt langsamer ab als jeder andere vergleichbare Raum.","tb.no_temp":"Keine Temperatur für diesen Raum: keines seiner Thermometer ist nutzbar.","tb.show_health":"In Zustand anzeigen","tb.stuck_at":"Hängt bei {v}","tb.for_day":"seit mehr als einem Tag","tb.for_days":{"one":"seit {n} Tag","other":"seit {n} Tagen"},"tb.more_10":"seit mehr als 10 Tagen","tb.stuck_what":"Dieser Wert ändert sich nicht mehr, deshalb lassen Komfort und Thermisches Verhalten ihn weg. Versuchen Sie, das Gerät neu zu koppeln.","tb.device_page":"Geräteseite","tb.row_cools":"Kühlt {v}","tb.row_warms":"Erwärmt {v}"},"el":{"action":"Ενέργεια","actions":"Ενέργειες","admin.new_place":"{n} νέες · Τοποθέτησέ τες","admin.new_short":"{n} νέες","admin.new_title":{"one":"{n} νέα συσκευή · τη βλέπουν μόνο οι διαχειριστές","other":"{n} νέες συσκευές · τις βλέπουν μόνο οι διαχειριστές"},"alloff.n_on":{"one":"{n} φως είναι αναμμένο.","other":"{n} φώτα είναι αναμμένα."},"alloff.none":"Κανένα φως δεν είναι αναμμένο αυτή τη στιγμή.","alloff.q":"Να σβήσουν όλα τα φώτα;","appl.appliances":"Συσκευές","appl.done_unload":"Τελείωσε · πάτα όταν αδειάσει","appl.door_open":"Ανοιχτή πόρτα","appl.drying":"Στεγνώνει","appl.error":"Σφάλμα","appl.finished":"Τελείωσε","appl.idle":"Αδρανές","appl.min_elapsed":"{n} λεπ. από την έναρξη","appl.min_left":"απομένουν {n} λεπ.","appl.hm_left":"απομένουν {h} ώρ. {m} λεπ.","appl.hm_elapsed":"{h} ώρ. {m} λεπ. από την έναρξη","appl.paused":"Σε παύση","appl.pct_done":"{n}% ολοκληρώθηκε","appl.run_coffee":"Παρασκευή","appl.run_oven":"Μαγείρεμα","appl.run_printer":"Εκτύπωση","appl.running":"Λειτουργεί","appl.unavailable":"Η κατάσταση δεν είναι διαθέσιμη","appl.unloaded":"Άδειασε","bar.more":"Περισσότερα κουμπιά","bar.overlays":"Επίπεδα","bar.scroll_back":"Κύλιση πίσω","battery":"Μπαταρία","bond":"Ομάδα","cancel":"Άκυρο","card.choose_plan":"Επίλεξε μια κάτοψη (plan: <plan id>)","card.description":"Η κάτοψή σου με ζωντανά επίπεδα: Ζωντανά, Φώτα, Άνεση, Ασφάλεια, Δίκτυο, Υγεία και τα δικά σου.","card.plan_missing":"Η κάτοψη “{p}” δεν βρέθηκε. Έλεγξε το plan id ή άνοιξε το Floorplan Editor από την πλαϊνή μπάρα.","chip.n_of_on":"{n} από {t} αναμμένα","chip.n_of_open":"{n} από {t} ανοιχτά","chip.n_on":"{n} αναμμένα","chip.n_open":"{n} ανοιχτά","chip.off":"Σβηστά","chip.on":"Αναμμένα","clean.cant_room":"Η σκούπα σου δεν μπορεί να καθαρίσει ένα μόνο δωμάτιο από το Home Assistant (χρειάζεται αντιστοίχιση δωματίων, Home Assistant 2026.3+).","clean.clean_now":"Καθάρισε τώρα","clean.cleaned":"Καθαρίστηκε {t}.","clean.cleaned_by":"Καθαρίστηκε {t} από {by}.","clean.cleaning_l":"καθαρίζεται","clean.cleaning_now":"Καθαρίζεται τώρα","clean.due":"Επόμενος","room.size":"Εμβαδόν","clean.every_d":"κάθε {n} ημ.","clean.in_d":"σε {n} ημ.","clean.last7":"Τελευταίες 7 ημέρες","clean.last_cleaned":"Τελευταίος καθαρισμός","clean.last_time":"Καθαρίστηκε την τελευταία φορά","clean.leg_fresh":"Πρόσφατα","clean.leg_now":"Τώρα","clean.map_hint":"Αντιστοίχισε αυτό το δωμάτιο με ένα από τα δωμάτια της σκούπας στις ρυθμίσεις της (Map vacuum segments to areas) για να το καθαρίζεις από εδώ.","clean.never":"ποτέ","clean.none_yet":"Δεν έχει καταγραφεί καθαρισμός εδώ ακόμα.","clean.not_cleaned":"δεν καθαρίστηκε","clean.now":"τώρα","clean.now_with":"Καθάρισε τώρα με {r}","clean.robot_usually":"Η σκούπα καθαρίζει συνήθως","clean.usually_takes":"Διαρκεί συνήθως","climate.auto":"Αυτόματο","climate.cooling":"Ψύξη","climate.defrosting":"Απόψυξη","climate.dry":"Αφύγρανση","climate.drying":"Αφύγρανση","climate.fan":"Ανεμιστήρας","climate.heating":"Θέρμανση","climate.idle":"Αδρανές","climate.off":"Κλειστό","climate.preheating":"Προθέρμανση","close":"Κλείσιμο","conn.radio":"Ασύρματο","cover.all":"Όλα","cover.close":"Κλείσιμο","cover.close_all":"Κλείσιμο όλων","cover.open":"Άνοιγμα","cover.open_all":"Άνοιγμα όλων","cover.position":"Θέση","cover.stop":"Στοπ","cover.stop_all":"Στοπ όλων","details":"Λεπτομέρειες","details_more":"Λεπτομέρειες ›","edit.hide_here":"Απόκρυψη εδώ (μόνο σε αυτό το επίπεδο)","energy.grid":"Δίκτυο ρεύματος","energy.last24":"Τελευταίες 24 ώρες","energy.loading":"Φόρτωση ενέργειας…","energy.no_data":"Τα δεδομένα ενέργειας δεν είναι διαθέσιμα","energy.none_yet":"Δεν υπάρχουν ακόμα συσκευές στις ρυθμίσεις Ενέργειας του Home Assistant. Πρόσθεσέ τες στις Ρυθμίσεις → Πίνακες εργαλείων → Ενέργεια και θα εμφανιστούν εδώ.","energy.not_on_plan":"Εκτός κάτοψης","energy.now_live":"Τώρα (ζωντανά)","energy.on_plan":"Στην κάτοψη","energy.panel":"Ηλεκτρικός πίνακας","energy.place_panel":"Τοποθέτησε τον Ηλεκτρικό πίνακα στο Floorplan Editor (Βήμα 3, Σημεία ενέργειας) για να δεις τις γραμμές ροής.","energy.rooms_darker":"Δωμάτια: πιο σκούρο = περισσότερη ενέργεια","energy.scrub":"Ενέργεια: οι τελευταίες 24 ώρες, ώρα με την ώρα","energy.solar":"Ηλιακά","floor.change_a":"Όροφος {f}, αλλαγή ορόφου","floor.change_t":"{f}: αλλαγή ορόφου","floor.down":"Όροφος κάτω","floor.floors":"Όροφοι","floor.left":"Κάτοψη αριστερά","floor.right":"Κάτοψη δεξιά","floor.up":"Όροφος πάνω","graphs_more":"Γραφήματα ›","heat.estimated":"Εκτίμηση ανάμεσα στους αισθητήρες","heat.room_temp":"Θερμοκρασία δωματίων","heat.strength":"Ένταση θερμικού χάρτη","hist.not_enough":"Δεν υπάρχει ακόμα αρκετό ιστορικό","humidity":"Υγρασία","humidity_details":"Λεπτομέρειες υγρασίας","humidity_l":"υγρασία","lay.air":"Ροή αέρα κλιματιστικών","lay.heating":"Θέρμανση","lay.hc":"Θέρμανση & ψύξη","lay.hc_air":"Κλιματισμός","lay.hc_rads":"Καλοριφέρ","lay.hc_ufh":"Ενδοδαπέδια θέρμανση","lay.all_sensors":"Όλοι οι αισθητήρες","lay.cams":"Κάμερες","lay.cams_not_replay":"Κάμερες (όχι στην Αναπαραγωγή)","lay.clim":"Συσκευές κλιματισμού","lay.fill":"Σκίαση δωματίων","lay.flow":"Γραμμές ροής","lay.heat":"Θερμικός χάρτης","lay.house":"Κάτοψη σπιτιού","lay.night":"Νύχτα (αυτή η οθόνη)","lay.sunpath":"Ήλιος & Σελήνη","sun.rise":"Ανατολή","sun.set":"Δύση","sun.day":"Φως ημέρας","sun.elev":"Ύψος","sun.az":"Αζιμ.","sun.north":"Βορράς","moon.rise":"Ανατολή σελήνης","moon.set":"Δύση σελήνης","moon.phase":"Φάση","moon.p0":"Νέα Σελήνη","moon.p1":"Αύξων μηνίσκος","moon.p2":"Πρώτο τέταρτο","moon.p3":"Αύξουσα αμφίκυρτη","moon.p4":"Πανσέληνος","moon.p5":"Φθίνουσα αμφίκυρτη","moon.p6":"Τελευταίο τέταρτο","moon.p7":"Φθίνων μηνίσκος","lay.labels":"Ετικέτες θερμοκρασίας","lay.no_cam_replay":"Χωρίς βίντεο κάμερας στην Αναπαραγωγή","lay.pall":"Κύκλοι γύρω από όλους τους proxies","lay.path":"Διαδρομή καθαρισμού","lay.path_last":"Διαδρομή του τελευταίου καθαρισμού","lay.pdist":"Απόσταση ατόμων","lay.reset":"Πίσω στις προεπιλογές της κάρτας","lay.rooms":"Ονόματα δωματίων","lay.activity":"Δραστηριότητα δωματίων","lay.lmarkers":"Σημάδια φώτων","lay.lux":"Αισθητήρες φωτεινότητας","lay.levels":"Επίπεδα φωτός","ll.live":"Τώρα","ll.sim":"Προσομοίωση νύχτας","ll.dark":"Σκοτεινό","ll.moderate":"Μέτριο","ll.bright":"Φωτεινό","ll.try":"Δοκίμασε ένα φως εδώ","ll.output":"Φωτεινή ροή","ll.preview":"Προεπισκόπηση","ll.sim_only":"Μόνο προσομοίωση","ll.estimated":"Εκτίμηση, όχι μέτρηση","lux.light":"Φως","lux.dark":"Σκοτάδι","ll.one_virtual":"1 εικονικό φως","ll.n_virtual":"{n} εικονικά φώτα","ll.reset_all":"Επαναφορά όλων","ll.remove":"Αφαίρεση αυτού του φωτός","ll.m_ceiling":"Οροφή","ll.m_wall":"Τοίχος","ll.m_table":"Τραπέζι","ll.m_floor":"Λαμπατέρ","ll.rooms":"Επίπεδα δωματίων","ll.drag_hint":"Σύρε το εικονικό φως για να το μετακινήσεις.","ll.sug":"Προτάσεις φωτισμού","ll.live_what":"Ο τωρινός φωτισμός, μαζί με το φυσικό φως.","ll.sim_what":"Όλα τα φώτα αναμμένα σε προσομοίωση, με τις εσωτερικές πόρτες ανοιχτές και χωρίς φως ημέρας.","ll.back_live":"Πίσω στα τρέχοντα επίπεδα φωτός","ll.sim_note":"Όλα τα φώτα αναμμένα · Εσωτερικές πόρτες ανοιχτές","layers":"Στρώσεις","leg.colour_strength":"Ένταση χρώματος","mob.afternoon":"Καλό απόγευμα","mob.air_good":"Καλός αέρας","mob.air_l":"Αέρας","mob.air_mod":"Μέτριος αέρας","mob.air_poor":"Κακός αέρας","mob.alarm_panel":"Συναγερμός","mob.alert":"Συναγερμός","mob.all_closed":"Όλα κλειστά","mob.all_devices":"Όλες οι συσκευές","mob.all_fine":"Όλα εντάξει","mob.all_good":"Όλα εντάξει","mob.all_good_s":"όλα καλά","mob.all_off":"Όλα σβηστά","mob.all_online":"Όλα συνδεδεμένα","mob.appliances":"Οικιακές συσκευές","mob.aq_0":"Καλός","mob.aq_1":"Μέτριος","mob.aq_2":"Κακός","mob.as_grid":"Εμφάνιση σε πλέγμα","mob.as_row":"Εμφάνιση σε σειρά","mob.away":"Εκτός","mob.back":"Πίσω","mob.battery":"Μπαταρία {n}%","mob.brightness":"Φωτεινότητα","mob.cameras":"Κάμερες","mob.card_desc":"Το σπίτι σας στο κινητό: δωμάτια, συσκευές και επικαλύψεις από το Floorplan.","mob.card_name":"Device Floorplan (κινητό)","mob.cfg_hide_header":"Απόκρυψη της πάνω μπάρας του Home Assistant στα κινητά","mob.cfg_hide_help":"Μόνο σε αυτόν τον πίνακα και όσο είναι ανοιχτός· το ☰ κάτω ανοίγει το μενού. Για επεξεργασία, προσθέστε ?edit=1 στη διεύθυνση.","mob.cfg_layout":"Διάταξη","mob.cfg_layout_help":"Αυτόματα: η εξερεύνηση του σπιτιού όταν γυρίζετε το κινητό οριζόντια.","mob.cfg_people":"Νοικοκυριό","mob.cfg_people_help":"Τα άτομα που μετράνε ως στο σπίτι / εκτός. Κενό: όλοι στο Home Assistant.","mob.cfg_room_order":"Σειρά δωματίων","mob.cfg_sections":"Ενότητες αρχικής σελίδας","mob.cfg_sections_help":"Ποιες ενότητες δείχνει η αρχική σελίδα, με αυτή τη σειρά.","mob.cfg_source":"Ρυθμίσεις από","mob.cfg_source_auto":"Αυτόματα (η πρώτη κάρτα Floorplan που βρέθηκε)","mob.cfg_source_help":"Η κάρτα Floorplan της οποίας τα overlays, τις συσκευές, τα άτομα, τις σκηνές και την εμφάνιση χρησιμοποιεί η κάρτα κινητού (ποτέ τη διάταξή της).","mob.climate_to":"{s} στους {t}°","mob.control":"Έλεγχος","mob.details":"Λεπτομέρειες","mob.devices":"Συσκευές","mob.door":"Πόρτα","mob.door_open":"Πόρτα ανοιχτή","mob.energy":"Ενέργεια","mob.evening":"Καλησπέρα","mob.floor_down":"Όροφος από κάτω","mob.floor_up":"Όροφος από πάνω","mob.floors":"Όροφοι","mob.g_appl":"Οικιακές συσκευές","mob.g_comfort":"Άνεση","mob.g_lights":"Φώτα","mob.g_media":"Πολυμέσα","mob.g_other":"Άλλα","mob.g_security":"Ασφάλεια","mob.hide":"Απόκρυψη","mob.hint_land":"Πατήστε ένα δωμάτιο για να το ανοίξετε ή μια συσκευή για να τη χειριστείτε","mob.hint_port":"Πατήστε ένα δωμάτιο για να το ανοίξετε","mob.home":"Αρχική","mob.home_control":"Έλεγχος σπιτιού","mob.house_hint":"Πατήστε έναν όροφο για να τον ανοίξετε","mob.in_room":"στο {room}","mob.inside":"Μέσα","mob.k_of_n_home":"{k}/{n} στο σπίτι","mob.last":"Τελευταία λειτουργία","mob.last_run":"Τελευταία λειτουργία {t}","mob.layout_auto":"Αυτόματα","mob.layout_landscape":"Πάντα οριζόντια","mob.layout_portrait":"Πάντα κάθετα","mob.lights_on":{"one":"{n} φως αναμμένο","other":"{n} φώτα αναμμένα"},"mob.measured":"τώρα, από τις συσκευές με μέτρηση ισχύος","mob.menu":"Μενού Home Assistant","mob.morning":"Καλημέρα","mob.n_attention":{"one":"{n} θέλει προσοχή","other":"{n} θέλουν προσοχή"},"mob.n_devices":{"one":"{n} συσκευή","other":"{n} συσκευές"},"mob.n_floors":{"one":"{n} όροφος","other":"{n} όροφοι"},"mob.n_home":{"one":"{n} άτομο στο σπίτι","other":"{n} άτομα στο σπίτι"},"mob.n_low":{"one":"{n} χαμηλή μπαταρία","other":"{n} χαμηλές μπαταρίες"},"mob.n_offline":{"one":"{n} εκτός σύνδεσης","other":"{n} εκτός σύνδεσης"},"mob.n_on":{"one":"{n} ενεργό","other":"{n} ενεργά"},"mob.n_rooms":{"one":"{n} δωμάτιο","other":"{n} δωμάτια"},"mob.n_shown":{"one":"{n} εμφανίζεται","other":"{n} εμφανίζονται"},"mob.n_warn":{"one":"{n} προειδοποίηση","other":"{n} προειδοποιήσεις"},"mob.need_att":{"one":"{n} θέλει προσοχή","other":"{n} θέλουν προσοχή"},"mob.needs_look":"Θέλει προσοχή","mob.next_room":"Επόμενο δωμάτιο","mob.no_people":"Κανένα άτομο","mob.no_plans":"Δεν υπάρχουν χάρτες ακόμη: σχεδιάστε έναν στον Floorplan Editor.","mob.no_room":"Χωρίς δωμάτιο","mob.nothing":"Τίποτα εδώ","mob.now_n":{"one":"{n} πράγμα σε εξέλιξη","other":"{n} πράγματα σε εξέλιξη"},"mob.offline":"Εκτός σύνδεσης","mob.open":"Ανοιχτό","mob.open_n":{"one":"{n} ανοιχτό","other":"{n} ανοιχτά"},"mob.openings":"Ανοίγματα","mob.order_active":"Πιο ενεργά πρώτα","mob.order_alpha":"Αλφαβητικά","mob.order_plan":"Σειρά του χάρτη","mob.outside":"έξω","mob.outside_l":"Έξω","mob.people":"Άτομα","mob.power":"Ισχύς","mob.prev_room":"Προηγούμενο δωμάτιο","mob.program":"Πρόγραμμα","mob.quiet":"Ήσυχα","mob.rooms":"Δωμάτια","mob.search":"Αναζήτηση συσκευών ή δωματίων","mob.sec_appliances":"Οικιακές συσκευές","mob.sec_cameras":"Κάμερες","mob.sec_control":"Έλεγχος σπιτιού","mob.sec_rooms":"Δωμάτια","mob.see_all":"Όλα","mob.show_plan":"Εμφάνιση χάρτη","mob.shutters":"Ρολά","mob.status":"Κατάσταση","mob.too_cold":"Πιο κρύο από το άνετο εύρος","mob.too_dry":"Πιο ξηρό από το άνετο εύρος","mob.too_humid":"Πιο υγρό από το άνετο εύρος","mob.too_warm":"Πιο ζεστό από το άνετο εύρος","mob.whole_home":"όλο το σπίτι","motion.clear":"Καμία κίνηση","motion.detected":"Κίνηση","mow.cleaned":"Κουρεύτηκε {t}.","mow.cleaned_by":"Κουρεύτηκε {t} από {by}.","mow.cleaning_l":"κουρεύεται","mow.cleaning_now":"Κουρεύεται τώρα","mow.last_cleaned":"Τελευταίο κούρεμα","mow.last_cleaning":"Τελευταίο κούρεμα","mow.last_time":"Κουρεύτηκε την τελευταία φορά","n_devices":{"one":"{n} συσκευή","other":"{n} συσκευές"},"net.ap":"Σημείο πρόσβασης","net.cable":"καλώδιο","net.cable_lan":"Καλώδιο (LAN)","net.connected_devices":"Συνδεδεμένες συσκευές ({n})","net.connected_here":"Συνδεδεμένες εδώ","net.connection":"Σύνδεση","net.connections":"Συνδέσεις","net.default":"Προεπιλογή","net.fair":"μέτριο","net.good":"καλό","net.hub_links":"Συνδέσεις μέσω hub / γέφυρας","net.includes":"Περιλαμβάνει","net.legend":"Υπόμνημα","net.link":"Σύνδεσμος","net.no_lqi":"Δεν είναι γνωστή ακόμα η ποιότητα σύνδεσης (τα δεδομένα Zigbee φορτώνονται για διαχειριστές).","net.no_signal":"Χωρίς τιμή σήματος: ενεργοποίησε τον αισθητήρα σήματος της συσκευής στο Home Assistant για να το δεις εδώ.","net.not_connected":"δεν είναι συνδεδεμένο","net.not_on_floor":"όχι σε αυτόν τον όροφο","net.on_floor":"σε αυτόν τον όροφο","net.path":"Διαδρομή","net.refresh":"Ανανέωση","net.rescan":"Νέα σάρωση του δικτύου Zigbee","net.role":"Ρόλος","net.router":"Router","net.scanning":"Σάρωση…","net.show_hide":"Εμφάνιση / απόκρυψη","net.show_hide_range":"Εμφάνιση / απόκρυψη συνδέσεων σε αυτό το εύρος","net.signal":"Σήμα","net.through":"Μέσω {d}","net.through_k":"Μέσω","net.via_hub":"μέσω hub / γέφυρας","net.weak":"αδύναμο","net.wifi_links":"Συνδέσεις Wi-Fi / LAN","net.wifi_net":"Δίκτυο Wi-Fi","net.zha_at":"Τα δεδομένα Zigbee ενημερώθηκαν στις {t}","net.z2m_first":"Πατήστε Ανανέωση για να διαβαστούν οι συνδέσεις","net.z2m_scan":"Το Zigbee2MQTT σαρώνει το δίκτυο. Μπορεί να πάρει μερικά λεπτά και στο μεταξύ οι συσκευές ίσως απαντούν πιο αργά.","net.z2m_failed":"Δεν ήρθε νέος χάρτης","net.zigbee_links":"Συνδέσεις Zigbee","newov.add":"Προσθήκη σε αυτή την κάρτα","newov.energy":". Μετά τοποθέτησε τους αισθητήρες ενέργειας στο Floorplan Editor (Βήμα 3, Σημεία ενέργειας) για τις γραμμές ροής.","newov.not_now":"Όχι τώρα","newov.text":"Νέο: επίπεδο {o}","offline":"Εκτός σύνδεσης","open_more":"Άνοιγμα ›","ov.cleaning":"Καθαρισμός","ov.comfort":"Άνεση","ov.custom":"Προσαρμοσμένο","ov.energy":"Ενέργεια","ov.health":"Υγεία","ov.lights":"Φώτα","ov.live":"Ζωντανά","ov.network":"Δίκτυο","ov.people":"Άτομα","ov.plan":"Κάτοψη","ov.security":"Ασφάλεια","people.home":"Σπίτι","people.home_unknown":"στο σπίτι, άγνωστο δωμάτιο","people.not_sure":"όχι σίγουρο","ph.average":"μέσος όρος","ph.highest":"υψηλότερη","ph.lowest":"χαμηλότερη","ph.one":"ένας αισθητήρας","phantom":"Εικονική","phantom.place_hint":"Τοποθέτησε αυτές τις συσκευές στην κάτοψη στο Floorplan Editor για να βλέπεις την καθεμία χωριστά.","press.do":"Πάτημα","press.q":"Πάτημα «{b}»;","robot.area":"Επιφάνεια","robot.charging":"Φορτίζει","robot.charging_l":"φορτίζει","robot.cleaning":"Καθαρίζει","robot.consumables":"Αναλώσιμα","robot.continue":"Συνέχεια","robot.dock":"Βάση","robot.docked":"Στη βάση","robot.error":"Σφάλμα","robot.idle":"Αδρανής","robot.last_cleaning":"Τελευταίος καθαρισμός","robot.pause":"Παύση","robot.paused":"Σε παύση","robot.returning":"Επιστρέφει","robot.settings":"Ρυθμίσεις","robot.start":"Έναρξη","robot.this_run":"Αυτός ο κύκλος","robot.took":"Διάρκεια","role.ap":"Router / σημείο πρόσβασης","role.btproxy":"Bluetooth proxy","role.coordinator":"Coordinator","role.device":"Συσκευή","role.end":"Τελική συσκευή","role.gp":"Χωρίς μπαταρία (Green Power)","role.hub":"Hub / γέφυρα","role.router":"Router / αναμεταδότης","role.unavailable":"Μη διαθέσιμη","role.unknown":"Άγνωστο","rp.avg_temp":"Μέση θερμοκρασία δωματίων ({u}), χαμηλότερη–υψηλότερη","rp.back_now":"Πίσω στο τώρα","rp.before":"Πριν από τις {n} ώρες που φορτώθηκαν: εμφανίζεται η αρχή τους","rp.close":"Κλείσιμο Home Replay","rp.day":"Ημέρα","rp.future":"Αυτή η ώρα δεν έχει έρθει ακόμα: εμφανίζεται το Τώρα","rp.go":"Μετάβαση","rp.goto":"Μετάβαση σε ημέρα και ώρα","rp.name":"Home Replay","rp.next":"Επόμενο συμβάν","rp.no_switch":"Αναπαραγωγή: πάτα ← Τώρα για να χειριστείς συσκευές","rp.now":"Τώρα","rp.overlay":"Επίπεδο για αναπαραγωγή","rp.pause":"Παύση","rp.play":"Αναπαραγωγή","rp.prev":"Προηγούμενο συμβάν","rp.range":"Εύρος","rp.short":"Αναπαραγωγή","rp.speed":"Ταχύτητα","rp.tap_goto":"Πάτα για να πας σε ημέρα και ώρα","rp.time":"Ώρα αναπαραγωγής","rp.time_input":"Ώρα (τα δευτερόλεπτα προαιρετικά)","rp.today":"Σήμερα","rp.yesterday":"Χθες","save.cam_failed":"Δεν ήταν δυνατή η αποθήκευση της θέσης της κάμερας.","scene.all_off":"Όλα σβηστά","scene.all_on":"Όλα αναμμένα","scene.bar":"Σκηνές φωτισμού","scene.n":"Σκηνή {n}","sec.all_closed":"Όλα κλειστά","sec.all_secure":"Όλα ασφαλή","sec.n_open":"{n} ανοιχτά","shortcut":"Συντόμευση","temperature":"Θερμοκρασία","temperature_details":"Λεπτομέρειες θερμοκρασίας","temperature_l":"θερμοκρασία","this_device":"Αυτή η συσκευή","time.ago":"πριν από {t}","time.just_now":"μόλις τώρα","time.now":"τώρα","tip.close":"Κλείσιμο συμβουλής","tip.go":"Δοκίμασέ τα","tip.new_in":"Νέο στην {v}","tip.text":"Πόρτες & παράθυρα ζωντανεύουν, εξυπνότερος φωτισμός και Editor με οδηγό","toast.cleaning_started":"Ο καθαρισμός ξεκίνησε","toast.no_shortcuts_editing":"Οι συντομεύσεις δεν εκτελούνται κατά την επεξεργασία","toast.pressed":"Πατήθηκε · {b}","toast.preview_not_run":"Προεπισκόπηση: το “{b}” δεν εκτελείται κατά την επεξεργασία","toast.unavailable":"{d}: μη διαθέσιμη","toast.gone":"Το {d} δεν παρέχεται πλέον από το Home Assistant. Αν το αφαιρέσατε, αφαιρέστε το από την κάτοψη στον Floorplan Editor.","toast.would_open":"Θα άνοιγε: {u}","toast.would_press":"Θα πατούσε: {b}","turn_off":"Σβήσιμο","turn_on":"Άναμμα","unavailable_l":"μη διαθέσιμο","unit.d":"{n} ημ.","unit.h":"{n} ώρ.","unit.min":"{n} λεπ.","yes":"ναι","mob.cfg_scope":"Τι περιλαμβάνει το dashboard","mob.cfg_scope_help":"Ολόκληρη η ιδιοκτησία ακολουθεί την ιδιοκτησία σας όταν προσθέτετε ή αλλάζετε ορόφους. Μόνο επιλεγμένες κατόψεις δείχνει ακριβώς τις κατόψεις παρακάτω.","mob.scope_property":"Ολόκληρη η ιδιοκτησία","mob.scope_selected":"Μόνο επιλεγμένες κατόψεις","mob.cfg_plans":"Κατόψεις","mob.cfg_plans_help":"Ισχύει με «Μόνο επιλεγμένες κατόψεις» (και όταν δεν υπάρχει ιδιοκτησία). Κενό: όλες οι κατόψεις.","mob.cfg_open_floor":"Ανοίγει στον","mob.cfg_open_floor_help":"Από πού ξεκινά η Αρχική σελίδα.","mob.open_main":"Κύριο όροφο","mob.open_card":"Όπως η κάρτα Floorplan","mob.open_devices":"Όροφο με τις περισσότερες συσκευές","people.on_plan":"{room}, στο {plan}","mob.site_floors":{"one":"Οικόπεδο + {n} όροφος","other":"Οικόπεδο + {n} όροφοι"},"mob.whole_property":"{name} (όλη η ιδιοκτησία)","zoom.fit":"Προσαρμογή","mob.cfg_zoom":"Ζουμ με δύο δάχτυλα","mob.cfg_zoom_help":"Οριζόντια: δύο δάχτυλα μεγεθύνουν την κάτοψη, ένα δάχτυλο τη μετακινεί όσο είναι μεγεθυμένη.","mob.zoom_on":"Ενεργό (προεπιλογή)","mob.zoom_off":"Ανενεργό","mob.close":"Κλείσιμο","act.title":"Δραστηριότητα σπιτιού","act.tab_just":"Μόλις έγιναν","act.tab_review":"Ανασκόπηση","act.live":"Ζωντανά · τελευταίες 2 ώρες","act.filter":"Εμφάνιση","act.f_all":"Όλη η δραστηριότητα","act.f_att":"Χρειάζονται προσοχή","act.h_hour":"Τελευταία ώρα","act.h_earlier":"Νωρίτερα","act.h_review":"Η σημερινή ανασκόπηση","act.h_notable":"Αξιοσημείωτα σήμερα","act.more":"Παλαιότερη δραστηριότητα","act.empty":"Τίποτα δεν έγινε τις τελευταίες 2 ώρες.","act.empty_att":"Τίποτα δεν χρειάστηκε προσοχή τις τελευταίες 2 ώρες.","act.loading":"Φόρτωση…","act.now":"μόλις τώρα","act.min_ago":"πριν {n} λεπ.","act.dur_m":"{m} λεπ.","act.dur_h":"{h} ώρ.","act.dur_hm":"{h} ώρ. {m} λεπ.","act.opened":"Άνοιξε: {n}","act.closed":"Έκλεισε: {n}","act.on":"Άναψε: {n}","act.off":"Έσβησε: {n}","act.openclose_opened":"Άνοιξε και έκλεισε: {n}","act.openclose_closed":"Έκλεισε και άνοιξε: {n}","act.onoff_on":"Άναψε και έσβησε: {n}","act.onoff_off":"Έσβησε και άναψε: {n}","act.lock_locked":"Κλείδωσε και ξεκλείδωσε: {n}","act.lock_unlocked":"Ξεκλείδωσε και κλείδωσε: {n}","act.times":"{n}: άλλαξε {k} φορές","act.locked":"Κλείδωσε: {n}","act.unlocked":"Ξεκλείδωσε: {n}","act.jammed":"Μπλοκαρισμένη κλειδαριά: {n}","act.leak_detected":"Εντοπίστηκε διαρροή","act.leak_cleared":"Η διαρροή σταμάτησε","act.smoke_detected":"Εντοπίστηκε καπνός","act.smoke_cleared":"Ο καπνός καθάρισε","act.gas_detected":"Εντοπίστηκε αέριο","act.gas_cleared":"Το αέριο καθάρισε","act.co_detected":"Εντοπίστηκε μονοξείδιο","act.co_cleared":"Το μονοξείδιο καθάρισε","act.heat_detected":"Εντοπίστηκε θερμότητα","act.heat_cleared":"Η θερμότητα έπεσε","act.safety_detected":"Ειδοποίηση ασφαλείας","act.safety_cleared":"Η ειδοποίηση ασφαλείας έληξε","act.clean_start":"{n}: ξεκίνησε καθαρισμό","act.mow_start":"{n}: ξεκίνησε κούρεμα","act.robot_finished":"{n}: τελείωσε","act.robot_stuck":"{n}: κόλλησε","act.finished":"{n}: τελείωσε","act.mode":"{n}: {s}","act.armed":"Ο συναγερμός οπλίστηκε ({s})","act.alarm_disarmed":"Ο συναγερμός αφοπλίστηκε","act.alarm_triggered":"Ο συναγερμός χτύπησε","act.arrived":"{n}: ήρθε σπίτι","act.left":"{n}: έφυγε από το σπίτι","act.zone":"{n}: {z}","act.offline":"{n}: εκτός σύνδεσης","act.online":"{n}: ξανά σε σύνδεση","act.air_good":"Η ποιότητα αέρα είναι ξανά καλή","act.air_mod":"Η ποιότητα αέρα έγινε μέτρια","act.air_poor":"Η ποιότητα αέρα έγινε κακή","act.t_low":"Πιο κρύο από το άνετο","act.t_high":"Πιο ζεστό από το άνετο","act.t_ok":"Ξανά άνετα","act.h_low":"Πιο ξηρό από το άνετο","act.h_high":"Πιο υγρό από το άνετο","act.h_ok":"Ξανά άνετα","act.g_light_on":"Άναψαν {k} φώτα","act.g_light_off":"Έσβησαν {k} φώτα","act.g_cover_opened":"Άνοιξαν {k} ρολά","act.g_cover_closed":"Έκλεισαν {k} ρολά","act.g_opening_opened":"Άνοιξαν {k} πόρτες και παράθυρα","act.g_opening_closed":"Έκλεισαν {k} πόρτες και παράθυρα","act.notifs":{"one":"{n} ειδοποίηση","other":"{n} ειδοποιήσεις"},"act.notifs_sub":"Από το Home Assistant","act.notif":"Ειδοποίηση","act.no_notifs":"Καμία ειδοποίηση.","act.dismiss":"Απόρριψη","act.dismiss_all":"Απόρριψη όλων","act.r_issues":"Τρέχοντα θέματα","act.r_issues_s":"Δες τι χρειάζεται προσοχή τώρα","act.r_air":"Αέρας: {r}","act.r_air_s":"Κακός για {d} σήμερα","act.r_open_s":"Ανοιχτό συνολικά {d}","act.r_resolved":"Σήμερα, λύθηκε μετά από {d}","act.r_active":"Σήμερα, ακόμα ενεργό","act.r_today":"Σήμερα","act.r_robot_done":"Ο καθαρισμός ολοκληρώθηκε","act.r_robot_stuck":"Κόλλησε σήμερα","act.r_robot_run":"Ξεκίνησε σήμερα","act.r_finished_at":"Τελείωσε στις {t}","act.r_family":"Αφίξεις οικογένειας","act.r_family_s":{"one":"{n} άτομο ήρθε σπίτι","other":"{n} άτομα ήρθαν σπίτι"},"act.r_offline_s":"Εκτός σύνδεσης {d} σήμερα","act.r_quiet":"Ήσυχη μέρα: τίποτα αξιοσημείωτο ακόμα.","ps.title":"Ρυθμίσεις εμφάνισης","ps.lead":"Μόνο εσύ βλέπεις αυτές τις αλλαγές, σε κάθε κινητό που χρησιμοποιείς.","ps.density":"Πυκνότητα","ps.density_compact":"Συμπαγής","ps.density_balanced":"Ισορροπημένη","ps.density_detailed":"Αναλυτική","ps.look":"Εμφάνιση","ps.look_light":"Φωτεινή","ps.look_dark":"Σκοτεινή","ps.look_auto":"Όπως το HA","ps.sections":"Ενότητες Αρχικής","ps.up":"Πάνω","ps.down":"Κάτω","ps.hide":"Απόκρυψη","ps.show":"Εμφάνιση","ps.reset":"Επαναφορά στις ρυθμίσεις του πίνακα","appl.since_restart":"Από την επανεκκίνηση του HA","act.ha_restart":"Επανεκκίνηση του Home Assistant","act.down":"εκτός για {d}","act.r_ha":{"one":"Επανεκκίνηση του Home Assistant","other":"{n} επανεκκινήσεις του Home Assistant"},"act.t_drop":"Η θερμοκρασία έπεσε {d}°","act.t_rise":"Η θερμοκρασία ανέβηκε {d}°","act.h_drop":"Η υγρασία έπεσε {d}%","act.h_rise":"Η υγρασία ανέβηκε {d}%","floor.views":"Όψεις","mob.no_issues":"Τίποτα δεν χρειάζεται προσοχή αυτή τη στιγμή.","op.leg":"Πόρτες & παράθυρα","op.leg_open":"Ανοιχτό","op.leg_alert":"Ανοιχτό, συναγερμός","op.leg_mis":"Ρολό κλειστό, επαφή ανοιχτή","op.leg_lock":"Κλειδωμένο / ξεκλείδωτο","op.left":"Αριστερά","op.right":"Δεξιά","op.shutter":"Ρολό","op.h_shs_open":"Ρολά ανοιχτά","op.h_shs_closed":"Ρολά κλειστά","op.h_shs_part":"Ρολά μισάνοιχτα","op.h_sh_open":"Ρολό ανοιχτό","op.h_sh_closed":"Ρολό κλειστό","op.h_sh_part":"Ρολό μισάνοιχτο","op.h_open":"Ανοιχτό","op.h_closed":"Κλειστό","op.h_x_locked":"{s} και κλειδωμένο","op.h_x_unlocked":"{s} και ξεκλείδωτο","op.h_locked":"Κλειδωμένο","op.h_unlocked":"Ξεκλείδωτο","op.s_all_closed":"Όλα κλειστά","op.s_n_open":"{n} από {m} ανοιχτά","op.sh_left":"Αριστερό ρολό","op.sh_right":"Δεξί ρολό","op.sh_one":"Ρολό","op.both":"Έλεγχος και των δύο","op.sens":"Παράθυρο & αισθητήρες","op.sens_n":"{n} αισθητήρες · {s}","op.lock":"Κλείδωμα","op.unlock":"Ξεκλείδωμα","op.w_open":"Παράθυρο ανοιχτό","op.w_closed":"Παράθυρο κλειστό","op.d_open":"Πόρτα ανοιχτή","op.d_closed":"Πόρτα κλειστή","op.sens_d":"Πόρτα & αισθητήρες","op.sh_sens_open":"Αισθητήρας ρολού ανοιχτός","op.sens_open":"Αισθητήρας ανοιχτός","op.cv_curtain":"Κουρτίνα","op.cv_curtains":"Κουρτίνες","op.cv_roller":"Στόρι","op.cv_rollers":"Στόρια","op.h_cv_open":"Κουρτίνα ανοιχτή","op.h_cv_closed":"Κουρτίνα κλειστή","op.h_cv_part":"Κουρτίνα μισάνοιχτη","op.h_cvs_open":"Κουρτίνες ανοιχτές","op.h_cvs_closed":"Κουρτίνες κλειστές","op.h_cvs_part":"Κουρτίνες μισάνοιχτες","op.h_rl_open":"Στόρι ανοιχτό","op.h_rl_closed":"Στόρι κλειστό","op.h_rl_part":"Στόρι μισάνοιχτο","op.h_rls_open":"Στόρια ανοιχτά","op.h_rls_closed":"Στόρια κλειστά","op.h_rls_part":"Στόρια μισάνοιχτα","mob.n_win_open":{"one":"{n} παράθυρο ανοιχτό","other":"{n} παράθυρα ανοιχτά"},"mob.n_door_open":{"one":"{n} πόρτα ανοιχτή","other":"{n} πόρτες ανοιχτές"},"mob.cap_lights":"lx = μετρημένο φως · Φως / Σκοτάδι = αισθητήρες φωτός","mob.cap_comfort":"θερμοκρασία · υγρασία · ποιότητα αέρα","mob.cap_security":"πόρτες, παράθυρα, κλειδαριές και ο συναγερμός","mob.cap_network":"η σύνδεση και το σήμα κάθε συσκευής","mob.cap_health":"μπαταρίες και συσκευές που θέλουν προσοχή","mob.cap_cleaning":"χρόνος από τον τελευταίο καθαρισμό κάθε δωματίου","mob.cap_energy":"ισχύς τώρα, ανά συσκευή","mob.k_of_n_on":"{k} από {n} αναμμένα","mob.n_issues":{"one":"{n} θέμα","other":"{n} θέματα"},"mob.k_of_n_online":"{k}/{n} συνδεδεμένα","mob.today":"{v} σήμερα","mob.w_house":"{w} σπίτι","mob.on_plan":"Στο σχέδιο · {w}","tb.thermal":"Θερμική συμπεριφορά","tb.cools_down":"Ψύχεται","tb.warms_up":"Θερμαίνεται","tb.cools_ac":"Ψύχεται με AC","tb.warms_no_ac":"Θερμαίνεται χωρίς AC","tb.what_d":"Σε 2 ώρες χωρίς θέρμανση","tb.what_w":"Σε 1 ώρα με θέρμανση","tb.what_c":"Σε 1 ώρα με AC","tb.what_u":"Σε 2 ώρες χωρίς AC","tb.t_d":"Πόσο ψύχεται σε 2 ώρες χωρίς θέρμανση","tb.t_w":"Πόσο θερμαίνεται σε 1 ώρα με θέρμανση","tb.t_c":"Πόσο ψύχεται σε 1 ώρα με AC","tb.t_u":"Πόσο θερμαίνεται σε 2 ώρες χωρίς AC","tb.t_o":"Πόσο ψύχθηκε με ανοιχτή πόρτα ή παράθυρο","tb.n_outside":"{r} έξω","tb.now_v":"τώρα {v}","tb.last_days":{"one":"Τελευταία {n} ημέρα","other":"Τελευταίες {n} ημέρες"},"tb.not_yet":"Δεν υπάρχουν ακόμη αρκετές μετρήσεις","tb.only_n":{"one":"Μόνο {n} φορά έως τώρα","other":"Μόνο {n} φορές έως τώρα"},"tb.reading":"Ανάγνωση του ιστορικού του Home Assistant…","tb.no_answer":"Δεν ήταν δυνατή η ανάγνωση τώρα. Δοκιμάστε ξανά αργότερα.","tb.room":"Δωμάτιο","tb.outside":"Έξω","tb.prev_day":"Προηγούμενη ημέρα","tb.next_day":"Επόμενη ημέρα","tb.heating":"Θέρμανση","tb.cooling":"Ψύξη","tb.central":"Κεντρική θέρμανση","tb.ac":"AC","tb.sunlight":"Ηλιακό φως","tb.doors":"Πόρτες & παράθυρα","tb.closed":"κλειστά","tb.not_on":"ανενεργή","tb.no_data":"χωρίς δεδομένα","tb.n_opened":"{n} άνοιξαν","tb.h_min":"{h} ώ {m} λεπ","tb.sliding":"Συρόμενη πόρτα","tb.door":"Πόρτα","tb.window":"Παράθυρο","tb.the_sliding":"η συρόμενη πόρτα","tb.the_door":"η πόρτα","tb.the_window":"το παράθυρο","tb.i_heat_open":"Η θέρμανση λειτούργησε {n} λεπτά ενώ ήταν ανοιχτά: {o}.","tb.i_cool_open":"Η ψύξη λειτούργησε {n} λεπτά ενώ ήταν ανοιχτά: {o}.","tb.i_fast":"Αυτό το δωμάτιο ψύχεται πιο γρήγορα από κάθε άλλο συγκρίσιμο δωμάτιο.","tb.i_slow":"Αυτό το δωμάτιο ψύχεται πιο αργά από κάθε άλλο συγκρίσιμο δωμάτιο.","tb.no_temp":"Δεν υπάρχει θερμοκρασία για αυτό το δωμάτιο: κανένα θερμόμετρό του δεν μπορεί να χρησιμοποιηθεί.","tb.show_health":"Εμφάνιση στην Υγεία","tb.stuck_at":"Κολλημένο στους {v}","tb.for_day":"για πάνω από μία ημέρα","tb.for_days":{"one":"εδώ και {n} ημέρα","other":"εδώ και {n} ημέρες"},"tb.more_10":"για πάνω από 10 ημέρες","tb.stuck_what":"Αυτή η ένδειξη δεν αλλάζει πια, γι' αυτό η Άνεση και η Θερμική συμπεριφορά δεν τη χρησιμοποιούν. Δοκιμάστε να ζευγοποιήσετε ξανά τη συσκευή.","tb.device_page":"Σελίδα συσκευής","tb.row_cools":"Ψύχεται {v}","tb.row_warms":"Θερμαίνεται {v}"},"en":{"action":"Action","actions":"Actions","admin.new_place":"{n} new · Place them","admin.new_short":"{n} new","admin.new_title":{"one":"{n} new device · only admins see this","other":"{n} new devices · only admins see this"},"alloff.n_on":{"one":"{n} light is on.","other":"{n} lights are on."},"alloff.none":"No light is on right now.","alloff.q":"Turn all lights off?","appl.appliances":"Appliances","appl.done_unload":"Done · tap to unload","appl.door_open":"Door open","appl.drying":"Drying","appl.error":"Error","appl.finished":"Finished","appl.idle":"Idle","appl.min_elapsed":"{n} min elapsed","appl.min_left":"{n} min remaining","appl.hm_left":"{h} h {m} min remaining","appl.hm_elapsed":"{h} h {m} min elapsed","appl.paused":"Paused","appl.pct_done":"{n}% done","appl.run_coffee":"Brewing","appl.run_oven":"Cooking","appl.run_printer":"Printing","appl.running":"Running","appl.unavailable":"Status unavailable","appl.unloaded":"Unloaded","bar.more":"More buttons","bar.overlays":"Overlays","bar.scroll_back":"Scroll back","battery":"Battery","bond":"Bond","cancel":"Cancel","card.choose_plan":"Choose a plan (plan: <plan id>)","card.description":"Your floorplan with live overlays: Live, Lights, Comfort, Security, Network, Health and your own.","card.plan_missing":"Plan “{p}” not found. Check the plan id, or open the Floorplan Editor in the sidebar.","chip.n_of_on":"{n} of {t} on","chip.n_of_open":"{n} of {t} open","chip.n_on":"{n} on","chip.n_open":"{n} open","chip.off":"Off","chip.on":"On","clean.cant_room":"Your robot can't clean a single room from Home Assistant (needs its room mapping, Home Assistant 2026.3+).","clean.clean_now":"Clean now","clean.cleaned":"Cleaned {t}.","clean.cleaned_by":"Cleaned {t} by {by}.","clean.cleaning_l":"cleaning","clean.cleaning_now":"Cleaning now","clean.due":"Due","room.size":"Room size","clean.every_d":"every {n} d","clean.in_d":"in {n} d","clean.last7":"Last 7 days","clean.last_cleaned":"Last cleaned","clean.last_time":"Cleaned last time","clean.leg_fresh":"Fresh","clean.leg_now":"Now","clean.map_hint":"Map this room to one of the robot's rooms in its settings (Map vacuum segments to areas) to clean it from here.","clean.never":"never","clean.none_yet":"No cleaning recorded here yet.","clean.not_cleaned":"not cleaned","clean.now":"now","clean.now_with":"Clean now with {r}","clean.robot_usually":"Robot usually cleans","clean.usually_takes":"Usually takes","climate.auto":"Auto","climate.cooling":"Cooling","climate.defrosting":"Defrosting","climate.dry":"Dry","climate.drying":"Drying","climate.fan":"Fan","climate.heating":"Heating","climate.idle":"Idle","climate.off":"Off","climate.preheating":"Preheating","close":"Close","conn.radio":"Wireless","cover.all":"All","cover.close":"Close","cover.close_all":"Close all","cover.open":"Open","cover.open_all":"Open all","cover.position":"Position","cover.stop":"Stop","cover.stop_all":"Stop all","details":"Details","details_more":"Details ›","edit.hide_here":"Hide it here (in this overlay only)","energy.grid":"Grid","energy.last24":"Last 24 h","energy.loading":"Loading energy…","energy.no_data":"Energy data not available","energy.none_yet":"No devices in Home Assistant's Energy settings yet. Add them under Settings → Dashboards → Energy, and they show here.","energy.not_on_plan":"Not on this plan","energy.now_live":"Now (live)","energy.on_plan":"On the plan","energy.panel":"Electrical panel","energy.place_panel":"Place the Electrical panel in the Floorplan Editor (Step 3, Energy points) to see the flow lines.","energy.rooms_darker":"Rooms: darker = more energy","energy.scrub":"Energy: the last 24 hours, hour by hour","energy.solar":"Solar","floor.change_a":"Floor {f}, change floor","floor.change_t":"{f}: change floor","floor.down":"Floor down","floor.floors":"Floors","floor.left":"Plan to the left","floor.right":"Plan to the right","floor.up":"Floor up","graphs_more":"Graphs ›","heat.estimated":"Estimated between sensors","heat.room_temp":"Room temperature","heat.strength":"Heatmap strength","hist.not_enough":"Not enough history yet","humidity":"Humidity","humidity_details":"Humidity details","humidity_l":"humidity","lay.air":"AC air flow","lay.heating":"Heating","lay.hc":"Heating & cooling","lay.hc_air":"Air conditioning","lay.hc_rads":"Radiators","lay.hc_ufh":"Underfloor heating","lay.all_sensors":"All sensors","lay.cams":"Cameras","lay.cams_not_replay":"Cameras (not in Replay)","lay.clim":"Climate devices","lay.fill":"Room shading","lay.flow":"Flow lines","lay.heat":"Heatmap","lay.house":"House plan","lay.night":"Night (this screen)","lay.sunpath":"Sun & Moon","sun.rise":"Sunrise","sun.set":"Sunset","sun.day":"Daylight","sun.elev":"Elev.","sun.az":"Az.","sun.north":"North","moon.rise":"Moonrise","moon.set":"Moonset","moon.phase":"Phase","moon.p0":"New moon","moon.p1":"Waxing crescent","moon.p2":"First quarter","moon.p3":"Waxing gibbous","moon.p4":"Full moon","moon.p5":"Waning gibbous","moon.p6":"Last quarter","moon.p7":"Waning crescent","lay.labels":"Temperature labels","lay.no_cam_replay":"No camera video in Replay","lay.pall":"Rings around all proxies","lay.path":"Cleaning path","lay.path_last":"Path of the last run","lay.pdist":"People distance","lay.reset":"Back to the card's defaults","lay.rooms":"Room names","lay.activity":"Room activity","lay.lmarkers":"Light markers","lay.lux":"Illuminance sensors","lay.levels":"Light levels","ll.live":"Live","ll.sim":"Night simulation","ll.dark":"Dark","ll.moderate":"Moderate","ll.bright":"Bright","ll.try":"Try a light here","ll.output":"Light output","ll.preview":"Preview","ll.sim_only":"Simulation only","ll.estimated":"Estimated, not measured","lux.light":"Light","lux.dark":"Dark","ll.one_virtual":"1 virtual light","ll.n_virtual":"{n} virtual lights","ll.reset_all":"Reset all","ll.remove":"Remove this light","ll.m_ceiling":"Ceiling","ll.m_wall":"Wall","ll.m_table":"Table","ll.m_floor":"Floor lamp","ll.rooms":"Room levels","ll.drag_hint":"Drag the virtual light to reposition it.","ll.sug":"Lighting suggestions","ll.live_what":"Current lighting, including natural light.","ll.sim_what":"All lights simulated on, with inside doors open and no daylight.","ll.back_live":"Back to Live light levels","ll.sim_note":"All lights on · Inside doors open","layers":"Layers","leg.colour_strength":"Colour strength","mob.afternoon":"Good afternoon","mob.air_good":"Air good","mob.air_l":"Air","mob.air_mod":"Air moderate","mob.air_poor":"Air poor","mob.alarm_panel":"Alarm","mob.alert":"Alert","mob.all_closed":"All closed","mob.all_devices":"All devices","mob.all_fine":"All fine","mob.all_good":"All good","mob.all_good_s":"all good","mob.all_off":"All off","mob.all_online":"All online","mob.appliances":"Appliances","mob.aq_0":"Good","mob.aq_1":"Moderate","mob.aq_2":"Poor","mob.as_grid":"Show as a grid","mob.as_row":"Show as a row","mob.away":"Away","mob.back":"Back","mob.battery":"Battery {n}%","mob.brightness":"Brightness","mob.cameras":"Cameras","mob.card_desc":"Your home on the phone: rooms, devices and overlays from the Floorplan.","mob.card_name":"Device Floorplan (mobile)","mob.cfg_hide_header":"Hide Home Assistant's top bar on phones","mob.cfg_hide_help":"Only on this dashboard and while it is open; ☰ at the bottom opens the menu. To edit the dashboard, add ?edit=1 to its address.","mob.cfg_layout":"Layout","mob.cfg_layout_help":"Automatic: the house explorer when a phone is turned sideways.","mob.cfg_people":"Household","mob.cfg_people_help":"The people counted as home / away. Empty: everyone in Home Assistant.","mob.cfg_room_order":"Room order","mob.cfg_sections":"Home page sections","mob.cfg_sections_help":"Which sections the Home page shows, in this order.","mob.cfg_source":"Settings from","mob.cfg_source_auto":"Automatic (the first Floorplan card found)","mob.cfg_source_help":"The Floorplan card whose overlays, devices, people, scenes and look the mobile card uses (never its layout).","mob.climate_to":"{s} to {t}°","mob.control":"Control","mob.details":"Details","mob.devices":"Devices","mob.door":"Door","mob.door_open":"Door open","mob.energy":"Energy","mob.evening":"Good evening","mob.floor_down":"Floor below","mob.floor_up":"Floor above","mob.floors":"Floors","mob.g_appl":"Appliances","mob.g_comfort":"Comfort","mob.g_lights":"Lights","mob.g_media":"Media","mob.g_other":"Other","mob.g_security":"Security","mob.hide":"Hide","mob.hint_land":"Tap a room to open it, or a device to control it","mob.hint_port":"Tap a room to open it","mob.home":"Home","mob.home_control":"Home control","mob.house_hint":"Tap a floor to open it","mob.in_room":"in {room}","mob.inside":"Inside","mob.k_of_n_home":"{k}/{n} home","mob.last":"Last run","mob.last_run":"Last run {t}","mob.layout_auto":"Automatic","mob.layout_landscape":"Always landscape","mob.layout_portrait":"Always portrait","mob.lights_on":{"one":"{n} light on","other":"{n} lights on"},"mob.measured":"now, from the devices with a power reading","mob.menu":"Home Assistant menu","mob.morning":"Good morning","mob.n_attention":{"one":"{n} needs a look","other":"{n} need a look"},"mob.n_devices":{"one":"{n} device","other":"{n} devices"},"mob.n_floors":{"one":"{n} floor","other":"{n} floors"},"mob.n_home":{"one":"{n} person home","other":"{n} people home"},"mob.n_low":{"one":"{n} low battery","other":"{n} low batteries"},"mob.n_offline":{"one":"{n} offline","other":"{n} offline"},"mob.n_on":{"one":"{n} on","other":"{n} on"},"mob.n_rooms":{"one":"{n} room","other":"{n} rooms"},"mob.n_shown":{"one":"{n} shown","other":"{n} shown"},"mob.n_warn":{"one":"{n} warning","other":"{n} warnings"},"mob.need_att":{"one":"{n} needs attention","other":"{n} need attention"},"mob.needs_look":"Needs a look","mob.next_room":"Next room","mob.no_people":"No people","mob.no_plans":"No Floorplan plans yet: draw one in the Floorplan Editor.","mob.no_room":"No room","mob.nothing":"Nothing here","mob.now_n":{"one":"{n} thing going on","other":"{n} things going on"},"mob.offline":"Offline","mob.open":"Open","mob.open_n":{"one":"{n} open","other":"{n} open"},"mob.openings":"Openings","mob.order_active":"Most active first","mob.order_alpha":"Alphabetical","mob.order_plan":"Plan order","mob.outside":"outside","mob.outside_l":"Outside","mob.people":"People","mob.power":"Power","mob.prev_room":"Previous room","mob.program":"Program","mob.quiet":"Quiet","mob.rooms":"Rooms","mob.search":"Search devices or rooms","mob.sec_appliances":"Appliances","mob.sec_cameras":"Cameras","mob.sec_control":"Home control","mob.sec_rooms":"Rooms","mob.see_all":"See all","mob.show_plan":"Show the plan","mob.shutters":"Shutters","mob.status":"Status","mob.too_cold":"Colder than the comfortable range","mob.too_dry":"Drier than the comfortable range","mob.too_humid":"More humid than the comfortable range","mob.too_warm":"Warmer than the comfortable range","mob.whole_home":"whole home","motion.clear":"Clear","motion.detected":"Detected","mow.cleaned":"Mowed {t}.","mow.cleaned_by":"Mowed {t} by {by}.","mow.cleaning_l":"mowing","mow.cleaning_now":"Mowing now","mow.last_cleaned":"Last mowed","mow.last_cleaning":"Last mowing","mow.last_time":"Mowed last time","n_devices":{"one":"{n} device","other":"{n} devices"},"net.ap":"Access point","net.cable":"cable","net.cable_lan":"Cable (LAN)","net.connected_devices":"Connected devices ({n})","net.connected_here":"Connected here","net.connection":"Connection","net.connections":"Connections","net.default":"Default","net.fair":"fair","net.good":"good","net.hub_links":"Hub / bridge links","net.includes":"Includes","net.legend":"Legend","net.link":"Link","net.no_lqi":"No link quality known yet (Zigbee data is loaded for admins).","net.no_signal":"No signal value: enable this device's signal sensor in Home Assistant to see it here.","net.not_connected":"not connected","net.not_on_floor":"not on this floor","net.on_floor":"on this floor","net.path":"Path","net.refresh":"Refresh","net.rescan":"Scan the Zigbee network again","net.role":"Role","net.router":"Router","net.scanning":"Scanning…","net.show_hide":"Show / hide","net.show_hide_range":"Show / hide links in this range","net.signal":"Signal","net.through":"Through {d}","net.through_k":"Through","net.via_hub":"through hub / bridge","net.weak":"weak","net.wifi_links":"Wi-Fi / LAN links","net.wifi_net":"Wi-Fi network","net.zha_at":"Zigbee data updated at {t}","net.z2m_first":"Press Refresh to read the links","net.z2m_scan":"Zigbee2MQTT scans the network. This can take a few minutes; devices may respond more slowly meanwhile.","net.z2m_failed":"No new map received","net.zigbee_links":"Zigbee links","newov.add":"Add to this card","newov.energy":". Then place your energy sensors in the Floorplan Editor (Step 3, Energy points) for the flow lines.","newov.not_now":"Not now","newov.text":"New: {o} overlay","offline":"Offline","open_more":"Open ›","ov.cleaning":"Cleaning","ov.comfort":"Comfort","ov.custom":"Custom","ov.energy":"Energy","ov.health":"Health","ov.lights":"Lights","ov.live":"Live","ov.network":"Network","ov.people":"People","ov.plan":"Plan","ov.security":"Security","people.home":"Home","people.home_unknown":"home, room unknown","people.not_sure":"not sure","ph.average":"average","ph.highest":"highest","ph.lowest":"lowest","ph.one":"one sensor","phantom":"Phantom","phantom.place_hint":"Place these devices on the plan in the Floorplan Editor to see each one on its own.","press.do":"Press","press.q":"Press “{b}”?","robot.area":"Area","robot.charging":"Charging","robot.charging_l":"charging","robot.cleaning":"Cleaning","robot.consumables":"Consumables","robot.continue":"Continue","robot.dock":"Dock","robot.docked":"Docked","robot.error":"Error","robot.idle":"Idle","robot.last_cleaning":"Last cleaning","robot.pause":"Pause","robot.paused":"Paused","robot.returning":"Returning","robot.settings":"Settings","robot.start":"Start","robot.this_run":"This run","robot.took":"Took","role.ap":"Router / access point","role.btproxy":"Bluetooth proxy","role.coordinator":"Coordinator","role.device":"Device","role.end":"End device","role.gp":"Battery-free (Green Power)","role.hub":"Hub / bridge","role.router":"Router / repeater","role.unavailable":"Unavailable","role.unknown":"Unknown","rp.avg_temp":"Average room temperature ({u}), lowest–highest","rp.back_now":"Back to now","rp.before":"Before the loaded {n} h: showing their start","rp.close":"Close Home Replay","rp.day":"Day","rp.future":"That time is still to come: showing Now","rp.go":"Go","rp.goto":"Go to a day and time","rp.name":"Home Replay","rp.next":"Next event","rp.no_switch":"Replay: tap ← Now to switch devices","rp.now":"Now","rp.overlay":"Overlay to replay","rp.pause":"Pause","rp.play":"Play","rp.prev":"Previous event","rp.range":"Range","rp.short":"Replay","rp.speed":"Speed","rp.tap_goto":"Tap to go to a day and time","rp.time":"Replay time","rp.time_input":"Time (seconds optional)","rp.today":"Today","rp.yesterday":"Yesterday","save.cam_failed":"Couldn't save the camera spot.","scene.all_off":"All off","scene.all_on":"All on","scene.bar":"Light scenes","scene.n":"Scene {n}","sec.all_closed":"All closed","sec.all_secure":"All secure","sec.n_open":"{n} open","shortcut":"Shortcut","temperature":"Temperature","temperature_details":"Temperature details","temperature_l":"temperature","this_device":"This device","time.ago":"{t} ago","time.just_now":"just now","time.now":"now","tip.close":"Close this tip","tip.go":"Try them","tip.new_in":"New in {v}","tip.text":"Doors & windows come to life, smarter lighting and a guided Editor","toast.cleaning_started":"Cleaning started","toast.no_shortcuts_editing":"Shortcuts aren't run while editing","toast.pressed":"Pressed · {b}","toast.preview_not_run":"Preview: “{b}” isn't run while editing","toast.unavailable":"{d} is unavailable","toast.gone":"{d} is no longer provided by Home Assistant. If you removed it, remove it from the plan in the Floorplan Editor.","toast.would_open":"Would open: {u}","toast.would_press":"Would press: {b}","turn_off":"Turn off","turn_on":"Turn on","unavailable_l":"unavailable","unit.d":"{n} d","unit.h":"{n} h","unit.min":"{n} min","yes":"yes","mob.cfg_scope":"What the dashboard includes","mob.cfg_scope_help":"The whole property follows your property when you add or change floors. Only selected plans shows exactly the floorplans below.","mob.scope_property":"The whole property","mob.scope_selected":"Only selected plans","mob.cfg_plans":"Floorplans","mob.cfg_plans_help":"Used with Only selected plans (and when there is no property). Empty: every floorplan.","mob.cfg_open_floor":"Opens on","mob.cfg_open_floor_help":"Where the Home page starts.","mob.open_main":"Main floor","mob.open_card":"Same as the Floorplan card","mob.open_devices":"Floor with the most devices","people.on_plan":"{room}, on {plan}","mob.site_floors":{"one":"Site + {n} floor","other":"Site + {n} floors"},"mob.whole_property":"{name} (whole property)","zoom.fit":"Fit","mob.cfg_zoom":"Pinch to zoom","mob.cfg_zoom_help":"Landscape: two fingers zoom the plan, one finger moves it while zoomed.","mob.zoom_on":"On (default)","mob.zoom_off":"Off","mob.close":"Close","act.title":"Home activity","act.tab_just":"Just happened","act.tab_review":"Home review","act.live":"Live · last 2 hours","act.filter":"Show","act.f_all":"All activity","act.f_att":"Needs attention","act.h_hour":"Last hour","act.h_earlier":"Earlier","act.h_review":"Today's home review","act.h_notable":"Notable events today","act.more":"Show earlier activity","act.empty":"Nothing happened in the last 2 hours.","act.empty_att":"Nothing needed attention in the last 2 hours.","act.loading":"Loading…","act.now":"just now","act.min_ago":"{n} min ago","act.dur_m":"{m} min","act.dur_h":"{h} h","act.dur_hm":"{h} h {m} min","act.opened":"{n} opened","act.closed":"{n} closed","act.on":"{n} turned on","act.off":"{n} turned off","act.openclose_opened":"{n} opened and closed","act.openclose_closed":"{n} closed and opened","act.onoff_on":"{n} turned on and off","act.onoff_off":"{n} turned off and on","act.lock_locked":"{n} locked and unlocked","act.lock_unlocked":"{n} unlocked and locked","act.times":"{n} switched {k} times","act.locked":"{n} locked","act.unlocked":"{n} unlocked","act.jammed":"{n} is jammed","act.leak_detected":"Leak detected","act.leak_cleared":"Leak cleared","act.smoke_detected":"Smoke detected","act.smoke_cleared":"Smoke cleared","act.gas_detected":"Gas detected","act.gas_cleared":"Gas cleared","act.co_detected":"Carbon monoxide detected","act.co_cleared":"Carbon monoxide cleared","act.heat_detected":"Heat detected","act.heat_cleared":"Heat cleared","act.safety_detected":"Safety alert","act.safety_cleared":"Safety alert cleared","act.clean_start":"{n} started cleaning","act.mow_start":"{n} started mowing","act.robot_finished":"{n} finished","act.robot_stuck":"{n} is stuck","act.finished":"{n} finished","act.mode":"{n} set to {s}","act.armed":"Alarm armed ({s})","act.alarm_disarmed":"Alarm disarmed","act.alarm_triggered":"Alarm triggered","act.arrived":"{n} arrived home","act.left":"{n} left home","act.zone":"{n} is at {z}","act.offline":"{n} went offline","act.online":"{n} is back online","act.air_good":"Air quality is good again","act.air_mod":"Air quality became moderate","act.air_poor":"Air quality became poor","act.t_low":"Colder than comfort","act.t_high":"Warmer than comfort","act.t_ok":"Back to comfort","act.h_low":"Drier than comfort","act.h_high":"More humid than comfort","act.h_ok":"Back to comfort","act.g_light_on":"{k} lights turned on","act.g_light_off":"{k} lights turned off","act.g_cover_opened":"{k} shutters opened","act.g_cover_closed":"{k} shutters closed","act.g_opening_opened":"{k} doors and windows opened","act.g_opening_closed":"{k} doors and windows closed","act.notifs":{"one":"{n} notification","other":"{n} notifications"},"act.notifs_sub":"From Home Assistant","act.notif":"Notification","act.no_notifs":"No notifications.","act.dismiss":"Dismiss","act.dismiss_all":"Dismiss all","act.r_issues":"Current issues","act.r_issues_s":"See what needs attention now","act.r_air":"{r} air quality","act.r_air_s":"Poor for {d} today","act.r_open_s":"Open for a total of {d}","act.r_resolved":"Today, resolved after {d}","act.r_active":"Today, still active","act.r_today":"Today","act.r_robot_done":"Cleaning completed","act.r_robot_stuck":"Got stuck today","act.r_robot_run":"Started today","act.r_finished_at":"Finished at {t}","act.r_family":"Family arrivals","act.r_family_s":{"one":"{n} person returned home","other":"{n} people returned home"},"act.r_offline_s":"Offline for {d} today","act.r_quiet":"A quiet day: nothing notable so far.","ps.title":"Display settings","ps.lead":"Only you see these changes, on every phone you use.","ps.density":"Density","ps.density_compact":"Compact","ps.density_balanced":"Balanced","ps.density_detailed":"Detailed","ps.look":"Look","ps.look_light":"Light","ps.look_dark":"Dark","ps.look_auto":"Follow HA","ps.sections":"Home sections","ps.up":"Move up","ps.down":"Move down","ps.hide":"Hide","ps.show":"Show","ps.reset":"Reset to the dashboard's settings","appl.since_restart":"Since HA restarted","act.ha_restart":"Home Assistant restarted","act.down":"down {d}","act.r_ha":{"one":"Home Assistant restarted","other":"Home Assistant restarted {n} times"},"act.t_drop":"Temperature dropped {d}°","act.t_rise":"Temperature rose {d}°","act.h_drop":"Humidity dropped {d}%","act.h_rise":"Humidity rose {d}%","floor.views":"Views","mob.no_issues":"Nothing needs a look right now.","op.leg":"Doors & windows","op.leg_open":"Open","op.leg_alert":"Open, alert","op.leg_mis":"Shutter closed, contact open","op.leg_lock":"Locked / unlocked","op.left":"Left","op.right":"Right","op.shutter":"Shutter","op.h_shs_open":"Shutters open","op.h_shs_closed":"Shutters closed","op.h_shs_part":"Shutters partly open","op.h_sh_open":"Shutter open","op.h_sh_closed":"Shutter closed","op.h_sh_part":"Shutter partly open","op.h_open":"Open","op.h_closed":"Closed","op.h_x_locked":"{s} and locked","op.h_x_unlocked":"{s} and unlocked","op.h_locked":"Locked","op.h_unlocked":"Unlocked","op.s_all_closed":"All closed","op.s_n_open":"{n} of {m} open","op.sh_left":"Left shutter","op.sh_right":"Right shutter","op.sh_one":"Shutter","op.both":"Control both","op.sens":"Window & sensors","op.sens_n":"{n} sensors · {s}","op.lock":"Lock","op.unlock":"Unlock","op.w_open":"Window open","op.w_closed":"Window closed","op.d_open":"Door open","op.d_closed":"Door closed","op.sens_d":"Door & sensors","op.sh_sens_open":"Shutter sensor open","op.sens_open":"Sensor open","op.cv_curtain":"Curtain","op.cv_curtains":"Curtains","op.cv_roller":"Roller","op.cv_rollers":"Rollers","op.h_cv_open":"Curtain open","op.h_cv_closed":"Curtain closed","op.h_cv_part":"Curtain partly open","op.h_cvs_open":"Curtains open","op.h_cvs_closed":"Curtains closed","op.h_cvs_part":"Curtains partly open","op.h_rl_open":"Roller open","op.h_rl_closed":"Roller closed","op.h_rl_part":"Roller partly open","op.h_rls_open":"Rollers open","op.h_rls_closed":"Rollers closed","op.h_rls_part":"Rollers partly open","mob.n_win_open":{"one":"{n} window open","other":"{n} windows open"},"mob.n_door_open":{"one":"{n} door open","other":"{n} doors open"},"mob.cap_lights":"lx = measured light · Light / Dark = light sensors","mob.cap_comfort":"temperature · humidity · air quality","mob.cap_security":"doors, windows, locks and the alarm","mob.cap_network":"each device's connection and signal","mob.cap_health":"batteries and devices that need attention","mob.cap_cleaning":"time since each room was last cleaned","mob.cap_energy":"power now, by device","mob.k_of_n_on":"{k} of {n} on","mob.n_issues":{"one":"{n} issue","other":"{n} issues"},"mob.k_of_n_online":"{k}/{n} online","mob.today":"{v} today","mob.w_house":"{w} house","mob.on_plan":"On the plan · {w}","tb.thermal":"Thermal behaviour","tb.cools_down":"Cools down","tb.warms_up":"Warms up","tb.cools_ac":"Cools with AC","tb.warms_no_ac":"Warms up without AC","tb.what_d":"In 2 hours without heating","tb.what_w":"In 1 hour with heating","tb.what_c":"In 1 hour with AC","tb.what_u":"In 2 hours without AC","tb.t_d":"How much it cools in 2 hours without heating","tb.t_w":"How much it warms in 1 hour with heating","tb.t_c":"How much it cools in 1 hour with AC","tb.t_u":"How much it warms up in 2 hours without AC","tb.t_o":"How much it cooled with a door or window open","tb.n_outside":"{r} outside","tb.now_v":"now {v}","tb.last_days":{"one":"Last {n} day","other":"Last {n} days"},"tb.not_yet":"Not enough measurements yet","tb.only_n":{"one":"Only {n} time so far","other":"Only {n} times so far"},"tb.reading":"Reading Home Assistant's history…","tb.no_answer":"Could not read it now. Try again later.","tb.room":"Room","tb.outside":"Outside","tb.prev_day":"Previous day","tb.next_day":"Next day","tb.heating":"Heating","tb.cooling":"Cooling","tb.central":"Central heating","tb.ac":"AC","tb.sunlight":"Sunlight","tb.doors":"Doors & windows","tb.closed":"closed","tb.not_on":"off","tb.no_data":"no data","tb.n_opened":"{n} opened","tb.h_min":"{h} h {m} min","tb.sliding":"Sliding door","tb.door":"Door","tb.window":"Window","tb.the_sliding":"the sliding door","tb.the_door":"the door","tb.the_window":"the window","tb.i_heat_open":"The heating ran for {n} minutes while {o} was open.","tb.i_cool_open":"The cooling ran for {n} minutes while {o} was open.","tb.i_fast":"This room cools down faster than any other comparable room.","tb.i_slow":"This room cools down slower than any other comparable room.","tb.no_temp":"No temperature for this room: none of its thermometers can be used.","tb.show_health":"Show in Health","tb.stuck_at":"Stuck at {v}","tb.for_day":"for more than a day","tb.for_days":{"one":"for {n} day","other":"for {n} days"},"tb.more_10":"for more than 10 days","tb.stuck_what":"This reading no longer changes, so Comfort and Thermal behaviour leave it out. Try pairing the device again.","tb.device_page":"Device page","tb.row_cools":"Cools {v}","tb.row_warms":"Warms {v}"},"uk":{"action":"Дія","actions":"Дії","admin.new_place":"{n} нових · Розмістити","admin.new_short":"{n} нових","admin.new_title":{"one":"{n} новий пристрій · лише для адміністраторів","few":"{n} нові пристрої · лише для адміністраторів","many":"{n} нових пристроїв · лише для адміністраторів","other":"{n} нового пристрою · лише для адміністраторів"},"alloff.n_on":{"one":"Увімкнено {n} світильник.","few":"Увімкнено {n} світильники.","many":"Увімкнено {n} світильників.","other":"Увімкнено {n} світильники."},"alloff.none":"Зараз усе освітлення вимкнене.","alloff.q":"Вимкнути все освітлення?","appl.appliances":"Побутова техніка","appl.done_unload":"Готово · торкніться, щоб вигрузити","appl.door_open":"Двері відчинені","appl.drying":"Сушіння","appl.error":"Помилка","appl.finished":"Завершено","appl.idle":"Очікування","appl.min_elapsed":"Минуло {n} хв","appl.min_left":"Залишилося {n} хв","appl.hm_left":"Залишилося {h} год {m} хв","appl.hm_elapsed":"Минуло {h} год {m} хв","appl.paused":"Призупинено","appl.pct_done":"Виконано {n}%","appl.run_coffee":"Варить каву","appl.run_oven":"Готує","appl.run_printer":"Друкує","appl.running":"Працює","appl.unavailable":"Статус недоступний","appl.unloaded":"Розвантажено","bar.more":"Ще","bar.overlays":"Шари","bar.scroll_back":"Прокрутити вгору","battery":"Батарея","bond":"Група","cancel":"Скасувати","card.choose_plan":"Виберіть план (plan: <plan id>)","card.description":"Твій план будинку з даними в реальному часі: «Зараз», «Освітлення», «Комфорт», «Безпека», «Мережа», «Стан» та інше.","card.plan_missing":"План «{p}» не знайдено. Перевірте його ID або відкрийте редактор плану будинку на бічній панелі.","chip.n_of_on":"Увімкнено {n} із {t}","chip.n_of_open":"Відчинено {n} із {t}","chip.n_on":"Увімкнено {n}","chip.n_open":"Відчинено {n}","chip.off":"Вимкнено","chip.on":"Увімкнено","clean.cant_room":"Home Assistant не може запустити прибирання окремої кімнати цим роботом (потрібне налаштування кімнат і Home Assistant 2026.3 або новіший).","clean.clean_now":"Прибрати зараз","clean.cleaned":"Прибрано {t}.","clean.cleaned_by":"Прибрано {t} · {by}.","clean.cleaning_l":"прибирання","clean.cleaning_now":"Прибирає зараз","clean.due":"Час прибирати","room.size":"Площа кімнати","clean.every_d":"кожні {n} дн.","clean.in_d":"через {n} дн.","clean.last7":"Останні 7 днів","clean.last_cleaned":"Останнє прибирання","clean.last_time":"Коли прибирали востаннє","clean.leg_fresh":"Нещодавно","clean.leg_now":"Зараз","clean.map_hint":"У налаштуваннях робота зіставте (налаштуйте) цю кімнату з однією з його кімнат, щоб запускати прибирання звідси.","clean.never":"ніколи","clean.none_yet":"Прибирань тут іще не зафіксовано.","clean.not_cleaned":"не прибрано","clean.now":"зараз","clean.now_with":"Прибрати зараз роботом {r}","clean.robot_usually":"Зазвичай робот прибирає","clean.usually_takes":"Зазвичай триває","climate.auto":"Автоматично","climate.cooling":"Охолодження","climate.defrosting":"Розморожування","climate.dry":"Осушення","climate.drying":"Осушення","climate.fan":"Вентилятор","climate.heating":"Обігрів","climate.idle":"Очікування","climate.off":"Вимкнено","climate.preheating":"Попередній нагрів","close":"Закрити","conn.radio":"Бездротове з’єднання","cover.all":"Усі","cover.close":"Закрити","cover.close_all":"Закрити все","cover.open":"Відкрити","cover.open_all":"Відкрити все","cover.position":"Положення","cover.stop":"Зупинити","cover.stop_all":"Зупинити все","details":"Докладніше","details_more":"Докладніше ›","edit.hide_here":"Приховати тут (лише для цього шару)","energy.grid":"Електромережа","energy.last24":"Останні 24 год","energy.loading":"Завантаження даних енергії…","energy.no_data":"Дані енергії недоступні","energy.none_yet":"У розділі «Енергія» Home Assistant ще немає пристроїв. Додайте їх у Налаштування → Панелі керування → Енергія — і вони з’являться тут.","energy.not_on_plan":"Немає на цьому плані","energy.now_live":"Зараз (у реальному часі)","energy.on_plan":"Є на плані","energy.panel":"Електрощит","energy.place_panel":"Розмістіть електрощит у редакторі плану будинку (крок 3, точки енергії), щоб побачити лінії потоків.","energy.rooms_darker":"Кімнати: темніший колір означає більше споживання","energy.scrub":"Енергія за останні 24 години, погодинно","energy.solar":"Сонячна енергія","floor.change_a":"Поверх {f}, змінити поверх","floor.change_t":"{f}: змінити поверх","floor.down":"Поверх нижче","floor.floors":"Поверхи","floor.left":"План ліворуч","floor.right":"План праворуч","floor.up":"Поверх вище","graphs_more":"Графіки ›","heat.estimated":"Оцінка між датчиками","heat.room_temp":"Температура в кімнаті","heat.strength":"Інтенсивність теплокарти","hist.not_enough":"Історії поки недостатньо","humidity":"Вологість","humidity_details":"Докладно про вологість","humidity_l":"вологість","lay.air":"Потік повітря від кондиціонера","lay.heating":"Опалення","lay.hc":"Опалення та охолодження","lay.hc_air":"Кондиціонування","lay.hc_rads":"Радіатори","lay.hc_ufh":"Тепла підлога","lay.all_sensors":"Усі датчики","lay.cams":"Камери","lay.cams_not_replay":"Камери (недоступні у відтворенні)","lay.clim":"Кліматичні пристрої","lay.fill":"Заливка кімнат","lay.flow":"Лінії потоків","lay.heat":"Теплокарта","lay.house":"План будинку","lay.night":"Ніч (цей екран)","lay.sunpath":"Сонце й Місяць","sun.rise":"Схід","sun.set":"Захід","sun.day":"Світловий день","sun.elev":"Висота","sun.az":"Азим.","sun.north":"Північ","moon.rise":"Схід місяця","moon.set":"Захід місяця","moon.phase":"Фаза","moon.p0":"Молодик","moon.p1":"Молодий місяць","moon.p2":"Перша чверть","moon.p3":"Прибуваючий місяць","moon.p4":"Повня","moon.p5":"Спадний місяць","moon.p6":"Остання чверть","moon.p7":"Старий місяць","lay.labels":"Підписи температури","lay.no_cam_replay":"Відео з камер недоступне у відтворенні","lay.pall":"Кільця навколо всіх проксі","lay.path":"Маршрут прибирання","lay.path_last":"Маршрут останнього прибирання","lay.pdist":"Відстань до людей","lay.reset":"Відновити стандартні налаштування картки","lay.rooms":"Назви кімнат","lay.activity":"Активність у кімнатах","lay.lmarkers":"Позначки світла","lay.lux":"Датчики освітленості","lay.levels":"Рівні освітлення","ll.live":"Наживо","ll.sim":"Нічна симуляція","ll.dark":"Темно","ll.moderate":"Помірно","ll.bright":"Яскраво","ll.try":"Спробувати світло тут","ll.output":"Світловий потік","ll.preview":"Попередній перегляд","ll.sim_only":"Лише симуляція","ll.estimated":"Оцінка, не вимірювання","lux.light":"Світло","lux.dark":"Темно","ll.one_virtual":"1 віртуальне світло","ll.n_virtual":"Віртуальних світел: {n}","ll.reset_all":"Скинути все","ll.remove":"Прибрати це світло","ll.m_ceiling":"Стеля","ll.m_wall":"Стіна","ll.m_table":"Стіл","ll.m_floor":"Торшер","ll.rooms":"Рівні кімнат","ll.drag_hint":"Перетягніть віртуальне світло, щоб перемістити його.","ll.sug":"Пропозиції освітлення","ll.live_what":"Поточне освітлення, разом із природним світлом.","ll.sim_what":"Усе світло ввімкнено в симуляції, внутрішні двері відчинені, без денного світла.","ll.back_live":"Назад до поточних рівнів світла","ll.sim_note":"Усе світло ввімкнено · Внутрішні двері відчинені","layers":"Шари","leg.colour_strength":"Інтенсивність кольору","mob.afternoon":"Добрий день","mob.air_good":"Якість повітря добра","mob.air_l":"Повітря","mob.air_mod":"Якість повітря середня","mob.air_poor":"Якість повітря погана","mob.alarm_panel":"Сигналізація","mob.alert":"Тривога","mob.all_closed":"Усе зачинено","mob.all_devices":"Усі пристрої","mob.all_fine":"Усе гаразд","mob.all_good":"Усе добре","mob.all_good_s":"усе гаразд","mob.all_off":"Усе вимкнено","mob.all_online":"Усі в мережі","mob.appliances":"Побутова техніка","mob.aq_0":"Добра","mob.aq_1":"Помірна","mob.aq_2":"Погана","mob.as_grid":"Показати сіткою","mob.as_row":"Показати в рядок","mob.away":"Не вдома","mob.back":"Назад","mob.battery":"Батарея: {n}%","mob.brightness":"Яскравість","mob.cameras":"Камери","mob.card_desc":"Дім у телефоні: кімнати, пристрої та шари з плану будинку.","mob.card_name":"План будинку — пристрої (мобільна версія)","mob.cfg_hide_header":"Приховувати верхню панель Home Assistant на телефоні","mob.cfg_hide_help":"Лише на цій панелі керування, поки вона відкрита; кнопка ☰ внизу відкриває меню. Щоб редагувати панель, додайте ?edit=1 до адреси.","mob.cfg_layout":"Розташування","mob.cfg_layout_help":"Автоматично: показувати огляд будинку, коли телефон повернуто горизонтально.","mob.cfg_people":"Домогосподарство","mob.cfg_people_help":"Кого враховувати як тих, хто вдома або пішов. Якщо поле порожнє — усіх у Home Assistant.","mob.cfg_room_order":"Порядок кімнат","mob.cfg_sections":"Розділи головної сторінки","mob.cfg_sections_help":"Які розділи показувати на головній сторінці та в якому порядку.","mob.cfg_source":"Взяти налаштування з","mob.cfg_source_auto":"Автоматично (з першої знайденої картки плану)","mob.cfg_source_help":"Картка плану будинку, з якої мобільна картка бере шари, пристрої, людей, сцени й оформлення (але не компонування).","mob.climate_to":"{s} до {t}°","mob.control":"Керування","mob.details":"Докладніше","mob.devices":"Пристрої","mob.door":"Двері","mob.door_open":"Двері відчинені","mob.energy":"Енергія","mob.evening":"Добрий вечір","mob.floor_down":"Поверх нижче","mob.floor_up":"Поверх вище","mob.floors":"Поверхи","mob.g_appl":"Техніка","mob.g_comfort":"Комфорт","mob.g_lights":"Освітлення","mob.g_media":"Медіа","mob.g_other":"Інше","mob.g_security":"Безпека","mob.hide":"Приховати","mob.hint_land":"Торкніться кімнати, щоб відкрити її, або пристрою, щоб керувати ним","mob.hint_port":"Торкніться кімнати, щоб відкрити її","mob.home":"Дім","mob.home_control":"Керування домом","mob.house_hint":"Торкніться поверху, щоб відкрити його","mob.in_room":"У кімнаті: {room}","mob.inside":"У приміщенні","mob.k_of_n_home":"Вдома: {k}/{n}","mob.last":"Останнє","mob.last_run":"Останній запуск: {t}","mob.layout_auto":"Автоматично","mob.layout_landscape":"Завжди горизонтально","mob.layout_portrait":"Завжди вертикально","mob.lights_on":{"one":"Увімкнено {n} світильник","few":"Увімкнено {n} світильники","many":"Увімкнено {n} світильників","other":"Увімкнено {n} світильника"},"mob.measured":"зараз, за показами пристроїв із вимірюванням потужності","mob.menu":"Меню Home Assistant","mob.morning":"Доброго ранку","mob.n_attention":{"one":"Потребує уваги: {n}","other":"Потребує уваги: {n}"},"mob.n_devices":{"one":"{n} пристрій","few":"{n} пристрої","many":"{n} пристроїв","other":"{n} пристрою"},"mob.n_floors":{"one":"{n} поверх","few":"{n} поверхи","many":"{n} поверхів","other":"{n} поверху"},"mob.n_home":{"one":"Вдома {n} людина","few":"Вдома {n} людини","many":"Вдома {n} людей","other":"Вдома {n} людини"},"mob.n_low":{"one":"Низький заряд: {n} пристрій","few":"Низький заряд: {n} пристрої","many":"Низький заряд: {n} пристроїв","other":"Низький заряд: {n} пристрою"},"mob.n_offline":{"one":"Не в мережі: {n}","other":"Не в мережі: {n}"},"mob.n_on":{"one":"Увімкнено: {n}","other":"Увімкнено: {n}"},"mob.n_rooms":{"one":"{n} кімната","few":"{n} кімнати","many":"{n} кімнат","other":"{n} кімнати"},"mob.n_shown":{"one":"Показано: {n}","other":"Показано: {n}"},"mob.n_warn":{"one":"Попередження: {n}","other":"Попередження: {n}"},"mob.need_att":{"one":"Потребує уваги: {n}","other":"Потребують уваги: {n}"},"mob.needs_look":"Потребує уваги","mob.next_room":"Наступна кімната","mob.no_people":"Немає людей","mob.no_plans":"Планів будинку ще немає: створіть план у редакторі.","mob.no_room":"Немає кімнати","mob.nothing":"Тут нічого немає","mob.now_n":{"one":"Активність: {n}","other":"Активності: {n}"},"mob.offline":"Не в мережі","mob.open":"Відчинено","mob.open_n":{"one":"Відчинено: {n}","other":"Відчинено: {n}"},"mob.openings":"Двері та вікна","mob.order_active":"Спочатку найактивніші","mob.order_alpha":"За абеткою","mob.order_plan":"У порядку на плані","mob.outside":"надворі","mob.outside_l":"Надворі","mob.people":"Люди","mob.power":"Потужність","mob.prev_room":"Попередня кімната","mob.program":"Програма","mob.quiet":"Без активності","mob.rooms":"Кімнати","mob.search":"Пошук пристроїв або кімнат","mob.sec_appliances":"Побутова техніка","mob.sec_cameras":"Камери","mob.sec_control":"Управління","mob.sec_rooms":"Кімнати","mob.see_all":"Показати всі","mob.show_plan":"Показати план","mob.shutters":"Ролети","mob.status":"Стан","mob.too_cold":"Холодніше за комфортний діапазон","mob.too_dry":"Вологість нижча за комфортний рівень","mob.too_humid":"Вологість вища за комфортний рівень","mob.too_warm":"Тепліше за комфортний діапазон","mob.whole_home":"увесь дім","motion.clear":"Немає руху","motion.detected":"Виявлено рух","mow.cleaned":"Скошено {t}.","mow.cleaned_by":"Скошено {t} · {by}.","mow.cleaning_l":"косіння","mow.cleaning_now":"Косить зараз","mow.last_cleaned":"Останнє косіння","mow.last_cleaning":"Останнє косіння","mow.last_time":"Косили востаннє","n_devices":{"one":"{n} пристрій","few":"{n} пристрої","many":"{n} пристроїв","other":"{n} пристрою"},"net.ap":"Точка доступу","net.cable":"кабель","net.cable_lan":"Кабель (LAN)","net.connected_devices":"Під’єднані пристрої ({n})","net.connected_here":"Під’єднано тут","net.connection":"З’єднання","net.connections":"З’єднання","net.default":"Типові","net.fair":"середній","net.good":"добрий","net.hub_links":"Зв’язки з хабами та мостами","net.includes":"Містить","net.legend":"Умовні позначення","net.link":"Зв’язок","net.no_lqi":"Якість зв’язку ще невідома (дані Zigbee завантажуються для адміністраторів).","net.no_signal":"Немає значення сигналу. Увімкніть датчик сигналу цього пристрою в Home Assistant, щоб побачити його тут.","net.not_connected":"не під’єднано","net.not_on_floor":"не на цьому поверсі","net.on_floor":"на цьому поверсі","net.path":"Маршрут","net.refresh":"Оновити","net.rescan":"Повторно сканувати мережу Zigbee","net.role":"Роль","net.router":"Маршрутизатор","net.scanning":"Сканування…","net.show_hide":"Показати / приховати","net.show_hide_range":"Показати / приховати зв’язки в цьому діапазоні","net.signal":"Сигнал","net.through":"Через {d}","net.through_k":"Через","net.via_hub":"через хаб або міст","net.weak":"слабкий","net.wifi_links":"Зв’язки Wi-Fi / LAN","net.wifi_net":"Мережа Wi-Fi","net.zha_at":"Дані Zigbee оновлено: {t}","net.z2m_first":"Натисніть «Оновити», щоб прочитати з’єднання","net.z2m_scan":"Zigbee2MQTT сканує мережу. Це може тривати кілька хвилин; пристрої тим часом можуть відповідати повільніше.","net.z2m_failed":"Нову карту не отримано","net.zigbee_links":"Зв’язки Zigbee","newov.add":"Додати до цієї картки","newov.energy":". Потім розмістіть датчики енергії в редакторі плану будинку (крок 3, точки енергії), щоб побачити лінії потоків.","newov.not_now":"Не зараз","newov.text":"Нове: шар «{o}»","offline":"Не в мережі","open_more":"Відкрити ›","ov.cleaning":"Прибирання","ov.comfort":"Комфорт","ov.custom":"Власна","ov.energy":"Енергія","ov.health":"Стан","ov.lights":"Освітлення","ov.live":"Зараз","ov.network":"Мережа","ov.people":"Люди","ov.plan":"План","ov.security":"Безпека","people.home":"Вдома","people.home_unknown":"вдома, кімната невідома","people.not_sure":"невідомо","ph.average":"середнє","ph.highest":"найвище","ph.lowest":"найнижче","ph.one":"один датчик","phantom":"Не розміщено","phantom.place_hint":"Розмістіть ці пристрої на плані в редакторі, щоб бачити їх окремо.","press.do":"Натиснути","press.q":"Натиснути «{b}»?","robot.area":"Зона","robot.charging":"Заряджається","robot.charging_l":"заряджається","robot.cleaning":"Прибирає","robot.consumables":"Витратні матеріали","robot.continue":"Продовжити","robot.dock":"База","robot.docked":"На базі","robot.error":"Помилка","robot.idle":"Очікує","robot.last_cleaning":"Останнє прибирання","robot.pause":"Призупинити","robot.paused":"Призупинено","robot.returning":"Повертається","robot.settings":"Налаштування","robot.start":"Запустити","robot.this_run":"Цей запуск","robot.took":"Тривалість","role.ap":"Маршрутизатор / точка доступу","role.btproxy":"Bluetooth проксі","role.coordinator":"Координатор","role.device":"Пристрій","role.end":"Кінцевий пристрій","role.gp":"Без батареї (Green Power)","role.hub":"Хаб / міст","role.router":"Маршрутизатор / ретранслятор","role.unavailable":"Недоступний","role.unknown":"Невідомо","rp.avg_temp":"Середня температура кімнат ({u}), від найнижчої до найвищої","rp.back_now":"Повернутися до поточного часу","rp.before":"До завантаженого періоду {n} год: показано його початок","rp.close":"Закрити історію дому","rp.day":"День","rp.future":"Цей час іще не настав: показано поточний момент","rp.go":"Перейти","rp.goto":"Перейти до дати й часу","rp.name":"Історія дому","rp.next":"Наступна подія","rp.no_switch":"Відтворення: торкніться «← Зараз», щоб перемкнути пристрої","rp.now":"Зараз","rp.overlay":"Шар для відтворення","rp.pause":"Призупинити","rp.play":"Відтворити","rp.prev":"Попередня подія","rp.range":"Проміжок","rp.short":"Відтворення","rp.speed":"Швидкість","rp.tap_goto":"Торкніться, щоб перейти до дати й часу","rp.time":"Час відтворення","rp.time_input":"Час (секунди необов’язкові)","rp.today":"Сьогодні","rp.yesterday":"Учора","save.cam_failed":"Не вдалося зберегти розташування камери.","scene.all_off":"Усе вимкнути","scene.all_on":"Усе ввімкнути","scene.bar":"Світлові сцени","scene.n":"Сцена {n}","sec.all_closed":"Усе зачинено","sec.all_secure":"Усе під охороною","sec.n_open":"Відчинено: {n}","shortcut":"Швидка дія","temperature":"Температура","temperature_details":"Докладно про температуру","temperature_l":"температура","this_device":"Цей пристрій","time.ago":"{t} тому","time.just_now":"щойно","time.now":"зараз","tip.close":"Закрити цю підказку","tip.go":"Спробувати","tip.new_in":"Нове у версії {v}","tip.text":"Двері й вікна оживають, розумніше світло та редактор із підказками","toast.cleaning_started":"Прибирання розпочато","toast.no_shortcuts_editing":"Швидкі дії не запускаються в режимі редагування","toast.pressed":"Натиснуто · {b}","toast.preview_not_run":"Попередній перегляд: «{b}» не запускається в режимі редагування","toast.unavailable":"{d} недоступний","toast.gone":"{d} більше не надається Home Assistant. Якщо ви його видалили, приберіть його з плану в Floorplan Editor.","toast.would_open":"Мало б відкритися: {u}","toast.would_press":"Мало б натиснутися: {b}","turn_off":"Вимкнути","turn_on":"Увімкнути","unavailable_l":"недоступний","unit.d":"{n} дн.","unit.h":"{n} год","unit.min":"{n} хв","yes":"так","mob.cfg_scope":"Що показувати на картці","mob.cfg_scope_help":"Режим «Увесь об’єкт» автоматично враховує додані або змінені поверхи. Режим «Лише вибрані плани» показує тільки плани поверхів, вибрані нижче.","mob.scope_property":"Увесь об’єкт","mob.scope_selected":"Лише вибрані плани","mob.cfg_plans":"Плани поверхів","mob.cfg_plans_help":"Для варіанта «Лише вибрані плани» та коли об’єкт не задано. Порожній список означає всі плани поверхів.","mob.cfg_open_floor":"Початковий поверх","mob.cfg_open_floor_help":"Поверх, із якого відкривається головна сторінка.","mob.open_main":"Головний поверх","mob.open_card":"Як у картці плану","mob.open_devices":"Поверх із найбільшою кількістю пристроїв","people.on_plan":"Кімната: {room}, план: {plan}","mob.site_floors":{"one":"Об’єкт · поверхів: {n}","other":"Об’єкт · поверхів: {n}"},"mob.whole_property":"{name} (увесь об’єкт)","zoom.fit":"Умістити","mob.cfg_zoom":"Масштабування двома пальцями","mob.cfg_zoom_help":"В альбомній орієнтації план масштабується двома пальцями; збільшений план можна пересувати одним пальцем.","mob.zoom_on":"Увімкнено (типово)","mob.zoom_off":"Вимкнено","mob.close":"Закрити","act.title":"Події вдома","act.tab_just":"Щойно","act.tab_review":"Огляд дому","act.live":"Наживо · останні 2 год","act.filter":"Показати","act.f_all":"Усі події","act.f_att":"Потребують уваги","act.h_hour":"За останню годину","act.h_earlier":"Раніше","act.h_review":"Огляд дому за сьогодні","act.h_notable":"Важливе за сьогодні","act.more":"Показати давніші події","act.empty":"За останні 2 год подій не було.","act.empty_att":"За останні 2 год нічого не потребувало уваги.","act.loading":"Завантаження…","act.now":"щойно","act.min_ago":"{n} хв тому","act.dur_m":"{m} хв","act.dur_h":"{h} год","act.dur_hm":"{h} год {m} хв","act.opened":"{n}: відчинено","act.closed":"{n}: зачинено","act.on":"{n}: увімкнено","act.off":"{n}: вимкнено","act.openclose_opened":"{n}: відчинено, потім зачинено","act.openclose_closed":"{n}: зачинено, потім відчинено","act.onoff_on":"{n}: увімкнено, потім вимкнено","act.onoff_off":"{n}: вимкнено, потім увімкнено","act.lock_locked":"{n}: замкнено й відімкнено","act.lock_unlocked":"{n}: відімкнено й замкнено","act.times":"{n}: стан змінювався {k} разів","act.locked":"{n}: замкнено","act.unlocked":"{n}: відімкнено","act.jammed":"{n}: заклинило","act.leak_detected":"Виявлено витік","act.leak_cleared":"Витік більше не виявляється","act.smoke_detected":"Виявлено дим","act.smoke_cleared":"Диму більше не виявлено","act.gas_detected":"Виявлено газ","act.gas_cleared":"Газу більше не виявлено","act.co_detected":"Виявлено чадний газ","act.co_cleared":"Чадного газу більше не виявлено","act.heat_detected":"Виявлено перегрівання","act.heat_cleared":"Перегрівання більше не виявлено","act.safety_detected":"Попередження про небезпеку","act.safety_cleared":"Попередження знято","act.clean_start":"{n}: розпочато прибирання","act.mow_start":"{n}: розпочато косіння","act.robot_finished":"{n}: роботу завершено","act.robot_stuck":"Застряг: {n}","act.finished":"{n}: завершено","act.mode":"{n}: встановлено режим «{s}»","act.armed":"Сигналізацію ввімкнено ({s})","act.alarm_disarmed":"Сигналізацію вимкнено","act.alarm_triggered":"Спрацювала сигналізація","act.arrived":"Повернення додому: {n}","act.left":"Вихід з дому: {n}","act.zone":"{n}: у зоні «{z}»","act.offline":"{n}: поза мережею","act.online":"{n}: знову в мережі","act.air_good":"Якість повітря знову добра","act.air_mod":"Якість повітря стала помірною","act.air_poor":"Якість повітря погіршилася","act.t_low":"Температура нижча за комфортний рівень","act.t_high":"Температура вища за комфортний рівень","act.t_ok":"Температура знову комфортна","act.h_low":"Вологість нижча за комфортний рівень","act.h_high":"Вологість вища за комфортний рівень","act.h_ok":"Вологість знову комфортна","act.g_light_on":"Світильників увімкнено: {k}","act.g_light_off":"Світильників вимкнено: {k}","act.g_cover_opened":"Ролет відкрито: {k}","act.g_cover_closed":"Ролет закрито: {k}","act.g_opening_opened":"Дверей і вікон відчинено: {k}","act.g_opening_closed":"Дверей і вікон зачинено: {k}","act.notifs":{"one":"Сповіщення: {n}","other":"Сповіщення: {n}"},"act.notifs_sub":"Від Home Assistant","act.notif":"Сповіщення","act.no_notifs":"Сповіщень немає.","act.dismiss":"Відхилити","act.dismiss_all":"Відхилити всі","act.r_issues":"Поточні проблеми","act.r_issues_s":"Перегляньте, що зараз потребує уваги","act.r_air":"Якість повітря: {r}","act.r_air_s":"Сьогодні повітря було поганим протягом {d}","act.r_open_s":"Загалом відчинено протягом {d}","act.r_resolved":"Сьогодні проблему усунуто за {d}","act.r_active":"Сьогодні досі не усунуто","act.r_today":"Сьогодні","act.r_robot_done":"Прибирання завершено","act.r_robot_stuck":"Застряг сьогодні","act.r_robot_run":"Початок роботи сьогодні","act.r_finished_at":"Завершено о {t}","act.r_family":"Повернення додому","act.r_family_s":{"one":"{n} людина повернулася додому","few":"{n} людини повернулися додому","many":"{n} людей повернулися додому","other":"{n} людини повернулося додому"},"act.r_offline_s":"Не було в мережі {d} сьогодні","act.r_quiet":"Спокійний день: поки без помітних подій.","ps.title":"Налаштування відображення","ps.lead":"Ці зміни бачите лише ви, на кожному вашому телефоні.","ps.density":"Щільність","ps.density_compact":"Компактна","ps.density_balanced":"Збалансована","ps.density_detailed":"Докладна","ps.look":"Тема","ps.look_light":"Світла","ps.look_dark":"Темна","ps.look_auto":"Як у Home Assistant","ps.sections":"Розділи головної сторінки","ps.up":"Перемістити вище","ps.down":"Перемістити нижче","ps.hide":"Приховати","ps.show":"Показати","ps.reset":"Скинути до налаштувань панелі","appl.since_restart":"Від останнього перезапуску Home Assistant","act.ha_restart":"Home Assistant перезапущено","act.down":"Не працював {d}","act.r_ha":{"one":"Home Assistant перезапустився","other":"Перезапусків Home Assistant: {n}"},"act.t_drop":"Температура знизилася на {d}°","act.t_rise":"Температура підвищилася на {d}°","act.h_drop":"Вологість знизилася на {d}%","act.h_rise":"Вологість підвищилася на {d}%","floor.views":"Ракурси","mob.no_issues":"Зараз нічого не потребує уваги.","op.leg":"Двері та вікна","op.leg_open":"Відчинено","op.leg_alert":"Відчинено, тривога","op.leg_mis":"Ролету закрито, контакт відчинено","op.leg_lock":"Замкнено / відімкнено","op.left":"Ліворуч","op.right":"Праворуч","op.shutter":"Ролета","op.h_shs_open":"Ролети відкриті","op.h_shs_closed":"Ролети закриті","op.h_shs_part":"Ролети частково відкриті","op.h_sh_open":"Ролета відкрита","op.h_sh_closed":"Ролета закрита","op.h_sh_part":"Ролета частково відкрита","op.h_open":"Відчинено","op.h_closed":"Зачинено","op.h_x_locked":"{s} і замкнено","op.h_x_unlocked":"{s} і відімкнено","op.h_locked":"Замкнено","op.h_unlocked":"Відімкнено","op.s_all_closed":"Усе зачинено","op.s_n_open":"{n} з {m} відчинено","op.sh_left":"Ліва ролета","op.sh_right":"Права ролета","op.sh_one":"Ролета","op.both":"Керувати обома","op.sens":"Вікно та датчики","op.sens_n":"{n} датчики · {s}","op.lock":"Замкнути","op.unlock":"Відімкнути","op.w_open":"Вікно відчинене","op.w_closed":"Вікно зачинене","op.d_open":"Двері відчинені","op.d_closed":"Двері зачинені","op.sens_d":"Двері та датчики","op.sh_sens_open":"Датчик ролети відкритий","op.sens_open":"Датчик відкритий","op.cv_curtain":"Штора","op.cv_curtains":"Штори","op.cv_roller":"Рулонна штора","op.cv_rollers":"Рулонні штори","op.h_cv_open":"Штора відкрита","op.h_cv_closed":"Штора закрита","op.h_cv_part":"Штора частково відкрита","op.h_cvs_open":"Штори відкриті","op.h_cvs_closed":"Штори закриті","op.h_cvs_part":"Штори частково відкриті","op.h_rl_open":"Рулонна штора відкрита","op.h_rl_closed":"Рулонна штора закрита","op.h_rl_part":"Рулонна штора частково відкрита","op.h_rls_open":"Рулонні штори відкриті","op.h_rls_closed":"Рулонні штори закриті","op.h_rls_part":"Рулонні штори частково відкриті","mob.n_win_open":{"one":"Відчинено {n} вікно","few":"Відчинено {n} вікна","many":"Відчинено {n} вікон","other":"Відчинено {n} вікна"},"mob.n_door_open":{"one":"Відчинено {n} двері","few":"Відчинено {n} двері","many":"Відчинено {n} дверей","other":"Відчинено {n} дверей"},"mob.cap_lights":"лк = виміряне світло · Світло / Темно = датчики світла","mob.cap_comfort":"температура · вологість · якість повітря","mob.cap_security":"двері, вікна, замки та сигналізація","mob.cap_network":"з’єднання та сигнал кожного пристрою","mob.cap_health":"батареї та пристрої, що потребують уваги","mob.cap_cleaning":"час від останнього прибирання кожної кімнати","mob.cap_energy":"потужність зараз, за пристроями","mob.k_of_n_on":"Увімкнено {k} з {n}","mob.n_issues":{"one":"{n} проблема","few":"{n} проблеми","many":"{n} проблем","other":"{n} проблеми"},"mob.k_of_n_online":"{k}/{n} у мережі","mob.today":"{v} сьогодні","mob.w_house":"{w} будинок","mob.on_plan":"На плані · {w}","tb.thermal":"Теплова поведінка","tb.cools_down":"Остигає","tb.warms_up":"Нагрівається","tb.cools_ac":"Охолоджується з кондиціонером","tb.warms_no_ac":"Нагрівається без кондиціонера","tb.what_d":"За 2 години без опалення","tb.what_w":"За 1 годину з опаленням","tb.what_c":"За 1 годину з кондиціонером","tb.what_u":"За 2 години без кондиціонера","tb.t_d":"Наскільки остигає за 2 години без опалення","tb.t_w":"Наскільки нагрівається за 1 годину з опаленням","tb.t_c":"Наскільки охолоджується за 1 годину з кондиціонером","tb.t_u":"Наскільки нагрівається за 2 години без кондиціонера","tb.t_o":"Наскільки охололо з відчиненими дверима чи вікном","tb.n_outside":"{r} надворі","tb.now_v":"зараз {v}","tb.last_days":{"one":"Останній {n} день","few":"Останні {n} дні","many":"Останні {n} днів","other":"Останні {n} дня"},"tb.not_yet":"Ще недостатньо вимірювань","tb.only_n":{"one":"Поки лише {n} раз","few":"Поки лише {n} рази","many":"Поки лише {n} разів","other":"Поки лише {n} раза"},"tb.reading":"Читання історії Home Assistant…","tb.no_answer":"Зараз не вдалося прочитати. Спробуйте пізніше.","tb.room":"Кімната","tb.outside":"Надворі","tb.prev_day":"Попередній день","tb.next_day":"Наступний день","tb.heating":"Опалення","tb.cooling":"Охолодження","tb.central":"Центральне опалення","tb.ac":"Кондиціонер","tb.sunlight":"Сонячне світло","tb.doors":"Двері та вікна","tb.closed":"зачинено","tb.not_on":"вимкнено","tb.no_data":"немає даних","tb.n_opened":"відчинялися: {n}","tb.h_min":"{h} год {m} хв","tb.sliding":"Розсувні двері","tb.door":"Двері","tb.window":"Вікно","tb.the_sliding":"розсувні двері","tb.the_door":"двері","tb.the_window":"вікно","tb.i_heat_open":"Опалення працювало {n} хв, поки було відчинено: {o}.","tb.i_cool_open":"Охолодження працювало {n} хв, поки було відчинено: {o}.","tb.i_fast":"Ця кімната остигає швидше за будь-яку іншу порівнянну кімнату.","tb.i_slow":"Ця кімната остигає повільніше за будь-яку іншу порівнянну кімнату.","tb.no_temp":"Немає температури для цієї кімнати: жоден її термометр не придатний.","tb.show_health":"Показати у «Стан»","tb.stuck_at":"Застрягло на {v}","tb.for_day":"понад добу","tb.for_days":{"one":"вже {n} день","few":"вже {n} дні","many":"вже {n} днів","other":"вже {n} дня"},"tb.more_10":"понад 10 днів","tb.stuck_what":"Це значення більше не змінюється, тому «Комфорт» і «Теплова поведінка» його не враховують. Спробуйте повторно під'єднати пристрій.","tb.device_page":"Сторінка пристрою","tb.row_cools":"Остигає на {v}","tb.row_warms":"Нагрівається на {v}"},"zh":{"action":"操作","actions":"操作","admin.new_place":"新增 {n} 个 · 放置它们","admin.new_short":"新增 {n} 个","admin.new_title":{"other":"新增 {n} 台设备 · 仅管理员可见"},"alloff.n_on":{"other":"有 {n} 盏灯亮着。"},"alloff.none":"当前没有灯亮着。","alloff.q":"关闭所有灯？","appl.appliances":"家电","appl.done_unload":"已完成 · 点按取出","appl.door_open":"舱门打开","appl.drying":"烘干中","appl.error":"错误","appl.finished":"已完成","appl.idle":"空闲","appl.min_elapsed":"已运行 {n} 分钟","appl.min_left":"剩余 {n} 分钟","appl.hm_left":"剩余 {h} 小时 {m} 分钟","appl.hm_elapsed":"已运行 {h} 小时 {m} 分钟","appl.paused":"已暂停","appl.pct_done":"已完成 {n}%","appl.run_coffee":"正在冲泡","appl.run_oven":"正在烹饪","appl.run_printer":"正在打印","appl.running":"运行中","appl.unavailable":"状态不可用","appl.unloaded":"已取出","bar.more":"更多按钮","bar.overlays":"叠加层","bar.scroll_back":"滚动到开头","battery":"电池","bond":"组合","cancel":"取消","card.choose_plan":"请选择平面图（plan: <plan id>）","card.description":"带实时叠加层的平面图：实时、灯光、舒适、安防、网络、健康及自定义叠加层。","card.plan_missing":"未找到平面图“{p}”。请检查平面图 ID，或在侧边栏中打开平面图编辑器。","chip.n_of_on":"{t} 个中有 {n} 个开启","chip.n_of_open":"{t} 个中有 {n} 个打开","chip.n_on":"{n} 个开启","chip.n_open":"{n} 个打开","chip.off":"关闭","chip.on":"开启","clean.cant_room":"您的扫地机器人无法从 Home Assistant 清洁单个房间（需要房间地图，Home Assistant 2026.3+）。","clean.clean_now":"立即清洁","clean.cleaned":"已于 {t} 清洁。","clean.cleaned_by":"已于 {t} 由 {by} 清洁。","clean.cleaning_l":"清洁中","clean.cleaning_now":"正在清洁","clean.due":"到期","room.size":"房间面积","clean.every_d":"每 {n} 天","clean.in_d":"{n} 天后","clean.last7":"最近 7 天","clean.last_cleaned":"上次清洁时间","clean.last_time":"上次清洁","clean.leg_fresh":"较新","clean.leg_now":"现在","clean.map_hint":"请在机器人设置中将此房间映射到机器人的某个房间（将扫地机分区映射到区域），以便从这里清洁。","clean.never":"从未","clean.none_yet":"此处尚无清洁记录。","clean.not_cleaned":"未清洁","clean.now":"现在","clean.now_with":"立即使用 {r} 清洁","clean.robot_usually":"机器人通常清洁","clean.usually_takes":"通常耗时","climate.auto":"自动","climate.cooling":"制冷","climate.defrosting":"除霜","climate.dry":"除湿","climate.drying":"干燥","climate.fan":"送风","climate.heating":"制热","climate.idle":"空闲","climate.off":"关闭","climate.preheating":"预热","close":"关闭","conn.radio":"无线","cover.all":"全部","cover.close":"关闭","cover.close_all":"全部关闭","cover.open":"打开","cover.open_all":"全部打开","cover.position":"位置","cover.stop":"停止","cover.stop_all":"全部停止","details":"详情","details_more":"详情 ›","edit.hide_here":"在此处隐藏（仅当前叠加层）","energy.grid":"电网","energy.last24":"最近 24 小时","energy.loading":"正在加载能源数据…","energy.no_data":"能源数据不可用","energy.none_yet":"Home Assistant 的能源设置中还没有设备。请前往 设置 → 仪表盘 → 能源 添加设备，它们会显示在这里。","energy.not_on_plan":"不在此平面图上","energy.now_live":"现在（实时）","energy.on_plan":"已在平面图上","energy.panel":"配电箱","energy.place_panel":"请在平面图编辑器（第 3 步：能源点）中放置配电箱，以查看流向线。","energy.rooms_darker":"房间：颜色越深，能耗越高","energy.scrub":"能源：过去 24 小时，按小时查看","energy.solar":"太阳能","floor.change_a":"第 {f} 层，切换楼层","floor.change_t":"{f}：切换楼层","floor.down":"向下一层","floor.floors":"楼层","floor.left":"平面图向左","floor.right":"平面图向右","floor.up":"向上一层","graphs_more":"图表 ›","heat.estimated":"根据传感器估算","heat.room_temp":"室内温度","heat.strength":"热力图强度","hist.not_enough":"历史数据不足","humidity":"湿度","humidity_details":"湿度详情","humidity_l":"湿度","lay.air":"空调气流","lay.heating":"供暖","lay.hc":"供暖与制冷","lay.hc_air":"空调","lay.hc_rads":"暖气片","lay.hc_ufh":"地暖","lay.all_sensors":"所有传感器","lay.cams":"摄像头","lay.cams_not_replay":"摄像头（回放中不可用）","lay.clim":"温控设备","lay.fill":"房间底色","lay.flow":"流向线","lay.heat":"热力图","lay.house":"房屋平面图","lay.night":"夜间","lay.sunpath":"太阳与月亮","sun.rise":"日出","sun.set":"日落","sun.day":"日照","sun.elev":"高度","sun.az":"方位","sun.north":"北","moon.rise":"月出","moon.set":"月落","moon.phase":"月相","moon.p0":"新月","moon.p1":"蛾眉月","moon.p2":"上弦月","moon.p3":"盈凸月","moon.p4":"满月","moon.p5":"亏凸月","moon.p6":"下弦月","moon.p7":"残月","lay.labels":"温度标签","lay.no_cam_replay":"回放中没有摄像头视频","lay.pall":"所有代理外围圆环","lay.path":"清洁路径","lay.path_last":"上次运行的路径","lay.pdist":"人员间距","lay.reset":"恢复卡片的默认设置","lay.rooms":"房间名称","lay.activity":"房间活动","lay.lmarkers":"灯光标记","lay.lux":"照度传感器","lay.levels":"光照水平","ll.live":"实时","ll.sim":"夜间模拟","ll.dark":"暗","ll.moderate":"适中","ll.bright":"明亮","ll.try":"在此试放一盏灯","ll.output":"光通量","ll.preview":"预览","ll.sim_only":"仅为模拟","ll.estimated":"估算值，非测量值","lux.light":"明亮","lux.dark":"黑暗","ll.one_virtual":"1 盏虚拟灯","ll.n_virtual":"{n} 盏虚拟灯","ll.reset_all":"全部重置","ll.remove":"移除这盏灯","ll.m_ceiling":"吸顶","ll.m_wall":"壁挂","ll.m_table":"台灯","ll.m_floor":"落地灯","ll.rooms":"房间光照","ll.drag_hint":"拖动虚拟灯以调整位置。","ll.sug":"照明建议","ll.live_what":"当前照明，包括自然光。","ll.sim_what":"模拟全部灯开启，室内门打开，无日光。","ll.back_live":"返回实时光照水平","ll.sim_note":"全部灯开启 · 室内门打开","layers":"图层","leg.colour_strength":"颜色强度","mob.afternoon":"下午好","mob.air_good":"空气良好","mob.air_l":"空气","mob.air_mod":"空气一般","mob.air_poor":"空气较差","mob.alarm_panel":"警报","mob.alert":"提醒","mob.all_closed":"全部关闭","mob.all_devices":"所有设备","mob.all_fine":"一切正常","mob.all_good":"一切良好","mob.all_good_s":"一切良好","mob.all_off":"全部关闭","mob.all_online":"全部在线","mob.appliances":"家电","mob.aq_0":"良好","mob.aq_1":"一般","mob.aq_2":"较差","mob.as_grid":"以网格显示","mob.as_row":"以行显示","mob.away":"离家","mob.back":"返回","mob.battery":"电量 {n}%","mob.brightness":"亮度","mob.cameras":"摄像头","mob.card_desc":"手机上的家：来自平面图的房间、设备和叠加层。","mob.card_name":"Device Floorplan（移动端）","mob.cfg_hide_header":"在手机上隐藏 Home Assistant 顶栏","mob.cfg_hide_help":"仅在此仪表盘打开期间生效；底部的 ☰ 可打开菜单。要编辑仪表盘，请在地址后添加 ?edit=1。","mob.cfg_layout":"布局","mob.cfg_layout_help":"自动：手机横屏时显示房屋浏览器。","mob.cfg_people":"家庭成员","mob.cfg_people_help":"计为在家/离家的成员。留空则包含 Home Assistant 中的所有人。","mob.cfg_room_order":"房间顺序","mob.cfg_sections":"主页分区","mob.cfg_sections_help":"主页显示哪些分区，以及按此顺序显示。","mob.cfg_source":"设置来源","mob.cfg_source_auto":"自动（找到的第一张平面图卡片）","mob.cfg_source_help":"移动端卡片使用其叠加层、设备、人员、场景和外观的平面图卡片（不使用其布局）。","mob.climate_to":"{s} 调至 {t}°","mob.control":"控制","mob.details":"详情","mob.devices":"设备","mob.door":"门","mob.door_open":"门已打开","mob.energy":"能源","mob.evening":"晚上好","mob.floor_down":"下一层","mob.floor_up":"上一层","mob.floors":"楼层","mob.g_appl":"家电","mob.g_comfort":"舒适","mob.g_lights":"灯光","mob.g_media":"媒体","mob.g_other":"其他","mob.g_security":"安防","mob.hide":"隐藏","mob.hint_land":"点按房间将其打开，或点按设备进行控制","mob.hint_port":"点按房间将其打开","mob.home":"家","mob.home_control":"家居控制","mob.house_hint":"点按楼层将其打开","mob.in_room":"在 {room}","mob.inside":"室内","mob.k_of_n_home":"{k}/{n} 在家","mob.last":"上次运行","mob.last_run":"上次运行 {t}","mob.layout_auto":"自动","mob.layout_landscape":"始终横屏","mob.layout_portrait":"始终竖屏","mob.lights_on":{"other":"{n} 盏灯亮着"},"mob.measured":"现在，来自带功率读数的设备","mob.menu":"Home Assistant 菜单","mob.morning":"早上好","mob.n_attention":{"other":"{n} 项需要查看"},"mob.n_devices":{"other":"{n} 台设备"},"mob.n_floors":{"other":"{n} 个楼层"},"mob.n_home":{"other":"{n} 人在家"},"mob.n_low":{"other":"{n} 个电量低"},"mob.n_offline":{"other":"{n} 个离线"},"mob.n_on":{"other":"{n} 个开启"},"mob.n_rooms":{"other":"{n} 个房间"},"mob.n_shown":{"other":"显示 {n} 个"},"mob.n_warn":{"other":"{n} 条警告"},"mob.need_att":{"other":"{n} 项需要注意"},"mob.needs_look":"需要查看","mob.next_room":"下一个房间","mob.no_people":"无人员","mob.no_plans":"还没有平面图：请在平面图编辑器中绘制一张。","mob.no_room":"无房间","mob.nothing":"这里没有内容","mob.now_n":{"other":"有 {n} 项动态"},"mob.offline":"离线","mob.open":"打开","mob.open_n":{"other":"{n} 个打开"},"mob.openings":"门窗","mob.order_active":"最活跃优先","mob.order_alpha":"按字母顺序","mob.order_plan":"按平面图顺序","mob.outside":"室外","mob.outside_l":"室外","mob.people":"人员","mob.power":"功率","mob.prev_room":"上一个房间","mob.program":"程序","mob.quiet":"安静","mob.rooms":"房间","mob.search":"搜索设备或房间","mob.sec_appliances":"家电","mob.sec_cameras":"摄像头","mob.sec_control":"家居控制","mob.sec_rooms":"房间","mob.see_all":"查看全部","mob.show_plan":"显示平面图","mob.shutters":"遮阳帘","mob.status":"状态","mob.too_cold":"低于舒适范围","mob.too_dry":"比舒适范围更干燥","mob.too_humid":"比舒适范围更潮湿","mob.too_warm":"高于舒适范围","mob.whole_home":"全屋","motion.clear":"无人活动","motion.detected":"检测到活动","mow.cleaned":"已于 {t} 割草。","mow.cleaned_by":"已于 {t} 由 {by} 割草。","mow.cleaning_l":"割草中","mow.cleaning_now":"正在割草","mow.last_cleaned":"上次割草时间","mow.last_cleaning":"上次割草","mow.last_time":"上次割草","n_devices":{"other":"{n} 台设备"},"net.ap":"接入点","net.cable":"有线","net.cable_lan":"有线（LAN）","net.connected_devices":"已连接设备（{n}）","net.connected_here":"此处已连接","net.connection":"连接","net.connections":"连接","net.default":"默认","net.fair":"一般","net.good":"良好","net.hub_links":"集线器 / 网桥连接","net.includes":"包含","net.legend":"图例","net.link":"连接","net.no_lqi":"尚不清楚链路质量（Zigbee 数据仅对管理员加载）。","net.no_signal":"没有信号值：请在 Home Assistant 中启用此设备的信号传感器，以便在这里查看。","net.not_connected":"未连接","net.not_on_floor":"不在此楼层","net.on_floor":"在此楼层","net.path":"路径","net.refresh":"刷新","net.rescan":"重新扫描 Zigbee 网络","net.role":"角色","net.router":"路由器","net.scanning":"正在扫描…","net.show_hide":"显示 / 隐藏","net.show_hide_range":"显示 / 隐藏此范围内的连接","net.signal":"信号","net.through":"经由 {d}","net.through_k":"经由","net.via_hub":"经由集线器 / 网桥","net.weak":"较弱","net.wifi_links":"Wi-Fi / LAN 连接","net.wifi_net":"Wi-Fi 网络","net.zha_at":"Zigbee 数据更新于 {t}","net.z2m_first":"按“刷新”以读取链路","net.z2m_scan":"Zigbee2MQTT 会扫描网络，可能需要几分钟，期间设备响应可能变慢。","net.z2m_failed":"未收到新的网络图","net.zigbee_links":"Zigbee 连接","newov.add":"添加到此卡片","newov.energy":"。然后在平面图编辑器（第 3 步：能源点）中放置能源传感器，以显示流向线。","newov.not_now":"暂不","newov.text":"新功能：{o} 叠加层","offline":"离线","open_more":"打开 ›","ov.cleaning":"清洁","ov.comfort":"舒适","ov.custom":"自定义","ov.energy":"能源","ov.health":"健康","ov.lights":"灯光","ov.live":"实时","ov.network":"网络","ov.people":"人员","ov.plan":"平面图","ov.security":"安防","people.home":"在家","people.home_unknown":"在家，房间未知","people.not_sure":"不确定","ph.average":"平均值","ph.highest":"最高值","ph.lowest":"最低值","ph.one":"单个传感器","phantom":"虚拟设备","phantom.place_hint":"请在平面图编辑器中将此设备放置到平面图上，以便单独查看每个设备。","press.do":"按下","press.q":"按下“{b}”？","robot.area":"区域","robot.charging":"充电中","robot.charging_l":"充电中","robot.cleaning":"清洁中","robot.consumables":"耗材","robot.continue":"继续","robot.dock":"回充座","robot.docked":"已回充","robot.error":"错误","robot.idle":"空闲","robot.last_cleaning":"上次清洁","robot.pause":"暂停","robot.paused":"已暂停","robot.returning":"返回中","robot.settings":"设置","robot.start":"启动","robot.this_run":"本次运行","robot.took":"耗时","role.ap":"路由器 / 接入点","role.btproxy":"蓝牙代理","role.coordinator":"协调器","role.device":"设备","role.end":"终端设备","role.gp":"无电池（Green Power）","role.hub":"集线器 / 网桥","role.router":"路由器 / 中继器","role.unavailable":"不可用","role.unknown":"未知","rp.avg_temp":"房间平均温度（{u}），最低至最高","rp.back_now":"返回现在","rp.before":"在已加载的 {n} 小时之前：显示起始状态","rp.close":"关闭家庭回放","rp.day":"日期","rp.future":"该时间尚未到来：正在显示现在","rp.go":"前往","rp.goto":"前往指定日期和时间","rp.name":"家庭回放","rp.next":"下一个事件","rp.no_switch":"回放：点按 ← 现在 可切换设备","rp.now":"现在","rp.overlay":"要回放的叠加层","rp.pause":"暂停","rp.play":"播放","rp.prev":"上一个事件","rp.range":"范围","rp.short":"回放","rp.speed":"速度","rp.tap_goto":"点按以前往指定日期和时间","rp.time":"回放时间","rp.time_input":"时间（秒可选填）","rp.today":"今天","rp.yesterday":"昨天","save.cam_failed":"无法保存摄像头位置。","scene.all_off":"全部关闭","scene.all_on":"全部打开","scene.bar":"灯光场景","scene.n":"场景 {n}","sec.all_closed":"全部关闭","sec.all_secure":"全部安全","sec.n_open":"{n} 个打开","shortcut":"快捷方式","temperature":"温度","temperature_details":"温度详情","temperature_l":"温度","this_device":"此设备","time.ago":"{t}前","time.just_now":"刚刚","time.now":"现在","tip.close":"关闭此提示","tip.go":"试试看","tip.new_in":"{v} 新功能","tip.text":"门窗生动呈现、更智能的照明与引导式编辑器","toast.cleaning_started":"已开始清洁","toast.no_shortcuts_editing":"编辑时不会运行快捷方式","toast.pressed":"已按下 · {b}","toast.preview_not_run":"预览：编辑时不会运行“{b}”","toast.unavailable":"{d} 不可用","toast.gone":"Home Assistant 不再提供 {d}。如果您已将其移除，请在平面图编辑器中将其从平面图上移除。","toast.would_open":"将打开：{u}","toast.would_press":"将按下：{b}","turn_off":"关闭","turn_on":"开启","unavailable_l":"不可用","unit.d":"{n} 天","unit.h":"{n} 小时","unit.min":"{n} 分钟","yes":"是","mob.cfg_scope":"仪表盘包含的内容","mob.cfg_scope_help":"添加或更改楼层时，“整个物业”会跟随您的物业更新。“仅所选平面图”则只显示下方指定的平面图。","mob.scope_property":"整个物业","mob.scope_selected":"仅所选平面图","mob.cfg_plans":"平面图","mob.cfg_plans_help":"与“仅所选平面图”配合使用（在没有物业时也会使用）。留空则包含所有平面图。","mob.cfg_open_floor":"打开时显示","mob.cfg_open_floor_help":"主页的起始位置。","mob.open_main":"主楼层","mob.open_card":"与平面图卡片相同","mob.open_devices":"设备最多的楼层","people.on_plan":"{room}，位于 {plan}","mob.site_floors":{"other":"总平面图 + {n} 层"},"mob.whole_property":"{name}（整个物业）","zoom.fit":"适应窗口","mob.cfg_zoom":"双指缩放","mob.cfg_zoom_help":"横屏：双指缩放平面图，放大后单指可移动平面图。","mob.zoom_on":"开启（默认）","mob.zoom_off":"关闭","mob.close":"关闭","act.title":"家庭动态","act.tab_just":"刚刚发生","act.tab_review":"家庭回顾","act.live":"实时 · 最近 2 小时","act.filter":"显示","act.f_all":"全部动态","act.f_att":"需要关注","act.h_hour":"最近一小时","act.h_earlier":"更早","act.h_review":"今日家庭回顾","act.h_notable":"今日重要事件","act.more":"显示更早的动态","act.empty":"最近 2 小时内没有发生任何事。","act.empty_att":"最近 2 小时内没有需要关注的事项。","act.loading":"加载中…","act.now":"刚刚","act.min_ago":"{n} 分钟前","act.dur_m":"{m} 分钟","act.dur_h":"{h} 小时","act.dur_hm":"{h} 小时 {m} 分钟","act.opened":"{n} 已打开","act.closed":"{n} 已关闭","act.on":"{n} 已开启","act.off":"{n} 已关闭","act.openclose_opened":"{n} 已打开又关闭","act.openclose_closed":"{n} 已关闭又打开","act.onoff_on":"{n} 已开启又关闭","act.onoff_off":"{n} 已关闭又开启","act.lock_locked":"{n} 已上锁又解锁","act.lock_unlocked":"{n} 已解锁又上锁","act.times":"{n} 切换了 {k} 次","act.locked":"{n} 已上锁","act.unlocked":"{n} 已解锁","act.jammed":"{n} 卡住了","act.leak_detected":"检测到漏水","act.leak_cleared":"漏水已解除","act.smoke_detected":"检测到烟雾","act.smoke_cleared":"烟雾已解除","act.gas_detected":"检测到燃气","act.gas_cleared":"燃气已解除","act.co_detected":"检测到一氧化碳","act.co_cleared":"一氧化碳已解除","act.heat_detected":"检测到高温","act.heat_cleared":"高温已解除","act.safety_detected":"安全警报","act.safety_cleared":"安全警报已解除","act.clean_start":"{n} 开始清洁","act.mow_start":"{n} 开始割草","act.robot_finished":"{n} 已完成","act.robot_stuck":"{n} 被卡住","act.finished":"{n} 已完成","act.mode":"{n} 设为 {s}","act.armed":"警报已布防（{s}）","act.alarm_disarmed":"警报已撤防","act.alarm_triggered":"警报已触发","act.arrived":"{n} 已到家","act.left":"{n} 已离家","act.zone":"{n} 位于 {z}","act.offline":"{n} 已离线","act.online":"{n} 已重新在线","act.air_good":"空气质量恢复良好","act.air_mod":"空气质量变为一般","act.air_poor":"空气质量变差","act.t_low":"低于舒适温度","act.t_high":"高于舒适温度","act.t_ok":"恢复舒适","act.h_low":"比舒适范围更干燥","act.h_high":"比舒适范围更潮湿","act.h_ok":"恢复舒适","act.g_light_on":"{k} 盏灯已打开","act.g_light_off":"{k} 盏灯已关闭","act.g_cover_opened":"{k} 个遮阳帘已打开","act.g_cover_closed":"{k} 个遮阳帘已关闭","act.g_opening_opened":"{k} 扇门窗已打开","act.g_opening_closed":"{k} 扇门窗已关闭","act.notifs":{"other":"{n} 条通知"},"act.notifs_sub":"来自 Home Assistant","act.notif":"通知","act.no_notifs":"没有通知。","act.dismiss":"忽略","act.dismiss_all":"全部忽略","act.r_issues":"当前问题","act.r_issues_s":"查看现在需要关注的事项","act.r_air":"{r} 空气质量","act.r_air_s":"今日有 {d} 空气质量较差","act.r_open_s":"累计打开 {d}","act.r_resolved":"今日，在 {d} 后解决","act.r_active":"今日，仍处于活动状态","act.r_today":"今天","act.r_robot_done":"清洁完成","act.r_robot_stuck":"今日被卡住","act.r_robot_run":"今日开始","act.r_finished_at":"完成于 {t}","act.r_family":"家庭成员到家","act.r_family_s":{"other":"{n} 人回到家中"},"act.r_offline_s":"今日离线 {d}","act.r_quiet":"安静的一天：目前没有值得关注的事情。","ps.title":"显示设置","ps.lead":"只有您能看到这些更改，在您使用的每部手机上。","ps.density":"信息密度","ps.density_compact":"紧凑","ps.density_balanced":"均衡","ps.density_detailed":"详细","ps.look":"外观","ps.look_light":"浅色","ps.look_dark":"深色","ps.look_auto":"跟随 HA","ps.sections":"主页分区","ps.up":"上移","ps.down":"下移","ps.hide":"隐藏","ps.show":"显示","ps.reset":"恢复仪表盘的设置","appl.since_restart":"自 HA 重启以来","act.ha_restart":"Home Assistant 已重启","act.down":"停机 {d}","act.r_ha":{"other":"Home Assistant 已重启 {n} 次"},"act.t_drop":"温度下降 {d}°","act.t_rise":"温度上升 {d}°","act.h_drop":"湿度下降 {d}%","act.h_rise":"湿度上升 {d}%","floor.views":"视图","mob.no_issues":"目前没有需要关注的事项。","op.leg":"门窗","op.leg_open":"打开","op.leg_alert":"打开，警报","op.leg_mis":"遮阳帘关闭，门磁打开","op.leg_lock":"已上锁 / 已解锁","op.left":"左","op.right":"右","op.shutter":"遮阳帘","op.h_shs_open":"遮阳帘打开","op.h_shs_closed":"遮阳帘关闭","op.h_shs_part":"遮阳帘部分打开","op.h_sh_open":"遮阳帘打开","op.h_sh_closed":"遮阳帘关闭","op.h_sh_part":"遮阳帘部分打开","op.h_open":"打开","op.h_closed":"关闭","op.h_x_locked":"{s}并已上锁","op.h_x_unlocked":"{s}并已解锁","op.h_locked":"已上锁","op.h_unlocked":"已解锁","op.s_all_closed":"全部关闭","op.s_n_open":"{m} 个中有 {n} 个打开","op.sh_left":"左遮阳帘","op.sh_right":"右遮阳帘","op.sh_one":"遮阳帘","op.both":"同时控制两者","op.sens":"窗户与传感器","op.sens_n":"{n} 个传感器 · {s}","op.lock":"上锁","op.unlock":"解锁","op.w_open":"窗户打开","op.w_closed":"窗户关闭","op.d_open":"门打开","op.d_closed":"门关闭","op.sens_d":"门与传感器","op.sh_sens_open":"遮阳帘传感器打开","op.sens_open":"传感器打开","op.cv_curtain":"窗帘","op.cv_curtains":"窗帘","op.cv_roller":"卷帘","op.cv_rollers":"卷帘","op.h_cv_open":"窗帘打开","op.h_cv_closed":"窗帘关闭","op.h_cv_part":"窗帘部分打开","op.h_cvs_open":"窗帘打开","op.h_cvs_closed":"窗帘关闭","op.h_cvs_part":"窗帘部分打开","op.h_rl_open":"卷帘打开","op.h_rl_closed":"卷帘关闭","op.h_rl_part":"卷帘部分打开","op.h_rls_open":"卷帘打开","op.h_rls_closed":"卷帘关闭","op.h_rls_part":"卷帘部分打开","mob.n_win_open":{"other":"{n} 扇窗开着"},"mob.n_door_open":{"other":"{n} 扇门开着"},"mob.cap_lights":"lx = 实测光照 · 亮 / 暗 = 光线传感器","mob.cap_comfort":"温度 · 湿度 · 空气质量","mob.cap_security":"门、窗、锁和警报","mob.cap_network":"每台设备的连接和信号","mob.cap_health":"需要关注的电池和设备","mob.cap_cleaning":"每个房间距上次清洁的时间","mob.cap_energy":"当前功率，按设备","mob.k_of_n_on":"{n} 盏中 {k} 盏亮着","mob.n_issues":{"other":"{n} 个问题"},"mob.k_of_n_online":"{k}/{n} 在线","mob.today":"今天 {v}","mob.w_house":"全屋 {w}","mob.on_plan":"平面图上 · {w}","tb.thermal":"热特性","tb.cools_down":"降温","tb.warms_up":"升温","tb.cools_ac":"空调降温","tb.warms_no_ac":"无空调升温","tb.what_d":"2 小时无供暖","tb.what_w":"1 小时供暖","tb.what_c":"1 小时空调","tb.what_u":"2 小时无空调","tb.t_d":"无供暖 2 小时降温幅度","tb.t_w":"供暖 1 小时升温幅度","tb.t_c":"空调 1 小时降温幅度","tb.t_u":"无空调 2 小时升温幅度","tb.t_o":"门窗打开时的降温幅度","tb.n_outside":"室外 {r}","tb.now_v":"现在 {v}","tb.last_days":{"other":"最近 {n} 天"},"tb.not_yet":"测量数据还不够","tb.only_n":{"other":"目前仅 {n} 次"},"tb.reading":"正在读取 Home Assistant 历史记录…","tb.no_answer":"暂时无法读取，请稍后再试。","tb.room":"房间","tb.outside":"室外","tb.prev_day":"前一天","tb.next_day":"后一天","tb.heating":"供暖","tb.cooling":"制冷","tb.central":"集中供暖","tb.ac":"空调","tb.sunlight":"阳光","tb.doors":"门窗","tb.closed":"已关闭","tb.not_on":"关闭","tb.no_data":"无数据","tb.n_opened":"{n} 个打开过","tb.h_min":"{h} 小时 {m} 分钟","tb.sliding":"推拉门","tb.door":"门","tb.window":"窗户","tb.the_sliding":"推拉门","tb.the_door":"门","tb.the_window":"窗户","tb.i_heat_open":"{o}打开时，供暖运行了 {n} 分钟。","tb.i_cool_open":"{o}打开时，制冷运行了 {n} 分钟。","tb.i_fast":"该房间比其他可比房间降温更快。","tb.i_slow":"该房间比其他可比房间降温更慢。","tb.no_temp":"该房间没有温度：其温度计均不可用。","tb.show_health":"在健康中显示","tb.stuck_at":"停在 {v}","tb.for_day":"已超过一天","tb.for_days":{"other":"已 {n} 天"},"tb.more_10":"已超过 10 天","tb.stuck_what":"该读数不再变化，因此舒适度和热特性不再使用它。请尝试重新配对设备。","tb.device_page":"设备页面","tb.row_cools":"降温 {v}","tb.row_warms":"升温 {v}"}};
-let dfLang = "en";
-let dfLoc = "en";
-function dfSetLang(lang) {
-  const s = String(lang || "en");
-  const low = s.toLowerCase();
-  dfLoc = s;
-  dfLang = DF_I18N[low] ? low : DF_I18N[low.split("-")[0]] ? low.split("-")[0] : "en";
-  if (dfLang === "zh" && /^zh-(hant|tw|hk|mo)\b/.test(low)) dfLang = "en";
-}
-function dfLangOf(hass) {
-  if (hass) dfSetLang((hass.locale && hass.locale.language) || hass.language);
-}
-const dfLocale = () => dfLoc;
-function dfT(key, vars) {
-  let s = (DF_I18N[dfLang] || {})[key];
-  if (s == null) s = DF_I18N.en[key];
-  if (s == null) return key;
-  if (typeof s === "object") {
-    let cat = "other";
-    try {
-      cat = new Intl.PluralRules(dfLang).select(Number(vars && vars.n));
-    } catch (_e) {
-      cat = "other";
-    }
-    s = s[cat] ?? s.other;
-  }
-  return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? String(vars[k]) : m)) : s;
-}
-dfSetLang(typeof document !== "undefined" && document.documentElement ? document.documentElement.lang : "en");
 const DF_RESTART_PAD = 120000;
 function dfRestartWins(hass) {
   const R = (window.__dfRestarts = window.__dfRestarts || { at: 0, list: null, busy: false });
@@ -3260,6 +3338,12 @@ function luxKind(eid, st) {
   if (!dc && /illuminat/i.test(`${eid} ${at.friendly_name || ""}`) && (num(st.state) || !live(st))) return "num";
   return null;
 }
+function plainNum(eid, st) {
+  if (domainOf(eid) !== "sensor" || !st || !st.attributes) return false;
+  const at = st.attributes, u = String(at.unit_of_measurement || "").toLowerCase();
+  if (luxKind(eid, st) === "num") return u !== "lx" && u !== "lux";
+  return !u && !at.device_class && !Array.isArray(at.options) && (live(st) ? num(st.state) : !!at.state_class);
+}
 const luxLit = (eid, st) => (domainOf(eid) === "binary_sensor" ? st.state === "on" : String(st.state).toLowerCase() === "light");
 
 function powerW(st) {
@@ -3665,7 +3749,25 @@ svg.lines line.hub { stroke: var(--dfc-accent); stroke-width:1.6; stroke-dasharr
 @media (pointer: coarse) { :where(button) { position: relative; } button:not(.m)::after { content:""; position:absolute; inset: min(0px, calc(50% - 22px)); border-radius: inherit; } }
 .m.on .ic { border-color: var(--dfc-c, var(--dfc-accent)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dfc-c, var(--dfc-accent)) 25%, transparent), 0 1px 6px rgba(0,0,0,.35); }
 .m.light.on .ic { background: color-mix(in srgb, var(--dfc-lc, #ffc107) 22%, var(--card-background-color, #fff)); color: color-mix(in srgb, var(--dfc-lc, #ffc107) 80%, #000 12%); box-shadow: 0 0 16px 2px color-mix(in srgb, var(--dfc-lc, #ffc107) 55%, transparent); border-color: var(--dfc-lc, #ffc107); }
+/* CD59: the border of a dimmable lamp: a 240 degree scale, 4 px on a 34 px marker, inwards; its lit part = the brightness */
+.m .ic.br, .m.light.on .ic.br { border-color: transparent; }
+.m .bri { --bc: var(--dfc-lc, #ffc107); --bt: color-mix(in srgb, var(--bc) 34%, #fff); position:absolute; inset:-2px; border-radius:50%; pointer-events:none; background: conic-gradient(from 240deg, var(--bc) 0 calc(var(--p) * 2.4deg), var(--bt) calc(var(--p) * 2.4deg) 240deg, transparent 240deg); --bw: max(3px, calc(var(--dfc-size) * .1177)); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - var(--bw)), #000 calc(100% - var(--bw) + .6px)); mask: radial-gradient(closest-side, transparent calc(100% - var(--bw)), #000 calc(100% - var(--bw) + .6px)); }
+.m .bri.off { --bc: #5f6168; --bt: #b4b5b9; }
+.m .bri::before, .m .bri::after { content:""; position:absolute; inset:0; transform: rotate(240deg); background: radial-gradient(circle at 50% calc(var(--bw) / 2), var(--bc) calc(var(--bw) / 2), transparent calc(var(--bw) / 2 + .5px)); }
+.m .bri::after { transform: rotate(calc(240deg + var(--p) * 2.4deg)); }
+.m .bri.none { background:#b4b5b9; } .m .bri.none::before, .m .bri.none::after { display:none; }
+/* CD58: the arc while a lamp is held */
+.m { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+/* the marker itself is what a finger holds: its icon changes while it is dimmed, and a touch dies with its target */
+.m.light .ic, .m.light .ic * { pointer-events:none; }
+.m.dm { z-index:9; opacity:1; } .m.dm .tip, .m.dm .val { opacity:0 !important; } .dmf { opacity:.3 !important; }
+.m .darc { position:absolute; left:50%; top:50%; width: calc(var(--dfc-size) * 3.3); height: calc(var(--dfc-size) * 3.3); min-width:104px; min-height:104px; transform: translate(-50%,-50%); pointer-events:none; }
+.m .darc svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; filter: drop-shadow(0 0 2px rgba(10,13,22,.9)) drop-shadow(0 0 5px rgba(10,13,22,.6)); }
+.m .darc line { stroke:#fff; stroke-opacity:.75; stroke-width:5; stroke-linecap:round; } .m .darc line.on { stroke: var(--dfc-lc, #ffb648); stroke-opacity:1; }
+.m .darc > b { font-style:normal; position:absolute; left:50%; bottom: calc(100% + 6px); transform: translateX(-50%); font-size:16px; line-height:30px; font-weight:600; min-width:44px; text-align:center; padding:0 9px; border-radius:16px; background:#1f2430; color:#fff; font-variant-numeric: tabular-nums; }
+.m .darc.dn > b { bottom:auto; top: calc(100% - 4px); }
 .m.glow .ic, .m.glow .val { opacity:0; }
+.m.dm .ic, .m.dm.glow .ic { opacity:1; transform: scale(1.12); border-color: var(--dfc-lc, #ffb648); } .m.dm .bri { display:none; }
 .m.noi .ic { display:none; }
 .bdg { position:absolute; top:-7px; right:-9px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; background: var(--dfc-c, var(--primary-color, #03a9f4)); color:#fff; font-size:10px; font-weight:600; line-height:16px; text-align:center; white-space:nowrap; box-shadow:0 0 0 2px var(--card-background-color, #fff); pointer-events:none; }
 .chip .bdg { top:-8px; right:-8px; }
@@ -3673,6 +3775,9 @@ svg.lines line.hub { stroke: var(--dfc-accent); stroke-width:1.6; stroke-dasharr
 .m.noi .bdg.nb { position:static; display:inline-block; }
 .m .xs, .chip .xs { display:flex; flex-direction:column; align-items:flex-start; gap:0; font-size: calc(var(--dfc-chipsize, 34px) * .3); line-height:1.25; }
 .m .xs { position:absolute; top: calc(100% + 2px); left:50%; transform: translateX(-50%); background: var(--dfc-chipbg); color: var(--dfc-chipfg); border:1px solid var(--dfc-chipborder); border-radius:8px; padding:2px 7px; white-space:nowrap; pointer-events:none; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+.m .xsn { display:flex; flex-direction:column; align-items:flex-start; background: var(--dfc-chipbg); color: var(--dfc-chipfg); border:1px solid var(--dfc-chipborder); border-radius:8px; padding:2px 7px; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+.m .xs.lxw { align-items:center; gap:3px; margin:2px 0; padding:0; background:none; border:0; box-shadow:none; } .m.er .xs.lxw { align-items:flex-end; } .m.el .xs.lxw { align-items:flex-start; } .m.dm .xs.lxw { opacity:0; }
+.lxr { padding:5px 9px; border-radius:12px; background: var(--dfc-chipbg); color: var(--dfc-chipfg); border:1px solid var(--dfc-chipborder); box-shadow:0 2px 8px rgba(0,0,0,.28); backdrop-filter: blur(4px); line-height:1.15; }
 .chip .xs { margin-top:2px; opacity:.85; }
 .m.eb .xs { top:auto; bottom: calc(100% + 2px); }
 .m.eb.hasx .tip { bottom:auto; top: calc(100% + 6px); }
@@ -3685,7 +3790,7 @@ svg.lines line.hub { stroke: var(--dfc-accent); stroke-width:1.6; stroke-dasharr
 .chip.cl2.cmp { gap:5px; padding: 4px 9px 4px 6px; }
 .chip.cl2.cmp .t { font-size: calc(var(--dfc-chipsize, 34px) * .42); font-weight:500; white-space:nowrap; }
 .chip.cl2.cmp .mw { font-size: calc(var(--dfc-chipsize, 34px) * .32); opacity:.8; }
-.m.dim .ic { opacity:.55; transform: scale(.82); }
+.m.dim .ic { opacity:.55; transform: scale(.82); } .m.dim .ic.br { opacity:.85; }
 .m.unavail .ic { opacity:.45; border: 2px dashed var(--secondary-text-color); }
 ha-card.ov-security .m.unavail .ic { opacity:1; border-color: var(--error-color, #e53935); color: var(--error-color, #e53935); }
 .m.motion.on .ic::after { content:''; position:absolute; inset:-2px; border-radius:50%; border:2px solid var(--dfc-c); animation: dfcpulse 1.8s ease-out infinite; }
@@ -3921,16 +4026,32 @@ canvas.llev { position:absolute; inset:0; width:100%; height:100%; pointer-event
 .llspot.vl.off { opacity:.5; background: rgba(30,34,48,.55); }
 .llspot.vl.sel { background:#f2a93b; color:#fff; box-shadow: 0 0 0 3px rgba(242,169,59,.35), 0 0 16px rgba(242,169,59,.7); }
 .lmenu .llpanel { margin: 0 4px 4px 30px; padding: 6px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.12)); display:flex; flex-direction:column; gap:2px; }
+/* CD60: a closed group (and "Back to the card's defaults" while nothing was changed) keeps the menu's width, no height */
+.lmenu .llpanel.shut, .lmenu .lrst.shut, .lmenu .lnight.shut { height:0; padding-top:0; padding-bottom:0; margin-top:0; margin-bottom:0; overflow:hidden; visibility:hidden; }
+.lmenu .llpanel.faint { opacity:.45; }
+.lmenu .lgr { display:flex; align-items:stretch; }
+.lmenu .lgr .leye { flex:none; width:auto; padding-right:5px; }
+.lmenu .lgr .lnm { flex:1 1 auto; padding-left:5px; white-space:nowrap; }
+.lmenu .lgr .lnm > span { flex:1 1 auto; }
+.lmenu .lgr .lct { font-style:normal; font-size:12px; line-height:1.35; padding:2px 7px; border-radius:9px; background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+.lmenu .lgr .lct.no { visibility:hidden; }
+.lmenu .lgr .lar { color: var(--secondary-text-color); }
+.lmenu .lgr button:hover { background:transparent; }
+@media (pointer: coarse) {
+  .lmenu > button, .lmenu .lgr button, .lmenu .llpanel button.chk, .lmenu .llseg button { min-height:48px; }
+  .lmenu .lgr .leye { width:44px; } .lmenu .lgr .lnm { margin-left:-4px; padding-left:0; }
+}
 .lmenu .llseg { display:flex; gap:2px; padding:2px; border-radius:9px; background: var(--card-background-color, #fff); margin-bottom:4px; }
 .lmenu .llseg button { flex: 1 1 auto; width:auto; justify-content:center; padding:5px 10px; border-radius:7px; font-size:13px; white-space:nowrap; color: var(--secondary-text-color); }
 .lmenu .llseg button.on { background: var(--dfc-accent, var(--primary-color)); color:#fff; }
 .lmenu .llpanel button.chk { padding: 4px 6px; }
-.lmenu .llpanel p { margin: 2px 6px 0; font-size:11.5px; line-height:1.35; color: var(--secondary-text-color); white-space:normal; }
+.lmenu .llpanel p { box-sizing:border-box; width:0; min-width: calc(100% - 12px); margin: 2px 6px 0; font-size:11.5px; line-height:1.35; color: var(--secondary-text-color); white-space:normal; }
 .llleg { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px 14px; padding: 6px 12px 2px; font-size:12.5px; color: var(--secondary-text-color); }
 .llleg .llt { display:flex; flex-direction:column; line-height:1.25; } .llleg .llt b { color: var(--primary-text-color); font-weight:600; } .llleg .llt i { font-style:normal; font-size:11.5px; }
 .llleg .llb { display:flex; flex-direction:column; gap:3px; width: min(260px, 60vw); } .llleg .bar { height:8px; border-radius:5px; }
 .llleg .tk { display:flex; justify-content:space-between; font-size:11.5px; }
 .llsimp { position:absolute; left:12px; top:12px; z-index:6; display:flex; align-items:center; gap:8px; padding:6px 6px 6px 10px; border-radius:12px; background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 2px 10px rgba(0,0,0,.25); --mdc-icon-size:20px; }
+.llsimp.rt, ha-card.narrow .llsimp.rt { left:auto; right:12px; }
 .llsimp .llx { border:0; background:transparent; color: var(--secondary-text-color); cursor:pointer; padding:4px; --mdc-icon-size:18px; }
 ha-card.narrow .llsimp { left:6px; top:6px; padding:3px 4px 3px 8px; gap:6px; --mdc-icon-size:16px; } ha-card.narrow .llsimp i { display:none; } ha-card.narrow .llsimp b { font-size:12px; }
 .llsimp ha-icon { color:#8fa3e8; } .llsimp span { display:flex; flex-direction:column; line-height:1.25; } .llsimp b { font-size:13px; } .llsimp i { font-style:normal; font-size:11px; color: var(--secondary-text-color); }
@@ -3993,11 +4114,11 @@ svg circle.md { fill:#263040; stroke:none; } svg .ml { fill:#e8eefa; stroke:none
 .lmenu { position:absolute; left:0; top:0; z-index:6; min-width: 230px; box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain; background: var(--card-background-color, #fff); color: var(--primary-text-color); border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.35); padding: 10px 6px; font-size:14px; }
 .lmenu h4 { margin: 2px 10px 6px; font-size:13px; font-weight:500; color: var(--secondary-text-color); }
 .lmenu button { display:flex; align-items:center; gap:10px; width:100%; border:0; background:transparent; color:inherit; font: inherit; padding: 7px 10px; border-radius: 8px; cursor:pointer; text-align:left; --mdc-icon-size: 20px; }
-.lmenu button:hover { background: var(--secondary-background-color); }
+@media (hover: hover) and (pointer: fine) { .lmenu button:hover { background: var(--secondary-background-color); } }
+/* the Night row comes and goes with Light levels: it keeps its place in the width */
 .lmenu .lnight { display:flex; align-items:center; gap:10px; padding: 7px 10px; }
-.lmenu .lnight input { flex:1; min-width:90px; accent-color: var(--primary-color); }
-.lmenu button.dis { opacity:.45; cursor:default; }
-.lmenu button.dis:hover { background:transparent; }
+.lmenu .lnight ha-icon { flex:none; } .lmenu .lnight span { white-space:nowrap; }
+.lmenu .lnight input { flex:1 1 90px; width:90px; min-width:90px; accent-color: var(--primary-color); }
 .lmenu button ha-icon.eye { color: var(--secondary-text-color); }
 .lmenu button.on ha-icon.eye { color: var(--dfc-accent); }
 .lmenu .sl { padding: 6px 10px 2px; display:flex; flex-direction:column; gap:4px; font-size:13px; }
@@ -4116,9 +4237,9 @@ svg.tbf { position:absolute; inset:0; width:100%; height:100%; } svg.tbf polygon
 .chip.rd { padding: 5px 9px; }
 .chip.rd .tc, .chip.cl2 .tc { display:flex; flex-direction:column; align-items:flex-end; line-height:1.15; }
 .chip.rd .tc { align-items:center; }
-.chip.rd .lxs { color:#f2a93b; margin-right:3px; } .chip.rd .lxs.dk { color:#8fa3e8; } /* CD3 / CD14: light readings in Lights */
-.chip.rd .lxu { font-size:.62em; font-weight:400; opacity:.75; margin-left:2px; align-self:flex-end; padding-bottom:.12em; }
-.chip.rd .t { font-size: calc(var(--dfc-chipsize, 34px) * .44); font-weight:500; white-space:nowrap; display:flex; align-items:center; gap:1px; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .38); }
+.chip.rd .lxs, .lxr .lxs { color:#f2a93b; margin-right:3px; } .chip.rd .lxs.dk, .lxr .lxs.dk { color:#8fa3e8; } /* CD3 / CD14: light readings in Lights */
+.chip.rd .lxu, .lxr .lxu { font-size:.62em; font-weight:400; opacity:.75; margin-left:2px; align-self:flex-end; padding-bottom:.12em; }
+.chip.rd .t, .lxr .t { font-size: calc(var(--dfc-chipsize, 34px) * .44); font-weight:500; white-space:nowrap; display:flex; align-items:center; gap:1px; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .38); }
 .chip.rd .h { font-size: calc(var(--dfc-chipsize, 34px) * .31); opacity:.8; white-space:nowrap; display:flex; align-items:center; gap:1px; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .32); }
 .narrow .chip.cl2 .mw { display:none; }
 /* highlight from a popup list */
@@ -4200,7 +4321,8 @@ svg.lines line.hl { stroke-width: 4 !important; opacity: 1 !important; }
 let _urlClean = null;
 
 class DeviceFloorplanCard extends HTMLElement {
-  static getConfigElement() {
+  static async getConfigElement() {
+    await dfSettingsLang();
     return document.createElement("device-floorplan-card-editor");
   }
 
@@ -4252,7 +4374,7 @@ class DeviceFloorplanCard extends HTMLElement {
     if (hass && hass.entities) dfcReg = hass.entities;
     const first = !this._hass;
     this._live = hass;
-    this._hass = this._rpT() != null ? this._rpHass() : hass;
+    this._hass = this._rpT() != null ? this._rpHass() : this._dimHass(hass);
     if (first) this._subscribe();
     if (!this._floorSure) this._pickFloor();
     this._update();
@@ -4289,6 +4411,7 @@ class DeviceFloorplanCard extends HTMLElement {
       this._onDnPv = (e) => { if (this.preview) this._dnPreviewSet(e.detail && e.detail.mode); };
       window.addEventListener("dfc-dn-preview", this._onDnPv);
     }
+    if (!this._onDim) window.addEventListener("dfc-dim", (this._onDim = () => this._update(true)));
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       const root = this.shadowRoot;
@@ -4297,9 +4420,13 @@ class DeviceFloorplanCard extends HTMLElement {
       root.addEventListener("input", (e) => this._onInput(e));
       root.addEventListener("pointerdown", (e) => this._llDown(e), true);
       root.addEventListener("contextmenu", (e) => {
-        const t = e.target.closest && e.target.closest(DF_TAPS);
-        if (!t) return;
+        const el = e.target.closest ? e.target : null, sel = (root.getSelection || document.getSelection).call(root.getSelection ? root : document);
+        if (el && el.closest("input:not([type=range]):not([type=checkbox]),textarea,a[href],[contenteditable]")) return;
+        if (sel && !sel.isCollapsed && sel.anchorNode && root.contains(sel.anchorNode)) return;
         e.preventDefault();
+        const t = el && el.closest(DF_TAPS);
+        if (!t) return this._rightAway(el);
+        if (this._dimWaits()) return;
         if (this._held || this._xOn) return;
         this._holdEl(t);
       });
@@ -4392,12 +4519,17 @@ class DeviceFloorplanCard extends HTMLElement {
         this._xOn = false;
         if (e.button > 0) return;
         const inBox = e.target.closest && e.target.closest(".box");
-        this._pd = { x: e.clientX, y: e.clientY };
+        this._pd = { x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType !== "mouse" };
         if (inBox && e.pointerType !== "mouse" && !(this._zm && this._zm.z > 1.001)) this._armT = setTimeout(() => (this._xArm = true), 300);
         const t = e.target.closest && e.target.closest(DF_TAPS);
         if (!t) return;
-        this._pd.t = t;
-        this._holdT = setTimeout(() => (this._pd && (this._pd.long = true)), 550);
+        this._pd.dim = this._dimAt(e, t);
+        this._pd.t = this._pd.dim ? this._pd.dim.el : t;
+        this._holdT = setTimeout(() => {
+          if (!this._pd) return;
+          this._pd.long = true;
+          this._dimOpen();
+        }, 550);
       });
       root.addEventListener("pointermove", (e) => {
         if (e.pointerType === "mouse" && !this._pd) return this._hoverSoon(e.clientX, e.clientY);
@@ -4432,7 +4564,7 @@ class DeviceFloorplanCard extends HTMLElement {
       root.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && (this._popup || this._menu)) {
           this._popup = null;
-          this._menu = false;
+          this._menuShut();
           this._update(true);
         }
       });
@@ -4465,6 +4597,7 @@ class DeviceFloorplanCard extends HTMLElement {
   disconnectedCallback() {
     this._connected = false;
     if (this._onDnPv) { window.removeEventListener("dfc-dn-preview", this._onDnPv); this._onDnPv = null; }
+    if (this._onDim) { window.removeEventListener("dfc-dim", this._onDim); this._onDim = null; }
     if (this._onWinResize) window.removeEventListener("resize", this._onWinResize);
     clearInterval(this._nightT);
     this._netTimer(false);
@@ -4590,7 +4723,7 @@ class DeviceFloorplanCard extends HTMLElement {
     if (this._zm && !same) this._zm = { z: 1, x: 0, y: 0, n: 0 };
     this._floor = id;
     this._popup = null;
-    this._menu = false;
+    this._menuShut();
     this._pillUntil = Date.now() + 2500;
     if (this._config.remember_floor !== false) lsSet(`dfc_floor_${this._lsKey()}`, id);
     if (render) this._update(true);
@@ -4902,7 +5035,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
     }, true);
     root.addEventListener("pointermove", (e) => {
-      if (!pts.has(e.pointerId) || !g) return;
+      if (!pts.has(e.pointerId) || !g || this._dm) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const z = this._zm;
       if (g.pinch && pts.size >= 2) {
@@ -5279,7 +5412,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
     }
     const pretty = (t) => String(t).replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-    const said = (s) => (this._hass.formatEntityState ? this._hass.formatEntityState(s) : pretty(s.state));
+    const said = (s) => (this._hass.formatEntityState ? dfEntState(this._hass, s) : pretty(s.state));
     const word = phase === "unavailable" ? dfT("appl.unavailable") : phase === "done" ? dfT("appl.finished") : phase === "attention" ? (ap.door && S(ap.door) && S(ap.door).state === "on" ? dfT("appl.door_open") : dfT("appl.paused")) : phase === "error" ? dfT("appl.error") : phase === "idle" ? dfT("appl.idle")
       : ap.status && !deadStatus ? said(S(ap.status)) : ap.type === "dryer" ? dfT("appl.drying") : ["coffee", "printer", "oven"].includes(ap.type) ? dfT(`appl.run_${ap.type}`) : dfT("appl.running");
     const w = ap.power && live(S(ap.power)) ? `${Math.round(Number(S(ap.power).state))} W` : "";
@@ -5493,7 +5626,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       };
       const k0 = Math.min(0.9, g.d0 / g.R);
       const waves = still ? `<path d="${arc((1 + k0) / 2)}" fill="none" stroke="rgba(${c},.55)" stroke-width="2" vector-effect="non-scaling-stroke"/>` : [0, 1, 2].map((k) => `<g><path d="${arc(1)}" fill="none" stroke="rgba(${c},.95)" stroke-width="2.8" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity="0"><animateTransform attributeName="transform" type="scale" from="${k0.toFixed(3)}" to="1" dur="3s" begin="${k}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.9;0" dur="3s" begin="${k}s" repeatCount="indefinite"/></path></g>`).join("");
-      const tipA = `${item.name} · ${hass.formatEntityState ? hass.formatEntityState(st) : st.state}`;
+      const tipA = `${item.name} · ${dfEntState(hass, st)}`;
       body += `<g${clip}><polygon class="atap" data-airent="${cesc(clim)}" data-airid="${cesc(item.id)}" aria-label="${cesc(tipA)}" points="${f(g.e1)} ${f(g.f1)} ${f(g.f2)} ${f(g.e2)}" fill="url(#ag${i})"/><g transform="translate(${g.apex[0].toFixed(2)} ${g.apex[1].toFixed(2)}) scale(1 ${ratio})">${waves}</g></g>`;
     }
     if (!n) return "";
@@ -5707,7 +5840,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const len = Math.hypot(x2 - x1, (y2 - y1) / ratio);
       const ang = (Math.atan2((y2 - y1) / ratio, x2 - x1) * 180) / Math.PI;
       const geo = `left:${x1}%;top:${y1}%;width:${len.toFixed(3)}%;transform:translateY(-50%) rotate(${ang.toFixed(2)}deg)${o.side ? ` translateY(${o.side * 11}px)` : ""}`;
-      const label = `${entName(this._hass, o.eid)}: ${this._hass.formatEntityState ? this._hass.formatEntityState(o.st) : o.st.state}`;
+      const label = `${entName(this._hass, o.eid)}: ${dfEntState(this._hass, o.st)}`;
       const bar = (cls, inner = "", title = label) => `<button class="obar ${cls}" data-bar="${cesc(o.eid)}" aria-label="${cesc(title)}" style="${geo}">${inner}</button>`;
       if (o.as !== "shutter") {
         if (f == null || f === 0) continue;
@@ -5720,7 +5853,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
       const shut = 1 - f;
       if (o.mate && shut > 0.99 && o.mate.st && o.mate.st.state === "on") {
-        const ml = `${label} · ${entName(this._hass, o.mate.eid)}: open`;
+        const ml = dfT("op.says_open", { shutter: label, contact: entName(this._hass, o.mate.eid) });
         html += bar("shut alert", `<i style="width:100%"></i>`, ml);
         continue;
       }
@@ -6017,7 +6150,8 @@ function lcPieces(o, st, L, pn, frM, muM) {
     const k = n === 2 ? 2 : 1;
     for (let i = 0; i < k; i++) {
       const p = Math.max(0, Math.min(100, Number((vals || [])[i] ?? 100))) / 100;
-      covers.push({ a: (L * i) / k, b: (L * (i + 1)) / k, p, side: side ? (k === 2 ? (i ? "b" : "a") : single) : null });
+      const j = k === 2 && (o.dr || {}).flip ? 1 - i : i;
+      covers.push({ a: (L * j) / k, b: (L * (j + 1)) / k, p, side: side ? (k === 2 ? (j ? "b" : "a") : single) : null });
     }
   };
   if (o.sh) add(st.shut, o.sh.n, o.sh.t === "sliding", o.sd === 2 ? "b" : "a");
@@ -6453,6 +6587,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 
   _lightHtml(a) {
+    if (this._llSimNow()) {
+      this._lcScene = {};
+      return "";
+    }
     const n = this._night(), ns = this._ns || { f: 0 }, ov = this._overlay;
     const inOv = (n.overlays || []).includes(ov), on = ns.f > 0 && inOv;
     const pools = ov === "lights" || on || this._glowOnly(ov) ? this._pools(a) : [];
@@ -6842,10 +6980,16 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return ((d.per || {})[ov] || {}).as === "icon" ? "icon" : "drawn";
   },
 
+  _opName(o) {
+    if (o.nm) return o.nm;
+    const ar = (this._a && this._a.areas) || {}, r = [o.a, o.b].filter((x) => x && x !== "out"), kept = (o.dr && o.dr.dn) || "";
+    return !("a" in o || "b" in o) || r.some((x) => !(ar[x] && ar[x].name)) ? kept : dfOpName(r.map((x) => ar[x].name), o.k, o.no);
+  },
+
   _opItem(o) {
     const rank = (e) => (e.startsWith("cover.") ? 0 : e.startsWith("binary_sensor.") ? 1 : e.startsWith("lock.") ? 2 : 3);
     const ents = o.c.map((c) => c[0]).sort((p, q) => rank(p) - rank(q));
-    return { id: `op:${o.id}`, op: o, opening: o, name: (o.dr && o.dr.dn) || o.id, main_entity: ents[0], entities: ents, area_id: o.a };
+    return { id: `op:${o.id}`, op: o, opening: o, name: this._opName(o) || o.id, main_entity: ents[0], entities: ents, area_id: o.a };
   },
 
   _opOfItem(item, ov = this._overlay, a = this._a) {
@@ -7007,7 +7151,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (cv.length) parts.push(`${dfT(`op.cv_${o.cv && o.cv.t === "curtain" ? "curtain" : "roller"}${cv.length > 1 ? "s" : ""}`)} ${cv.map((c) => pos(c[0])).join(", ")}`);
     const lk = o.c.find((c) => c[1] === "lock" && live(c[0]));
     if (lk) parts.push(this._fmt(lk[0]));
-    return [(o.dr && o.dr.dn) || "", ...parts].filter(Boolean).join(" · ");
+    return [this._opName(o), ...parts].filter(Boolean).join(" · ");
   },
 
   _opLegendHtml() {
@@ -7034,7 +7178,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
   _opPopHtml(p, close) {
     const a = this._a || {}, o = (a.openings || {})[p.op];
     if (!o) return "";
-    const hs = this._covEst(), sla = (o.dr && o.dr.sla) || {}, name = (o.dr && o.dr.dn) || "", live = (e) => hs[e] && !["unavailable", "unknown"].includes(hs[e].state);
+    const hs = this._covEst(), sla = (o.dr && o.dr.sla) || {}, name = this._opName(o), live = (e) => hs[e] && !["unavailable", "unknown"].includes(hs[e].state);
     const slot = (c) => sla[c[0]] || (c[1] === "lock" ? "l" : c[1] === "shutter" ? "s0" : "pw");
     const pos = (e) => { if (!e.startsWith("cover.")) return ["on", "open", "opening"].includes(hs[e].state) ? 100 : 0; const v = Number(hs[e].attributes.current_position); return Number.isFinite(v) ? v : ["closed", "closing"].includes(hs[e].state) ? 0 : 100; };
     const isCov = (e) => e.startsWith("cover."), there = o.c.filter((c) => hs[c[0]]);
@@ -7042,7 +7186,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const shCov = there.filter((c) => isCov(c[0]) && slot(c)[0] === "s");
     const shSen = there.filter((c) => !isCov(c[0]) && !c[0].startsWith("lock.") && slot(c)[0] === "s" && !shCov.some((x) => slot(x) === slot(c)));
     const own = there.filter((c) => isCov(c[0]) && slot(c)[0] === "p").map((c) => c[0]);
-    const shs = [...shCov, ...shSen.filter((c, i, l) => l.findIndex((x) => slot(x) === slot(c)) === i)].sort((x, y) => slot(x).localeCompare(slot(y))).map((c) => c[0]);
+    const shs = [...shCov, ...shSen.filter((c, i, l) => l.findIndex((x) => slot(x) === slot(c)) === i)].sort((x, y) => slot(x).localeCompare(slot(y), dfLocale())).map((c) => c[0]);
     const locks = there.filter((c) => c[0].startsWith("lock.")).map((c) => c[0]);
     const sens = there.filter((c) => !isCov(c[0]) && !c[0].startsWith("lock.") && slot(c)[0] !== "s").map((c) => c[0]);
     const shSenM = there.filter((c) => !isCov(c[0]) && !c[0].startsWith("lock.") && slot(c)[0] === "s" && shCov.some((x) => slot(x) === slot(c)));
@@ -7090,7 +7234,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const both = fr.filter(isCov).length > 1 ? bothH("__all", slide ? ["mdi:arrow-expand-horizontal", "mdi:stop", "mdi:arrow-collapse-horizontal"] : ["mdi:arrow-up", "mdi:stop", "mdi:arrow-down"], fr) : "";
     const lockH = locks.map((e) => { const L = hs[e].state === "locked"; return `<div class="oplk2"><ha-icon class="${L ? "lkon" : "lkoff"}" icon="${L ? "mdi:lock" : "mdi:lock-open-variant"}"></ha-icon><button class="opln" data-mi="${cesc(e)}">${cesc(entName(this._hass, e))}<small>${cesc(this._fmt(e))}</small></button><button class="oplb" data-lockcmd="${L ? "unlock" : "lock"}" data-e="${cesc(e)}">${dfT(L ? "op.unlock" : "op.lock")}</button></div>`; }).join("");
     const cvt = (o.cv && o.cv.t) || "roller", dark = !!(o.cv && o.cv.lt === "dark");
-    const insS = there.filter((c) => isCov(c[0]) && slot(c)[0] === "c").sort((x, y) => slot(x).localeCompare(slot(y))).map((c) => c[0]);
+    const insS = there.filter((c) => isCov(c[0]) && slot(c)[0] === "c").sort((x, y) => slot(x).localeCompare(slot(y), dfLocale())).map((c) => c[0]);
     const curt = cvt === "curtain";
     const cvN = dfT(`op.cv_${curt ? "curtain" : "roller"}${insS.length > 1 ? "s" : ""}`);
     const inPart = (e, i) => {
@@ -7282,12 +7426,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 
   _sunClock(ms) {
-    const loc = this._sunLoc() || {}, tf = ((this._hass && this._hass.locale) || {}).time_format;
-    const o = { hour: "2-digit", minute: "2-digit", ...(tf === "24" ? { hourCycle: "h23" } : tf === "12" ? { hour12: true } : {}) };
     try {
-      return new Date(ms).toLocaleTimeString(dfLocale(), { ...o, timeZone: loc.tz });
+      return dfClock(ms, { timeZone: (this._sunLoc() || {}).tz });
     } catch (_) {
-      return new Date(ms).toLocaleTimeString(dfLocale(), o);
+      return dfClock(ms);
     }
   },
 
@@ -7367,7 +7509,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     return {
       box: moonBox || `<div class="sunbox">${item("mdi:weather-sunset-up", "sun.rise", day.rise != null ? this._sunClock(day.rise) : "–")}${item("mdi:weather-sunset-down", "sun.set", day.set != null ? this._sunClock(day.set) : "–")}${item("mdi:white-balance-sunny", "sun.day", hm)}</div>`,
-      cmp: `<div class="suncmp" title="${dfT("sun.north")}"><svg viewBox="0 0 40 40" aria-hidden="true" style="transform:rotate(${north}deg)"><polygon points="20,9 27,31 20,26"/><polygon points="20,9 13,31 20,26"/></svg><span style="transform:translate(-50%,-50%) rotate(${north}deg) translateY(-30px) rotate(${-north}deg)">N</span></div>`,
+      cmp: `<div class="suncmp" title="${dfT("sun.north")}"><svg viewBox="0 0 40 40" aria-hidden="true" style="transform:rotate(${north}deg)"><polygon points="20,9 27,31 20,26"/><polygon points="20,9 13,31 20,26"/></svg><span style="transform:translate(-50%,-50%) rotate(${north}deg) translateY(-30px) rotate(${-north}deg)">${dfT("sun.n")}</span></div>`,
     };
   },
 });
@@ -7473,7 +7615,7 @@ function dfTbChart(d) {
   for (let h = 0; h <= 24; h += 6) {
     const x = L + (h / 24) * (R - L);
     if (h && h < 24) ax += `<line class="g v" x1="${f(x)}" x2="${f(x)}" y1="${T}" y2="${y - 12}"/>`;
-    ax += `<text class="ax" x="${f(x)}" y="${y}" text-anchor="${h ? (h === 24 ? "end" : "middle") : "start"}">${String(h).padStart(2, "0")}:00</text>`;
+    ax += `<text class="ax" x="${f(x)}" y="${y}" text-anchor="${h ? (h === 24 ? "end" : "middle") : "start"}">${dfH12() ? dfClock(new Date(2026, 0, 1, h), { hour: "numeric", minute: undefined }) : `${String(h).padStart(2, "0")}:00`}</text>`;
   }
   return `<svg class="tbc" viewBox="0 0 364 ${y + 4}" role="img" aria-label="${dfT("tb.room")}"><defs><linearGradient id="tbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f58b3c" stop-opacity=".34"/><stop offset="1" stop-color="#f58b3c" stop-opacity="0"/></linearGradient></defs>${ax}${s}</svg>`;
 }
@@ -7964,7 +8106,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   _llFloatHtml() {
     if (!this._llOn() || !this._llSimOn()) return "";
-    return `<div class="llsimp"><ha-icon icon="mdi:weather-night"></ha-icon><span><b>${dfT("ll.sim")}</b><i>${dfT("ll.sim_note")}</i></span><button class="llx" data-llsimx="1" title="${dfT("ll.back_live")}" aria-label="${dfT("ll.back_live")}"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
+    return `<div class="llsimp ${this._menu && this._layersPos(true).endsWith("left") ? "rt" : ""}"><ha-icon icon="mdi:weather-night"></ha-icon><span><b>${dfT("ll.sim")}</b><i>${dfT("ll.sim_note")}</i></span><button class="llx" data-llsimx="1" title="${dfT("ll.back_live")}" aria-label="${dfT("ll.back_live")}"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
   },
 
   _llBarHtml() {
@@ -7979,9 +8121,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   _llMenuHtml(sim, chk) {
     const ro = this._layerOn("lights", "llrooms", false), sg = this._layerOn("lights", "llsug", true);
-    return `<div class="llpanel"><div class="llseg"><button class="${!sim ? "on" : ""}" data-llsim="0">${dfT("ll.live")}</button><button class="${sim ? "on" : ""}" data-llsim="1">${dfT("ll.sim")}</button></div>
+    return `<div class="llseg"><button class="${!sim ? "on" : ""}" data-llsim="0">${dfT("ll.live")}</button><button class="${sim ? "on" : ""}" data-llsim="1">${dfT("ll.sim")}</button></div>
       <button class="chk ${ro ? "on" : ""}" data-lay="llrooms">${chk(ro)}${dfT("ll.rooms")}</button><button class="chk ${sg ? "on" : ""}" data-lay="llsug">${chk(sg)}${dfT("ll.sug")}</button>
-      <p>${dfT(sim ? "ll.sim_what" : "ll.live_what")}</p></div>`;
+      <p>${dfT(sim ? "ll.sim_what" : "ll.live_what")}</p>`;
   },
 
   _llLegendHtml() {
@@ -8107,7 +8249,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const sim = t.closest("[data-llsim],[data-llsimx]");
     if (sim) {
       this._setLayer("lights", "llsim", sim.dataset.llsim === "1", false);
-      if (sim.dataset.llsim === "1") this._menu = false;
+      if (sim.dataset.llsim != null) this._setLayer("lights", "levels", true, false);
       this._update(true);
       return true;
     }
@@ -8506,7 +8648,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const q = this._specsFor(item, ov, true).filter((x) => x && x.item);
     if (q.length) return q.slice(0, 1);
     if (ov === "health") return item.main_entity ? [this._offChip(item, name)] : [];
-    const sp = this._asItself(item, name, this._addedLead(item));
+    const sp = this._asItself(item, name, (ov === "lights" && this._lvlCands(item)[0]) || this._addedLead(item), ov);
     return sp ? [this._withExtras(sp, item, ov)] : [];
   },
 
@@ -8568,7 +8710,7 @@ function dfSextantChoices(hass) {
   const out = [];
   for (const e of Object.keys(st)) {
     const m = e.match(/^sensor\.(.+)_sextant_person_location$/);
-    if (m && st[`person.${m[1]}`]) out.push({ value: `person.${m[1]}`, label: `${(st[`person.${m[1]}`].attributes || {}).friendly_name || m[1]} (Sextant person)` });
+    if (m && st[`person.${m[1]}`]) out.push({ value: `person.${m[1]}`, label: dfT("sx.person", { name: (st[`person.${m[1]}`].attributes || {}).friendly_name || m[1] }) });
   }
   for (const e of Object.keys(st)) {
     const m = e.match(/^sensor\.(.+)_sextant_location$/);
@@ -8665,7 +8807,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     for (const [eid, cfg] of Object.entries(a.robots || {})) {
       const st = this._hass.states[eid];
       if (!cfg || !st) continue;
-      let d = rbRead(this._hass, eid, cfg, this._rbRedraw());
+      let d = this._rbData(eid, cfg);
       if (!rbOnMap(cfg.map, d)) continue;
       if (!(Array.isArray(cfg.m) && cfg.m.length === 6)) d = { ...d, pos: null, dock: null, lines: [] };
       const active = RB_ACTIVE.includes(d.state);
@@ -8800,7 +8942,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 
   _freshHtml(a) {
-    if (this._overlay !== "cleaning" || !this._layerOn("cleaning", "fresh", true)) return "";
+    if (this._overlay !== "cleaning" || this._rpIn() || !this._layerOn("cleaning", "fresh", true)) return "";
     const polys = Object.entries(a.areas || {}).filter(([, r]) => Array.isArray(r.shape) && r.shape.length >= 3).map(([id, r]) => {
       const c = (a.cleaned || {})[id];
       const days = c && c.t ? (Date.now() - new Date(c.t).getTime()) / 86400000 : null;
@@ -8851,12 +8993,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const st = this._hass.states[eid];
     if (!st) return "";
     const cfg = (a.robots || {})[eid] || {};
-    const d = rbRead(this._hass, eid, cfg, this._rbRedraw());
+    const d = this._rbData(eid, cfg), past = this._rpIn();
     const info = this._rbInfo(eid, d);
     const name = st.attributes.friendly_name || eid;
     const col = RB_COL[d.state] || RB_COL.idle;
     const close = `<button data-close="1" aria-label="${dfT("close")}">×</button>`;
-    const mine = Object.values(a.cleaned || {}).filter((c) => c.by === eid).map((c) => c.t).sort().pop();
+    const mine = past ? null : Object.values(a.cleaned || {}).filter((c) => c.by === eid).map((c) => c.t).sort().pop();
     const lastT = info.last.t || mine;
     const rows = [];
     if (lastT) rows.push([eid.startsWith("lawn_mower.") ? dfT("mow.last_cleaning") : dfT("robot.last_cleaning"), this._agoTxt(lastT)]);
@@ -8871,7 +9013,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<div class="pop"><div class="popin rbpop" role="dialog" aria-label="${cesc(name)}"><h3><ha-icon icon="${cesc(st.attributes.icon || (eid.startsWith("lawn_mower.") ? "mdi:robot-mower" : "mdi:robot-vacuum"))}" style="color:rgb(${col})"></ha-icon>${cesc(name)}${close}</h3>
       <div class="rbst" style="--c:rgb(${col})">${cesc(this._rbTip(st, d, info, a, cfg))}</div>
       ${rows.length ? `<div class="kv">${rows.map(([k, v]) => `<span>${cesc(k)}</span><span>${cesc(v)}</span>`).join("")}</div>` : ""}${cons}${dock}
-      <div class="rbcmds">${btns}</div><button class="more" data-mi="${cesc(eid)}">${dfT("details_more")}</button></div></div>`;
+      ${past ? "" : `<div class="rbcmds">${btns}</div>`}<button class="more" data-mi="${cesc(eid)}">${dfT("details_more")}</button></div></div>`;
   },
 
   _mowerFor(a, area) {
@@ -9318,6 +9460,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const per = this._per(item, ov);
     const list = (Array.isArray(per.extras) ? per.extras : defaults).filter((e) => e && this._hass.states[e] && !NO_VALUE.has(domainOf(e)) && !(spec.ents || []).includes(e) && e !== spec.eid);
     spec.core = [...(spec.ents || [])];
+    if (ov === "lights" && spec.type !== "chip") {
+      const lx = list.filter((e) => this._isLightRead(item, ov, e));
+      if (lx.length) {
+        const hid = !this._layerOn("lights", "lux", true) || this._llSimNow();
+        for (const e of lx) list.splice(list.indexOf(e), 1);
+        if (!hid) spec.reads = lx.map((e) => ({ eid: e, icon: (per.extra_icons || {})[e] || null, ...this._luxRd(item, ov, e) }));
+        spec.ents = [...(spec.ents || []), ...lx];
+      }
+    }
     if (per.icon) spec.icon = per.icon;
     if (per.noicon) {
       spec.icon0 = spec.icon;
@@ -9325,13 +9476,17 @@ Object.assign(DeviceFloorplanCard.prototype, {
       spec.noicon = true;
     }
     if (per.badge && list.includes(per.badge)) {
-      spec.badge = this._extraText(per.badge);
+      const lb = this._lvl(item, ov, per.badge);
+      spec.badge = lb ? lb.text : this._extraText(per.badge);
       list.splice(list.indexOf(per.badge), 1);
       spec.ents = [...(spec.ents || []), per.badge];
     }
     if (list.length) {
       const ics = per.extra_icons || {};
-      spec.extras = list.map((e) => ({ eid: e, text: this._extraText(e), icon: ics[e] || null }));
+      spec.extras = list.map((e) => {
+        const l = this._lvl(item, ov, e);
+        return { eid: e, text: l ? l.text : this._extraText(e), icon: ics[e] || (l ? (l.dark ? "mdi:weather-night" : "mdi:white-balance-sunny") : null) };
+      });
       spec.ents = [...(spec.ents || []), ...list];
     }
     return spec;
@@ -9449,7 +9604,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         const lead = cam || this._per(item, ov).lead || this._addedLead(item);
         if (cam && !live(hass.states[cam])) return [];
         if (!hass.states[lead]) return [];
-        const sp = cam ? this._liveSpec(item, name, lead, hass.states[lead], kindOfE(lead), { ...opts, values: false }) : this._asItself(item, name, lead);
+        const sp = cam ? this._liveSpec(item, name, lead, hass.states[lead], kindOfE(lead), { ...opts, values: false }) : this._asItself(item, name, lead, ov);
         if (!sp) return [];
         return one({ ...sp, key: `${item.id}|${lead}`, on: true, dim: false, ents: trig ? [lead, trig] : [lead], trig: layer ? null : trig, cam: !!cam, win: true });
       }
@@ -9470,7 +9625,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!lead0 && !added) return [];
       if (!lead0 || (added && READ_KIND.has(kindOfE(lead0)))) {
         if (q) return [{ key: item.id }];
-        return one(this._asItself(item, name, lead0 || this._addedLead(item)), []);
+        return one(this._asItself(item, name, lead0 || this._addedLead(item), ov), []);
       }
       const lead = lead0;
       const kind = kindOfE(lead);
@@ -9503,15 +9658,19 @@ Object.assign(DeviceFloorplanCard.prototype, {
         return k === "light" || (opts.switches !== false && (k === "switch" || k === "fan") && (item.actsAs ? item.actsAs === "light" : item.group === "lights"));
       };
       const lead = item.bond && !this._per(item, ov).lead ? (fits(item.main_entity) ? item.main_entity : null) : this._leadFor(item, ov, fits);
-      if (!lead) {
-        const lx = this._luxEnt(item);
+      const pick = lead && domainOf(lead) !== "light" && this._lvlCands(item).includes(lead) ? lead : null;
+      if (!lead || pick) {
+        const lx = pick || this._luxEnt(item) || (this._added(item, "lights") ? this._lvlCands(item)[0] : null);
         if (!lx || (!q && (!this._layerOn("lights", "lux", true) || this._llSimNow()))) return [];
-        const lst = hass.states[lx], word = luxKind(lx, lst) === "state", u = (lst.attributes.unit_of_measurement || "").toLowerCase();
-        return one({ ...this._chipSpec(item, name, { lines: [this._fmtLux(lx)], ents: [lx], kind: "reading" }), rd: { lx: this._fmtLux(lx), unit: !word && (u === "lx" || u === "lux") ? "lx" : "", dark: word && live(lst) && !luxLit(lx, lst) } }, []);
+        const rd = this._luxRd(item, ov, lx);
+        return one({ ...this._chipSpec(item, name, { lines: [rd.lx], ents: [lx], kind: "reading" }), rd }, []);
       }
       if (!q && !this._layerOn("lights", "lmarkers", true)) return [];
       const spec = this._liveSpec(item, name, lead, hass.states[lead], "light", { quiet_small: false });
-      if (!q && this._llSimNow()) spec.on = true;
+      if (!q && this._llSimNow()) {
+        if (!spec.on) spec.lit = true;
+        spec.on = true;
+      }
       if (!q && !spec.on && opts.off === "hidden") return [];
       spec.dim = !spec.on && opts.off !== "normal";
       spec.value = "";
@@ -9674,9 +9833,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     else if (kind === "motion") value = n ? dfT("motion.detected") : dfT("motion.clear");
     else if (["light", "switch", "fan"].includes(kind)) {
       const units = (item.units || list.map((e) => [e])).map((u) => u.filter((e) => list.includes(e))).filter((u) => u.length);
-      value = `${units.filter((u) => u.some((e) => this._isOn(e, hass.states[e], kindOf(e, hass.states[e])))).length} of ${units.length} on`;
+      value = dfT("chip.n_of_on", { n: units.filter((u) => u.some((e) => this._isOn(e, hass.states[e], kindOf(e, hass.states[e])))).length, t: units.length });
     }
-    else value = n ? `${n} active` : "";
+    else value = n ? dfT("per.n_active", { n }) : "";
     const color = kind === "motion" ? "#43a047" : kind === "opening" ? "#fb8c00" : "var(--dfc-accent)";
     return [{ key: item.id, type: "marker", item, name, ents: list, eid: list[0], st: null, kind, on: n > 0, dim: false, unavail: false, color, value: this._look().markers !== "icon" ? value : "", icon: icon || kindIcon[kind] || "mdi:shape-outline", x: item.x, y: item.y, phantom: true }];
   },
@@ -9688,13 +9847,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const on = live(st) && st.state !== "off";
     const act = on && a.hvac_action && CLIMATE_ACTION[a.hvac_action] ? CLIMATE_ACTION[a.hvac_action] : null;
     const mode = live(st) ? st.state : "off";
-    const word = !live(st) ? dfT("offline") : act ? act.word : CLIMATE_MODE_WORD[mode] || (this._hass.formatEntityState ? this._hass.formatEntityState(st) : mode);
+    const word = !live(st) ? dfT("offline") : act ? act.word : CLIMATE_MODE_WORD[mode] || dfEntState(this._hass, st);
     const color = !on ? "#9e9e9e" : act ? act.color : (CLIMATE_MODES[mode] || CLIMATE_MODES.auto).color;
     let set = "";
     if (on) {
-      if (a.temperature != null) set = `Set ${this._num1(a.temperature)}°`;
-      else if (a.target_temp_low != null && a.target_temp_high != null) set = `Set ${this._num1(a.target_temp_low)}–${this._num1(a.target_temp_high)}°`;
-      else if (a.target_humidity != null) set = `Set ${a.target_humidity}%`;
+      if (a.temperature != null) set = dfT("per.set_t", { v: this._num1(a.temperature) });
+      else if (a.target_temp_low != null && a.target_temp_high != null) set = dfT("per.set_range", { lo: this._num1(a.target_temp_low), hi: this._num1(a.target_temp_high) });
+      else if (a.target_humidity != null) set = dfT("per.set_h", { v: a.target_humidity });
     }
     const room = this._roomSensors(item, clim);
     const own = this._dev(item.id).own_temp !== "off";
@@ -9939,7 +10098,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!(g.v > 0) || g.v < min) continue;
       const n = g.list.length;
       const fmt = g.unit === "W" ? fmtW(g.v) : fmtKwh(g.v);
-      const name = n > 1 ? `${g.ar.name || area} · ${n} devices` : g.list[0].name;
+      const name = n > 1 ? dfT("energy.room_devices", { room: g.ar.name || area, n }) : g.list[0].name;
       const item = { id: `energy:${area}`, name, main_entity: g.list[0].ent, entities: g.list.map((x) => x.ent), x: g.ar.x, y: g.ar.y, area_id: area };
       const sp = this._chipSpec(item, name, { lines: [n > 1 ? `${n} · ${fmt}` : fmt], icon: "mdi:flash", ents: item.entities.filter((e) => this._hass.states[e]), kind: "reading", cls: "en" });
       sp.color = E_COLORS[g.i % E_COLORS.length];
@@ -10142,8 +10301,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     const ents = [...want].filter((e) => real.states[e]);
     const start = new Date(Date.now() - this._rpSpan()).toISOString();
+    const maps = new Set(Object.values((this._a || {}).robots || {}).map((r) => r && r.source).filter(Boolean));
+    const plain = (e) => domainOf(e) === "sensor" && !maps.has(e);
     const q = (ids, full) => (ids.length ? real.callWS({ type: "history/history_during_period", start_time: start, entity_ids: ids, minimal_response: !full, no_attributes: !full, significant_changes_only: false }) : Promise.resolve({}));
-    rp.loading = Promise.all([q(ents.filter((e) => domainOf(e) !== "sensor"), true), q(ents.filter((e) => domainOf(e) === "sensor"), false)])
+    rp.loading = Promise.all([q(ents.filter((e) => !plain(e)), true), q(ents.filter(plain), false)])
       .then(([x, y]) => {
         const data = {};
         for (const [e, rows] of Object.entries({ ...x, ...y })) data[e] = rows.map((r) => ({ t: (r.lu || r.lc) * 1000, s: r.s, a: r.a })).filter((r) => r.t).sort((m, n) => m.t - n.t);
@@ -10197,6 +10358,29 @@ Object.assign(DeviceFloorplanCard.prototype, {
     rp.snapT = rp.t;
     rp.snapBase = real;
     return rp.snap;
+  },
+
+  _rpPlaces(eid, cfg) {
+    const data = (this._rp && this._rp.data) || {};
+    for (const k of ["vacuum_position", "robot_position", "position_mm", "position"]) for (const e of [cfg && cfg.source, eid]) {
+      const pts = (data[e] || []).map((r) => ({ t: r.t, p: rbPt((r.a || {})[k]) })).filter((r) => r.p).map((r) => ({ t: r.t, ...r.p }));
+      if (pts.length) return pts;
+    }
+    return [];
+  },
+
+  _rbData(eid, cfg) {
+    const d = rbRead(this._hass, eid, cfg, this._rbRedraw());
+    if (!this._rpIn()) return d;
+    const T = this._now(), pts = this._rpPlaces(eid, cfg).filter((p) => p.t <= T);
+    const rows = ((this._rp.data || {})[eid] || []).filter((r) => r.t <= T), act = (r) => RB_ACTIVE.includes(r.s);
+    let i = rows.length - 1;
+    while (i >= 0 && !act(rows[i])) i--;
+    const end = i < 0 ? 0 : i < rows.length - 1 ? rows[i + 1].t : T;
+    while (i > 0 && act(rows[i - 1])) i--;
+    const run = i < 0 ? [] : pts.filter((p) => p.t >= rows[i].t && p.t <= end);
+    const now = rbRead(this._live || this._hass, eid, cfg);
+    return { ...d, dock: d.dock || now.dock || (pts.length || now.state !== "docked" ? null : now.pos), pos: pts.length ? pts[pts.length - 1] : null, lines: run.length > 1 ? [run] : [], trail: this._rpPlaces(eid, cfg).length > 1 };
   },
 
   _rpSeek(t, light = false) {
@@ -10702,7 +10886,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         return `${E_COL[k]} ${from.toFixed(0)}% ${((acc / h.tot) * 100).toFixed(0)}%`;
       }).join(", ");
       const lab = hh === 0 ? d.toLocaleDateString(dfLocale(), { weekday: "short" }) : hh % 3 === 0 ? p2(hh) : "";
-      return `<i class="hr ${sel === h.ts ? "on" : ""} ${hh === 0 ? "day" : ""}" data-at="${h.ts}" title="${cesc(`${this._rpWhen(h.ts).day} ${p2(hh)}:00–${p2((hh + 1) % 24)}:00 · ${fmtKwh(h.tot)}`)}"><b style="height:${h.tot ? Math.round(3 + 27 * (h.tot / max)) : 2}px;background:${stops ? `linear-gradient(to top, ${stops})` : "var(--divider-color, rgba(0,0,0,.15))"}"></b>${lab ? `<small>${cesc(lab)}</small>` : ""}</i>`;
+      return `<i class="hr ${sel === h.ts ? "on" : ""} ${hh === 0 ? "day" : ""}" data-at="${h.ts}" title="${cesc(`${this._rpWhen(h.ts).day} ${rpClock(h.ts)}–${rpClock(h.ts + 3600000)} · ${fmtKwh(h.tot)}`)}"><b style="height:${h.tot ? Math.round(3 + 27 * (h.tot / max)) : 2}px;background:${stops ? `linear-gradient(to top, ${stops})` : "var(--divider-color, rgba(0,0,0,.15))"}"></b>${lab ? `<small>${cesc(lab)}</small>` : ""}</i>`;
     }).join("");
     const idx = sel === "day" ? 0 : sel === "now" ? 25 : 1 + hrs.findIndex((h) => h.ts === sel);
     return `<div class="escrub"><div class="etrack ${typeof sel === "number" ? "pick" : ""}" style="grid-template-columns:3fr repeat(24, minmax(0, 1fr)) 2.2fr"><i class="end ${sel === "day" ? "on" : ""}" data-at="day">${dfT("energy.last24")}</i>${cols}<i class="end ${sel === "now" ? "on" : ""}" data-at="now">${dfT("rp.now")}</i></div><input type="range" class="erange" min="0" max="25" step="1" value="${idx}" aria-label="${dfT("energy.scrub")}" aria-valuetext="${cesc(this._eWhen())}"></div>`;
@@ -10710,10 +10894,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   _eWhen() {
     const sel = this._eSel();
-    const p = (h) => String(h).padStart(2, "0");
     if (sel === "day" || sel === "now") return sel === "day" ? dfT("energy.last24") : dfT("energy.now_live");
-    const h = new Date(sel).getHours();
-    return `${this._rpWhen(sel).day} ${p(h)}:00–${p((h + 1) % 24)}:00`;
+    return `${this._rpWhen(sel).day} ${rpClock(sel)}–${rpClock(sel + 3600000)}`;
   },
 });
 Object.assign(DeviceFloorplanCard.prototype, {
@@ -10858,7 +11040,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (k) n[k] = (n[k] || 0) + 1;
     }
     this._apA = a;
-    this._aps = Object.keys(n).sort((x, y) => n[y] - n[x] || x.localeCompare(y));
+    this._aps = Object.keys(n).sort((x, y) => n[y] - n[x] || x.localeCompare(y, dfLocale()));
     return this._aps;
   },
 
@@ -10998,10 +11180,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return all.find((e) => ok(e) && live(this._hass.states[e])) || all.find(ok) || null;
   },
 
-  _asItself(item, name, lead) {
+  _asItself(item, name, lead, ov = this._overlay) {
     const hass = this._hass;
     const st = lead && hass.states[lead];
     if (!st) return null;
+    const lvl = this._lvl(item, ov, lead);
+    if (lvl) return { ...this._chipSpec(item, name, { lines: [lvl.text], ents: [lead], kind: "reading" }), rd: { lx: lvl.text, unit: "", dark: lvl.dark } };
     const k = kindOf(lead, st);
     if (domainOf(lead) === "climate") return this._climateChip(item, name, lead, null, null, { compact: true });
     if (k === "temperature" || k === "humidity") {
@@ -11046,7 +11230,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const st = this._hass.states[eid];
     if (!st || !live(st)) return "—";
     try {
-      if (this._hass.formatEntityState) return this._hass.formatEntityState(st);
+      if (this._hass.formatEntityState) return dfEntState(this._hass, st);
     } catch (_e) {
     }
     return `${st.state}${st.attributes.unit_of_measurement ? ` ${st.attributes.unit_of_measurement}` : ""}`;
@@ -11056,6 +11240,30 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const hass = this._hass, all = this._allowed(item).filter((e) => hass.states[e] && dfcCat(e) !== "diagnostic");
     const kind = (e) => luxKind(e, hass.states[e]);
     return all.find((e) => kind(e) === "num") || all.find((e) => kind(e) === "state") || null;
+  },
+
+  _lvlCands(item) {
+    const hass = this._hass, own = (e) => ((hass.entities || {})[e] || {}).translation_key === "light_level";
+    return this._allowed(item).filter((e) => hass.states[e] && !this._aux(e) && (plainNum(e, hass.states[e]) || luxKind(e, hass.states[e]))).sort((x, y) => own(y) - own(x));
+  },
+
+  _lvl(item, ov, e) {
+    const m = (this._per(item, ov).lvl || {})[e], st = this._hass.states[e];
+    if (m == null || !num(m) || !plainNum(e, st) || !live(st) || !num(st.state)) return null;
+    const dark = Number(st.state) <= Number(m);
+    return { dark, text: dark ? dfT("lux.dark") : dfT("lux.light") };
+  },
+
+  _isLightRead(item, ov, e) {
+    const st = this._hass.states[e];
+    return !!luxKind(e, st) || ((this._hass.entities || {})[e] || {}).translation_key === "light_level" || !!this._lvl(item, ov, e);
+  },
+
+  _luxRd(item, ov, e) {
+    const st = this._hass.states[e], lvl = this._lvl(item, ov, e);
+    if (lvl) return { lx: lvl.text, unit: "", dark: lvl.dark };
+    const word = luxKind(e, st) === "state", u = (st.attributes.unit_of_measurement || "").toLowerCase();
+    return { lx: this._fmtLux(e), unit: !word && (u === "lx" || u === "lux") ? "lx" : "", dark: word && live(st) && !luxLit(e, st) };
   },
 
   _fmtLux(eid) {
@@ -11167,12 +11375,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
       setTimeout(() => Promise.resolve(this._rp.loading).catch(() => {}).then(() => this._rpLoad()).then(seek), 0);
     }
     this._popup = null;
-    this._menu = false;
+    this._menuShut();
     this._update(true);
   },
 
   _update(force = false) {
     if (!this._hass || !this._config || !this.shadowRoot) return;
+    if (this._dm) return;
     if (document.hidden || !this.isConnected) {
       this._dirty = true;
       return;
@@ -11392,7 +11601,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     for (const el of this.shadowRoot.querySelectorAll("[data-ent]")) {
       el.hass = this._hass;
-      el.stateObj = this._hass.states[el.dataset.ent];
+      const eso = this._hass.states[el.dataset.ent];
+      el.stateObj = el.dataset.lit && eso ? { ...eso, state: "on" } : eso;
     }
     const img = this.shadowRoot.querySelector("img.plan");
     if (img && a.image_fallback_url && !this._imgFailed && !img._dfErr) {
@@ -11451,6 +11661,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const menu = this.shadowRoot.querySelector(".lmenu");
     if (!card || !btn || !menu) return;
     const c = card.getBoundingClientRect();
+    const at = this._menuAt, top = menu.scrollTop;
     menu.style.maxHeight = `${Math.max(120, c.height - 12)}px`;
     const b = btn.getBoundingClientRect();
     const m = menu.getBoundingClientRect();
@@ -11486,7 +11697,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
       y = b.top - m.height - 8;
     }
     x = Math.max(c.left + 6, Math.min(c.right - m.width - 6, x));
+    if (at && (pos === "left" || pos === "right")) y = c.top + at.y;
     y = Math.max(c.top + 6, Math.min(c.bottom - m.height - 6, y));
+    this._menuAt = { x: x - c.left, y: y - c.top, h: Math.max(120, c.height - 12), s: at && at.s };
+    if (at && at.s && !top) menu.scrollTop = at.s;
+    if (!menu._sc) { menu._sc = true; menu.addEventListener("scroll", () => this._menuAt && (this._menuAt.s = menu.scrollTop), { passive: true }); }
     menu.style.left = `${x - c.left}px`;
     menu.style.top = `${y - c.top}px`;
     menu.style.visibility = "visible";
@@ -11592,7 +11807,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       st = { x: e.clientX, y: e.clientY, t: Date.now() };
     });
     box.addEventListener("pointerup", (e) => {
-      if (!st || this._floorStack().length < 2 || this._config.floor_swipe === false || (this._zoomBusy && this._zoomBusy())) return (st = null);
+      if (!st || this._floorStack().length < 2 || this._config.floor_swipe === false || this._held || (this._zoomBusy && this._zoomBusy())) return (st = null);
       const dx = e.clientX - st.x;
       const dy = e.clientY - st.y;
       const fast = Date.now() - st.t < 700;
@@ -11906,7 +12121,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 
   _cleanLegendHtml() {
-    if (this._overlay !== "cleaning" || !this._layerOn("cleaning", "fresh", true) || !Object.keys((this._a || {}).robots || {}).length) return "";
+    if (this._overlay !== "cleaning" || this._rpIn() || !this._layerOn("cleaning", "fresh", true) || !Object.keys((this._a || {}).robots || {}).length) return "";
     const sw = (c, t) => `<span class="cl"><i style="background:${c}"></i>${t}</span>`;
     return `<div class="heatleg cleanleg"><span class="ht">${this._mowerFor(this._a || {}, null) ? dfT("mow.last_cleaned") : dfT("clean.last_cleaned")}</span>${sw("rgba(33,150,243,.55)", dfT("clean.leg_now"))}${sw("rgba(76,175,80,.85)", dfT("clean.leg_fresh"))}${sw("rgba(255,152,0,.7)", dfT("clean.due"))}<span class="hb"></span><label class="hop" title="${dfT("leg.colour_strength")}"><ha-icon icon="mdi:circle-opacity"></ha-icon><input type="range" min="15" max="100" step="5" value="${this._cleanOp()}" data-cleanop="1" aria-label="${dfT("leg.colour_strength")}"></label></div>`;
   },
@@ -11928,7 +12143,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (this._tbOn()) return "";
     const r = this._rooms();
     const names = this._layerOn(this._overlay, "rooms", this._roomsDefault(this._overlay));
-    const ages = this._overlay === "cleaning" && this._layerOn("cleaning", "fresh", true);
+    const ages = this._overlay === "cleaning" && !this._rpIn() && this._layerOn("cleaning", "fresh", true);
     const ew = this._overlay === "energy" ? this._eRooms(2) : null;
     const rv = this._config.room_values && this._overlay === "live" ? this._roomVals(a) : null;
     const fa = this._config.focus_area;
@@ -11951,7 +12166,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const cls = r.style === "label" ? "label" : "pill";
       const cl = nw && this._mowerFor(a, id) ? dfT("mow.cleaning_l") : dfT("clean.cleaning_l"); 
       const age = nw ? `<small class="rage now">${cesc(nw.pct != null ? `${cl} · ${nw.pct}%` : cl)}</small>` : c ? `<small class="rage">${cesc(this._ageTxt(c))}</small>` : "";
-      const tap = this._overlay === "cleaning" && Object.keys(a.robots || {}).length ? ` data-croom="${cesc(id)}"` : "";
+      const tap = this._overlay === "cleaning" && !this._rpIn() && Object.keys(a.robots || {}).length ? ` data-croom="${cesc(id)}"` : "";
       const two = vv && names ? ` rvw${room.x < 12 ? " el" : room.x > 88 ? " er" : ""}` : "";
       const ol = id === this._olRoom;
       return `<div class="room ${cls}${two}${tap ? " ctap" : ""}${names || ol ? "" : " solo"}${ol ? " olsel" : ""}"${tap} style="left:${room.x}%;top:${room.y}%;font-size:${size}px;${nudge(room)}" title="${cesc(name)}">${icon}${names || ol ? cesc(name) : ""}${age}${pw}${ol && this._olTxt ? `<small class="olv">${cesc(this._olTxt)}</small>` : vv}</div>`;
@@ -12025,20 +12240,26 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const icon = s.icon || wic
       ? `<ha-icon icon="${cesc(s.icon || wic)}"></ha-icon>`
       : s.eid && this._hass.states[s.eid]
-        ? `<ha-state-icon data-ent="${cesc(s.eid)}"></ha-state-icon>`
+        ? `<ha-state-icon data-ent="${cesc(s.eid)}"${s.lit ? ' data-lit="1"' : ""}></ha-state-icon>`
         : `<ha-icon icon="mdi:help-circle-outline"></ha-icon>`;
     const noi = !!s.noicon || !!(s.item && this._per(s.item, this._overlay).noicon) || this._lookHere(s);
-    const cls = ["m", edgeCls(s.x, s.y, this._em), s.kind, s.on ? "on" : "off", s.dim ? "dim" : "", s.unavail ? "unavail" : "", this._hl === s.key ? "hl" : "", s.glow ? "glow" : "", s.extras && s.extras.length ? "hasx" : "", noi ? "noi" : "", this._pick && this._selId === s.item.id ? "sel" : "", s.ghost ? "ghost" : ""].join(" ");
+    const cls = ["m", edgeCls(s.x, s.y, this._em), s.kind, s.on ? "on" : "off", s.dim ? "dim" : "", s.unavail ? "unavail" : "", this._hl === s.key ? "hl" : "", s.glow ? "glow" : "", (s.extras && s.extras.length) || (s.reads && s.reads.length) ? "hasx" : "", noi ? "noi" : "", this._pick && this._selId === s.item.id ? "sel" : "", s.ghost ? "ghost" : ""].join(" ");
     let lc = "";
     if (s.kind === "light" && s.on) {
       const st0 = s.eid && this._hass.states[s.eid];
       const rgb = bulbRgb(st0 ? st0.attributes : {}, s.item.light && s.item.light.color);
       if (rgb) lc = `;--dfc-lc:rgb(${rgb})`;
     }
-    const xs = s.extras && s.extras.length ? `<span class="xs">${s.extras.map((x) => `<span class="xl">${x.icon ? `<ha-icon icon="${cesc(x.icon)}"></ha-icon>` : `<ha-state-icon data-ent="${cesc(x.eid)}"></ha-state-icon>`}${cesc(x.text)}</span>`).join("")}</span>` : "";
+    const xl = s.extras && s.extras.length ? `<span class="xs">${s.extras.map((x) => `<span class="xl">${x.icon ? `<ha-icon icon="${cesc(x.icon)}"></ha-icon>` : `<ha-state-icon data-ent="${cesc(x.eid)}"></ha-state-icon>`}${cesc(x.text)}</span>`).join("")}</span>` : "";
+    const xs = s.reads && s.reads.length ? `<span class="xs lxw">${s.reads.map((r) => `<span class="lxr">${this._luxHtml(r)}</span>`).join("")}${xl.replace('class="xs"', 'class="xsn"')}</span>` : xl;
     const bond = "";
     const label = `${s.name}${s.st ? ` · ${this._fmt(s.eid)}` : ""}`;
-    return `<button class="${cls}" style="left:${s.x}%;top:${s.y}%;--dfc-c:${s.color}${lc}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(label)}"><span class="ic">${icon}${bond}${s.badge && !noi ? `<span class="bdg">${cesc(s.badge)}</span>` : ""}</span>${s.badge && noi ? `<span class="bdg nb">${cesc(s.badge)}</span>` : ""}${s.value ? `<span class="val">${cesc(s.value)}</span>` : ""}${xs}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}${s.item.ofName ? `<br><small>${dfT("net.through", { d: cesc(s.item.ofName) })}${(s.item.conns || []).length ? ` · ${cesc(s.item.conns.map((c) => (CONNS[c] || { label: c }).label).join(" + "))}` : ""}</small>` : ""}</span></button>`;
+    const bri = noi ? "" : this._dimRing(s);
+    return `<button class="${cls}" style="left:${s.x}%;top:${s.y}%;--dfc-c:${s.color}${lc}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(label)}"><span class="ic${bri ? " br" : ""}">${bri}${icon}${bond}${s.badge && !noi ? `<span class="bdg">${cesc(s.badge)}</span>` : ""}</span>${s.badge && noi ? `<span class="bdg nb">${cesc(s.badge)}</span>` : ""}${s.value ? `<span class="val">${cesc(s.value)}</span>` : ""}${xs}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}${s.item.ofName ? `<br><small>${dfT("net.through", { d: cesc(s.item.ofName) })}${(s.item.conns || []).length ? ` · ${cesc(s.item.conns.map((c) => (CONNS[c] || { label: c }).label).join(" + "))}` : ""}</small>` : ""}</span></button>`;
+  },
+
+  _luxHtml(r) {
+    return `<span class="t"><ha-icon class="lxs ${r.dark ? "dk" : ""}" icon="${cesc(r.icon || (r.dark ? "mdi:weather-night" : "mdi:white-balance-sunny"))}"></ha-icon>${cesc(r.lx)}${r.lx !== "—" && r.unit ? `<span class="lxu">${cesc(r.unit)}</span>` : ""}</span>`;
   },
 
   _chipHtml(s) {
@@ -12056,7 +12277,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (s.rd && !s.icon) {
       const t = s.rd.t ? `<span class="t">${cesc(s.rd.t.replace(/\s?°C|\s?°F/, "°"))}</span>` : "";
       const h = s.rd.h ? `<span class="${t ? "h" : "t"}"><ha-icon icon="mdi:water"></ha-icon>${cesc(s.rd.h)}</span>` : "";
-      const lx = s.rd.lx ? `<span class="t"><ha-icon class="lxs ${s.rd.dark ? "dk" : ""}" icon="${s.rd.dark ? "mdi:weather-night" : "mdi:white-balance-sunny"}"></ha-icon>${cesc(s.rd.lx)}${s.rd.lx !== "—" && s.rd.unit ? `<span class="lxu">${cesc(s.rd.unit)}</span>` : ""}</span>` : "";
+      const lx = s.rd.lx ? this._luxHtml(s.rd) : "";
       return `<button class="chip rd ${s.cls} ${this._hl === s.key ? "hl" : ""} ${this._pick && this._selId === s.item.id ? "sel" : ""} ${s.ghost ? "ghost" : ""}" style="left:${s.x}%;top:${s.y}%;${s.color ? `--dfc-c:${s.color}` : ""}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name}: ${s.lines.join(", ")}`)}"><span class="tc">${t}${h}${lx}</span>${xl}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}</span></button>`;
     }
     const first = s.icon ? `<span class="ico"><ha-icon icon="${cesc(s.icon)}"></ha-icon>${cesc(s.lines[0] || "")}</span>` : `<span class="l1">${cesc(s.lines[0] || "")}</span>`;
@@ -12090,48 +12311,56 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const on = this._layerOn(ov, name, this._layerDefault(ov, name));
       return `<button class="${on ? "on" : ""}" data-lay="${name}">${tick(on)}<ha-icon icon="${icon}"></ha-icon>${label}</button>`;
     };
+    const group = (name, icon, label, parts, body) => {
+      const n = parts.filter((k) => this._layerOn(ov, k, this._layerDefault(ov, k))).length;
+      const on = this._layerOn(ov, name, this._layerDefault(ov, name)) && (!parts.length || n > 0), open = this._lexp === name;
+      const some = n < parts.length;
+      return `<div class="lgr ${on ? "on" : ""}"><button class="leye ${on ? "on" : ""}" data-lay="${name}" aria-pressed="${on}" aria-label="${label}">${tick(on)}</button><button class="lnm" data-lexp="${name}" aria-expanded="${open}"><ha-icon icon="${icon}"></ha-icon><span>${label}</span>${parts.length ? `<i class="lct ${some ? "" : "no"}">${n}/${parts.length}</i>` : ""}<ha-icon class="lar" icon="${open ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon></button></div><div class="llpanel ${open ? "" : "shut"} ${on ? "" : "faint"}">${body}</div>`;
+    };
+    const part = (k, icon, label) => { const on = this._layerOn(ov, k, this._layerDefault(ov, k)); return `<button class="chk ${on ? "on" : ""}" data-lay="${cesc(k)}">${chk(on)}${icon ? `<ha-icon icon="${icon}"></ha-icon>` : ""}${label}</button>`; };
+    const rp = this._rpIn();
     const sunp = (ov === "live" || ov === "comfort") && a && a.north != null && this._sunLoc() ? lay("sunpath", "mdi:white-balance-sunny", dfT("lay.sunpath")) : "";
-    const comfort = ov === "comfort" ? `${lay("heat", "mdi:thermometer-lines", dfT("lay.heat"))}${lay("labels", "mdi:thermometer", dfT("lay.labels"))}${lay("clim", "mdi:air-conditioner", dfT("lay.clim"))}${this._tbCan() ? lay("thermal", "mdi:home-thermometer-outline", dfT("tb.thermal")) : ""}` : "";
-    const reset = this._lay[ov] || ((this._lay._all || {}).night) || (ov === "network" && Object.keys(lsGet(`dfc_net_${this._lsKey()}`) || {}).length) ? `<hr><button data-layreset="1"><ha-icon icon="mdi:restore"></ha-icon>${dfT("lay.reset")}</button>` : "";
+    const comfort = ov === "comfort" ? `${lay("heat", "mdi:thermometer-lines", dfT("lay.heat"))}${lay("labels", "mdi:thermometer", dfT("lay.labels"))}${lay("clim", "mdi:air-conditioner", dfT("lay.clim"))}${this._tbCan() && !rp ? lay("thermal", "mdi:home-thermometer-outline", dfT("tb.thermal")) : ""}` : "";
+    const anyOwn = this._lay[ov] || ((this._lay._all || {}).night) || (ov === "network" && Object.keys(lsGet(`dfc_net_${this._lsKey()}`) || {}).length);
+    const reset = `<div class="lrst ${anyOwn ? "" : "shut"}"><hr><button data-layreset="1"><ha-icon icon="mdi:restore"></ha-icon>${dfT("lay.reset")}</button></div>`;
     const running = (this._rb || []).some((r) => r.active);
-    const rpath = (ov === "live" && (this._rb || []).length) || ov === "cleaning" ? lay("rpath", "mdi:vector-polyline", ov === "cleaning" && !running ? dfT("lay.path_last") : dfT("lay.path")) : "";
-    const fresh = ov === "cleaning" ? lay("fresh", "mdi:clock-check-outline", this._mowerFor(a || {}, null) ? dfT("mow.last_cleaned") : dfT("clean.last_cleaned")) : "";
+    const rpath = (!rp || (this._rb || []).some((r) => r.d.trail)) && ((ov === "live" && (this._rb || []).length) || ov === "cleaning") ? lay("rpath", "mdi:vector-polyline", ov === "cleaning" && !running ? dfT("lay.path_last") : dfT("lay.path")) : "";
+    const fresh = ov === "cleaning" && !rp ? lay("fresh", "mdi:clock-check-outline", this._mowerFor(a || {}, null) ? dfT("mow.last_cleaned") : dfT("clean.last_cleaned")) : "";
     const secAll = ov === "security" ? lay("all", "mdi:shield-search", dfT("lay.all_sensors")) : "";
     const opLeg = ov === "security" && this._a && this._opList(this._a).some((o) => this._opShow(o) === "drawn") ? lay("opleg", "mdi:map-legend", dfT("net.legend")) : "";
     const camItems = (ov === "live" || ov === "security") && this._a ? this._items(this._a).filter((it) => this._camOf(it)) : [];
-    const camsOn = camItems.length && this._layerOn(ov, "cams", false);
-    const snaps = camItems.length && this._rpOn() ? `<button class="dis" disabled title="${dfT("lay.no_cam_replay")}"><ha-icon class="eye" icon="mdi:eye-off-outline"></ha-icon><ha-icon icon="mdi:cctv-off"></ha-icon>${dfT("lay.cams_not_replay")}</button>` : camItems.length ? lay("cams", "mdi:cctv", dfT("lay.cams")) + (camsOn && camItems.length > 1 ? camItems.map((it) => lay(`cam:${it.id}`, "mdi:circle-small", cesc(this._dev(it.id).name || it.name)).replace("<button ", '<button style="padding-left:28px" ')).join("") : "") : "";
+    const snaps = !camItems.length || rp ? ""
+      : camItems.length < 2 ? lay("cams", "mdi:cctv", dfT("lay.cams"))
+        : group("cams", "mdi:cctv", dfT("lay.cams"), camItems.map((it) => `cam:${it.id}`), camItems.map((it) => part(`cam:${it.id}`, "", cesc(this._dev(it.id).name || it.name))).join(""));
     const elec = ov === "energy" ? `${lay("fill", "mdi:texture-box", dfT("lay.fill"))}${lay("flow", "mdi:transit-connection-variant", dfT("lay.flow"))}` : "";
     const hOn = a && a.house_plan ? this._layerOn("_all", "house", this._houseDefault(a)) : null;
     const house = hOn == null ? "" : `<button class="${hOn ? "on" : ""}" data-lay="house">${tick(hOn)}<ha-icon icon="mdi:home-outline"></ha-icon>${dfT("lay.house")}</button>`;
-    const nn = this._night(), nOn = (this._ns || { f: 0 }).f > 0 && (nn.overlays || []).includes(ov) && !this._llOn();
-    const night = nOn ? `<label class="lnight"><ha-icon icon="mdi:weather-night"></ha-icon><span>${dfT("lay.night")}</span><input type="range" min="20" max="100" step="5" value="${this._nightPct()}" data-nightop="1" aria-label="${dfT("lay.night")}"></label>` : "";
+    const nn = this._night(), nOn = (this._ns || { f: 0 }).f > 0 && (nn.overlays || []).includes(ov);
+    const night = nOn ? `<label class="lnight ${this._llOn() ? "shut" : ""}"><ha-icon icon="mdi:weather-night"></ha-icon><span>${dfT("lay.night")}</span><input type="range" min="20" max="100" step="5" value="${this._nightPct()}" data-nightop="1" aria-label="${dfT("lay.night")}"></label>` : "";
     const act = ov === "live" && (this._ov("live").show || LIVE_DEFAULT).includes("motion") ? lay("activity", "mdi:pulse", dfT("lay.activity")) : "";
     const ppl = this._peopleShown(true) ? lay("people", "mdi:account-multiple-outline", dfT("ov.people")) : "";
     const lmk = ov === "lights" ? lay("lmarkers", "mdi:lightbulb-outline", dfT("lay.lmarkers")) : "";
-    const lux = ov === "lights" && a && this._items(a).some((it) => !it.phantom && this._luxEnt(it)) ? lay("lux", "mdi:white-balance-sunny", dfT("lay.lux")) : "";
-    const llOn = ov === "lights" && a && Number(a.real_width_m) > 0 && this._layerOn("lights", "levels", false), llSim = this._llSimOn();
-    const lev = ov === "lights" && a && Number(a.real_width_m) > 0 ? `${lay("levels", "mdi:crop-free", dfT("lay.levels"))}${llOn ? this._llMenuHtml(llSim, chk) : ""}` : "";
+    const lux = ov === "lights" && a && this._items(a).some((it) => !it.phantom && (this._luxEnt(it) || this._specsFor(it, "lights", true).some((x) => x.rd))) ? lay("lux", "mdi:white-balance-sunny", dfT("lay.lux")) : "";
+    const lev = ov === "lights" && !rp && a && Number(a.real_width_m) > 0 ? group("levels", "mdi:crop-free", dfT("lay.levels"), [], this._llMenuHtml(this._llSimOn(), chk)) : "";
     let heatL = "";
     if ((ov === "live" || ov === "comfort") && a) {
       const has = this._hcHas(a);
       if (has.air || has.rads || has.ufh) {
-        const hcOn = this._layerOn(ov, "hc", true);
-        const part = (k, icon, label) => { const on = this._layerOn(ov, k, this._layerDefault(ov, k)); return `<button class="chk ${on ? "on" : ""}" data-lay="${k}">${chk(on)}<ha-icon icon="${icon}"></ha-icon>${label}</button>`; };
-        heatL = lay("hc", "mdi:thermometer", dfT("lay.hc")) + (hcOn ? `<div class="llpanel">${has.air ? part("air", "mdi:air-conditioner", dfT("lay.hc_air")) : ""}${has.rads ? part("rads", "mdi:radiator", dfT("lay.hc_rads")) : ""}${has.ufh ? part("ufh", "mdi:heating-coil", dfT("lay.hc_ufh")) : ""}</div>` : "");
+        const rows = [["air", "mdi:air-conditioner", "lay.hc_air"], ["rads", "mdi:radiator", "lay.hc_rads"], ["ufh", "mdi:heating-coil", "lay.hc_ufh"]].filter(([k]) => has[k]);
+        heatL = group("hc", "mdi:thermometer", dfT("lay.hc"), rows.map((r) => r[0]), rows.map(([k, ic, l]) => part(k, ic, dfT(l))).join(""));
       }
     }
     const general = `<h4>${dfT("layers")}</h4><button class="${rooms ? "on" : ""}" data-lay="rooms">${tick(rooms)}<ha-icon icon="mdi:label-outline"></ha-icon>${dfT("lay.rooms")}</button>${act}${ppl}${lmk}${lux}${lev}${house}${sunp}${comfort}${heatL}${rpath}${fresh}${secAll}${opLeg}${night}${snaps}${elec}`;
-    if (ov !== "network") return `<div class="lmenu" role="menu" style="visibility:hidden">${general}${reset}</div>`;
-    return `<div class="lmenu" role="menu" style="visibility:hidden">${general}<hr><h4>${dfT("net.connections")}</h4>
+    if (ov !== "network") return `<div class="lmenu" role="menu" style="${this._menuAt ? `left:${this._menuAt.x}px;top:${this._menuAt.y}px;max-height:${this._menuAt.h}px` : "visibility:hidden"}">${general}${reset}</div>`;
+    return `<div class="lmenu" role="menu" style="${this._menuAt ? `left:${this._menuAt.x}px;top:${this._menuAt.y}px;max-height:${this._menuAt.h}px` : "visibility:hidden"}">${general}<hr><h4>${dfT("net.connections")}</h4>
       <button class="chk ${!custom ? "on" : ""}" data-conn="__default">${chk(!custom)}<ha-icon icon="mdi:star-outline"></ha-icon>${dfT("net.default")}</button>
       ${present.map((cn) => `<button class="chk ${custom && shown.includes(cn) ? "on" : ""}" data-conn="${cn}">${chk(custom && shown.includes(cn))}<ha-icon icon="${CONNS[cn].icon}"></ha-icon>${cesc(CONNS[cn].label)}</button>`).join("")}
       <hr>
-      ${hasZ ? `<button class="${n.links ? "on" : ""}" data-tg="links">${tick(n.links)}${dfT("net.zigbee_links")}</button>` : ""}
-      ${hasW ? `<button class="${n.wlinks ? "on" : ""}" data-tg="wlinks">${tick(n.wlinks)}${dfT("net.wifi_links")}</button>` : ""}
-      ${hasH || n.hubs === false ? `<button class="${n.hubs ? "on" : ""}" data-tg="hubs">${tick(n.hubs)}${dfT("net.hub_links")}</button>` : ""}
+      ${hasZ && !rp ? `<button class="${n.links ? "on" : ""}" data-tg="links">${tick(n.links)}${dfT("net.zigbee_links")}</button>` : ""}
+      ${hasW && !rp ? `<button class="${n.wlinks ? "on" : ""}" data-tg="wlinks">${tick(n.wlinks)}${dfT("net.wifi_links")}</button>` : ""}
+      ${(hasH || n.hubs === false) && !rp ? `<button class="${n.hubs ? "on" : ""}" data-tg="hubs">${tick(n.hubs)}${dfT("net.hub_links")}</button>` : ""}
       <button class="${n.legend ? "on" : ""}" data-tg="legend">${tick(n.legend)}${dfT("net.legend")}</button>
-      ${shown.includes("bluetooth") && this._people().some((p) => p.distance) ? `<hr><h4>${dfT("ov.people")}</h4>${lay("pdist", "mdi:account-badge-outline", dfT("lay.pdist"))}${this._layerOn(ov, "pdist", true) ? lay("pall", "mdi:radar", dfT("lay.pall")) : ""}` : ""}
+      ${!rp && shown.includes("bluetooth") && this._people().some((p) => p.distance) ? `<hr><h4>${dfT("ov.people")}</h4>${lay("pdist", "mdi:account-badge-outline", dfT("lay.pdist"))}${this._layerOn(ov, "pdist", true) ? lay("pall", "mdi:radar", dfT("lay.pall")) : ""}` : ""}
 ${reset}
     </div>`;
   },
@@ -12167,7 +12396,7 @@ ${reset}
       if (hubDrawn) lines.push(`<span><i class="dash"></i>${dfT("net.via_hub")}</span>`);
       const rts = showWifi ? specs.filter((s) => s.rt && s.rt.home) : [];
       if (rts.length && this._net.wlinks) lines.push(`<span><i class="cab"></i>${dfT("net.cable")}</span><span><i class="dash wf"></i>Wi-Fi</span>`);
-      if (lines.length) groups.push(lines.join(""));
+      if (lines.length && !this._rpIn()) groups.push(lines.join(""));
       if (rts.length) {
         const aps = this._apList();
         const by = {};
@@ -12190,7 +12419,7 @@ ${reset}
       const at = zm ? zm.at && zm.at * 1000 : this._zhaAt;
       const day = zm && at && new Date(at).toDateString() !== new Date().toDateString() ? { day: "numeric", month: "short" } : {};
       const busy = this._scanning || (zm && zm.scanning);
-      const t = at ? new Date(at).toLocaleString(dfLocale(), { ...day, hour: "2-digit", minute: "2-digit" }) : !zm ? "–" : busy ? "" : dfT("net.z2m_first");
+      const t = at ? dfClock(at, day) : !zm ? "–" : busy ? "" : dfT("net.z2m_first");
       groups.push(`<span class="upd" title="${at ? dfT("net.zha_at", { t }) : ""}"><button class="rf ${busy ? "busy" : ""}" data-refresh="1" title="${dfT(zm ? "net.z2m_scan" : "net.rescan")}"><ha-icon icon="mdi:refresh"></ha-icon>${busy ? dfT("net.scanning") : dfT("net.refresh")}</button>${zm && zm.failed && !busy ? `${dfT("net.z2m_failed")} · ` : ""}${t}</span>`);
     }
     if (withLayers) groups.push(this._layersBtn());
@@ -12259,6 +12488,7 @@ ${reset}
   },
 
   _ovActsHtml(ov) {
+    if (this._rpIn()) return "";
     const a = this._a || {};
     const b = [];
     if (ov === "cleaning" && (this._config.cleaning || {}).robot_buttons !== false) {
@@ -12692,14 +12922,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const st = e && this._hass.states[e];
     const dm = e ? domainOf(e) : "";
     const dc = (st && st.attributes.device_class) || "";
-    if (this._applOf(item)) return "it's running";
-    if (dm === "cover" || ["door", "window", "opening", "garage_door", "garage"].includes(dc)) return "it's open";
-    if (["motion", "moving", "vibration"].includes(dc)) return "motion is detected";
-    if (["occupancy", "presence"].includes(dc)) return "someone is there";
-    if (dm === "media_player") return "it's playing";
-    if (dm === "lock") return "it's unlocked";
-    if (dm === "climate") return "it's running";
-    return "it's on";
+    if (this._applOf(item)) return dfT("set.it_s_running");
+    if (dm === "cover" || ["door", "window", "opening", "garage_door", "garage"].includes(dc)) return dfT("set.it_s_open");
+    if (["motion", "moving", "vibration"].includes(dc)) return dfT("set.motion_is_detected");
+    if (["occupancy", "presence"].includes(dc)) return dfT("set.someone_is_there");
+    if (dm === "media_player") return dfT("set.it_s_playing");
+    if (dm === "lock") return dfT("set.it_s_unlocked");
+    if (dm === "climate") return dfT("set.it_s_running");
+    return dfT("set.it_s_on");
   },
 
   _xb(s) {
@@ -12789,7 +13019,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
       return;
     }
     if (t.closest("[data-menu]")) {
-      this._menu = !this._menu;
+      if (this._menu) this._menuShut();
+      else this._menu = true;
       this._fopen = false;
       return this._update(true);
     }
@@ -12843,7 +13074,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (t.closest("[data-refresh]")) return this._refreshZha();
     if (t.closest("[data-fbtn]")) {
       this._fopen = true;
-      this._menu = false;
+      this._menuShut();
       return this._update(true);
     }
     const fl = t.closest("[data-floor]");
@@ -12957,9 +13188,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
       return;
     }
+    const lx = t.closest("[data-lexp]");
+    if (lx) {
+      this._lexp = this._lexp === lx.dataset.lexp ? null : lx.dataset.lexp;
+      return this._update(true);
+    }
     const ly = t.closest("[data-lay]");
     if (ly) {
       const name = ly.dataset.lay;
+      if (this._layGroupTap(name)) return this._update(true);
       const ov = name === "house" ? "_all" : this._overlay;
       const dflt = name === "rooms" ? this._roomsDefault(ov) : name === "house" ? this._houseDefault(this._a || (this._sensor() || {}).attributes || {}) : this._layerDefault(ov, name);
       this._setLayer(ov, name, !this._layerOn(ov, name, dflt), dflt);
@@ -12976,7 +13213,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     if (t.closest(".lmenu")) return;
     if (this._menu) {
-      this._menu = false;
+      this._menuShut();
       this._update(true);
       if (!t.closest("[data-k]")) return;
     }
@@ -13198,6 +13435,40 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
   },
 
+  _rightAway(el) {
+    const win = this._popup && el && el.classList.contains("pop") && !(this._pick && el.classList.contains("prev"));
+    if (!win && !(this._menu && !(el && el.closest(".lmenu")))) return;
+    if (win) this._popup = null;
+    else this._menuShut();
+    this._update(true);
+  },
+
+  _layGroupTap(name) {
+    const ov = this._overlay, on = (k) => this._layerOn(ov, k, this._layerDefault(ov, k)), set = (k, v) => this._setLayer(ov, k, v, this._layerDefault(ov, k));
+    const a = this._a || {};
+    const parts = name === "hc" || ["air", "rads", "ufh"].includes(name) && ov !== "energy" ? Object.entries(this._hcHas(a)).filter((x) => x[1]).map((x) => x[0])
+      : name === "cams" ? this._items(a).filter((it) => this._camOf(it)).map((it) => `cam:${it.id}`) : [];
+    if (name === "hc" || name === "cams") {
+      if (parts.length < 2 && name === "cams") return false;
+      const show = !(on(name) && parts.some(on));
+      set(name, show);
+      if (show && !parts.some(on)) for (const k of parts) set(k, true);
+      return true;
+    }
+    const owner = name.startsWith("cam:") ? "cams" : ["air", "rads", "ufh"].includes(name) ? "hc" : name === "llrooms" || name === "llsug" ? "levels" : null;
+    if (!owner) return false;
+    const hidden = !on(owner);
+    set(name, hidden || !on(name));
+    if (hidden) set(owner, true);
+    return true;
+  },
+
+  _menuShut() {
+    this._menu = false;
+    this._lexp = null;
+    this._menuAt = null;
+  },
+
   _holdEl(t) {
     if (t.dataset.oplk) this._opLockRun(t.dataset.oplk, true);
     else if (t.dataset.op) this._opRun(t.dataset.op, true);
@@ -13239,15 +13510,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   _actWords(s, hold) {
     const multi = (s.phantom || s.item.bond || s.item.phantom) && !this._rdPhantom(s);
-    const W = { "more-info": "details", toggle: "switch on / off", readings: "readings with history", navigate: "open a dashboard", popup: "a popup card", none: "nothing", press: "press a button", network: "network info", robot: "robot panel", info: "info card" };
     if (hold) {
       const h = this._holdAction(s);
-      if (h && h !== "default") return W[h] || h;
-      return this._rdPhantom(s) ? "info card" : s.phantom ? "graphs" : this._lampBond(s.item) ? "info card" : "details";
+      if (h && h !== "default") return h;
+      return this._rdPhantom(s) ? "info" : s.phantom ? "graphs" : this._lampBond(s.item) ? "info" : "more-info";
     }
-    if (this._lampBond(s.item) && !this._dev(s.item.id).tap && !this._per(s.item, this._overlay).tap) return "switch all";
-    if (multi && !this._per(s.item, this._overlay).tap && !this._dev(s.item.id).tap) return "info card";
-    return W[this._tapAction(s)] || this._tapAction(s);
+    if (this._lampBond(s.item) && !this._dev(s.item.id).tap && !this._per(s.item, this._overlay).tap) return "all";
+    if (multi && !this._per(s.item, this._overlay).tap && !this._dev(s.item.id).tap) return "info";
+    return this._tapAction(s);
   },
 
   _pickNote(id, s) {
@@ -13556,6 +13826,194 @@ Object.assign(DeviceFloorplanCard.prototype, {
   _undoFor(eids) {
     const u = this._undo;
     return !!(u && Date.now() < u.until && eids.some((e) => u.ents.includes(e)));
+  },
+});
+const DIM_PX = 1.6;
+const _dimLast = new Map();
+const _dimQ = [];
+let _dimBusy = false;
+const dimmable = (st) => !!st && ((st.attributes || {}).supported_color_modes || []).some((m) => !["onoff", "unknown"].includes(m));
+const briPct = (st) => { const b = st && st.attributes && st.attributes.brightness; return st && st.state === "on" && num(b) && Number(b) > 0 ? Math.max(1, Math.round((Number(b) / 255) * 100)) : null; };
+
+async function dimRead(hass) {
+  if (_dimBusy) return;
+  _dimBusy = true;
+  let any = false;
+  const ask = async (e, from, to) => {
+    const r = await hass.callWS({ type: "history/history_during_period", start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(), entity_ids: [e], minimal_response: false, no_attributes: false, significant_changes_only: false, include_start_time_state: true }).catch(() => null);
+    let v = null;
+    for (const h of (r && r[e]) || []) v = briPct({ state: h.s, attributes: h.a || {} }) ?? v;
+    return v;
+  };
+  while (_dimQ.length) {
+    const { e, lc } = _dimQ.shift(), at = Date.parse(lc) || Date.now(), had = _dimLast.get(e);
+    let v = await ask(e, at - 1000, at);
+    if (v == null && had.v == null) v = await ask(e, Date.now() - 3 * 86400000, Date.now());
+    if (v != null && v !== had.v) {
+      _dimLast.set(e, { v, lc });
+      any = true;
+    }
+  }
+  _dimBusy = false;
+  if (any) window.dispatchEvent(new CustomEvent("dfc-dim"));
+}
+
+Object.assign(DeviceFloorplanCard.prototype, {
+  _dimEnts(s) {
+    if (!s || s.type !== "marker" || s.kind !== "light" || s.unavail) return [];
+    return (s.ents || []).filter((e) => domainOf(e) === "light" && live(this._hass.states[e]) && dimmable(this._hass.states[e]));
+  },
+
+  _dimOf(s) {
+    const ents = this._dimEnts(s);
+    if (!ents.length) return null;
+    const avg = (l) => (l.length ? Math.round(l.reduce((x, y) => x + y, 0) / l.length) : null);
+    const sts = ents.map((e) => this._hass.states[e]), now = avg(sts.map(briPct).filter((v) => v != null));
+    const real = this._rpT() == null && !this._dimO;
+    if (real) for (const st of sts) if (briPct(st) != null) _dimLast.set(st.entity_id, { v: briPct(st), lc: null });
+    if (now != null) return { v: now, on: true };
+    if (this._rpT() != null) return { v: null, on: false };
+    for (const st of sts) {
+      const c = _dimLast.get(st.entity_id);
+      if (!real || (c && c.lc === st.last_changed)) continue;
+      _dimLast.set(st.entity_id, { v: c ? c.v : null, lc: st.last_changed });
+      _dimQ.push({ e: st.entity_id, lc: st.last_changed });
+    }
+    if (_dimQ.length) setTimeout(() => dimRead(this._live || this._hass), 0);
+    return { v: avg(ents.map((e) => (_dimLast.get(e) || {}).v).filter((v) => v != null)), on: false };
+  },
+
+  _dimRing(s) {
+    if (this._overlay !== "live" && this._overlay !== "lights") return "";
+    const d = this._llSimNow() ? null : this._dimOf(s);
+    return d ? `<i class="bri ${d.on ? "" : d.v ? "off" : "off none"}" style="--p:${d.v || 0}"></i>` : "";
+  },
+
+  _dimHass(h) {
+    const o = this._dimO;
+    if (!o || !h) return h;
+    const off = o.till && o.ents.some((e) => h.states[e] && h.states[e].state === "off" && h.states[e].last_updated !== o.lu[e]);
+    if (o.till && (off || Date.now() > o.till || o.ents.every((e) => Math.abs((briPct(h.states[e]) ?? -9) - o.v) <= 1))) {
+      this._dimO = null;
+      return h;
+    }
+    const states = { ...h.states };
+    for (const e of o.ents) if (states[e]) states[e] = { ...states[e], state: "on", attributes: { ...states[e].attributes, brightness: Math.round((o.v * 255) / 100) } };
+    const r = Object.create(Object.getPrototypeOf(h), Object.getOwnPropertyDescriptors(h));
+    Object.defineProperty(r, "states", { value: states, enumerable: true, configurable: true, writable: true });
+    return r;
+  },
+
+  _dimAt(e, t) {
+    if (!t || !t.dataset || !t.dataset.k || this._config.embedded || this._pick || this._llSimNow() || this._rpT() != null || this._rpIn() || !["live", "lights"].includes(this._overlay) || this._isPreview()) return null;
+    const el = this._nearK(e, t), s = el && this._specs && this._specs.get(el.dataset.k), ents = this._dimEnts(s);
+    return ents.length ? { el, s, ents } : null;
+  },
+
+  _dimWaits() {
+    return !!(this._dm || (this._pd && this._pd.dim && this._pd.touch));
+  },
+
+  _dimOpen() {
+    const pd = this._pd, d = pd && pd.dim;
+    if (!d || pd.moved || this._dm) return;
+    const el = this.shadowRoot.querySelector(`.m[data-k="${CSS.escape(d.s.key)}"]`);
+    const box = el && el.closest(".box");
+    if (!box) return;
+    const cur = this._dimOf(d.s) || {}, v0 = cur.v || 1;
+    const all = d.s.ents.filter((e) => domainOf(e) === "light" && live(this._hass.states[e]));
+    const r = this.getBoundingClientRect(), b = el.getBoundingClientRect(), fr = (box.closest(".fr") || box).getBoundingClientRect();
+    const right = Math.max(0.35, Math.min(DIM_PX, (Math.min(r.right, window.innerWidth) - pd.x - 12) / Math.max(1, 100 - v0)));
+    const left = Math.max(0.35, Math.min(DIM_PX, (pd.x - Math.max(r.left, 0) - 12) / Math.max(1, v0 - 1)));
+    const dm = (this._dm = { ents: all, v0, v: v0, x0: pd.x, swept: false, el, right, left });
+    this._hideTip();
+    clearTimeout(this._armT);
+    const arc = document.createElement("i");
+    const cy = b.top + b.height / 2, cx = b.left + b.width / 2, R = Math.max(52, (parseFloat(getComputedStyle(el).getPropertyValue("--dfc-size")) || 34) * 1.65);
+    arc.className = `darc ${cy - fr.top < R + 38 ? "dn" : ""}`;
+    const tick = (i) => { const w = ((-210 + (240 * i) / 14) * Math.PI) / 180, c = Math.cos(w), s = Math.sin(w); return `<line x1="${(c * 38).toFixed(1)}" y1="${(s * 38).toFixed(1)}" x2="${(c * 51).toFixed(1)}" y2="${(s * 51).toFixed(1)}"/>`; };
+    arc.innerHTML = `<svg viewBox="-56 -56 112 112" aria-hidden="true">${Array.from({ length: 15 }, (_, i) => tick(i)).join("")}</svg><b></b>`;
+    const cls0 = el.className, near = [...box.querySelectorAll(".m, .chip")].filter((m) => { if (m === el) return false; const q = m.getBoundingClientRect(); return Math.hypot(q.left + q.width / 2 - cx, q.top + q.height / 2 - cy) < R + b.width / 2; });
+    near.forEach((m) => m.classList.add("dmf"));
+    el.classList.remove("off", "dim");
+    el.classList.add("on", "dm");
+    const sic = el.querySelector("ha-state-icon[data-ent]"), so = sic && this._hass.states[sic.dataset.ent];
+    if (so) sic.stateObj = { ...so, state: "on" };
+    el.appendChild(arc);
+    this._dimShow();
+    const mv = (ev) => {
+      if (ev.pointerId !== pd.id) return;
+      ev.stopPropagation();
+      const dx = ev.clientX - dm.x0;
+      if (!dm.swept && Math.abs(dx) < 6) return;
+      dm.swept = true;
+      const v = Math.max(1, Math.min(100, Math.round(dm.v0 + dx / (dx > 0 ? dm.right : dm.left))));
+      if (v === dm.v && this._dimO) return;
+      dm.v = v;
+      if (!dm.raf) dm.raf = requestAnimationFrame(() => {
+        dm.raf = 0;
+        if (this._dm !== dm) return;
+        this._dimO = { ents: dm.ents, v: dm.v };
+        this._hass = this._dimHass(this._live);
+        this._dimShow();
+        if (this._a) {
+          this._lightHtml(this._a);
+          this._lcPaint();
+        }
+      });
+    };
+    const tm = (ev) => ev.cancelable && ev.preventDefault();
+    const end = (ev, drop) => {
+      if (ev && ev.pointerId !== undefined && ev.pointerId !== pd.id) return;
+      window.removeEventListener("pointermove", mv, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", no, true);
+      window.removeEventListener("touchmove", tm, { capture: true });
+      window.removeEventListener("keydown", esc, true);
+      this._dm = null;
+      cancelAnimationFrame(dm.raf);
+      arc.remove();
+      dm.el.className = cls0;
+      near.forEach((m) => m.classList.remove("dmf"));
+      if (so) sic.stateObj = so;
+      if (!dm.swept && !drop) return this._update(true);
+      this._held = true;
+      this._pd = null;
+      this._dimO = null;
+      this._hass = this._live;
+      if (!drop && dm.swept) {
+        this._dimO = { ents: dm.ents, v: dm.v, till: Date.now() + 4000, lu: Object.fromEntries(dm.ents.map((e) => [e, (this._live.states[e] || {}).last_updated])) };
+        this._hass = this._dimHass(this._live);
+        this._hass.callService("light", "turn_on", { entity_id: dm.ents, brightness_pct: dm.v });
+        const own = this._dimO, clear = () => {
+          if (this._dimO !== own) return;
+          if (this._dimWaits()) return setTimeout(clear, 500);
+          this._dimO = null;
+          if (this._rpT() == null) this._hass = this._live;
+          this._update(true);
+        };
+        setTimeout(clear, 4100);
+      }
+      this._update(true);
+    };
+    const up = (ev) => end(ev, false), no = (ev) => end(ev, true);
+    const esc = (ev) => { if (ev.key === "Escape") { ev.stopPropagation(); end(null, true); } };
+    window.addEventListener("pointermove", mv, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", no, true);
+    window.addEventListener("touchmove", tm, { capture: true, passive: false });
+    window.addEventListener("keydown", esc, true);
+  },
+
+  _dimShow() {
+    const dm = this._dm;
+    if (!dm) return;
+    const st = this._hass.states[dm.ents.find((e) => (this._hass.states[e] || {}).state === "on") || dm.ents[0]];
+    const s = this._specs.get(dm.el.dataset.k), rgb = bulbRgb(st ? st.attributes : {}, s && s.item.light && s.item.light.color);
+    dm.el.style.setProperty("--dfc-lc", `rgb(${rgb})`);
+    const arc = dm.el.querySelector(".darc"), lit = Math.round((dm.v / 100) * 15);
+    arc.querySelectorAll("line").forEach((l, i) => l.classList.toggle("on", i < lit || i === 0));
+    arc.querySelector("b").textContent = `${dm.v}%`;
   },
 });
 Object.assign(DeviceFloorplanCard.prototype, {
@@ -14158,7 +14616,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       return `<line x1="${x0}" x2="${x1}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity=".12"/>${lab(axes[0], x0 - 4, "end")}${axes[1] ? lab(axes[1], x1 + 4, "start") : ""}`;
     }).join("");
     const t0 = Date.now() - 24 * 3600 * 1000;
-    const hm = (ms) => new Date(ms).toLocaleTimeString(hass.locale && hass.locale.language, { hour: "2-digit", minute: "2-digit" });
+    const hm = (ms) => dfClock(ms);
     const times = [0, 0.5, 1].map((f) => `<text x="${(x0 + f * (x1 - x0)).toFixed(1)}" y="140" text-anchor="${f === 0 ? "start" : f === 1 ? "end" : "middle"}" font-size="10" fill="currentColor" opacity=".6">${f === 1 ? dfT("time.now") : dfT("time.ago", { t: dfT("unit.h", { n: f ? 12 : 24 }) })}</text>`).join("");
     svg.innerHTML = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${first.c};stop-opacity:.28"/><stop offset="1" style="stop-color:${first.c};stop-opacity:0"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#${gid})"/>${ser.map((s0) => `<path d="${path(s0)}" fill="none" stroke="${s0.c}" stroke-width="2.2" stroke-linecap="round"${s0.dash ? ' stroke-dasharray="5 4"' : ""}/>`).join("")}${times}<line class="cx" y1="${y0}" y2="${y1}" stroke="currentColor" stroke-opacity=".35" visibility="hidden"/>${ser.map((s0, k) => `<circle class="cd${k}" r="3.5" fill="${s0.c}" stroke="var(--card-background-color, #fff)" stroke-width="1.5" visibility="hidden"/>`).join("")}`;
     el.querySelector(".rcl").innerHTML = ser.map((s0) => `<span class="${s0.dash ? "dash" : ""}" style="--c:${s0.c}">${s0.nm ? `${cesc(s0.nm)} ` : ""}${cesc(fmt(s0, s0.min))}–${cesc(fmt(s0, s0.max))}</span>`).join("");
@@ -14209,7 +14667,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     this._overlay = o;
     if (this.preview || this._fitHost) EDIT_OV = o;
     this._popup = null;
-    this._menu = false;
+    this._menuShut();
     this._update(true);
     if (this._onOv) this._onOv(o);
   },
@@ -14467,6 +14925,10 @@ const MP_CSS = `
 .mp .pics { display:flex; flex-direction:column; align-items:stretch; gap:2px; }
 .mp .pics .pis, .mp .pics .pv { font-size:12px; color: var(--secondary-text-color); }
 .mp .pics .pv input { display:inline-block; width:8em; }
+.mp .lvl { display:flex; flex-direction:column; gap:5px; margin:4px 0 8px; font-size:13px; } .mp .lvlt { color: var(--secondary-text-color); }
+.mp .lvlu { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; }
+.mp .lvl input { width:84px; box-sizing:border-box; font:inherit; padding:7px 10px; border-radius:8px; border:1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
+.mp .lvlr { margin-top:6px; } .mp .lvlr .lvl { margin:0; }
 .mp .mpx { display:flex; flex-direction:column; gap:6px; }
 .mp .mpxr { padding:6px 8px; border-radius:8px; background: color-mix(in srgb, var(--primary-color, #03a9f4) 8%, transparent); }
 .mp .mpxr.no { background: var(--secondary-background-color, rgba(0,0,0,.05)); opacity:.8; }
@@ -14726,20 +15188,20 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     const pr = this._propIds();
     const name = (id) => {
       const s = all.find((x) => x.attributes.plan_id === id);
-      return s ? s.attributes.plan_name || id : `${id} (not found)`;
+      return s ? s.attributes.plan_name || id : dfT("set.not_found", { id });
     };
     const free = all.filter((s) => !ids.includes(s.attributes.plan_id));
     const cur = ids[this._ftab];
     const inPr = pr.includes(cur);
     const anyPr = this._propIds(true);
     const whole = !!pr.length;
-    const scope = anyPr.length ? `<div class="fscope" role="group" aria-label="What the card includes"><button class="${whole ? "on" : ""}" data-fscope="prop">Whole property</button><button class="${whole ? "" : "on"}" data-fscope="sel">Only selected plans</button></div>` : "";
-    box.innerHTML = `${scope}<div class="ftabs" role="tablist">${ids.map((id, i) => `<button class="${i === this._ftab ? "on" : ""}" data-ft="${i}" role="tab" title="${cesc(name(id))}">${i + 1}</button>`).join("")}<button class="add" data-fadd="1" title="${whole ? "To add other plans, choose Only selected plans" : "Add a floor"}" ${free.length && !whole ? "" : "disabled"}>+</button></div>
-      <div class="fbody"><select class="flt" data-fsel="1" aria-label="Plan of this floor" ${inPr ? "disabled" : ""}>${(inPr ? all.filter((s) => s.attributes.plan_id === cur) : all).map((s) => `<option value="${cesc(s.attributes.plan_id)}" ${s.attributes.plan_id === cur ? "selected" : ""} ${ids.includes(s.attributes.plan_id) && s.attributes.plan_id !== cur ? "disabled" : ""}>${cesc(s.attributes.plan_name || s.attributes.plan_id)}</option>`).join("")}</select>
-      <button data-fmv="-1" title="Move left" ${inPr || this._ftab === 0 || pr.includes(ids[this._ftab - 1]) ? "disabled" : ""}><ha-icon icon="mdi:arrow-left"></ha-icon></button><button data-fmv="1" title="Move right" ${inPr || this._ftab >= ids.length - 1 ? "disabled" : ""}><ha-icon icon="mdi:arrow-right"></ha-icon></button><button data-fdel="1" title="Remove this floor from the card" ${inPr || ids.length < 2 ? "disabled" : ""}><ha-icon icon="mdi:delete-outline"></ha-icon></button></div>
-      ${inPr ? `<p class="fhint">Part of your property: the card shows its plans in this order. Change them in the Floorplan Editor → Settings &amp; tools → Property → Buildings &amp; floors.</p>` : ""}
-      ${whole ? `<p class="fhint">To add other plans, choose Only selected plans.</p>` : ""}
-      <p class="fhint">${ids.length > 1 ? "The Markers and Rooms below belong to this floor. On the card, the floor button under Layers switches floors." : "Add floors with + to switch between them on the card."}</p>`;
+    const scope = anyPr.length ? `<div class="fscope" role="group" aria-label="${dfH("set.what_the_card_includes")}"><button class="${whole ? "on" : ""}" data-fscope="prop">${dfH("set.whole_property")}</button><button class="${whole ? "" : "on"}" data-fscope="sel">${dfH("set.only_selected_plans")}</button></div>` : "";
+    box.innerHTML = `${scope}<div class="ftabs" role="tablist">${ids.map((id, i) => `<button class="${i === this._ftab ? "on" : ""}" data-ft="${i}" role="tab" title="${cesc(name(id))}">${i + 1}</button>`).join("")}<button class="add" data-fadd="1" title="${whole ? dfT("set.to_add_other_plans_choose_only") : dfT("set.add_a_floor")}" ${free.length && !whole ? "" : "disabled"}>+</button></div>
+      <div class="fbody"><select class="flt" data-fsel="1" aria-label="${dfH("set.plan_of_this_floor")}" ${inPr ? "disabled" : ""}>${(inPr ? all.filter((s) => s.attributes.plan_id === cur) : all).map((s) => `<option value="${cesc(s.attributes.plan_id)}" ${s.attributes.plan_id === cur ? "selected" : ""} ${ids.includes(s.attributes.plan_id) && s.attributes.plan_id !== cur ? "disabled" : ""}>${cesc(s.attributes.plan_name || s.attributes.plan_id)}</option>`).join("")}</select>
+      <button data-fmv="-1" title="${dfH("set.move_left")}" ${inPr || this._ftab === 0 || pr.includes(ids[this._ftab - 1]) ? "disabled" : ""}><ha-icon icon="mdi:arrow-left"></ha-icon></button><button data-fmv="1" title="${dfH("set.move_right")}" ${inPr || this._ftab >= ids.length - 1 ? "disabled" : ""}><ha-icon icon="mdi:arrow-right"></ha-icon></button><button data-fdel="1" title="${dfH("set.remove_this_floor_from_the_card")}" ${inPr || ids.length < 2 ? "disabled" : ""}><ha-icon icon="mdi:delete-outline"></ha-icon></button></div>
+      ${inPr ? `<p class="fhint">${dfH("set.part_of_your_property_the_card")}</p>` : ""}
+      ${whole ? `<p class="fhint">${dfH("set.to_add_other_plans_choose_only_2")}</p>` : ""}
+      <p class="fhint">${ids.length > 1 ? dfT("set.the_markers_and_rooms_below_belong") : dfT("set.add_floors_with_to_switch_between")}</p>`;
     box.querySelectorAll("[data-fscope]").forEach((b) => b.addEventListener("click", () => {
       const c = { ...this._config };
       if (b.dataset.fscope === "prop") {
@@ -14763,13 +15225,13 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       this._renderScenes();
     }));
     const bb = this.querySelector("#bigbtn span");
-    if (bb) bb.textContent = "Open the Card Editor";
+    if (bb) bb.textContent = dfT("set.open_the_card_editor");
     const ds = this.querySelector("#dsum");
     if (ds) {
       const c = this._config;
       const nOv = Array.isArray(c.overlays) && c.overlays.length ? c.overlays.length : this._engine()._overlays().length;
       const pos = (c.buttons || {}).position || "bottom";
-      ds.textContent = `${ids.map(name).join(" + ") || "No plan yet"} · ${nOv} overlays · Overlay Bar: ${String(pos).replace("rail_", "rail ").replace("_", " ")}`;
+      ds.textContent = dfT("set.overlays_overlay_bar", { join: ids.map(name).join(" + ") || dfT("set.no_plan_yet"), n: nOv, pos: dfT(`set.pos_${pos}`) });
     }
     if (this._big && cur && this._big.card._floor !== cur) {
       this._big.card._floor = cur;
@@ -14813,7 +15275,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       o.appendChild(this._form(
         [{ name: "property", selector: { boolean: {} } }],
         { property: this._config.property !== false },
-        { property: `Show the whole property (${prSt.attributes.property.name || "site plan"}: site plan, House floors and buildings)` },
+        { property: dfT("set.show_the_whole_property_site_plan", { name: prSt.attributes.property.name || dfT("set.site_plan") }) },
         (v) => {
           const c = { ...this._config };
           if (v.property === false) c.property = false;
@@ -14826,10 +15288,10 @@ class DeviceFloorplanCardEditor extends HTMLElement {
     if (ids.length > 1 && o) {
       o.appendChild(this._form(
         [
-          { name: "default_floor", selector: { select: { options: [{ value: "", label: "The last one shown on this screen" }, ...ids.map((id) => ({ value: id, label: name(id) }))], mode: "dropdown" } } },
+          { name: "default_floor", selector: { select: { options: [{ value: "", label: dfT("set.the_last_one_shown_on_this") }, ...ids.map((id) => ({ value: id, label: name(id) }))], mode: "dropdown" } } },
         ],
         { default_floor: this._config.default_floor || "" },
-        { default_floor: "Floor when the card opens" },
+        { default_floor: dfT("set.floor_when_the_card_opens") },
         (v) => {
           const c = { ...this._config };
           if (v.default_floor) {
@@ -14872,13 +15334,13 @@ class DeviceFloorplanCardEditor extends HTMLElement {
   }
 
   _ovOptions() {
-    return [...[...OVERLAY_ORDER, "energy", "cleaning"].map((o) => ({ value: o, label: NEW_OVERLAYS.includes(o) ? `${OVERLAYS[o].label} ✨ new` : OVERLAYS[o].label })), ...this._custom().map((c) => ({ value: c.id, label: c.name || "Custom" }))];
+    return [...[...OVERLAY_ORDER, "energy", "cleaning"].map((o) => ({ value: o, label: NEW_OVERLAYS.includes(o) ? dfT("set.new", { label: OVERLAYS[o].label }) : OVERLAYS[o].label })), ...this._custom().map((c) => ({ value: c.id, label: c.name || dfT("set.custom") }))];
   }
 
   _schemas() {
     const ovOpts = this._ovOptions();
     const alertOvs = ovOpts.filter((o) => !["security", "plan", "people"].includes(o.value)).map((o) => ({ value: o.value, label: (this._config.overlay_names || {})[o.value] || (OVERLAYS[o.value] ? OVERLAYS[o.value].label : o.label) }));
-    const conns = [{ value: "all", label: "All connections" }, ...CONN_ORDER.map((c) => ({ value: c, label: CONNS[c].label }))];
+    const conns = [{ value: "all", label: dfT("set.all_connections") }, ...CONN_ORDER.map((c) => ({ value: c, label: CONNS[c].label }))];
     const rail = String((this._config.buttons || {}).position || "").startsWith("rail_");
     return {
       general: [
@@ -14889,65 +15351,65 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       buttons: [
         { name: "overlays", selector: { select: { options: ovOpts, multiple: true, reorder: true, mode: "list" } } },
         { name: "default_overlay", selector: { select: { options: ovOpts, mode: "dropdown" } } },
-        { name: "buttons_position", selector: { select: { options: [{ value: "bottom", label: "Below the plan" }, { value: "top", label: "Above the plan" }, { value: "left", label: "Left of the plan" }, { value: "right", label: "Right of the plan" }, { value: "rail_left", label: "Side Rail, left (full height, at the card's edge)" }, { value: "rail_right", label: "Side Rail, right (full height, at the card's edge)" }, { value: "hidden", label: "Hidden (switch from other cards, see Card ID)" }], mode: "dropdown" } } },
-        { name: "buttons_bar", selector: { select: { options: [{ value: "contrast", label: "Contrast (dark on a light theme, light on a dark theme)" }, { value: "theme", label: "Theme colour" }, { value: "dark", label: "Dark" }, ...(rail ? [] : [{ value: "clear", label: "Transparent (the buttons alone)" }])], mode: "dropdown" } } },
-        ...(rail ? [] : [{ name: "buttons_shape", selector: { select: { options: [{ value: "pill", label: "Pill" }, { value: "tiles", label: "Tiles" }, { value: "circles", label: "Circles" }], mode: "dropdown" } } }]),
-        { name: "buttons_size", selector: { select: { options: [{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }], mode: "dropdown" } } },
+        { name: "buttons_position", selector: { select: { options: [{ value: "bottom", label: dfT("set.below_the_plan") }, { value: "top", label: dfT("set.above_the_plan") }, { value: "left", label: dfT("set.left_of_the_plan") }, { value: "right", label: dfT("set.right_of_the_plan") }, { value: "rail_left", label: dfT("set.side_rail_left_full_height_at") }, { value: "rail_right", label: dfT("set.side_rail_right_full_height_at") }, { value: "hidden", label: dfT("set.hidden_switch_from_other_cards_see") }], mode: "dropdown" } } },
+        { name: "buttons_bar", selector: { select: { options: [{ value: "contrast", label: dfT("set.contrast_dark_on_a_light_theme") }, { value: "theme", label: dfT("set.theme_colour") }, { value: "dark", label: dfT("set.dark") }, ...(rail ? [] : [{ value: "clear", label: dfT("set.transparent_the_buttons_alone") }])], mode: "dropdown" } } },
+        ...(rail ? [] : [{ name: "buttons_shape", selector: { select: { options: [{ value: "pill", label: dfT("set.pill") }, { value: "tiles", label: dfT("set.tiles") }, { value: "circles", label: dfT("set.circles") }], mode: "dropdown" } } }]),
+        { name: "buttons_size", selector: { select: { options: [{ value: "s", label: dfT("set.small") }, { value: "m", label: dfT("set.medium") }, { value: "l", label: dfT("set.large") }], mode: "dropdown" } } },
         { name: "buttons_auto", selector: { boolean: {} } },
-        { name: "buttons_style", selector: { select: { options: [{ value: "labels", label: "Icons and labels" }, { value: "icons", label: "Icons only" }], mode: "dropdown" } } },
-        ...(rail ? [] : [{ name: "buttons_space", selector: { select: { options: [{ value: "reserve", label: "Reserve space (the plan fits beside it)" }, { value: "float", label: "Float over the plan" }], mode: "dropdown" } } }]),
-        { name: "layers_button", selector: { select: { options: [{ value: "auto", label: "Automatic (away from a side Overlay Bar)" }, { value: "top-right", label: "Top right of the plan" }, { value: "top-left", label: "Top left of the plan" }, { value: "bottom-right", label: "Bottom right of the plan" }, { value: "bottom-left", label: "Bottom left of the plan" }, { value: "bar", label: "In the overlay buttons" }, { value: "hidden", label: "Hidden" }], mode: "dropdown" } } },
-        { name: "replay_button", selector: { select: { options: [{ value: "layers", label: "Next to the Layers button (round, on the plan)" }, { value: "bar", label: "In the Overlay Bar (its last button)" }, { value: "hidden", label: "Hidden" }], mode: "dropdown" } } },
+        { name: "buttons_style", selector: { select: { options: [{ value: "labels", label: dfT("set.icons_and_labels") }, { value: "icons", label: dfT("set.icons_only") }], mode: "dropdown" } } },
+        ...(rail ? [] : [{ name: "buttons_space", selector: { select: { options: [{ value: "reserve", label: dfT("set.reserve_space_the_plan_fits_beside") }, { value: "float", label: dfT("set.float_over_the_plan") }], mode: "dropdown" } } }]),
+        { name: "layers_button", selector: { select: { options: [{ value: "auto", label: dfT("set.automatic_away_from_a_side_overlay") }, { value: "top-right", label: dfT("set.top_right_of_the_plan") }, { value: "top-left", label: dfT("set.top_left_of_the_plan") }, { value: "bottom-right", label: dfT("set.bottom_right_of_the_plan") }, { value: "bottom-left", label: dfT("set.bottom_left_of_the_plan") }, { value: "bar", label: dfT("set.in_the_overlay_buttons") }, { value: "hidden", label: dfT("set.hidden") }], mode: "dropdown" } } },
+        { name: "replay_button", selector: { select: { options: [{ value: "layers", label: dfT("set.next_to_the_layers_button_round") }, { value: "bar", label: dfT("set.in_the_overlay_bar_its_last") }, { value: "hidden", label: dfT("set.hidden") }], mode: "dropdown" } } },
         { name: "release_tips", selector: { boolean: {} } },
-        { type: "expandable", name: "overlay_names", title: "Overlay names", icon: "mdi:rename", schema: ovOpts.filter((o) => OVERLAYS[o.value]).map((o) => ({ name: o.value, selector: { text: {} } })) },
+        { type: "expandable", name: "overlay_names", title: dfT("set.overlay_names"), icon: "mdi:rename", schema: ovOpts.filter((o) => OVERLAYS[o.value]).map((o) => ({ name: o.value, selector: { text: {} } })) },
       ],
       frame: (() => {
         const f = this._config.frame || {};
         const custom = f.mode === "custom";
         const num = { number: { min: -45, max: 60, step: 1, mode: "box", unit_of_measurement: "%" } };
         return [
-          { name: "frame_mode", selector: { select: { options: [{ value: "plan", label: "The plan's default (set in the Floorplan Editor)" }, { value: "custom", label: "Custom for this card" }], mode: "dropdown" } } },
+          { name: "frame_mode", selector: { select: { options: [{ value: "plan", label: dfT("set.the_plan_s_default_set_in") }, { value: "custom", label: dfT("set.custom_for_this_card") }], mode: "dropdown" } } },
           ...(custom ? [{ name: "frame_linked", selector: { boolean: {} } }, ...(f.linked === false ? ["t", "r", "b", "l"].map((k) => ({ name: `frame_${k}`, selector: num })) : [{ name: "frame_all", selector: num }])] : []),
-          { name: "plan_position", selector: { select: { options: [{ value: "top", label: "Top (space left below)" }, { value: "centre", label: "Centred" }], mode: "dropdown" } } },
+          { name: "plan_position", selector: { select: { options: [{ value: "top", label: dfT("set.top_space_left_below") }, { value: "centre", label: dfT("set.centred") }], mode: "dropdown" } } },
         ];
       })(),
       overlaysA: [
         {
-          type: "expandable", name: "live", title: "Live: what it shows", icon: OVERLAYS.live.icon,
+          type: "expandable", name: "live", title: dfT("set.live_what_it_shows"), icon: OVERLAYS.live.icon,
           schema: [
             { name: "show", selector: { select: { options: Object.entries(LIVE_KINDS).map(([value, label]) => ({ value, label })), multiple: true, mode: "list" } } },
             { name: "quiet_small", selector: { boolean: {} } },
             { name: "values", selector: { boolean: {} } },
-            { name: "lights_as", selector: { select: { options: [{ value: "glow", label: "Glow only (tap the glow to switch off)" }, { value: "markers", label: "Markers" }], mode: "dropdown" } } },
-            { name: "openings_as", selector: { select: { options: [{ value: "classic", label: "Classic (bars, as before)" }, { value: "realistic", label: "Realistic (doors, windows and shutters as they are)" }], mode: "dropdown" } } },
-            { name: "show_off", selector: { select: { options: [{ value: "hidden", label: "Hidden (Live shows only what's on or happening)" }, { value: "faint", label: "Faint" }], mode: "dropdown" } } },
-            { name: "touch_hint", selector: { select: { options: [{ value: "flash", label: "Flash when you tap the plan where there is nothing" }, { value: "outline", label: "A faint outline" }, { value: "none", label: "Nothing" }], mode: "dropdown" } } },
-            { name: "motion_as", selector: { select: { options: [{ value: "pulse", label: "Room pulse (the room's edges glow)" }, { value: "icons", label: "Icons" }, { value: "both", label: "Both" }], mode: "dropdown" } } },
+            { name: "lights_as", selector: { select: { options: [{ value: "glow", label: dfT("set.glow_only_tap_the_glow_to") }, { value: "markers", label: dfT("set.markers") }], mode: "dropdown" } } },
+            { name: "openings_as", selector: { select: { options: [{ value: "classic", label: dfT("set.classic_bars_as_before") }, { value: "realistic", label: dfT("set.realistic_doors_windows_and_shutters_as") }], mode: "dropdown" } } },
+            { name: "show_off", selector: { select: { options: [{ value: "hidden", label: dfT("set.hidden_live_shows_only_what_s") }, { value: "faint", label: dfT("set.faint") }], mode: "dropdown" } } },
+            { name: "touch_hint", selector: { select: { options: [{ value: "flash", label: dfT("set.flash_when_you_tap_the_plan") }, { value: "outline", label: dfT("set.a_faint_outline") }, { value: "none", label: dfT("set.nothing") }], mode: "dropdown" } } },
+            { name: "motion_as", selector: { select: { options: [{ value: "pulse", label: dfT("set.room_pulse_the_room_s_edges") }, { value: "icons", label: dfT("set.icons") }, { value: "both", label: dfT("set.both") }], mode: "dropdown" } } },
           ],
         },
         {
-          type: "expandable", name: "cameras", title: "Cameras (Live and Security)", icon: "mdi:cctv",
+          type: "expandable", name: "cameras", title: dfT("set.cameras_live_and_security"), icon: "mdi:cctv",
           schema: [
-            { name: "cam_size", selector: { select: { options: [{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }], mode: "dropdown" } } },
-            { name: "cam_layout", selector: { select: { options: [{ value: "plan", label: "On the plan, next to each camera" }, { value: "strip", label: "In a strip (film), in the space around the plan" }], mode: "dropdown" } } },
+            { name: "cam_size", selector: { select: { options: [{ value: "s", label: dfT("set.small") }, { value: "m", label: dfT("set.medium") }, { value: "l", label: dfT("set.large") }], mode: "dropdown" } } },
+            { name: "cam_layout", selector: { select: { options: [{ value: "plan", label: dfT("set.on_the_plan_next_to_each") }, { value: "strip", label: dfT("set.in_a_strip_film_in_the") }], mode: "dropdown" } } },
           ],
         },
         {
-          type: "expandable", name: "lights", title: "Lights", icon: OVERLAYS.lights.icon,
+          type: "expandable", name: "lights", title: dfT("set.lights"), icon: OVERLAYS.lights.icon,
           schema: [
             { name: "switches", selector: { boolean: {} } },
             { name: "brightness", selector: { boolean: {} } },
-            { name: "off", selector: { select: { options: [{ value: "faint", label: "Small and faint" }, { value: "normal", label: "Normal" }, { value: "hidden", label: "Hidden" }], mode: "dropdown" } } },
+            { name: "off", selector: { select: { options: [{ value: "faint", label: dfT("set.small_and_faint") }, { value: "normal", label: dfT("set.normal") }, { value: "hidden", label: dfT("set.hidden") }], mode: "dropdown" } } },
             { name: "all_off", selector: { boolean: {} } },
             { name: "all_on", selector: { boolean: {} } },
           ],
         },
       ],
       overlaysB: [
-        { type: "expandable", name: "comfort", title: "Comfort", icon: OVERLAYS.comfort.icon, schema: [{ name: "heatmap", selector: { boolean: {} } }, { name: "heatmap_opacity", selector: { number: { min: 15, max: 90, step: 5, mode: "slider", unit_of_measurement: "%" } } }, { name: "readings", selector: { boolean: {} } }, { name: "climate_shown", selector: { boolean: {} } }, { name: "airflow", selector: { boolean: {} } }, { name: "humidity", selector: { boolean: {} } }, { name: "humidity_alone", selector: { boolean: {} } }, { name: "climate", selector: { boolean: {} } }, { name: "combine", selector: { select: { options: [{ value: "average", label: "Average" }, { value: "min", label: "Lowest" }, { value: "max", label: "Highest" }], mode: "dropdown" } } }, { type: "grid", name: "", schema: [{ name: "range_t_min", selector: { number: { min: 10, max: 30, step: 0.5, mode: "box", unit_of_measurement: "°" } } }, { name: "range_t_max", selector: { number: { min: 15, max: 35, step: 0.5, mode: "box", unit_of_measurement: "°" } } }, { name: "range_h_min", selector: { number: { min: 0, max: 100, step: 1, mode: "box", unit_of_measurement: "%" } } }, { name: "range_h_max", selector: { number: { min: 0, max: 100, step: 1, mode: "box", unit_of_measurement: "%" } } }] }] },
-        { type: "expandable", name: "security", title: "Security", icon: OVERLAYS.security.icon, schema: [{ name: "open_alert", selector: { select: { mode: "dropdown", options: [{ value: "always", label: "Always" }, { value: "night", label: "At night (sunset to sunrise)" }, { value: "time", label: "During specific hours" }] } } }, ...(((this._config.security || {}).open_alert) === "time" ? [{ type: "grid", name: "", column_min_width: "120px", schema: [{ name: "open_from", selector: { time: { no_second: true } } }, { name: "open_to", selector: { time: { no_second: true } } }] }] : []), { name: "alert_in", selector: { select: { multiple: true, mode: "dropdown", options: alertOvs } } }, { name: "show_quiet", selector: { boolean: {} } }, { name: "quiet_small", selector: { boolean: {} } }, { name: "cameras", selector: { boolean: {} } }, { name: "openings_as", selector: { select: { options: [{ value: "same", label: "Same as Live" }, { value: "classic", label: "Classic (bars, as before)" }, { value: "realistic", label: "Realistic (doors, windows and shutters as they are)" }], mode: "dropdown" } } }] },
+        { type: "expandable", name: "comfort", title: dfT("set.comfort"), icon: OVERLAYS.comfort.icon, schema: [{ name: "heatmap", selector: { boolean: {} } }, { name: "heatmap_opacity", selector: { number: { min: 15, max: 90, step: 5, mode: "slider", unit_of_measurement: "%" } } }, { name: "readings", selector: { boolean: {} } }, { name: "climate_shown", selector: { boolean: {} } }, { name: "airflow", selector: { boolean: {} } }, { name: "humidity", selector: { boolean: {} } }, { name: "humidity_alone", selector: { boolean: {} } }, { name: "climate", selector: { boolean: {} } }, { name: "combine", selector: { select: { options: [{ value: "average", label: dfT("set.average") }, { value: "min", label: dfT("set.lowest") }, { value: "max", label: dfT("set.highest") }], mode: "dropdown" } } }, { type: "grid", name: "", schema: [{ name: "range_t_min", selector: { number: { min: 10, max: 30, step: 0.5, mode: "box", unit_of_measurement: "°" } } }, { name: "range_t_max", selector: { number: { min: 15, max: 35, step: 0.5, mode: "box", unit_of_measurement: "°" } } }, { name: "range_h_min", selector: { number: { min: 0, max: 100, step: 1, mode: "box", unit_of_measurement: "%" } } }, { name: "range_h_max", selector: { number: { min: 0, max: 100, step: 1, mode: "box", unit_of_measurement: "%" } } }] }] },
+        { type: "expandable", name: "security", title: dfT("set.security"), icon: OVERLAYS.security.icon, schema: [{ name: "open_alert", selector: { select: { mode: "dropdown", options: [{ value: "always", label: dfT("set.always") }, { value: "night", label: dfT("set.at_night_sunset_to_sunrise") }, { value: "time", label: dfT("set.during_specific_hours") }] } } }, ...(((this._config.security || {}).open_alert) === "time" ? [{ type: "grid", name: "", column_min_width: "120px", schema: [{ name: "open_from", selector: { time: { no_second: true } } }, { name: "open_to", selector: { time: { no_second: true } } }] }] : []), { name: "alert_in", selector: { select: { multiple: true, mode: "dropdown", options: alertOvs } } }, { name: "show_quiet", selector: { boolean: {} } }, { name: "quiet_small", selector: { boolean: {} } }, { name: "cameras", selector: { boolean: {} } }, { name: "openings_as", selector: { select: { options: [{ value: "same", label: dfT("set.same_as_live") }, { value: "classic", label: dfT("set.classic_bars_as_before") }, { value: "realistic", label: dfT("set.realistic_doors_windows_and_shutters_as") }], mode: "dropdown" } } }] },
         {
-          type: "expandable", name: "network", title: "Network", icon: OVERLAYS.network.icon,
+          type: "expandable", name: "network", title: dfT("set.network"), icon: OVERLAYS.network.icon,
           schema: [
             { name: "connections", selector: { select: { options: conns, multiple: true, mode: "list" } } },
             { name: "links", selector: { boolean: {} } },
@@ -14959,65 +15421,65 @@ class DeviceFloorplanCardEditor extends HTMLElement {
             { name: "only_weak", selector: { boolean: {} } },
           ],
         },
-        { type: "expandable", name: "health", title: "Health", icon: OVERLAYS.health.icon, schema: [{ name: "low", selector: { number: { min: 5, max: 60, step: 5, mode: "slider", unit_of_measurement: "%" } } }, { name: "only_problems", selector: { boolean: {} } }] },
-        { type: "expandable", name: "energy", title: "Energy", icon: OVERLAYS.energy.icon, schema: [
+        { type: "expandable", name: "health", title: dfT("set.health"), icon: OVERLAYS.health.icon, schema: [{ name: "low", selector: { number: { min: 5, max: 60, step: 5, mode: "slider", unit_of_measurement: "%" } } }, { name: "only_problems", selector: { boolean: {} } }] },
+        { type: "expandable", name: "energy", title: dfT("set.energy"), icon: OVERLAYS.energy.icon, schema: [
           { name: "min_w", selector: { number: { min: 0, max: 200, step: "any", mode: "box", unit_of_measurement: "W" } } },
           { name: "flow", selector: { boolean: {} } },
         ] },
-        { type: "expandable", name: "cleaning", title: "Cleaning", icon: OVERLAYS.cleaning.icon, schema: [{ name: "opacity", selector: { number: { min: 15, max: 100, step: 5, mode: "slider", unit_of_measurement: "%" } } }] },
+        { type: "expandable", name: "cleaning", title: dfT("set.cleaning"), icon: OVERLAYS.cleaning.icon, schema: [{ name: "opacity", selector: { number: { min: 15, max: 100, step: 5, mode: "slider", unit_of_measurement: "%" } } }] },
       ],
       look: [
         {
-          type: "expandable", name: "look", title: "Look", icon: "mdi:palette-outline",
+          type: "expandable", name: "look", title: dfT("set.look"), icon: "mdi:palette-outline",
           schema: [
             { name: "size", selector: { number: { min: 24, max: 56, step: 2, mode: "slider", unit_of_measurement: "px" } } },
-            { name: "markers", selector: { select: { options: [{ value: "icon_text", label: "Icon and value (e.g. 45 % next to a shutter)" }, { value: "icon", label: "Icon only" }], mode: "dropdown" } } },
-            { name: "names", selector: { select: { options: [{ value: "hover", label: "On hover" }, { value: "always", label: "Always" }, { value: "off", label: "Off" }], mode: "dropdown" } } },
+            { name: "markers", selector: { select: { options: [{ value: "icon_text", label: dfT("set.icon_and_value_e_g_45") }, { value: "icon", label: dfT("set.icon_only") }], mode: "dropdown" } } },
+            { name: "names", selector: { select: { options: [{ value: "hover", label: dfT("set.on_hover") }, { value: "always", label: dfT("set.always") }, { value: "off", label: dfT("set.off") }], mode: "dropdown" } } },
             ...(this._housePic() ? [{ name: "house_plan", selector: { boolean: {} } }] : []),
             ...(this._housePic() && ((this._config.look || {}).house_plan ?? !!this._housePic().on) ? [{ name: "house_opacity", selector: { number: { min: 10, max: 100, step: 5, mode: "slider", unit_of_measurement: "%" } } }] : []),
           ],
         },
         {
-          type: "expandable", name: "look", title: "Info chips (temperatures, AC, battery, energy…)", icon: "mdi:card-text-outline",
+          type: "expandable", name: "look", title: dfT("set.info_chips_temperatures_ac_battery_energy"), icon: "mdi:card-text-outline",
           schema: [
-            { name: "chips", selector: { select: { options: [{ value: "dark", label: "Dark glass (default)" }, { value: "light", label: "Light" }, { value: "auto", label: "Follow the theme" }, { value: "custom", label: "Custom colour" }], mode: "dropdown" } } },
+            { name: "chips", selector: { select: { options: [{ value: "dark", label: dfT("set.dark_glass_default") }, { value: "light", label: dfT("set.light") }, { value: "auto", label: dfT("set.follow_the_theme") }, { value: "custom", label: dfT("set.custom_colour") }], mode: "dropdown" } } },
             ...((this._config.look || {}).chips === "custom" ? [{ name: "chip_color", selector: { color_rgb: {} } }] : []),
-            { name: "chip_bg", selector: { select: { options: [{ value: "solid", label: "Solid" }, { value: "normal", label: "Normal (default)" }, { value: "light", label: "Light" }, { value: "clear", label: "See-through" }], mode: "dropdown" } } },
-            { name: "chip_size", selector: { select: { options: [{ value: "s", label: "Small" }, { value: "m", label: "Normal (default)" }, { value: "l", label: "Large" }, { value: "xl", label: "Extra large" }], mode: "dropdown" } } },
+            { name: "chip_bg", selector: { select: { options: [{ value: "solid", label: dfT("set.solid") }, { value: "normal", label: dfT("set.normal_default") }, { value: "light", label: dfT("set.light") }, { value: "clear", label: dfT("set.see_through") }], mode: "dropdown" } } },
+            { name: "chip_size", selector: { select: { options: [{ value: "s", label: dfT("set.small") }, { value: "m", label: dfT("set.normal_default") }, { value: "l", label: dfT("set.large") }, { value: "xl", label: dfT("set.extra_large") }], mode: "dropdown" } } },
           ],
         },
       ],
       tap: [
-        { type: "expandable", name: "tap", title: "Tap", icon: "mdi:gesture-tap", schema: Object.keys(TAP_KINDS).map((name) => ({ name, selector: { select: { options: TAP_OPTIONS, mode: "dropdown" } } })) },
-        { type: "expandable", name: "hold", title: "Long press", icon: "mdi:gesture-tap-hold", schema: Object.keys(TAP_KINDS).map((name) => ({ name, selector: { select: { options: HOLD_OPTIONS, mode: "dropdown" } } })) },
-        { type: "expandable", flatten: true, name: "gestures", title: "Pinch to zoom & swipe", icon: "mdi:gesture-pinch", schema: [{ name: "zoom", selector: { boolean: {} } }, { name: "floor_swipe", selector: { boolean: {} } }] },
+        { type: "expandable", name: "tap", title: dfT("set.tap"), icon: "mdi:gesture-tap", schema: Object.keys(TAP_KINDS).map((name) => ({ name, selector: { select: { options: TAP_OPTIONS, mode: "dropdown" } } })) },
+        { type: "expandable", name: "hold", title: dfT("set.long_press"), icon: "mdi:gesture-tap-hold", schema: Object.keys(TAP_KINDS).map((name) => ({ name, selector: { select: { options: HOLD_OPTIONS, mode: "dropdown" } } })) },
+        { type: "expandable", flatten: true, name: "gestures", title: dfT("set.pinch_to_zoom_and_swipe"), icon: "mdi:gesture-pinch", schema: [{ name: "zoom", selector: { boolean: {} } }, { name: "floor_swipe", selector: { boolean: {} } }] },
       ],
     };
   }
 
   _label(s) {
     const L = {
-      plan: "Plan", title: "Title on the card (optional, empty = none)", overlays: "Which buttons, in which order (drag to reorder). New overlays from updates appear here, marked ✨", default_overlay: "Overlay when the card opens",
-      buttons_position: "Where the Overlay Bar is", buttons_style: "Labels", buttons_bar: "Overlay Bar background", buttons_shape: "Buttons", buttons_size: "Size", buttons_auto: "Automatic status on the card's overlay buttons (lights on, doors open, low batteries, offline devices)", plan_position: "Plan position in a fixed-height card (wall panel, sections)", buttons_space: "Space for the Overlay Bar", frame_mode: "Space around the plan", frame_linked: "Same on all four sides", frame_all: "All sides (+ space, − trim)", frame_t: "Top", frame_r: "Right", frame_b: "Bottom", frame_l: "Left", layers_button: "Layers button (viewers switch room names and other layers). Beside a side Overlay Bar it always sits on the plan's other side", replay_button: "Home Replay button", release_tips: "Show release tips (admins only: one tip per new version, until closed)",
-      cam_size: "Size of the camera pictures", cam_layout: "Where the camera pictures are", lights_as: "Lights show as", openings_as: "Doors & windows show as", motion_as: "Motion and presence show as", show_off: "Things that are off", touch_hint: "Touch areas (devices drawn in your plan) show", show: "Show", quiet_small: "Closed doors and idle sensors: small and faint", values: "Values next to icons (thermostat temperature, open lamps)",
-      switches: "Include switches and plugs that run lights", brightness: "Show brightness of lights that are on", off: "Lights that are off", all_off: "“All off” button", all_on: "“All on” button",
-      heatmap: "Heatmap shown by default (viewers can switch it under Layers)", heatmap_opacity: "Heatmap strength (viewers can change it with the slider under the plan)", opacity: "Strength of the Last cleaned colours (viewers can change it with the slider under the plan)", readings: "Temperature labels shown by default", climate_shown: "Climate devices (ACs, thermostats) shown by default", airflow: "AC air flow shown by default",
-      range_t_min: "Comfortable temperature from (empty: 19°)", range_t_max: "… up to (empty: 25°)", range_h_min: "Comfortable humidity from (empty: 30%)", range_h_max: "… up to (empty: 60%)", humidity: "Show humidity", humidity_alone: "Also devices with humidity only", combine: "Bonds and phantoms with several sensors show", climate: "ACs and thermostats as climate chips (mode, room temperature, target)",
-      chip_bg: "Background",
-      house_plan: "House picture over the site plan (as set in the property until changed here; viewers can switch it under Layers)",
-      house_opacity: "House picture strength",
-      zoom: "Pinch to zoom (two fingers; Ctrl + wheel on a computer). Off by default, so wall panels stay as they are",
-      floor_swipe: "Swipe up / down on the plan to change floor, left / right between plans of one floor (touch screens)",
-      chip_size: "Size (separate from the marker size)",
-      chip_color: "Colour",
-      min_w: "Now: show devices from (W)",
-      flow: "Flow lines shown by default (viewers can switch them under Layers)",
-      open_alert: "Alert me when doors or windows are open", open_from: "From", open_to: "Until", alert_in: "Also show alerts in",
-      show_quiet: "Show all sensors when Security opens", cameras: "Show cameras",
-      connections: "Connections shown by default", layers: "Layers button next to the overlay buttons (viewers can switch connections)", links: "Draw Zigbee links", min_lqi: "Hide Zigbee links below this LQI", hub_links: "Draw hub / bridge links (Matter bridges, hubs)", wifi_links: "Draw Wi-Fi / LAN links to the router / access point (needs router device tracking)", legend: "Legend under the plan", labels: "Connection names next to icons", only_weak: "Only weak and fair signals",
-      low: "Battery is low below", only_problems: "Only low batteries and offline devices",
-      size: "Marker size (icons in every overlay; chips have their own size below)", markers: "Values next to marker icons (overlays that show values)", chips: "Style", names: "Device names", card_id: "Card ID (lets other cards switch this card's overlay)",
-      hide_admin_hint: "Hide the “N new · Place them” button (admins only see it)",
+      plan: dfT("set.plan"), title: dfT("set.title_on_the_card_optional_empty"), overlays: dfT("set.which_buttons_in_which_order_drag"), default_overlay: dfT("set.overlay_when_the_card_opens"),
+      buttons_position: dfT("set.where_the_overlay_bar_is"), buttons_style: dfT("set.labels"), buttons_bar: dfT("set.overlay_bar_background"), buttons_shape: dfT("set.buttons"), buttons_size: dfT("set.size"), buttons_auto: dfT("set.automatic_status_on_the_card_s"), plan_position: dfT("set.plan_position_in_a_fixed_height"), buttons_space: dfT("set.space_for_the_overlay_bar"), frame_mode: dfT("set.space_around_the_plan"), frame_linked: dfT("set.same_on_all_four_sides"), frame_all: dfT("set.all_sides_space_trim"), frame_t: dfT("set.top"), frame_r: dfT("set.right"), frame_b: dfT("set.bottom"), frame_l: dfT("set.left"), layers_button: dfT("set.layers_button_viewers_switch_room_names"), replay_button: dfT("set.home_replay_button"), release_tips: dfT("set.show_release_tips_admins_only_one"),
+      cam_size: dfT("set.size_of_the_camera_pictures"), cam_layout: dfT("set.where_the_camera_pictures_are"), lights_as: dfT("set.lights_show_as"), openings_as: dfT("set.doors_and_windows_show_as"), motion_as: dfT("set.motion_and_presence_show_as"), show_off: dfT("set.things_that_are_off"), touch_hint: dfT("set.touch_areas_devices_drawn_in_your"), show: dfT("set.show"), quiet_small: dfT("set.closed_doors_and_idle_sensors_small"), values: dfT("set.values_next_to_icons_thermostat_temperature"),
+      switches: dfT("set.include_switches_and_plugs_that_run"), brightness: dfT("set.show_brightness_of_lights_that_are"), off: dfT("set.lights_that_are_off"), all_off: dfT("set.all_off_button"), all_on: dfT("set.all_on_button"),
+      heatmap: dfT("set.heatmap_shown_by_default_viewers_can"), heatmap_opacity: dfT("set.heatmap_strength_viewers_can_change_it"), opacity: dfT("set.strength_of_the_last_cleaned_colours"), readings: dfT("set.temperature_labels_shown_by_default"), climate_shown: dfT("set.climate_devices_acs_thermostats_shown_by"), airflow: dfT("set.ac_air_flow_shown_by_default"),
+      range_t_min: dfT("set.comfortable_temperature_from_empty_19"), range_t_max: dfT("set.up_to_empty_25"), range_h_min: dfT("set.comfortable_humidity_from_empty_30"), range_h_max: dfT("set.up_to_empty_60"), humidity: dfT("set.show_humidity"), humidity_alone: dfT("set.also_devices_with_humidity_only"), combine: dfT("set.bonds_and_phantoms_with_several_sensors"), climate: dfT("set.acs_and_thermostats_as_climate_chips"),
+      chip_bg: dfT("set.background"),
+      house_plan: dfT("set.house_picture_over_the_site_plan"),
+      house_opacity: dfT("set.house_picture_strength"),
+      zoom: dfT("set.pinch_to_zoom_two_fingers_ctrl"),
+      floor_swipe: dfT("set.swipe_up_down_on_the_plan"),
+      chip_size: dfT("set.size_separate_from_the_marker_size"),
+      chip_color: dfT("set.colour"),
+      min_w: dfT("set.now_show_devices_from_w"),
+      flow: dfT("set.flow_lines_shown_by_default_viewers"),
+      open_alert: dfT("set.alert_me_when_doors_or_windows"), open_from: dfT("set.from"), open_to: dfT("set.until"), alert_in: dfT("set.also_show_alerts_in"),
+      show_quiet: dfT("set.show_all_sensors_when_security_opens"), cameras: dfT("set.show_cameras"),
+      connections: dfT("set.connections_shown_by_default"), layers: dfT("set.layers_button_next_to_the_overlay"), links: dfT("set.draw_zigbee_links"), min_lqi: dfT("set.hide_zigbee_links_below_this_lqi"), hub_links: dfT("set.draw_hub_bridge_links_matter_bridges"), wifi_links: dfT("set.draw_wi_fi_lan_links_to"), legend: dfT("set.legend_under_the_plan"), labels: dfT("set.connection_names_next_to_icons"), only_weak: dfT("set.only_weak_and_fair_signals"),
+      low: dfT("set.battery_is_low_below"), only_problems: dfT("set.only_low_batteries_and_offline_devices"),
+      size: dfT("set.marker_size_icons_in_every"), markers: dfT("set.values_next_to_marker_icons_overlays"), chips: dfT("set.style"), names: dfT("set.device_names"), card_id: dfT("set.card_id_lets_other_cards_switch"),
+      hide_admin_hint: dfT("set.hide_the_n_new_place_them"),
       ...TAP_KINDS,
     };
     if (OVERLAYS[s.name] && !L[s.name]) return OVERLAYS[s.name].label;
@@ -15123,31 +15585,31 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       const csec = (icon, title, p, inner) => `<details class="csec"><summary><h4><ha-icon icon="${icon}"></ha-icon>${title}<ha-icon class="cv" icon="mdi:chevron-down"></ha-icon></h4>${p ? `<p>${p}</p>` : ""}</summary><div class="csb">${inner}</div></details>`;
       this.innerHTML = `<style>${ED_CSS}</style><div class="dfe">
         <div class="dhome">
-          <div class="dh"><ha-icon icon="mdi:floor-plan"></ha-icon><b>${dfName()}</b><span class="dv">${CARD_VERSION}</span><a href="https://johnkotrolos.github.io/ha-device-floorplan/" target="_blank" rel="noopener">Guide ↗</a></div>
+          <div class="dh"><ha-icon icon="mdi:floor-plan"></ha-icon><b>${dfName()}</b><span class="dv">${CARD_VERSION}</span><a href="https://johnkotrolos.github.io/ha-device-floorplan/" target="_blank" rel="noopener">${dfH("set.guide")} ↗</a></div>
           <p class="dsum"><ha-icon icon="mdi:information-outline"></ha-icon><span id="dsum"></span></p>
-          <button class="bigbtn" id="bigbtn"><ha-icon icon="mdi:cursor-default-click-outline"></ha-icon><span>Open the Card Editor</span></button>
-          <p class="dtip"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon>New: Home Replay (the round button beside Layers), and camera pictures in a strip.</p>
+          <button class="bigbtn" id="bigbtn"><ha-icon icon="mdi:cursor-default-click-outline"></ha-icon><span>${dfH("set.open_the_card_editor")}</span></button>
+          <p class="dtip"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon>${dfH("set.new_home_replay_the_round_button")}</p>
         </div>
-        <details class="dall" id="dall"><summary>Card settings</summary>
-        <div class="dcol"><h3><ha-icon icon="mdi:tune-variant"></ha-icon>Card settings</h3><p>How the whole card looks and works: the Overlay Bar, the overlays and what each shows, rooms and people. Floors: settings per floor.</p></div>
-        <div class="dtabs"><button data-dt="card" class="on">Card</button><button data-dt="floor">Floors</button></div>
+        <details class="dall" id="dall"><summary>${dfH("set.card_settings")}</summary>
+        <div class="dcol"><h3><ha-icon icon="mdi:tune-variant"></ha-icon>${dfH("set.card_settings")}</h3><p>${dfH("set.how_the_whole_card_looks_and")}</p></div>
+        <div class="dtabs"><button data-dt="card" class="on">${dfH("set.card")}</button><button data-dt="floor">${dfH("set.floors")}</button></div>
         <div class="dpane" data-pane="floor" hidden>
         <div class="fpanel"><div class="floors" id="floors"></div>
-        ${sec("mdi:texture-box", "Rooms on this floor", "Rooms from the Floorplan Editor: rename them for the card or hide them.", `<div id="rooms"></div>`)}
-        ${sec("mdi:gesture-tap-button", "Buttons on this floor", "Overlay actions and light scenes shown only on this floor. Those for every floor are under Card settings.", `<div class="sub"><h5><ha-icon icon="mdi:gesture-tap-button"></ha-icon>Overlay actions</h5><div id="oacts_f"></div></div><div class="sub"><h5><ha-icon icon="mdi:palette-outline"></ha-icon>Light scenes</h5><div id="scenes_f"></div></div>`)}</div>
+        ${sec("mdi:texture-box", dfT("set.rooms_on_this_floor"), dfT("set.rooms_from_the_floorplan_editor_rename"), `<div id="rooms"></div>`)}
+        ${sec("mdi:gesture-tap-button", dfT("set.buttons_on_this_floor"), dfT("set.overlay_actions_and_light_scenes_shown"), `<div class="sub"><h5><ha-icon icon="mdi:gesture-tap-button"></ha-icon>${dfH("set.overlay_actions")}</h5><div id="oacts_f"></div></div><div class="sub"><h5><ha-icon icon="mdi:palette-outline"></ha-icon>${dfH("set.light_scenes")}</h5><div id="scenes_f"></div></div>`)}</div>
         </div>
         <div class="dpane" data-pane="card">
         <div id="fopts"></div>
         <div data-form="general"></div>
-        ${csec("mdi:gesture-tap-button", "Overlay Bar", "Which buttons, their order, where the Overlay Bar sits and how it looks.", `<div data-form="buttons"></div><div class="sub"><h5><ha-icon icon="mdi:gesture-tap-hold"></ha-icon>Overlay Bar: hold, status and shortcuts</h5><p>Each overlay button can run an action on hold and show a status (dot, count, value, colour or another icon). Shortcuts are your own buttons: tap and hold run any Home Assistant action (open a page, a popup on this browser, reload…). A faint line separates card overlays, your own overlays and shortcuts; what doesn't fit scrolls in the bar.</p><div id="bbar"></div></div><div class="sub"><h5><ha-icon icon="mdi:gesture-tap-button"></ha-icon>Overlay actions on every floor</h5><p>Your own buttons under the plan, shown in one overlay (buttons for one floor are in the floor menu above): run any Home Assistant action (a script, a scene, the robot, another integration), open a page or a popup. Cleaning also shows the robot's own Start / Pause / Dock.</p><div id="oacts"></div></div>`)}
-        ${csec("mdi:layers-outline", "Overlays", "Your own overlays first, then what each overlay shows.", `<div class="sub"><h5><ha-icon icon="mdi:layers-plus"></ha-icon>Your own overlays</h5><p>Overlay buttons of your own, e.g. “Downstairs lights” or “Plants”: pick the kinds of devices it shows; add single devices in Edit markers.</p><div id="custom"></div></div><div data-form="overlaysA"></div>
-          <div class="sub"><h5><ha-icon icon="mdi:palette-outline"></ha-icon>Light scenes on every floor</h5><p>Buttons in the Lights overlay (scenes for one floor are in the floor menu above). Stored in this card only, nothing is created in Home Assistant.</p><div id="scenes"></div></div>
+        ${csec("mdi:gesture-tap-button", dfT("set.overlay_bar"), dfT("set.which_buttons_their_order_where_the"), `<div data-form="buttons"></div><div class="sub"><h5><ha-icon icon="mdi:gesture-tap-hold"></ha-icon>${dfH("set.overlay_bar_hold_status_and_shortcuts")}</h5><p>${dfH("set.each_overlay_button_can_run_an")}</p><div id="bbar"></div></div><div class="sub"><h5><ha-icon icon="mdi:gesture-tap-button"></ha-icon>${dfH("set.overlay_actions_on_every_floor")}</h5><p>${dfH("set.your_own_buttons_under_the_plan")}</p><div id="oacts"></div></div>`)}
+        ${csec("mdi:layers-outline", dfT("set.overlays"), dfT("set.your_own_overlays_first_then_what"), `<div class="sub"><h5><ha-icon icon="mdi:layers-plus"></ha-icon>${dfH("set.your_own_overlays")}</h5><p>${dfH("set.overlay_buttons_of_your_own_e")}</p><div id="custom"></div></div><div data-form="overlaysA"></div>
+          <div class="sub"><h5><ha-icon icon="mdi:palette-outline"></ha-icon>${dfH("set.light_scenes_on_every_floor")}</h5><p>${dfH("set.buttons_in_the_lights_overlay_scenes")}</p><div id="scenes"></div></div>
           <div data-form="overlaysB"></div>`)}
-        ${csec("mdi:texture-box", "Rooms", "How Room names look on the plan, and in which overlays they show by default.", `<div id="roomsg"></div>`)}
-        ${csec("mdi:account-group-outline", "People", "Each person at the room pin of the room they are in. Room sensor: any entity whose state is a room (Bermuda, ESPresense, a template sensor…); sensor 2 is used when 1 is unknown or not a room on this plan.", `<div id="people"></div>`)}
-        ${csec("mdi:weather-night", "Day & night", "", `<div id="night" class="dn"></div>`)}
-        ${csec("mdi:tune-variant", "Look and tap behaviour", "", `<div data-form="look"></div><button class="lk" id="chipreset"><ha-icon icon="mdi:restore"></ha-icon>Reset Info chips</button><div data-form="tap"></div>`)}
-        ${csec("mdi:border-outside", "Frame", "Space around the plan (+) or trimmed margin (−), % of the image: markers and Rooms never move.", `<div data-form="frame"></div>`)}
+        ${csec("mdi:texture-box", dfT("set.rooms"), dfT("set.how_room_names_look_on_the"), `<div id="roomsg"></div>`)}
+        ${csec("mdi:account-group-outline", dfT("set.people"), dfT("set.each_person_at_the_room_pin_of"), `<div id="people"></div>`)}
+        ${csec("mdi:weather-night", dfT("set.day_and_night"), "", `<div id="night" class="dn"></div>`)}
+        ${csec("mdi:tune-variant", dfT("set.look_and_tap_behaviour"), "", `<div data-form="look"></div><button class="lk" id="chipreset"><ha-icon icon="mdi:restore"></ha-icon>${dfH("set.reset_info_chips")}</button><div data-form="tap"></div>`)}
+        ${csec("mdi:border-outside", dfT("set.frame"), dfT("set.space_around_the_plan_or_trimmed"), `<div data-form="frame"></div>`)}
         </div></details>
       </div>`;
       for (const b of this.querySelectorAll("[data-dt]")) b.addEventListener("click", () => {
@@ -15164,7 +15626,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
         const key = box.dataset.form;
         const f = document.createElement("ha-form");
         f.computeLabel = (s) => this._label(s);
-        f.computeHelper = (s) => ({ show_quiet: "Off: only open, active or unavailable sensors show. Viewers can change it in Layers → All sensors.", alert_in: "Alerts are always shown in Security and in any additional overlays you select." })[s.name];
+        f.computeHelper = (s) => ({ show_quiet: dfT("set.off_only_open_active_or_unavailable"), alert_in: dfT("set.alerts_are_always_shown_in_security") })[s.name];
         f.addEventListener("value-changed", (e) => {
           e.stopPropagation();
           this._fromForm(key, { ...e.detail.value });
@@ -15290,13 +15752,13 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       row.appendChild(this._form(
         [
           { name: "entity", selector: { entity: { domain: "person" } } },
-          ...(sxo.length || pp.sextant ? [{ name: "sextant", selector: { select: { options: [{ value: "", label: "Off" }, ...sxo], mode: "dropdown" } } }] : []),
+          ...(sxo.length || pp.sextant ? [{ name: "sextant", selector: { select: { options: [{ value: "", label: dfT("set.off") }, ...sxo], mode: "dropdown" } } }] : []),
           { name: "room", selector: { entity: {} } },
           { name: "room2", selector: { entity: {} } },
           { name: "distance", selector: { entity: { domain: "sensor", device_class: "distance" } } },
         ],
         { ...pp },
-        { entity: "Person", sextant: "Position from Sextant (first; then the room sensors)", room: "Room sensor 1", room2: "Room sensor 2 (fallback)", distance: "Distance sensor (Bermuda; test: Network → Bluetooth)" },
+        { entity: dfT("set.person"), sextant: dfT("set.position_from_sextant_first_then"), room: dfT("set.room_sensor_1"), room2: dfT("set.room_sensor_2_fallback"), distance: dfT("set.distance_sensor_bermuda_test") },
         (v) => {
           const next = cur().slice();
           next[i] = Object.fromEntries(Object.entries(v).filter(([, x]) => x));
@@ -15305,14 +15767,14 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       ));
       const del = document.createElement("button");
       del.className = "del";
-      del.innerHTML = `<ha-icon icon="mdi:delete-outline"></ha-icon>Remove`;
+      del.innerHTML = `<ha-icon icon="mdi:delete-outline"></ha-icon>${dfH("set.remove")}`;
       del.addEventListener("click", () => save(cur().filter((_x, j) => j !== i), true));
       row.appendChild(del);
       box.appendChild(row);
     });
     const add = document.createElement("button");
     add.className = "add";
-    add.innerHTML = `<ha-icon icon="mdi:plus"></ha-icon>Add person`;
+    add.innerHTML = `<ha-icon icon="mdi:plus"></ha-icon>${dfH("set.add_person")}`;
     add.addEventListener("click", () => {
       const now = cur();
       const used = new Set(now.map((x) => x.entity));
@@ -15324,7 +15786,7 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       box.appendChild(this._form(
         [{ name: "people_in", selector: { select: { options: this._ovOptions().filter((o) => o.value !== "people"), multiple: true, mode: "dropdown" } } }],
         { people_in: this._peopleWhere() },
-        { people_in: "Show people in these overlays" },
+        { people_in: dfT("set.show_people_in_these_overlays") },
         (v) => {
           this._config = this._prune({ ...this._config, ...this._peopleSet(v.people_in) });
           this._emit();
@@ -15364,26 +15826,26 @@ class DeviceFloorplanCardEditor extends HTMLElement {
       box._built = true;
       const weathers = Object.keys(this._hass.states).filter((e) => e.startsWith("weather.")).sort();
       box.innerHTML = `
-        <p class="dnlead">Let your home follow the natural rhythm of day and night.</p>
-        <div class="dnpv" data-grp="on"><span>Preview</span><div class="dnseg">${["day", "live", "night"].map((m) => `<button type="button" data-pv="${m}">${{ day: "Day", live: "Live", night: "Night" }[m]}</button>`).join("")}</div></div>
-        <h6 data-grp="on">Appearance</h6>
-        <div class="dnrow" data-grp="on"><ha-icon icon="mdi:weather-sunset-down"></ha-icon><span class="dnl">Night begins</span><select class="dnsel" data-k="mode">${[["sun", "Follow the sun"], ["times", "Scheduled"], ["dark", "Match HA theme"], ["always", "Always night"]].map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></div>
-        <div class="dntimes" data-row="times"><label>Night starts<input type="time" data-k="start"></label><label>Night ends<input type="time" data-k="end"></label></div>
-        <div class="dnrow" data-grp="on"><ha-icon icon="mdi:circle-half-full"></ha-icon><span class="dnl">Darkness</span><span class="dnv" data-v="strength"></span></div>
-        <input class="dnrange" data-grp="on" type="range" min="20" max="100" step="5" data-k="strength" aria-label="Darkness">
-        <div class="dnrow" data-grp="on"><span class="dnl">Night tone</span><div class="dnseg">${[["moon", "Cool blue"], ["dim", "Neutral"]].map(([v, l]) => `<button type="button" data-tone="${v}">${l}</button>`).join("")}</div></div>
-        <div data-grp="on">${sw("dim_quiet", "Dim inactive devices")}</div>
-        ${sw("warm_dusk", "Sunrise & sunset colours")}
-        <h6>Natural light</h6>
-        <div data-grp="on">${sw("daylight", "Sunlight & moonlight", "mdi:weather-night-partly-cloudy")}
-          <p class="dnhelp">Natural light enters through your windows, following the position of the sun and moon.</p>
-          <div class="dnnorth" data-row="nonorth"><ha-icon icon="mdi:compass-outline"></ha-icon><div><b>Set your home's orientation</b><span>DF uses True North to calculate where sunlight and moonlight enter your home.</span><a href="#" data-act="north">Set True North in Floorplan Editor</a></div></div>
-          <div class="dnrow" data-row="weather"><ha-icon icon="mdi:weather-partly-cloudy"></ha-icon><span class="dnl">Weather</span><select class="dnsel" data-k="weather"><option value="">Automatic</option>${weathers.map((e) => `<option value="${cesc(e)}">${cesc((this._hass.states[e].attributes || {}).friendly_name || e)}</option>`).join("")}</select></div></div>
-        ${sw("shutters", "Doors & windows", "mdi:window-open-variant")}
-        <p class="dnhelp">Daylight comes in through your doors and windows and fades into your rooms. Closed shutters and curtains keep it out.</p>
+        <p class="dnlead">${dfH("set.let_your_home_follow_the_natural")}</p>
+        <div class="dnpv" data-grp="on"><span>${dfH("set.preview")}</span><div class="dnseg">${["day", "live", "night"].map((m) => `<button type="button" data-pv="${m}">${{ day: dfT("set.day"), live: dfT("set.live"), night: dfT("set.night") }[m]}</button>`).join("")}</div></div>
+        <h6 data-grp="on">${dfH("set.appearance")}</h6>
+        <div class="dnrow" data-grp="on"><ha-icon icon="mdi:weather-sunset-down"></ha-icon><span class="dnl">${dfH("set.night_begins")}</span><select class="dnsel" data-k="mode">${[["sun", dfT("set.follow_the_sun")], ["times", dfT("set.scheduled")], ["dark", dfT("set.match_ha_theme")], ["always", dfT("set.always_night")]].map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></div>
+        <div class="dntimes" data-row="times"><label>${dfH("set.night_starts")}<input type="time" data-k="start"></label><label>${dfH("set.night_ends")}<input type="time" data-k="end"></label></div>
+        <div class="dnrow" data-grp="on"><ha-icon icon="mdi:circle-half-full"></ha-icon><span class="dnl">${dfH("set.darkness")}</span><span class="dnv" data-v="strength"></span></div>
+        <input class="dnrange" data-grp="on" type="range" min="20" max="100" step="5" data-k="strength" aria-label="${dfH("set.darkness")}">
+        <div class="dnrow" data-grp="on"><span class="dnl">${dfH("set.night_tone")}</span><div class="dnseg">${[["moon", dfT("set.cool_blue")], ["dim", dfT("set.neutral")]].map(([v, l]) => `<button type="button" data-tone="${v}">${l}</button>`).join("")}</div></div>
+        <div data-grp="on">${sw("dim_quiet", dfT("set.dim_inactive_devices"))}</div>
+        ${sw("warm_dusk", dfT("set.sunrise_and_sunset_colours"))}
+        <h6>${dfH("set.natural_light")}</h6>
+        <div data-grp="on">${sw("daylight", dfT("set.sunlight_and_moonlight"), "mdi:weather-night-partly-cloudy")}
+          <p class="dnhelp">${dfH("set.natural_light_enters_through_your_windows")}</p>
+          <div class="dnnorth" data-row="nonorth"><ha-icon icon="mdi:compass-outline"></ha-icon><div><b>${dfH("set.set_your_home_s_orientation")}</b><span>${dfH("set.df_uses_true_north_to_calculate")}</span><a href="#" data-act="north">${dfH("set.set_true_north_in_floorplan_editor")}</a></div></div>
+          <div class="dnrow" data-row="weather"><ha-icon icon="mdi:weather-partly-cloudy"></ha-icon><span class="dnl">${dfH("set.weather")}</span><select class="dnsel" data-k="weather"><option value="">${dfH("set.automatic")}</option>${weathers.map((e) => `<option value="${cesc(e)}">${cesc((this._hass.states[e].attributes || {}).friendly_name || e)}</option>`).join("")}</select></div></div>
+        ${sw("shutters", dfT("set.doors_and_windows"), "mdi:window-open-variant")}
+        <p class="dnhelp">${dfH("set.daylight_comes_in_through_your_doors")}</p>
         <div class="dnov" data-grp="on"></div>`;
       const ov = box.querySelector(".dnov");
-      ov._f = this._form([{ name: "overlays", selector: { select: { options: this._ovOptions(), multiple: true, mode: "dropdown" } } }], { overlays: cur().overlays }, { overlays: "Apply to overlays" }, (v) => set({ overlays: v.overlays || [] }));
+      ov._f = this._form([{ name: "overlays", selector: { select: { options: this._ovOptions(), multiple: true, mode: "dropdown" } } }], { overlays: cur().overlays }, { overlays: dfT("set.apply_to_overlays") }, (v) => set({ overlays: v.overlays || [] }));
       ov.appendChild(ov._f);
       box.addEventListener("change", (e) => {
         const t = e.target, k = t.dataset && t.dataset.k;
@@ -15477,12 +15939,12 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const box = this.querySelector("#custom");
     if (!box) return;
     const curList = () => this._custom();
-    box.innerHTML = curList().map((o, i) => `<div class="row" data-i="${i}"><button class="hd" data-copen="${i}"><ha-icon icon="${cesc(o.icon || "mdi:layers-outline")}"></ha-icon>${cesc(o.name || "Custom")}<small style="margin-left:auto">${cesc(o.mode === "manual" ? "devices you add" : `${(o.kinds || []).length} kind${(o.kinds || []).length === 1 ? "" : "s"}`)}</small><ha-icon class="cv ${this._copen === i ? "up" : ""}" icon="mdi:chevron-down"></ha-icon></button>${this._copen === i ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-cadd="1"><ha-icon icon="mdi:plus"></ha-icon>Add overlay</button>`;
+    box.innerHTML = curList().map((o, i) => `<div class="row" data-i="${i}"><button class="hd" data-copen="${i}"><ha-icon icon="${cesc(o.icon || "mdi:layers-outline")}"></ha-icon>${cesc(o.name || dfT("set.custom"))}<small style="margin-left:auto">${cesc(o.mode === "manual" ? dfT("set.devices_you_add") : dfT("set.kinds", { n: (o.kinds || []).length }))}</small><ha-icon class="cv ${this._copen === i ? "up" : ""}" icon="mdi:chevron-down"></ha-icon></button>${this._copen === i ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-cadd="1"><ha-icon icon="mdi:plus"></ha-icon>${dfH("set.add_overlay")}</button>`;
     box.querySelector("[data-cadd]").addEventListener("click", () => {
       const used = new Set([...curList().map((o) => o.id), ...OVERLAY_ORDER]);
       let n = 1;
       while (used.has(`custom${n}`)) n++;
-      const next = [...curList(), { id: `custom${n}`, name: `Custom ${n}`, icon: "mdi:layers-outline", kinds: [] }];
+      const next = [...curList(), { id: `custom${n}`, name: dfT("set.custom_2", { n }), icon: "mdi:layers-outline", kinds: [] }];
       const c = { ...this._config, custom_overlays: next };
       if (Array.isArray(c.overlays)) c.overlays = [...c.overlays, `custom${n}`];
       this._copen = next.length - 1;
@@ -15501,12 +15963,12 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       [
         { name: "name", selector: { text: {} } },
         { name: "icon", selector: { icon: {} } },
-        { name: "mode", selector: { select: { options: [{ value: "kinds", label: "By kinds (new devices join automatically)" }, { value: "manual", label: "Only devices I add (in Edit markers)" }], mode: "dropdown" } } },
+        { name: "mode", selector: { select: { options: [{ value: "kinds", label: dfT("set.by_kinds_new_devices_join_automatically") }, { value: "manual", label: dfT("set.only_devices_i_add_in_edit") }], mode: "dropdown" } } },
         ...(o.mode === "manual" ? [] : [{ name: "kinds", selector: { select: { options: Object.entries(CUSTOM_KINDS).map(([value, label]) => ({ value, label })), multiple: true, mode: "list" } } }]),
-        { name: "lights_as", selector: { select: { options: [{ value: "markers", label: "Markers" }, { value: "glow", label: "Glow only" }], mode: "dropdown" } } },
+        { name: "lights_as", selector: { select: { options: [{ value: "markers", label: dfT("set.markers") }, { value: "glow", label: dfT("set.glow_only") }], mode: "dropdown" } } },
       ],
       { kinds: [], mode: "kinds", lights_as: "markers", ...o },
-      { name: "Button name", icon: "Icon", mode: "Which devices", kinds: "Shows these kinds (the order below decides what leads)", lights_as: "Lights show as" },
+      { name: dfT("set.button_name"), icon: dfT("set.icon"), mode: dfT("set.which_devices"), kinds: dfT("set.shows_these_kinds_the_order_below"), lights_as: dfT("set.lights_show_as") },
       (v) => {
         const prev = curList()[i] || {};
         if (Array.isArray(v.kinds)) v.kinds = [...(prev.kinds || []).filter((k) => v.kinds.includes(k)), ...v.kinds.filter((k) => !(prev.kinds || []).includes(k))];
@@ -15522,13 +15984,13 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         this._refreshForms();
         this._renderDevices();
         const hd = box.querySelector(`.row[data-i="${i}"] .hd`);
-        if (hd) hd.innerHTML = `<ha-icon icon="${cesc(v.icon || "mdi:layers-outline")}"></ha-icon>${cesc(v.name || "Custom")}<small style="margin-left:auto">${cesc(o.id)}</small>`;
+        if (hd) hd.innerHTML = `<ha-icon icon="${cesc(v.icon || "mdi:layers-outline")}"></ha-icon>${cesc(v.name || dfT("set.custom"))}<small style="margin-left:auto">${cesc(o.id)}</small>`;
       },
     ));
     if (o.mode !== "manual" && (o.kinds || []).length > 1) {
       const ord = document.createElement("div");
       ord.className = "kord";
-      ord.innerHTML = `<h5>What leads (first match) · the rest show as small lines</h5>${o.kinds.map((k, n) => `<div class="kr"><span>${n + 1}. ${cesc(CUSTOM_KINDS[k] || k)}</span>${n ? `<button data-up="${n}" title="Move up">▲</button>` : ""}</div>`).join("")}`;
+      ord.innerHTML = `<h5>${dfH("set.what_leads_first_match_the_rest")}</h5>${o.kinds.map((k, n) => `<div class="kr"><span>${n + 1}. ${cesc(CUSTOM_KINDS[k] || k)}</span>${n ? `<button data-up="${n}" title="${dfH("set.move_up")}">▲</button>` : ""}</div>`).join("")}`;
       for (const b of ord.querySelectorAll("[data-up]")) b.addEventListener("click", () => {
         const n = Number(b.dataset.up);
         const ks = [...o.kinds];
@@ -15541,7 +16003,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     }
     const btns = document.createElement("div");
     btns.className = "btns";
-    btns.innerHTML = `<button class="del"><ha-icon icon="mdi:delete-outline"></ha-icon>Remove this overlay</button>`;
+    btns.innerHTML = `<button class="del"><ha-icon icon="mdi:delete-outline"></ha-icon>${dfH("set.remove_this_overlay")}</button>`;
     btns.querySelector(".del").addEventListener("click", () => {
       const next = curList().filter((_x, j) => j !== i);
       const c = { ...this._config, custom_overlays: next };
@@ -15568,10 +16030,10 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const show = st.show === "icon" ? "color" : st.show || "dot";
     const badge = show === "count" || show === "value";
     return [
-      { name: "st_mode", selector: { select: { options: [...(allowAuto ? [{ value: "auto", label: "Automatic" }] : []), { value: "off", label: "None" }, { value: "custom", label: "From entities I pick" }], mode: "dropdown" } } },
+      { name: "st_mode", selector: { select: { options: [...(allowAuto ? [{ value: "auto", label: dfT("set.automatic") }] : []), { value: "off", label: dfT("set.none") }, { value: "custom", label: dfT("set.from_entities_i_pick") }], mode: "dropdown" } } },
       ...(mode === "custom" ? [
         { name: "st_entity", selector: { entity: { multiple: true } } },
-        { name: "st_show", selector: { select: { options: [{ value: "color", label: "Icon colour" }, { value: "dot", label: "Dot" }, { value: "count", label: "Badge: how many are active" }, { value: "value", label: "Badge: short value (e.g. 62%)" }], mode: "dropdown" } } },
+        { name: "st_show", selector: { select: { options: [{ value: "color", label: dfT("set.icon_colour") }, { value: "dot", label: dfT("set.dot") }, { value: "count", label: dfT("set.badge_how_many_are_active") }, { value: "value", label: dfT("set.badge_short_value_e_g_62") }], mode: "dropdown" } } },
         ...(badge
           ? [{ name: "st_when_1", selector: { text: {} } }, { name: "st_color_1", selector: { text: {} } }]
           : [1, 2, 3].flatMap((n) => [{ name: `st_when_${n}`, selector: { text: {} } }, { name: `st_color_${n}`, selector: { text: {} } }])),
@@ -15634,8 +16096,8 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       if (redraw) this._renderActs();
     };
     const rb = (this._config.cleaning || {}).robot_buttons !== false;
-    box.innerHTML = (scope ? "" : `<div class="oaopt"></div>`) + idx.map((i) => [curList()[i], i]).map(([x, i]) => `<div class="row" data-i="${i}"><button class="hd" data-aopen="${i}"><ha-icon icon="${cesc(x.icon || "mdi:gesture-tap")}"></ha-icon>${cesc(x.name || `Action ${i + 1}`)}<small style="margin-left:auto">${cesc(ovName(x.overlay || "cleaning"))} · ${cesc(Array.isArray(x.plans) && x.plans.length ? x.plans.map((id) => (plans.find((q) => q.value === id) || {}).label || id).join(", ") : "every floor")}</small></button>${this._aopen === i ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-aadd="1"><ha-icon icon="mdi:plus"></ha-icon>Add action</button>`;
-    if (!scope) box.querySelector(".oaopt").appendChild(this._form([{ name: "rb", selector: { boolean: {} } }], { rb }, { rb: "Cleaning: the robot's Start / Pause / Dock under the plan" }, (v) => {
+    box.innerHTML = (scope ? "" : `<div class="oaopt"></div>`) + idx.map((i) => [curList()[i], i]).map(([x, i]) => `<div class="row" data-i="${i}"><button class="hd" data-aopen="${i}"><ha-icon icon="${cesc(x.icon || "mdi:gesture-tap")}"></ha-icon>${cesc(x.name || dfT("set.action", { v: i + 1 }))}<small style="margin-left:auto">${cesc(ovName(x.overlay || "cleaning"))} · ${cesc(Array.isArray(x.plans) && x.plans.length ? x.plans.map((id) => (plans.find((q) => q.value === id) || {}).label || id).join(", ") : dfT("set.every_floor"))}</small></button>${this._aopen === i ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-aadd="1"><ha-icon icon="mdi:plus"></ha-icon>${dfH("set.add_action")}</button>`;
+    if (!scope) box.querySelector(".oaopt").appendChild(this._form([{ name: "rb", selector: { boolean: {} } }], { rb }, { rb: dfT("set.cleaning_the_robot_s_start_pause") }, (v) => {
       const c = { ...(this._config.cleaning || {}) };
       if (v.rb) delete c.robot_buttons;
       else c.robot_buttons = false;
@@ -15646,7 +16108,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     }));
     box.querySelector("[data-aadd]").addEventListener("click", () => {
       this._aopen = curList().length;
-      save([...curList(), { name: "Action", icon: "mdi:gesture-tap", overlay: "cleaning", ...(scope ? { plans: [scope] } : {}) }]);
+      save([...curList(), { name: dfT("set.action_2"), icon: "mdi:gesture-tap", overlay: "cleaning", ...(scope ? { plans: [scope] } : {}) }]);
     });
     for (const el of box.querySelectorAll("[data-aopen]")) el.addEventListener("click", () => {
       const i = Number(el.dataset.aopen);
@@ -15668,16 +16130,16 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       hold_action: x.hold_action || undefined,
       ...this._statusData(x.status || {}, false),
     };
-    const LBL = { name: "Name", icon: "Icon", overlay: "Shown in", plans: "Floors (none ticked = every floor)", tap_kind: "Tap", tap_action: "Tap action", popup_title: "Popup title", popup_card: "Card in the popup (YAML, like any card)", hold_kind: "Hold", hold_action: "Hold action", st_mode: "Status on the button", st_entity: "Entities", st_show: "Shows", st_when_1: "When (states like cleaning, on, or a number test like >50; empty = on / open / armed / unlocked)", st_color_1: "Colour (e.g. green, #E5534B)", st_when_2: "Else when", st_color_2: "Colour", st_when_3: "Else when", st_color_3: "Colour" };
+    const LBL = { name: dfT("set.name"), icon: dfT("set.icon"), overlay: dfT("set.shown_in"), plans: dfT("set.floors_none_ticked_every_floor"), tap_kind: dfT("set.tap"), tap_action: dfT("set.tap_action"), popup_title: dfT("set.popup_title"), popup_card: dfT("set.card_in_the_popup_yaml_like"), hold_kind: dfT("set.hold"), hold_action: dfT("set.hold_action"), st_mode: dfT("set.status_on_the_button"), st_entity: dfT("set.entities"), st_show: dfT("set.shows"), st_when_1: dfT("set.when_states_like_cleaning_on_or_a"), st_color_1: dfT("set.colour_e_g_green_e5534b"), st_when_2: dfT("set.else_when"), st_color_2: dfT("set.colour"), st_when_3: dfT("set.else_when"), st_color_3: dfT("set.colour") };
     const schema = [
       { name: "name", selector: { text: {} } },
       { name: "icon", selector: { icon: {} } },
       { name: "overlay", selector: { select: { options: this._ovOptions(), mode: "dropdown" } } },
       { name: "plans", selector: { select: { options: plans, multiple: true, mode: "list" } } },
-      { name: "tap_kind", selector: { select: { options: [{ value: "details", label: "Details of the status entity" }, { value: "action", label: "A Home Assistant action (script, scene, service, page…)" }, { value: "popup", label: "Popup on this browser only (browser_mod)" }], mode: "dropdown" } } },
+      { name: "tap_kind", selector: { select: { options: [{ value: "details", label: dfT("set.details_of_the_status_entity") }, { value: "action", label: dfT("set.a_home_assistant_action_script_scene") }, { value: "popup", label: dfT("set.popup_on_this_browser_only_browser") }], mode: "dropdown" } } },
       ...(data.tap_kind === "action" ? [{ name: "tap_action", selector: { ui_action: {} } }] : []),
       ...(data.tap_kind === "popup" ? [{ name: "popup_title", selector: { text: {} } }, { name: "popup_card", selector: { object: {} } }] : []),
-      { name: "hold_kind", selector: { select: { options: [{ value: "details", label: "Details of the status entity" }, { value: "action", label: "A Home Assistant action" }], mode: "dropdown" } } },
+      { name: "hold_kind", selector: { select: { options: [{ value: "details", label: dfT("set.details_of_the_status_entity") }, { value: "action", label: dfT("set.a_home_assistant_action") }], mode: "dropdown" } } },
       ...(data.hold_kind === "action" ? [{ name: "hold_action", selector: { ui_action: {} } }] : []),
       ...this._statusSchema(x.status || {}, false),
     ];
@@ -15685,7 +16147,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       const nx = { name: v.name || "", icon: v.icon || "", overlay: v.overlay || "cleaning" };
       if (Array.isArray(v.plans) && v.plans.length) nx.plans = v.plans;
       if (v.tap_kind === "action") nx.tap_action = v.tap_action && v.tap_action.action ? v.tap_action : { action: "perform-action" };
-      else if (v.tap_kind === "popup") nx.tap_action = { action: "fire-dom-event", browser_mod: { service: "browser_mod.popup", data: { ...(v.popup_title ? { title: v.popup_title } : {}), content: v.popup_card || { type: "markdown", content: "Pick a card" } } } };
+      else if (v.tap_kind === "popup") nx.tap_action = { action: "fire-dom-event", browser_mod: { service: "browser_mod.popup", data: { ...(v.popup_title ? { title: v.popup_title } : {}), content: v.popup_card || { type: "markdown", content: dfT("set.pick_a_card") } } } };
       if (v.hold_kind === "action") nx.hold_action = v.hold_action && v.hold_action.action ? v.hold_action : { action: "perform-action" };
       const st = this._statusFrom(v, false);
       if (st) nx.status = st;
@@ -15693,7 +16155,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       save(curList().map((y, j) => (j === i ? nx : y)), redraw);
     }));
     const at = idx.indexOf(i);
-    body.insertAdjacentHTML("beforeend", `<div class="btns"><button data-amv="-1" ${at <= 0 ? "disabled" : ""}><ha-icon icon="mdi:arrow-up"></ha-icon>Up</button><button data-amv="1" ${at >= idx.length - 1 ? "disabled" : ""}><ha-icon icon="mdi:arrow-down"></ha-icon>Down</button><button class="del" data-adel="1"><ha-icon icon="mdi:delete-outline"></ha-icon>Remove</button></div>`);
+    body.insertAdjacentHTML("beforeend", `<div class="btns"><button data-amv="-1" ${at <= 0 ? "disabled" : ""}><ha-icon icon="mdi:arrow-up"></ha-icon>${dfH("set.up")}</button><button data-amv="1" ${at >= idx.length - 1 ? "disabled" : ""}><ha-icon icon="mdi:arrow-down"></ha-icon>${dfH("set.down")}</button><button class="del" data-adel="1"><ha-icon icon="mdi:delete-outline"></ha-icon>${dfH("set.remove")}</button></div>`);
     for (const el of body.querySelectorAll("[data-amv]")) el.addEventListener("click", () => {
       const j = idx[at + Number(el.dataset.amv)];
       const next = [...curList()];
@@ -15714,10 +16176,10 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const actions = b.actions || {};
     const shortcuts = Array.isArray(b.shortcuts) ? b.shortcuts : [];
     const ovs = (Array.isArray(this._config.overlays) && this._config.overlays.length ? this._config.overlays : [...OVERLAY_ORDER, ...this._custom().map((x) => x.id)]).filter((o) => o !== "plan" && o !== "people");
-    const def = (o) => OVERLAYS[o] || (this._custom().find((x) => x.id === o) ? { label: this._custom().find((x) => x.id === o).name || "Custom", icon: this._custom().find((x) => x.id === o).icon || "mdi:layers-outline" } : null);
-    const AUTO = { lights: "badge with how many of the lights the Lights overlay shows are on", security: "red dot when a door or window is open, the alarm armed or a lock unlocked (not shutters)", health: "amber dot when a battery is low or a device offline", network: "red dot when a device is offline", cleaning: "red dot when a robot reports an error, amber when it needs attention" };
-    const actTxt = (a) => (!a ? "" : { reload: "reload page", back: "back", navigate: "open a page", url: "open a link", "more-info": "details", "perform-action": "action", "call-service": "action", toggle: "toggle", "fire-dom-event": "popup", assist: "Assist", none: "" }[a.action] || a.action);
-    const stTxt = (st, o) => (st && st.mode === "off" ? "no status" : st && st.mode === "auto" ? "auto status" : st && st.mode === "custom" ? `status: ${{ color: "icon colour", icon: "icon colour", dot: "dot", count: "badge", value: "badge" }[st.show || "dot"]}` : o && AUTO[o] && b.auto_status ? "auto status" : "");
+    const def = (o) => OVERLAYS[o] || (this._custom().find((x) => x.id === o) ? { label: this._custom().find((x) => x.id === o).name || dfT("set.custom"), icon: this._custom().find((x) => x.id === o).icon || "mdi:layers-outline" } : null);
+    const AUTO = { lights: dfT("set.badge_with_how_many_of_the"), security: dfT("set.red_dot_when_a_door_or"), health: dfT("set.amber_dot_when_a_battery_is"), network: dfT("set.red_dot_when_a_device_is"), cleaning: dfT("set.red_dot_when_a_robot_reports") };
+    const actTxt = (a) => (!a ? "" : { reload: dfT("set.reload_page"), back: dfT("set.act_back"), navigate: dfT("set.open_a_page"), url: dfT("set.open_a_link"), "more-info": dfT("set.act_details"), "perform-action": dfT("set.act_action"), "call-service": dfT("set.act_action"), toggle: dfT("set.act_toggle"), "fire-dom-event": dfT("set.act_popup"), assist: dfT("set.assist"), none: "" }[a.action] || a.action);
+    const stTxt = (st, o) => (st && st.mode === "off" ? dfT("set.no_status") : st && st.mode === "auto" ? dfT("set.auto_status") : st && st.mode === "custom" ? dfT("set.status_is", { what: { color: dfT("set.icon_colour_2"), icon: dfT("set.icon_colour_2"), dot: dfT("set.show_dot"), count: dfT("set.show_badge"), value: dfT("set.show_badge") }[st.show || "dot"] }) : o && AUTO[o] && b.auto_status ? dfT("set.auto_status") : "");
     const save = (nb, redraw = true) => {
       const next = { ...nb };
       if (next.actions && !Object.keys(next.actions).length) delete next.actions;
@@ -15727,13 +16189,13 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       if (redraw) this._renderBar();
     };
     const rows = [
-      ...ovs.filter(def).map((o) => ({ key: `o:${o}`, icon: def(o).icon, name: (this._config.overlay_names || {})[o] || def(o).label, small: [actions[o] && actions[o].hold_action ? `hold: ${actTxt(actions[o].hold_action)}` : "", stTxt((actions[o] || {}).status, o)].filter(Boolean).join(" · ") || "overlay" })),
-      ...shortcuts.map((sc, i) => ({ key: `s:${i}`, icon: sc.icon || "mdi:gesture-tap", name: sc.name || `Shortcut ${i + 1}`, small: [sc.hidden ? "hidden shortcut" : "shortcut", sc.tap_action ? `tap: ${actTxt(sc.tap_action)}` : "", sc.hold_action ? `hold: ${actTxt(sc.hold_action)}` : "", stTxt(sc.status)].filter(Boolean).join(" · ") })),
+      ...ovs.filter(def).map((o) => ({ key: `o:${o}`, icon: def(o).icon, name: (this._config.overlay_names || {})[o] || def(o).label, small: [actions[o] && actions[o].hold_action ? dfT("set.hold_is", { what: actTxt(actions[o].hold_action) }) : "", stTxt((actions[o] || {}).status, o)].filter(Boolean).join(" · ") || dfT("set.overlay_low") })),
+      ...shortcuts.map((sc, i) => ({ key: `s:${i}`, icon: sc.icon || "mdi:gesture-tap", name: sc.name || dfT("set.shortcut", { v: i + 1 }), small: [sc.hidden ? dfT("set.hidden_shortcut") : dfT("set.shortcut_low"), sc.tap_action ? dfT("set.tap_is", { what: actTxt(sc.tap_action) }) : "", sc.hold_action ? dfT("set.hold_is", { what: actTxt(sc.hold_action) }) : "", stTxt(sc.status)].filter(Boolean).join(" · ") })),
     ];
-    box.innerHTML = rows.map((r) => `<div class="row" data-bk="${cesc(r.key)}"><button class="hd" data-bopen="${cesc(r.key)}"><ha-icon icon="${cesc(r.icon)}"></ha-icon>${cesc(r.name)}<small style="margin-left:auto">${cesc(r.small)}</small></button>${this._bopen === r.key ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-badd="1"><ha-icon icon="mdi:plus"></ha-icon>Add shortcut</button>`;
+    box.innerHTML = rows.map((r) => `<div class="row" data-bk="${cesc(r.key)}"><button class="hd" data-bopen="${cesc(r.key)}"><ha-icon icon="${cesc(r.icon)}"></ha-icon>${cesc(r.name)}<small style="margin-left:auto">${cesc(r.small)}</small></button>${this._bopen === r.key ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-badd="1"><ha-icon icon="mdi:plus"></ha-icon>${dfH("set.add_shortcut")}</button>`;
     box.querySelector("[data-badd]").addEventListener("click", () => {
       this._bopen = `s:${shortcuts.length}`;
-      save({ ...b, shortcuts: [...shortcuts, { name: "Shortcut", icon: "mdi:gesture-tap" }] });
+      save({ ...b, shortcuts: [...shortcuts, { name: dfT("set.shortcut_2"), icon: "mdi:gesture-tap" }] });
     });
     for (const el of box.querySelectorAll("[data-bopen]")) el.addEventListener("click", () => {
       this._bopen = this._bopen === el.dataset.bopen ? null : el.dataset.bopen;
@@ -15742,7 +16204,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const body = this._bopen && box.querySelector(`.row[data-bk="${CSS.escape(this._bopen)}"] .body`);
     if (!body) return;
     const [kind, id] = [this._bopen.slice(0, 1), this._bopen.slice(2)];
-    const LBL = { hold_action: "Hold action", st_mode: "Status on the button", st_entity: "Entities", st_show: "Shows", st_when_1: "When (states like running, prepare, or a number test like >50; empty = on / open / armed / unlocked)", st_color_1: "Colour (e.g. green, #E5534B)", st_when_2: "Else when", st_color_2: "Colour", st_when_3: "Else when", st_color_3: "Colour", name: "Name", icon: "Icon", shown: "Show in the Overlay Bar (off: it stays here with all its settings)", tap_kind: "Tap", tap_action: "Tap action", popup_title: "Popup title", popup_card: "Card in the popup (YAML, like any card)", hold_kind: "Hold" };
+    const LBL = { hold_action: dfT("set.hold_action"), st_mode: dfT("set.status_on_the_button"), st_entity: dfT("set.entities"), st_show: dfT("set.shows"), st_when_1: dfT("set.when_states_like_running_prepare"), st_color_1: dfT("set.colour_e_g_green_e5534b"), st_when_2: dfT("set.else_when"), st_color_2: dfT("set.colour"), st_when_3: dfT("set.else_when"), st_color_3: dfT("set.colour"), name: dfT("set.name"), icon: dfT("set.icon"), shown: dfT("set.show_in_the_overlay_bar_off"), tap_kind: dfT("set.tap"), tap_action: dfT("set.tap_action"), popup_title: dfT("set.popup_title"), popup_card: dfT("set.card_in_the_popup_yaml_like"), hold_kind: dfT("set.hold") };
     if (kind === "o") {
       const cur = actions[id] || {};
       const hk = (cur.hold_action || {}).action;
@@ -15751,7 +16213,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       if (canAuto && !cur.status) stData.st_mode = b.auto_status ? "auto" : "off";
       const data = { hold_kind: hk === "reload" || hk === "back" ? hk : cur.hold_action ? "action" : "none", hold_action: hk && hk !== "reload" && hk !== "back" ? cur.hold_action : undefined, ...stData };
       const schema = [
-        { name: "hold_kind", selector: { select: { options: [{ value: "none", label: "Nothing" }, { value: "action", label: "A Home Assistant action" }, { value: "reload", label: "Reload this page" }, { value: "back", label: "Back to where you were" }], mode: "dropdown" } } },
+        { name: "hold_kind", selector: { select: { options: [{ value: "none", label: dfT("set.nothing") }, { value: "action", label: dfT("set.a_home_assistant_action") }, { value: "reload", label: dfT("set.reload_this_page") }, { value: "back", label: dfT("set.back_to_where_you_were") }], mode: "dropdown" } } },
         ...(data.hold_kind === "action" ? [{ name: "hold_action", selector: { ui_action: {} } }] : []),
         ...this._statusSchema(cur.status || { mode: stData.st_mode }, canAuto),
       ];
@@ -15769,7 +16231,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         save({ ...b, actions: na }, redraw);
       });
       body.appendChild(f);
-      if (AUTO[id]) body.insertAdjacentHTML("beforeend", `<p class="note">Automatic: ${cesc(AUTO[id])}, for the floor shown. A button you haven't set follows <i>Automatic status</i> above.</p>`);
+      if (AUTO[id]) body.insertAdjacentHTML("beforeend", `<p class="note">${dfH("set.automatic_for_the_floor_shown_a", { v: cesc(AUTO[id]) })}</p>`);
       return;
     }
     const i = Number(id);
@@ -15786,7 +16248,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       hold_action: hk && hk !== "reload" && hk !== "back" ? sc.hold_action : undefined,
       ...this._statusData(sc.status || {}, false),
     };
-    const kinds = (withPopup) => [{ value: "details", label: "Details of the status entity" }, { value: "action", label: "A Home Assistant action (page, link, action…)" }, ...(withPopup ? [{ value: "popup", label: "Popup on this browser only (browser_mod)" }] : []), { value: "reload", label: "Reload this page" }, { value: "back", label: "Back to where you were" }];
+    const kinds = (withPopup) => [{ value: "details", label: dfT("set.details_of_the_status_entity") }, { value: "action", label: dfT("set.a_home_assistant_action_page_link") }, ...(withPopup ? [{ value: "popup", label: dfT("set.popup_on_this_browser_only_browser") }] : []), { value: "reload", label: dfT("set.reload_this_page") }, { value: "back", label: dfT("set.back_to_where_you_were") }];
     const schema = [
       { name: "name", selector: { text: {} } },
       { name: "icon", selector: { icon: {} } },
@@ -15803,7 +16265,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       if (v.shown === false) nx.hidden = true;
       if (v.tap_kind === "reload" || v.tap_kind === "back") nx.tap_action = { action: v.tap_kind };
       else if (v.tap_kind === "action") nx.tap_action = v.tap_action && v.tap_action.action ? v.tap_action : { action: "navigate", navigation_path: "/" };
-      else if (v.tap_kind === "popup") nx.tap_action = { action: "fire-dom-event", browser_mod: { service: "browser_mod.popup", data: { ...(v.popup_title ? { title: v.popup_title } : {}), content: v.popup_card || { type: "markdown", content: "Pick a card" } } } };
+      else if (v.tap_kind === "popup") nx.tap_action = { action: "fire-dom-event", browser_mod: { service: "browser_mod.popup", data: { ...(v.popup_title ? { title: v.popup_title } : {}), content: v.popup_card || { type: "markdown", content: dfT("set.pick_a_card") } } } };
       if (v.hold_kind === "reload" || v.hold_kind === "back") nx.hold_action = { action: v.hold_kind };
       else if (v.hold_kind === "action") nx.hold_action = v.hold_action && v.hold_action.action ? v.hold_action : { action: "navigate", navigation_path: "/" };
       const st = this._statusFrom(v, false);
@@ -15811,7 +16273,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       const redraw = (v.shown !== false) !== data.shown || v.tap_kind !== data.tap_kind || v.hold_kind !== data.hold_kind || v.st_mode !== data.st_mode || (v.st_show === "count" || v.st_show === "value") !== (data.st_show === "count" || data.st_show === "value");
       save({ ...b, shortcuts: shortcuts.map((x, j) => (j === i ? nx : x)) }, redraw);
     }));
-    body.insertAdjacentHTML("beforeend", `<div class="btns"><button data-bmv="-1" ${i === 0 ? "disabled" : ""}><ha-icon icon="mdi:arrow-up"></ha-icon>Up</button><button data-bmv="1" ${i === shortcuts.length - 1 ? "disabled" : ""}><ha-icon icon="mdi:arrow-down"></ha-icon>Down</button><button class="del" data-bdel="1"><ha-icon icon="mdi:delete-outline"></ha-icon>Remove</button></div>`);
+    body.insertAdjacentHTML("beforeend", `<div class="btns"><button data-bmv="-1" ${i === 0 ? "disabled" : ""}><ha-icon icon="mdi:arrow-up"></ha-icon>${dfH("set.up")}</button><button data-bmv="1" ${i === shortcuts.length - 1 ? "disabled" : ""}><ha-icon icon="mdi:arrow-down"></ha-icon>${dfH("set.down")}</button><button class="del" data-bdel="1"><ha-icon icon="mdi:delete-outline"></ha-icon>${dfH("set.remove")}</button></div>`);
     for (const el of body.querySelectorAll("[data-bmv]")) el.addEventListener("click", () => {
       const j = i + Number(el.dataset.bmv);
       const next = [...shortcuts];
@@ -15845,10 +16307,10 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         this._emit();
       }
     };
-    box.innerHTML = idx.map((i) => [curList()[i], i]).map(([s, i]) => `<div class="row" data-i="${i}"><button class="hd" data-sopen="${i}"><ha-icon icon="${cesc(s.icon || "mdi:palette-outline")}"></ha-icon>${cesc(s.name || `Scene ${i + 1}`)}<small style="margin-left:auto">${s.entity ? cesc(s.entity) : `${(s.lights || []).length} lights${s.states ? " · saved state" : ""}`}</small></button>${this._sopen === i ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-sadd="1"><ha-icon icon="mdi:plus"></ha-icon>Add scene</button>`;
+    box.innerHTML = idx.map((i) => [curList()[i], i]).map(([s, i]) => `<div class="row" data-i="${i}"><button class="hd" data-sopen="${i}"><ha-icon icon="${cesc(s.icon || "mdi:palette-outline")}"></ha-icon>${cesc(s.name || dfT("set.scene", { v: i + 1 }))}<small style="margin-left:auto">${s.entity ? cesc(s.entity) : (s.states ? dfT("set.lights_saved_state", { n: (s.lights || []).length }) : dfT("set.lights_2", { n: (s.lights || []).length }))}</small></button>${this._sopen === i ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-sadd="1"><ha-icon icon="mdi:plus"></ha-icon>${dfH("set.add_scene")}</button>`;
     box.querySelector("[data-sadd]").addEventListener("click", () => {
       this._sopen = curList().length;
-      setList([...curList(), { name: curList().length ? `Scene ${curList().length + 1}` : "Movie night", icon: "mdi:movie-open-outline", lights: [], brightness: 30, ...(scope ? { plans: [scope] } : {}) }]);
+      setList([...curList(), { name: curList().length ? dfT("set.scene", { v: curList().length + 1 }) : dfT("set.movie_night"), icon: "mdi:movie-open-outline", lights: [], brightness: 30, ...(scope ? { plans: [scope] } : {}) }]);
     });
     for (const b of box.querySelectorAll("[data-sopen]")) b.addEventListener("click", () => {
       const i = Number(b.dataset.sopen);
@@ -15869,7 +16331,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         { name: "plans", selector: { select: { options: planSensors(this._hass).map((x) => ({ value: x.attributes.plan_id, label: x.attributes.plan_name || x.attributes.plan_id })), multiple: true, mode: "list" } } },
       ],
       { lights: [], brightness: 50, plans: [], ...s },
-      { name: "Button name", icon: "Icon", lights: "Lights in this scene", brightness: "Brightness (0 = off), unless the state is saved below", entity: "…or run a Home Assistant scene / script instead", plans: "Floors (none ticked = every floor)" },
+      { name: dfT("set.button_name"), icon: dfT("set.icon"), lights: dfT("set.lights_in_this_scene"), brightness: dfT("set.brightness_0_off_unless_the_state"), entity: dfT("set.or_run_a_home_assistant_scene"), plans: dfT("set.floors_none_ticked_every_floor") },
       (v) => {
         const next = curList().map((x, j) => (j === i ? { ...v, ...(x.states ? { states: x.states } : {}) } : x));
         if (!next[i].entity) delete next[i].entity;
@@ -15878,15 +16340,15 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         if (next[i].states) for (const e of Object.keys(next[i].states)) if (!(next[i].lights || []).includes(e)) delete next[i].states[e];
         setList(next, false);
         const hd = box.querySelector(`.row[data-i="${i}"] .hd`);
-        if (hd) hd.innerHTML = `<ha-icon icon="${cesc(v.icon || "mdi:palette-outline")}"></ha-icon>${cesc(v.name || `Scene ${i + 1}`)}`;
+        if (hd) hd.innerHTML = `<ha-icon icon="${cesc(v.icon || "mdi:palette-outline")}"></ha-icon>${cesc(v.name || dfT("set.scene", { v: i + 1 }))}`;
       },
     ));
     const btns = document.createElement("div");
     btns.className = "btns";
-    btns.innerHTML = `<button class="cap"><ha-icon icon="mdi:camera-outline"></ha-icon>Save the lights' current state</button>${s.states ? `<button class="clr"><ha-icon icon="mdi:close"></ha-icon>Forget saved state</button>` : ""}<button class="del"><ha-icon icon="mdi:delete-outline"></ha-icon>Remove scene</button>`;
+    btns.innerHTML = `<button class="cap"><ha-icon icon="mdi:camera-outline"></ha-icon>${dfH("set.save_the_lights_current_state")}</button>${s.states ? `<button class="clr"><ha-icon icon="mdi:close"></ha-icon>${dfH("set.forget_saved_state")}</button>` : ""}<button class="del"><ha-icon icon="mdi:delete-outline"></ha-icon>${dfH("set.remove_scene")}</button>`;
     const note = document.createElement("div");
     note.className = "note";
-    note.textContent = s.states ? `Saved: on/off, brightness and colour of ${Object.keys(s.states).length} light(s).` : "Tip: set the lights the way you want them, then save their current state.";
+    note.textContent = s.states ? dfT("set.saved_on_off_brightness_and_colour", { n: Object.keys(s.states).length }) : dfT("set.tip_set_the_lights_the_way");
     btns.querySelector(".cap").addEventListener("click", () => {
       const cur = (this._config.lights && this._config.lights.scenes) || curList();
       const sc = { ...cur[i] };
@@ -15947,11 +16409,11 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       g.appendChild(this._form(
         [
           { name: "show_in", selector: { select: { options: this._ovOptions(), multiple: true, mode: "list" } } },
-          { name: "style", selector: { select: { options: [{ value: "label", label: "Text only" }, { value: "pill", label: "Text on a chip" }, { value: "pill_icon", label: "Chip with the room's icon" }], mode: "dropdown" } } },
-          { name: "size", selector: { select: { options: [{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }], mode: "dropdown" } } },
+          { name: "style", selector: { select: { options: [{ value: "label", label: dfT("set.text_only") }, { value: "pill", label: dfT("set.text_on_a_chip") }, { value: "pill_icon", label: dfT("set.chip_with_the_room_s_icon") }], mode: "dropdown" } } },
+          { name: "size", selector: { select: { options: [{ value: "s", label: dfT("set.small") }, { value: "m", label: dfT("set.medium") }, { value: "l", label: dfT("set.large") }], mode: "dropdown" } } },
         ],
         { show_in: r.show_in, style: r.style, size: r.size },
-        { show_in: "Room names shown by default in (viewers can switch them under Layers)", style: "Style", size: "Size" },
+        { show_in: dfT("set.room_names_shown_by_default_in"), style: dfT("set.style"), size: dfT("set.size") },
         (v) => save({ show_in: v.show_in, style: v.style, size: v.size }),
       ));
     }
@@ -15960,18 +16422,18 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     box.innerHTML = "";
     const areas = this._floorAreas();
     if (!Object.keys(areas).length) {
-      box.innerHTML = `<p>No Rooms on this floor yet. Place them in the Floorplan Editor (step Rooms).</p>`;
+      box.innerHTML = `<p>${dfH("set.no_rooms_on_this_floor_yet")}</p>`;
       return;
     }
     const here = Object.keys(areas);
     const roomOpts = Object.entries(areas).map(([value, a]) => ({ value, label: a.name }));
-    const labels = { hidden: "Hide these Rooms on the card" };
-    for (const [id, a] of Object.entries(areas)) labels[id] = `${a.name}: name on the card`;
+    const labels = { hidden: dfT("set.hide_these_rooms_on_the_card") };
+    for (const [id, a] of Object.entries(areas)) labels[id] = dfT("set.name_on_the_card", { name: a.name });
     const names0 = r.names || {};
     box.appendChild(this._form(
       [
         { name: "hidden", selector: { select: { options: roomOpts, multiple: true, mode: "dropdown" } } },
-        { type: "expandable", name: "names", title: "Custom Room names", schema: here.map((id) => ({ name: id, selector: { text: {} } })) },
+        { type: "expandable", name: "names", title: dfT("set.custom_room_names"), schema: here.map((id) => ({ name: id, selector: { text: {} } })) },
       ],
       { hidden: (r.hidden || []).filter((h) => here.includes(h)), names: Object.fromEntries(here.filter((k) => names0[k]).map((k) => [k, names0[k]])) },
       labels,
@@ -15993,7 +16455,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const p = this._plan();
     const fov = this.querySelector("#fov");
     if (!p) {
-      box.innerHTML = `<p>Choose a plan first.</p>`;
+      box.innerHTML = `<p>${dfH("set.choose_a_plan_first")}</p>`;
       return;
     }
     const a = p.attributes;
@@ -16001,17 +16463,17 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const ovs = eng._overlays().filter((o) => o !== "plan");
     if (fov) {
       if (this._fov && !ovs.includes(this._fov)) this._fov = "";
-      fov.innerHTML = `<option value="">All overlays</option>${ovs.map((o) => `<option value="${cesc(o)}" ${this._fov === o ? "selected" : ""}>Only in ${cesc(eng._ovDef(o).label)}</option>`).join("")}`;
+      fov.innerHTML = `<option value="">${dfH("set.all_overlays")}</option>${ovs.map((o) => `<option value="${cesc(o)}" ${this._fov === o ? "selected" : ""}>${dfH("set.only_in", { label: cesc(eng._ovDef(o).label) })}</option>`).join("")}`;
     }
-    const items = eng._items(a).map((it) => ({ ...it, label: it.same_device ? `${it.name} (same device)` : it.bond || (it.parts && it.parts.length) ? `${it.name} (bonded)` : it.phantom ? `${it.name} (phantom)` : it.name }));
+    const items = eng._items(a).map((it) => ({ ...it, label: it.same_device ? dfT("set.same_device", { name: it.name }) : it.bond || (it.parts && it.parts.length) ? dfT("set.bonded", { name: it.name }) : it.phantom ? dfT("set.phantom", { name: it.name }) : it.name }));
     const known = new Set(items.flatMap((it) => [it.main_entity, ...(it.entities || [])]));
     for (const eid of Object.keys(a.robots || {})) {
       if (known.has(eid) || !this._hass.states[eid]) continue;
       const nm = this._hass.states[eid].attributes.friendly_name || eid;
-      items.push({ id: `robot:${eid}`, name: nm, main_entity: eid, entities: [eid], label: `${nm} (robot)` });
+      items.push({ id: `robot:${eid}`, name: nm, main_entity: eid, entities: [eid], label: dfT("set.robot", { nm }) });
     }
     for (const o of eng._opList(a)) items.push({ ...eng._opItem(o), label: eng._opItem(o).name });
-    items.sort((x, y) => x.label.localeCompare(y.label));
+    items.sort((x, y) => x.label.localeCompare(y.label, dfLocale()));
     const devs = this._config.devices || {};
     const info = (it) => it.op ? ovs.filter((o) => ["live", "security"].includes(o)).map((o) => ({ o, q: true, hidden: (this._eng || eng)._opShow(it.op, o) === "hidden" })) : ovs.map((o) => {
       const e = this._eng || eng;
@@ -16028,9 +16490,9 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     box.innerHTML = shown.map((i) => {
       const o = devs[i.id] || {};
       const custom = Object.keys(o).length;
-      const icons = info(i).map((x) => `<ha-icon class="${x.hidden ? "off" : ""}" icon="${cesc(eng._ovDef(x.o).icon)}" title="${cesc(eng._ovDef(x.o).label)}${x.hidden ? " (hidden)" : ""}"></ha-icon>`).join("");
+      const icons = info(i).map((x) => `<ha-icon class="${x.hidden ? "off" : ""}" icon="${cesc(eng._ovDef(x.o).icon)}" title="${cesc(eng._ovDef(x.o).label)}${x.hidden ? ` (${dfT("set.hidden_2")})` : ""}"></ha-icon>`).join("");
       return `<div class="dev ${custom ? "custom" : ""}" data-id="${cesc(i.id)}"><button data-open="${cesc(i.id)}"><ha-icon icon="${cesc(o.icon || (this._open === i.id ? "mdi:chevron-down" : "mdi:chevron-right"))}"></ha-icon><span class="nm">${cesc(o.name || i.label)}</span><span class="ovs">${icons}</span></button>${this._open === i.id ? `<div class="body"></div>` : ""}</div>`;
-    }).join("") || `<p>No devices match.</p>`;
+    }).join("") || `<p>${dfH("set.no_devices_match")}</p>`;
     for (const b of box.querySelectorAll("[data-open]")) {
       b.addEventListener("click", () => {
         this._open = this._open === b.dataset.open ? null : b.dataset.open;
@@ -16111,23 +16573,23 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     };
     const sentence = (title, eKey, vKey, def) => {
       const e = p0[eKey] || (eKey === "when" ? p0.lead || "" : "");
-      const ents = [...new Set([...own, ...(e ? [e] : [])])].sort((x, y) => short(x).localeCompare(short(y)));
+      const ents = [...new Set([...own, ...(e ? [e] : [])])].sort((x, y) => short(x).localeCompare(short(y), dfLocale()));
       const opts = ents.map((x) => `<option value="${cesc(x)}" ${x === e ? "selected" : ""}>${cesc(short(x))} · ${cesc(val(x))}</option>`).join("");
       const cur = e || def || "";
       const num0 = cur && hass.states[cur] && num(hass.states[cur].state);
       const v = p0[vKey] || "";
       const vals = cur ? values(cur) : [];
       const vsel = num0
-        ? `<span class="pv">above <input type="number" data-pv="${vKey}" value="${cesc(v.startsWith(">") ? v.slice(1) : "")}" placeholder="0" style="width:6em"></span>`
-        : `<select data-pv="${vKey}"><option value="">on / open / home… (automatic)</option>${vals.map((x) => `<option value="${cesc(x)}" ${x === v ? "selected" : ""}>${cesc(x)}</option>`).join("")}${v && !vals.includes(v) ? `<option value="${cesc(v)}" selected>${cesc(v)}</option>` : ""}</select>`;
-      const defName = def ? `Automatic: ${short(def)} · ${val(def)}` : "Automatic: its own state";
+        ? `<span class="pv">${dfH("set.above")} <input type="number" data-pv="${vKey}" value="${cesc(v.startsWith(">") ? v.slice(1) : "")}" placeholder="0" style="width:6em"></span>`
+        : `<select data-pv="${vKey}"><option value="">${dfH("set.on_open_home_automatic")}</option>${vals.map((x) => `<option value="${cesc(x)}" ${x === v ? "selected" : ""}>${cesc(x)}</option>`).join("")}${v && !vals.includes(v) ? `<option value="${cesc(v)}" selected>${cesc(v)}</option>` : ""}</select>`;
+      const defName = def ? dfT("set.automatic_2", { short: short(def), val: val(def) }) : dfT("set.automatic_its_own_state");
       return `<div class="mpr pics"><span class="mpk">${title}</span>
-        <select data-pe="${eKey}"><option value="">${eKey === "hl" ? "Automatic: while it is On" : cesc(defName)}</option><optgroup label="${cesc(devNames[0] || "This device")}">${opts}</optgroup><option value="__other">Another entity…</option></select>
-        ${cur ? `<span class="pis">is</span>${vsel}` : ""}<div class="pother" data-po="${eKey}" hidden></div></div>`;
+        <select data-pe="${eKey}"><option value="">${eKey === "hl" ? dfT("set.automatic_while_it_is_on") : cesc(defName)}</option><optgroup label="${cesc(devNames[0] || dfT("set.this_device"))}">${opts}</optgroup><option value="__other">${dfH("set.another_entity")}</option></select>
+        ${cur ? `<span class="pis">${dfH("set.is")}</span>${vsel}` : ""}<div class="pother" data-po="${eKey}" hidden></div></div>`;
     };
-    box.innerHTML = `${sentence("Shows as On when", "when", "when_on", item.main_entity || "")}
-      ${sentence("Highlight when", "hl", "hl_on", "")}
-      ${p0.hl ? `<label class="mpr mpsw"><span class="mpk">Only while it is On</span><input type="checkbox" data-pany ${p0.hl_any ? "" : "checked"}></label>` : ""}`;
+    box.innerHTML = `${sentence(dfT("set.shows_as_on_when"), "when", "when_on", item.main_entity || "")}
+      ${sentence(dfT("set.highlight_when"), "hl", "hl_on", "")}
+      ${p0.hl ? `<label class="mpr mpsw"><span class="mpk">${dfH("set.only_while_it_is_on")}</span><input type="checkbox" data-pany ${p0.hl_any ? "" : "checked"}></label>` : ""}`;
     const save = (patch) => {
       this._savePer(id, "live", patch);
       done();
@@ -16138,7 +16600,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       if (sel.value === "__other") {
         const po = box.querySelector(`[data-po="${k}"]`);
         po.hidden = false;
-        po.appendChild(this._form([{ name: "e", selector: { entity: {} } }], { e: "" }, { e: "Any entity" }, (v) => save({ [k]: v.e || "", [vk]: "", ...(k === "when" ? { lead: "" } : {}) })));
+        po.appendChild(this._form([{ name: "e", selector: { entity: {} } }], { e: "" }, { e: dfT("set.any_entity") }, (v) => save({ [k]: v.e || "", [vk]: "", ...(k === "when" ? { lead: "" } : {}) })));
         return;
       }
       save({ [k]: sel.value, [vk]: "", ...(k === "when" ? { lead: "" } : {}) });
@@ -16177,7 +16639,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const val = (e) => {
       const st = hass.states[e];
       if (!st) return "—";
-      if (NO_VALUE.has(domainOf(e))) return "no value";
+      if (NO_VALUE.has(domainOf(e))) return dfT("set.no_value");
       const u = st.attributes.unit_of_measurement;
       return `${st.state}${u ? ` ${u}` : ""}`;
     };
@@ -16185,18 +16647,38 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     return { own, cands, short, val, aux, devName: devNames[0] || "" };
   },
 
-  _entSelect(T, { cur, autoText, list, none = null, onPick }) {
+  _lvlCtl(into, eid, per, save) {
+    const cur = (per().lvl || {})[eid], w = document.createElement("div");
+    w.className = "lvl";
+    w.innerHTML = `<span class="lvlt">${dfH("set.shows")}</span><div class="lbsw" role="group" aria-label="${dfH("set.shows")}"><button class="${cur == null ? "on" : ""}" data-n="1">${dfH("set.lvl_number")}</button><button class="${cur != null ? "on" : ""}" data-d="1">${dfH("set.lvl_dark_light")}</button></div>${cur != null ? `<label class="lvlu"><span>${dfH("set.lvl_up_to")}</span><input type="number" step="any" value="${cesc(cur)}"></label>` : ""}`;
+    const put = (v) => {
+      const m = { ...(per().lvl || {}) };
+      if (v == null) delete m[eid];
+      else m[eid] = v;
+      save(m);
+    };
+    w.querySelector("[data-n]").addEventListener("click", () => cur != null && put(null));
+    w.querySelector("[data-d]").addEventListener("click", () => cur == null && put(5));
+    const i = w.querySelector("input");
+    if (i) i.addEventListener("change", () => i.value !== "" && num(i.value) && put(Number(i.value)));
+    into.appendChild(w);
+    return into;
+  },
+
+  _entSelect(T, { cur, autoText, list, none = null, first = [], last = [], onPick }) {
     const w = document.createElement("div");
     w.className = "mpsel";
-    const ents = [...new Set([...list, ...(cur ? [cur] : [])])].sort((x, y) => T.short(x).localeCompare(T.short(y)));
-    const head = none != null ? `<option value="">${cesc(none)}</option>` : `<option value="">${cesc(autoText || "Automatic")}</option>`;
-    w.innerHTML = `<select>${head}${ents.map((e) => `<option value="${cesc(e)}" ${e === cur ? "selected" : ""}>${cesc(T.short(e))} · ${cesc(T.val(e))}</option>`).join("")}<option value="__other">Another entity…</option></select><div class="mpo" hidden></div>`;
+    const by = (x, y) => first.includes(y) - first.includes(x) || T.short(x).localeCompare(T.short(y), dfLocale());
+    const ents = [...new Set([...list, ...(cur && !last.includes(cur) ? [cur] : [])])].sort(by);
+    const opt = (e) => `<option value="${cesc(e)}" ${e === cur ? "selected" : ""}>${cesc(T.short(e))} · ${cesc(T.val(e))}</option>`;
+    const head = none != null ? `<option value="">${cesc(none)}</option>` : `<option value="">${cesc(autoText || dfT("set.automatic"))}</option>`;
+    w.innerHTML = `<select>${head}${ents.map(opt).join("")}${last.length ? `<optgroup label="${dfH("set.config_diagnostic")}">${[...last].sort(by).map(opt).join("")}</optgroup>` : ""}<option value="__other">${dfH("set.another_entity")}</option></select><div class="mpo" hidden></div>`;
     const sel = w.querySelector("select");
     sel.addEventListener("change", () => {
       if (sel.value === "__other") {
         const po = w.querySelector(".mpo");
         po.hidden = false;
-        po.appendChild(this._form([{ name: "e", selector: { entity: {} } }], { e: "" }, { e: "Any entity" }, (v) => v.e && onPick(v.e)));
+        po.appendChild(this._form([{ name: "e", selector: { entity: {} } }], { e: "" }, { e: dfT("set.any_entity") }, (v) => v.e && onPick(v.e)));
         return;
       }
       onPick(sel.value);
@@ -16226,6 +16708,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       const def = eng._ovDef(o) || {};
       if (q) return eng._hidden(item, o) ? "hidden" : "shown";
       if (o === "live" || def.custom) return eng._added(item, o) ? "added" : eng._addedLead(item) ? "off" : "na";
+      if (o === "lights" && eng._lvlCands(item).length && !item.phantom && !item.bond) return eng._added(item, o) ? "added" : "off";
       return "na";
     };
     const avail = ovs.filter((o) => stOf(o) !== "na");
@@ -16242,13 +16725,13 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     root.className = "mp";
     body.appendChild(root);
     const labelOf = (o) => (this._config.overlay_names || {})[o] || (eng._ovDef(o) || {}).label || o;
-    const ST = { shown: "shown", hidden: "hidden here", added: "added by you", off: "not shown" };
-    root.innerHTML = `<style>${MP_CSS}</style><div class="mpchips">${avail.map((o) => `<button class="mpc ${stOf(o)} ${o === ov ? "cur" : ""}" data-ov="${cesc(o)}" title="${cesc(`${labelOf(o)}: ${ST[stOf(o)]}`)}"><ha-icon icon="${cesc((eng._ovDef(o) || {}).icon || "mdi:layers")}"></ha-icon>${cesc(labelOf(o))}</button>`).join("") || `<p class="mpn">No overlay on this card shows this device.</p>`}</div>`;
+    const ST = { shown: dfT("set.shown_low"), hidden: dfT("set.hidden_here"), added: dfT("set.added_by_you"), off: dfT("set.not_shown") };
+    root.innerHTML = `<style>${MP_CSS}</style><div class="mpchips">${avail.map((o) => `<button class="mpc ${stOf(o)} ${o === ov ? "cur" : ""}" data-ov="${cesc(o)}" title="${cesc(`${labelOf(o)}: ${ST[stOf(o)]}`)}"><ha-icon icon="${cesc((eng._ovDef(o) || {}).icon || "mdi:layers")}"></ha-icon>${cesc(labelOf(o))}</button>`).join("") || `<p class="mpn">${dfH("set.no_overlay_on_this_card_shows")}</p>`}</div>`;
     for (const b of root.querySelectorAll("[data-ov]")) b.addEventListener("click", () => pickOv(b.dataset.ov));
     const row = (label, value, auto, ctrl, dd = false) => {
       const r = document.createElement("div");
       r.className = "mpr";
-      r.innerHTML = `<div class="mpl"><span class="mpk">${cesc(label)}</span><span class="mpv">${dd ? "" : value}${auto ? ` <small>automatic</small>` : ""}</span></div>`;
+      r.innerHTML = `<div class="mpl"><span class="mpk">${cesc(label)}</span><span class="mpv">${dd ? "" : value}${auto ? ` <small>${dfH("set.automatic_3")}</small>` : ""}</span></div>`;
       if (ctrl) r.appendChild(ctrl);
       return r;
     };
@@ -16258,10 +16741,10 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const opW = ov && ["live", "security"].includes(ov) && eng._opOfItem(item, ov, a);
     if (ov) {
       const lbl = labelOf(ov);
-      sec.insertAdjacentHTML("beforeend", `<p class="mpfor">These settings are for <b>${cesc(lbl)}</b> only</p>`);
+      sec.insertAdjacentHTML("beforeend", `<p class="mpfor">${dfH("set.these_settings_are_for_only", { lbl: cesc(lbl) })}</p>`);
       if (opW) {
-        const on = eng._opItem(opW), kw = { door: "door", window: "window", garage: "garage door", gate: "gate" }[opW.k] || "opening";
-        sec.insertAdjacentHTML("beforeend", `<p class="mpr">Shown with <b>${cesc(on.name)}</b>: in ${cesc(lbl)} it is drawn as part of the ${kw}, with the ${kw}'s settings.</p><button class="mpgo">Open ${cesc(on.name)}</button>`);
+        const on = eng._opItem(opW), sel = ["door", "window", "garage", "gate"].includes(opW.k) ? opW.k : "opening";
+        sec.insertAdjacentHTML("beforeend", `<p class="mpr">${dfH("set.shown_with_in_it_is_drawn", { name: cesc(on.name), lbl: cesc(lbl), sel })}</p><button class="mpgo">${dfH("set.open", { name: cesc(on.name) })}</button>`);
         sec.querySelector(".mpgo").addEventListener("click", () => openItem && openItem(on.id));
       }
     }
@@ -16271,7 +16754,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       const shown = st === "shown" || st === "added";
       const sw = document.createElement("label");
       sw.className = "mpr mpsw";
-      sw.innerHTML = `<span class="mpk">Show on the plan in ${cesc(lbl)} <small>${st === "added" || st === "off" ? "(Added by you)" : "(Shown by default)"}</small></span><ha-switch></ha-switch>`;
+      sw.innerHTML = `<span class="mpk">${dfH("set.show_on_the_plan_in", { lbl: cesc(lbl) })} <small>${st === "added" || st === "off" ? `(${dfT("set.added_by_you_2")})` : `(${dfT("set.shown_by_default")})`}</small></span><ha-switch></ha-switch>`;
       const hs = sw.querySelector("ha-switch");
       hs.checked = shown;
       hs.addEventListener("change", () => {
@@ -16288,17 +16771,17 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     }
     const all = document.createElement("details");
     all.className = "mpall";
-    all.innerHTML = `<summary>For all overlays</summary>`;
+    all.innerHTML = `<summary>${dfH("set.for_all_overlays")}</summary>`;
     root.appendChild(all);
-    all.appendChild(this._form([{ name: "name", selector: { text: {} } }], { name: dev().name || "" }, { name: `Name on the card (automatic: ${item.name})` }, (v) => {
+    all.appendChild(this._form([{ name: "name", selector: { text: {} } }], { name: dev().name || "" }, { name: dfT("set.name_on_the_card_automatic", { name: item.name }) }, (v) => {
       this._saveDev(id, { name: v.name });
       saved();
     }));
     const sensEnts = [...new Set([...(item.entities || []), ...(item.allEntities || [])])].filter((e) => ["temperature", "humidity"].includes(kindOf(e, hass.states[e])));
     if ((item.bond || item.phantom) && sensEnts.length > 1) {
-      const schema = [{ name: "value", selector: { select: { options: [{ value: "default", label: "Automatic (Comfort setting, or the Editor's choice for phantoms)" }, { value: "average", label: "Average" }, { value: "min", label: "Lowest" }, { value: "max", label: "Highest" }, { value: "one", label: "One sensor" }], mode: "dropdown" } } }];
+      const schema = [{ name: "value", selector: { select: { options: [{ value: "default", label: dfT("set.automatic_comfort_setting_or_the_editor") }, { value: "average", label: dfT("set.average") }, { value: "min", label: dfT("set.lowest") }, { value: "max", label: dfT("set.highest") }, { value: "one", label: dfT("set.one_sensor") }], mode: "dropdown" } } }];
       if (dev().value === "one") schema.push({ name: "one", selector: { select: { options: sensEnts.map((e) => ({ value: e, label: `${T.short(e)} · ${T.val(e)}` })), mode: "dropdown" } } });
-      all.appendChild(this._form(schema, { value: dev().value || "default", one: dev().one }, { value: "Value on the plan", one: "Which sensor" }, (v) => {
+      all.appendChild(this._form(schema, { value: dev().value || "default", one: dev().one }, { value: dfT("set.value_on_the_plan"), one: dfT("set.which_sensor") }, (v) => {
         const prevOne = dev().value === "one";
         this._saveDev(id, { value: v.value === "default" ? "" : v.value, one: v.value === "one" ? v.one : "" });
         if ((v.value === "one") !== prevOne) rerender();
@@ -16306,7 +16789,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       }));
     }
     if (!item.phantom && T.cands.some((e) => domainOf(e) === "climate")) {
-      all.appendChild(this._form([{ name: "own", selector: { boolean: {} } }], { own: dev().own_temp !== "off" }, { own: "Count this unit's own temperature in Comfort and the heatmap (a bonded room thermometer always wins)" }, (v) => {
+      all.appendChild(this._form([{ name: "own", selector: { boolean: {} } }], { own: dev().own_temp !== "off" }, { own: dfT("set.count_this_unit_s_own_temperature") }, (v) => {
         this._saveDev(id, { own_temp: v.own ? "" : "off" });
         saved();
       }));
@@ -16314,7 +16797,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const ownT = (item.entities || []).filter((e) => kindOf(e, hass.states[e]) === "temperature" && !T.aux(e));
     const usedT = ownT.some((e) => ambientTemp(e, hass.states[e], item));
     if (ownT.length && !usedT && !item.bond && !item.phantom) {
-      all.appendChild(this._form([{ name: "comfort", selector: { boolean: {} } }], { comfort: !!dev().comfort }, { comfort: "Use its temperature in Comfort (even if it's a device's internal sensor)" }, (v) => {
+      all.appendChild(this._form([{ name: "comfort", selector: { boolean: {} } }], { comfort: !!dev().comfort }, { comfort: dfT("set.use_its_temperature_in_comfort_even") }, (v) => {
         this._saveDev(id, { comfort: v.comfort });
         saved();
       }));
@@ -16338,73 +16821,79 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const defO = eng._ovDef(ov) || {};
     const follows = ["live", "lights", "security"].includes(ov) || !!defO.custom;
     const health = ov === "health";
+    const lvls = ov === "lights" ? eng._lvlCands(item) : [];
     const fits = (e) => {
       if (health) return kindOf(e, hass.states[e]) === "battery";
       if (T.aux(e) || NO_VALUE.has(domainOf(e))) return false;
       const dm = domainOf(e);
-      if (ov === "lights") return ["light", "switch"].includes(dm);
+      if (ov === "lights") return ["light", "switch"].includes(dm) || lvls.includes(e);
       if (ov === "security") return ["binary_sensor", "lock", "cover", "alarm_control_panel", "camera"].includes(dm);
       return dm !== "sensor" || READ_KIND.has(kindOf(e, hass.states[e]));
     };
     const fcands = T.cands.filter(fits);
     const autoH = health ? (item.roles && item.roles.battery && fits(item.roles.battery) && T.aux(item.roles.battery) && item.roles.battery) || T.cands.find((e) => fits(e) && T.aux(e)) || null : null;
-    const autoF = health ? autoH : sp && sp.eid && hass.states[sp.eid] && !T.aux(sp.eid) ? sp.eid : null;
-    if ((follows || health) && !picE && !item.bond && !item.phantom && !camE && (fcands.some((e) => e !== autoF) || (p0.lead && !fcands.includes(p0.lead))) && (autoF || p0.lead || health)) {
+    const autoF = health ? autoH : sp && sp.eid && hass.states[sp.eid] && !T.aux(sp.eid) ? sp.eid : ov === "lights" && sp && sp.rd && !p0.lead ? sp.ents[0] : null;
+    if ((follows || health) && !picE && !item.bond && !item.phantom && !camE && (fcands.some((e) => e !== autoF) || (autoF && lvls.includes(autoF)) || (p0.lead && !fcands.includes(p0.lead))) && (autoF || p0.lead || health)) {
       const auto = autoF && autoF !== p0.lead ? autoF : null;
       const cur = p0.lead || "";
-      const none = health ? "no battery of its own" : "its own state";
+      const none = health ? dfT("set.no_battery_of_its_own") : dfT("set.its_own_state");
       const val = cur ? `${cesc(T.short(cur))} · ${cesc(T.val(cur))}` : auto ? `${cesc(T.short(auto))} · ${cesc(T.val(auto))}` : none;
-      sec.appendChild(row("Follows", val, !cur, this._entSelect(T, { cur, autoText: `Automatic: ${auto ? `${T.short(auto)} · ${T.val(auto)}` : none}`, list: fcands, onPick: (e) => {
+      sec.appendChild(row(dfT("set.follows"), val, !cur, this._entSelect(T, { cur, autoText: dfT("set.automatic_4", { v: auto ? `${T.short(auto)} · ${T.val(auto)}` : none }), list: fcands, first: lvls.filter((e) => ((hass.entities || {})[e] || {}).translation_key === "light_level"), onPick: (e) => {
         const x0 = per().extras;
         this._savePer(id, ov, { lead: e || "", ...(Array.isArray(x0) ? { extras: x0.filter((x) => x !== e) } : {}) });
         done();
       } }), true));
     }
+    const fol = follows && !picE && !item.bond && !item.phantom && !camE ? p0.lead || (sp && sp.type === "chip" && sp.rd && (sp.core || sp.ents || [])[0]) : null;
+    if (fol && plainNum(fol, hass.states[fol])) this._lvlCtl(sec, fol, per, (lvl) => {
+      this._savePer(id, ov, { lvl });
+      done();
+    });
     if (item.bond && follows) {
       const cur = p0.show || item.show || "";
       const s = document.createElement("select");
       const part = eng._lampBond(item) ? "lamp" : "part";
-      s.innerHTML = `<option value="">if any ${part} is on</option><option value="count" ${cur === "count" ? "selected" : ""}>how many are on (2 of 3)</option>`;
+      s.innerHTML = `<option value="">${dfH("set.if_any_is_on", { part })}</option><option value="count" ${cur === "count" ? "selected" : ""}>${dfH("set.how_many_are_on_2_of")}</option>`;
       s.addEventListener("change", () => {
         this._savePer(id, ov, { show: s.value });
         done();
       });
-      sec.appendChild(row("Counts as on", "", !p0.show, s, true));
+      sec.appendChild(row(dfT("set.counts_as_on"), "", !p0.show, s, true));
     }
     const body = eng._bodyOf(item);
     const looks = [];
     const chipIcon = !!(sp && sp.type === "chip" && (sp.cl2 || (!sp.rd && (sp.icon || sp.icon0))));
-    if (picE) looks.push("picture");
-    if ((sp && sp.cam) || camE) looks.push("a dot in the camera's colour, its camera beside it when it shows");
-    if (hOff) looks.push("an “Offline” chip with its icon, only while it is offline");
-    else if (sp && sp.type === "chip") looks.push(sp.rd && !chipIcon ? "chip with its values" : chipIcon ? "chip with its icon" : "chip");
-    if (ov === "live" && body && body.touch && !picE) looks.push("touch area");
+    if (picE) looks.push(dfT("set.picture_low"));
+    if ((sp && sp.cam) || camE) looks.push(dfT("set.a_dot_in_the_camera_s"));
+    if (hOff) looks.push(dfT("set.an_offline_chip_with_its_icon"));
+    else if (sp && sp.type === "chip") looks.push(sp.rd && !chipIcon ? dfT("set.chip_with_its_values") : chipIcon ? dfT("set.chip_with_its_icon") : dfT("set.chip_low"));
+    if (ov === "live" && body && body.touch && !picE) looks.push(dfT("set.touch_area"));
     const glowOnly = !!(sp && sp.kind === "light" && eng._glowOnly(ov) && !looks.length);
-    if (glowOnly) looks.push("its glow (Lights as: Glow)");
+    if (glowOnly) looks.push(dfT("set.its_glow_lights_as_glow"));
     const markerIcon = !picE && !camE && !hOff && !(sp && sp.cam) && !glowOnly && !(sp && sp.type === "chip") && !(ov === "live" && body && body.touch);
     const legacyOff = !!p0.noicon && (markerIcon || chipIcon);
     const iconDrawn = markerIcon && !legacyOff;
-    const shownAs = looks.length ? looks.join(" + ") : "an icon";
+    const shownAs = looks.length ? looks.join(" + ") : dfT("set.an_icon");
     const iconBox = document.createElement("div");
     if (iconDrawn || (chipIcon && !legacyOff)) {
-      iconBox.appendChild(this._form([{ name: "icon", selector: { icon: {} } }], { icon: p0.icon || dev().icon || "" }, { icon: "Icon (empty = Home Assistant's own)" }, (v) => {
+      iconBox.appendChild(this._form([{ name: "icon", selector: { icon: {} } }], { icon: p0.icon || dev().icon || "" }, { icon: dfT("set.icon_empty_home_assistant_s_own") }, (v) => {
         this._savePer(id, ov, { icon: v.icon });
         saved();
       }));
     }
     if (legacyOff) {
-      iconBox.insertAdjacentHTML("beforeend", `<p class="mpn">The icon is hidden (your earlier choice). <button class="lnk" data-noi="1">Show it again</button></p>`);
+      iconBox.insertAdjacentHTML("beforeend", `<p class="mpn">${dfH("set.the_icon_is_hidden_your_earlier")} <button class="lnk" data-noi="1">${dfH("set.show_it_again")}</button></p>`);
       iconBox.querySelector("[data-noi]").addEventListener("click", () => {
         this._savePer(id, ov, { noicon: false });
         done();
       });
     }
-    const lookTxt = legacyOff ? (looks.length ? shownAs : "its value, without its icon") : looks.length && !glowOnly && !chipIcon && !picE && !hOff ? `${shownAs} <small>(no icon)</small>` : shownAs;
-    sec.appendChild(row("Shown as", lookTxt, false, iconBox.childNodes.length ? iconBox : null));
+    const lookTxt = legacyOff ? (looks.length ? shownAs : dfT("set.its_value_without_its_icon")) : looks.length && !glowOnly && !chipIcon && !picE && !hOff ? `${shownAs} <small>(${dfH("set.no_icon")})</small>` : shownAs;
+    sec.appendChild(row(dfT("set.shown_as"), lookTxt, false, iconBox.childNodes.length ? iconBox : null));
     if (ov === "health") {
       const only = !!(this._config.health || {}).only_problems;
-      const when = hOff ? "only while it is offline" : only ? "only when its battery is low or it is offline (card setting)" : "always (marked when its battery is low)";
-      sec.appendChild(row("When it shows", cesc(when), true, null));
+      const when = hOff ? dfT("set.only_while_it_is_offline") : only ? dfT("set.only_when_its_battery_is_low") : dfT("set.always_marked_when_its_battery_is");
+      sec.appendChild(row(dfT("set.when_it_shows"), cesc(when), true, null));
     }
     if (!picE || ov !== "live") this._mpExtras(sec, row, { item, id, ov, per, eng, T, sp, camE, done, saved });
     if (ov === "live") {
@@ -16412,43 +16901,43 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       if (camE) {
         const pops = p0.popup !== "off" && p0.popup !== false;
         const s = document.createElement("select");
-        s.innerHTML = `<option value="1">when something happens</option><option value="0" ${pops ? "" : "selected"}>only with Layers → Cameras</option>`;
+        s.innerHTML = `<option value="1">${dfH("set.when_something_happens")}</option><option value="0" ${pops ? "" : "selected"}>${dfH("set.only_with_layers_cameras")}</option>`;
         s.addEventListener("change", () => {
           this._savePer(id, "live", { popup: s.value === "1" ? "" : "off" });
           done();
         });
-        sec.appendChild(row("Shows the camera", "", pops, s, true));
+        sec.appendChild(row(dfT("set.shows_the_camera"), "", pops, s, true));
         {
           const v = document.createElement("select");
-          v.innerHTML = `<option value="">Automatic (its picture, refreshed every 10 s)</option><option value="live" ${p0.video === "live" ? "selected" : ""}>Live video</option>`;
+          v.innerHTML = `<option value="">${dfH("set.automatic_its_picture_refreshed_every_10")}</option><option value="live" ${p0.video === "live" ? "selected" : ""}>${dfH("set.live_video")}</option>`;
           v.addEventListener("change", () => {
             this._savePer(id, "live", { video: v.value });
             done();
           });
-          sec.appendChild(row("Shows", "", !p0.video, v, true));
+          sec.appendChild(row(dfT("set.shows"), "", !p0.video, v, true));
         }
       }
       if (!picE && (!camE || (p0.popup !== "off" && p0.popup !== false))) {
         const autoT = !p0.when ? eng._liveWhen(item) : null;
         const list = T.cands.filter((e) => !NO_VALUE.has(domainOf(e)) || domainOf(e) === "event");
-        const auto = camE ? (autoT ? `when ${T.short(autoT)} fires` : "nothing (no sensor of its own)") : added ? "always (you added it)" : `while ${eng._onWords(item, sp)}`;
+        const auto = camE ? (autoT ? dfT("set.when_fires", { short: T.short(autoT) }) : dfT("set.nothing_no_sensor_of_its_own")) : added ? dfT("set.always_you_added_it") : dfT("set.while_on", { what: eng._onWords(item, sp) });
         const cur = p0.when || "";
-        const ctl = this._entSelect(T, { cur, autoText: `Automatic: ${auto}`, list, onPick: (e) => {
+        const ctl = this._entSelect(T, { cur, autoText: dfT("set.automatic_5", { auto }), list, onPick: (e) => {
           this._savePer(id, "live", { when: e || "" });
           done();
         } });
-        sec.appendChild(row("When it shows", "", !cur, ctl, true));
+        sec.appendChild(row(dfT("set.when_it_shows"), "", !cur, ctl, true));
         if (p0.when || (camE && autoT)) {
           const ev = domainOf(p0.when || autoT) === "event";
           const st0 = p0.stay || "";
-          const opts = [["", `Automatic (${ev ? "1 min after it fires" : "while it is on, then 30 s"})`], ["on", ev ? "Only briefly (1 min after it fires)" : "Only while it is on"], ["10", "10 s after it ends"], ["30", "30 s after it ends"], ["60", "1 min after it ends"], ["120", "2 min after it ends"], ["300", "5 min after it ends"], ["x", "Until I close it (✕)"]];
+          const opts = [["", (ev ? dfT("set.automatic_1_min_after_it_fires") : dfT("set.automatic_while_it_is_on_then"))], ["on", ev ? dfT("set.only_briefly_1_min_after_it") : dfT("set.only_while_it_is_on_2")], ["10", dfT("set.10_s_after_it_ends")], ["30", dfT("set.30_s_after_it_ends")], ["60", dfT("set.1_min_after_it_ends")], ["120", dfT("set.2_min_after_it_ends")], ["300", dfT("set.5_min_after_it_ends")], ["x", dfT("set.until_i_close_it")]];
           const s2 = document.createElement("select");
           s2.innerHTML = opts.map(([val, lab]) => `<option value="${val}" ${val === st0 ? "selected" : ""}>${cesc(lab)}</option>`).join("");
           s2.addEventListener("change", () => {
             this._savePer(id, "live", { stay: s2.value });
             done();
           });
-          sec.appendChild(row("Stays open", "", !st0, s2, true));
+          sec.appendChild(row(dfT("set.stays_open"), "", !st0, s2, true));
         }
       }
       if (picE) sec.appendChild(this._picBox(item, id, p0, done));
@@ -16456,19 +16945,19 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         const card = (this._config.live || {}).show_off || "hidden";
         const cur = p0.off || "";
         const s = document.createElement("select");
-        s.innerHTML = `<option value="">Automatic (${added ? "shown" : card === "faint" ? "faint" : "hidden"})</option><option value="hidden" ${cur === "hidden" ? "selected" : ""}>Hidden</option><option value="faint" ${cur === "faint" ? "selected" : ""}>Faint, so it can be tapped on again</option><option value="shown" ${cur === "shown" ? "selected" : ""}>Shown</option>`;
+        s.innerHTML = `<option value="">${added ? dfH("set.automatic_shown") : (card === "faint" ? dfH("set.automatic_faint") : dfH("set.automatic_hidden"))}</option><option value="hidden" ${cur === "hidden" ? "selected" : ""}>${dfH("set.hidden")}</option><option value="faint" ${cur === "faint" ? "selected" : ""}>${dfH("set.faint_so_it_can_be_tapped")}</option><option value="shown" ${cur === "shown" ? "selected" : ""}>${dfH("set.shown")}</option>`;
         s.addEventListener("change", () => {
           this._savePer(id, "live", { off: s.value });
           done();
         });
         const W = { hidden: "hidden", faint: "faint", shown: "shown" };
-        sec.appendChild(row("When it is off", W[cur] || "", !cur, s, true));
+        sec.appendChild(row(dfT("set.when_it_is_off"), W[cur] || "", !cur, s, true));
       }
       if (eng._applOf(item)) {
         sec.appendChild(this._form([
-          { name: "pill", selector: { select: { options: [{ value: "auto", label: "For a few minutes after it changes" }, { value: "always", label: "Always" }, { value: "never", label: "Never" }], mode: "dropdown" } } },
-          { name: "done_for", selector: { select: { options: [{ value: "30", label: "After 30 minutes" }, { value: "60", label: "After 1 hour" }, { value: "unloaded", label: "Only when unloaded (tap, or the door opens)" }], mode: "dropdown" } } },
-        ], { pill: p0.pill || "auto", done_for: p0.done_for || "30" }, { pill: "Status label on the plan", done_for: "“Done” clears by itself" }, (v) => {
+          { name: "pill", selector: { select: { options: [{ value: "auto", label: dfT("set.for_a_few_minutes_after_it") }, { value: "always", label: dfT("set.always") }, { value: "never", label: dfT("set.never") }], mode: "dropdown" } } },
+          { name: "done_for", selector: { select: { options: [{ value: "30", label: dfT("set.after_30_minutes") }, { value: "60", label: dfT("set.after_1_hour") }, { value: "unloaded", label: dfT("set.only_when_unloaded_tap_or_the") }], mode: "dropdown" } } },
+        ], { pill: p0.pill || "auto", done_for: p0.done_for || "30" }, { pill: dfT("set.status_label_on_the_plan"), done_for: dfT("set.done_clears_by_itself") }, (v) => {
           this._savePer(id, ov, { pill: v.pill === "auto" ? "" : v.pill, done_for: v.done_for === "30" ? "" : v.done_for });
           saved();
         }));
@@ -16483,31 +16972,37 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const auto = eng._autoReads(item, ov);
     const extras = Array.isArray(p0.extras) ? p0.extras : null;
     const inMarker = new Set([...((sp && (sp.core || sp.ents)) || []), sp && sp.eid, item.bond ? item.main_entity : null, ...(item.bond ? item.entities || [] : [])].filter(Boolean));
-    const why = (e) => (!hass.states[e] ? "not shown: it no longer exists" : NO_VALUE.has(domainOf(e)) ? "not shown: it has no value (it is an action)" : inMarker.has(e) ? `not shown: already part of this ${item.bond ? "bond" : "marker"}` : "");
+    const why = (e) => (!hass.states[e] ? dfT("set.not_shown_it_no_longer_exists") : NO_VALUE.has(domainOf(e)) ? dfT("set.not_shown_it_has_no_value") : inMarker.has(e) ? (item.bond ? dfT("set.not_shown_already_part_of_this") : dfT("set.not_shown_already_part_of_this_2")) : "");
     const listed = (extras || auto.filter((e) => !why(e))).filter((e) => !(camE && domainOf(e) === "camera"));
     const box = document.createElement("div");
     box.className = "mpx";
     const xics = p0.extra_icons || {};
+    const asCard = (e) => ov === "lights" && !(sp && sp.type === "chip") && eng._isLightRead(item, ov, e);
     box.innerHTML = listed.map((e) => {
       const no = why(e);
       const isB = p0.badge === e;
-      return `<div class="mpxr ${no ? "no" : ""}"><div class="mpxl"><button class="mpxi" data-xic="${cesc(e)}" title="Icon for this line">${xics[e] ? `<ha-icon icon="${cesc(xics[e])}"></ha-icon>` : `<ha-state-icon data-xent="${cesc(e)}"></ha-state-icon>`}</button><span class="mpxn">${cesc(T.short(e))} · <b>${cesc(T.val(e))}</b>${no ? `<small>${cesc(no)}</small>` : ""}</span>${extras ? `<button class="mpxd" data-xdel="${cesc(e)}" title="Remove">✕</button>` : ""}</div>${no || camE ? "" : `<div class="lbsw" role="group" aria-label="Show as"><button class="${isB ? "" : "on"}" data-xbdg="${cesc(e)}" data-to="label">Label under it</button><button class="${isB ? "on" : ""}" data-xbdg="${cesc(e)}" data-to="badge">Badge on it</button></div>`}</div>`;
+      return `<div class="mpxr ${no ? "no" : ""}"><div class="mpxl"><button class="mpxi" data-xic="${cesc(e)}" title="${dfH("set.icon_for_this_line")}">${xics[e] ? `<ha-icon icon="${cesc(xics[e])}"></ha-icon>` : `<ha-state-icon data-xent="${cesc(e)}"></ha-state-icon>`}</button><span class="mpxn">${cesc(T.short(e))} · <b>${cesc(T.val(e))}</b>${no ? `<small>${cesc(no)}</small>` : ""}</span>${extras ? `<button class="mpxd" data-xdel="${cesc(e)}" title="${dfH("set.remove")}">✕</button>` : ""}</div>${no || camE || asCard(e) ? "" : `<div class="lbsw" role="group" aria-label="${dfH("set.show_as")}"><button class="${isB ? "" : "on"}" data-xbdg="${cesc(e)}" data-to="label">${dfH("set.label_under_it")}</button><button class="${isB ? "on" : ""}" data-xbdg="${cesc(e)}" data-to="badge">${dfH("set.badge_on_it")}</button></div>`}${!no && !camE && plainNum(e, hass.states[e]) ? `<div class="lvlr" data-lvl="${cesc(e)}"></div>` : ""}</div>`;
     }).join("");
     for (const el of box.querySelectorAll("[data-xent]")) {
       el.hass = hass;
       el.stateObj = hass.states[el.dataset.xent];
     }
-    const offer = T.cands.filter((e) => !listed.includes(e) && !inMarker.has(e) && !NO_VALUE.has(domainOf(e)) && !(camE && domainOf(e) === "camera") && (this._xAll || !T.aux(e) || kindOf(e, hass.states[e]) === "battery"));
-    const add = this._entSelect(T, { cur: "", none: "+ Add a reading", list: offer, onPick: (e) => {
+    const offer = T.cands.filter((e) => !listed.includes(e) && !inMarker.has(e) && !NO_VALUE.has(domainOf(e)) && !(camE && domainOf(e) === "camera"));
+    const tech = (e) => T.aux(e) && kindOf(e, hass.states[e]) !== "battery";
+    const add = this._entSelect(T, { cur: "", none: `+ ${dfT("set.add_a_reading")}`, list: offer.filter((e) => !tech(e)), last: offer.filter(tech), onPick: (e) => {
       if (!e) return;
       this._savePer(id, ov, { extras: [...listed.filter((x) => !why(x)), e] });
       done();
     } });
     box.appendChild(add);
-    box.insertAdjacentHTML("beforeend", `<div class="mpa"><button class="lnk" data-xall="1">${this._xAll ? "Hide settings entities" : "Show settings entities too"}</button>${extras ? `<button class="lnk" data-xauto="1">Back to automatic</button>` : ""}</div>`);
+    if (extras) box.insertAdjacentHTML("beforeend", `<div class="mpa"><button class="lnk" data-xauto="1">${dfH("set.back_to_automatic")}</button></div>`);
+    for (const r of box.querySelectorAll("[data-lvl]")) this._lvlCtl(r, r.dataset.lvl, per, (lvl) => {
+      this._savePer(id, ov, { lvl, extras: listed });
+      done();
+    });
     const drawn = listed.filter((e) => !why(e));
-    const val = drawn.length ? drawn.map((e) => `${cesc(T.short(e))} <small>(${p0.badge === e ? "badge" : "label"})</small>`).join(", ") : "nothing";
-    sec.appendChild(row("Also shows", val, !extras, box));
+    const val = drawn.length ? drawn.map((e) => `${cesc(T.short(e))}${asCard(e) ? "" : ` <small>(${p0.badge === e ? dfH("set.show_badge") : dfH("set.label_low")})</small>`}`).join(", ") : dfH("set.nothing_low");
+    sec.appendChild(row(dfT("set.also_shows"), val, !extras, box));
     for (const b of box.querySelectorAll("[data-xbdg]")) b.addEventListener("click", () => {
       const eid = b.dataset.xbdg;
       const badge = b.dataset.to === "badge" ? eid : per().badge === eid ? "" : per().badge || "";
@@ -16520,7 +17015,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       if (old) old.remove();
       const f = document.createElement("div");
       f.className = "xicf";
-      f.appendChild(this._form([{ name: "icon", selector: { icon: {} } }], { icon: (per().extra_icons || {})[eid] || "" }, { icon: `Icon for “${T.short(eid)}” (empty = its own)` }, (v) => {
+      f.appendChild(this._form([{ name: "icon", selector: { icon: {} } }], { icon: (per().extra_icons || {})[eid] || "" }, { icon: dfT("set.icon_for_empty_its_own", { short: T.short(eid) }) }, (v) => {
         const ics = { ...(per().extra_icons || {}) };
         if (v.icon) ics[eid] = v.icon;
         else delete ics[eid];
@@ -16531,10 +17026,6 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     });
     for (const b of box.querySelectorAll("[data-xdel]")) b.addEventListener("click", () => {
       this._savePer(id, ov, { extras: listed.filter((e) => e !== b.dataset.xdel), ...(per().badge === b.dataset.xdel ? { badge: "" } : {}) });
-      done();
-    });
-    box.querySelector("[data-xall]").addEventListener("click", () => {
-      this._xAll = !this._xAll;
       done();
     });
     const ba = box.querySelector("[data-xauto]");
@@ -16558,7 +17049,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     } finally {
       eng._overlay = ov0;
     }
-    const W = { "switch all": "switches all its lamps", "switch on / off": "switches it on / off", details: "opens its details", "info card": "opens its info card", graphs: "opens its graphs", "readings with history": "opens its readings with history", "open a dashboard": "opens a dashboard", "a popup card": "opens a popup card", "press a button": "presses a button", nothing: "nothing", "robot panel": "opens the robot panel", "network info": "shows its network info" };
+    const W = { all: dfT("set.switches_all_its_lamps"), toggle: dfT("set.switches_it_on_off"), "more-info": dfT("set.opens_its_details"), info: dfT("set.opens_its_info_card"), graphs: dfT("set.opens_its_graphs"), readings: dfT("set.opens_its_readings_with_history"), navigate: dfT("set.opens_a_dashboard"), popup: dfT("set.opens_a_popup_card"), press: dfT("set.presses_a_button"), none: dfT("set.nothing_low"), robot: dfT("set.opens_the_robot_panel"), network: dfT("set.shows_its_network_info") };
     const say = (w) => W[w] || w;
     const mk = (key, pre, opts, cur, words, isHold) => {
       const box = document.createElement("div");
@@ -16570,7 +17061,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         else this._savePer(id, ov, { [key]: act, ...extra });
       };
       const sel = document.createElement("select");
-      sel.innerHTML = opts.map((o) => `<option value="${cesc(o.value)}" ${(cur || "default") === o.value ? "selected" : ""}>${cesc(o.value === "default" ? `Automatic (${say(words)})` : o.label)}</option>`).join("");
+      sel.innerHTML = opts.map((o) => `<option value="${cesc(o.value)}" ${(cur || "default") === o.value ? "selected" : ""}>${cesc(o.value === "default" ? dfT("set.automatic_6", { say: say(words) }) : o.label)}</option>`).join("");
       sel.addEventListener("change", () => {
         save(sel.value === "default" ? "" : sel.value);
         done();
@@ -16578,19 +17069,19 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       box.appendChild(sel);
       if (cur === "navigate" || cur === "popup") {
         const schema = cur === "navigate" ? [{ name: "nav", selector: { navigation: {} } }] : [{ name: "popup_title", selector: { text: {} } }, { name: "popup_card", selector: { object: {} } }];
-        box.appendChild(this._form(schema, { nav: src[`${pre}nav`] || "", popup_title: src[`${pre}popup_title`] || "", popup_card: src[`${pre}popup_card`] }, { nav: "Dashboard to open", popup_title: "Popup title", popup_card: "Card in the popup (YAML, like any card)" }, (v) => save(cur, v)));
+        box.appendChild(this._form(schema, { nav: src[`${pre}nav`] || "", popup_title: src[`${pre}popup_title`] || "", popup_card: src[`${pre}popup_card`] }, { nav: dfT("set.dashboard_to_open"), popup_title: dfT("set.popup_title"), popup_card: dfT("set.card_in_the_popup_yaml_like") }, (v) => save(cur, v)));
       }
       if (cur === "press") {
         const ents = [...new Set([...(item.entities || []), ...(item.allEntities || [])])].filter((e) => ["button", "input_button"].includes(domainOf(e)));
-        box.appendChild(this._form([{ name: "press", selector: { entity: { domain: ["button", "input_button"] } } }, { name: "ask", selector: { boolean: {} } }], { press: src[`${pre}press`] || "", ask: src[`${pre}ask`] !== false }, { press: `Button (empty: ${ents.filter((e) => !/_identify$/.test(e))[0] || "the device's first button"})`, ask: "Ask first" }, (v) => save(cur, v)));
+        box.appendChild(this._form([{ name: "press", selector: { entity: { domain: ["button", "input_button"] } } }, { name: "ask", selector: { boolean: {} } }], { press: src[`${pre}press`] || "", ask: src[`${pre}ask`] !== false }, { press: dfT("set.button_empty", { v: ents.filter((e) => !/_identify$/.test(e))[0] || dfT("set.the_device_s_first_button") }), ask: dfT("set.ask_first") }, (v) => save(cur, v)));
       }
-      sec.appendChild(row(isHold ? "Long press" : robot ? "Tap (all overlays)" : "Tap", "", !cur, box, true));
+      sec.appendChild(row(isHold ? dfT("set.long_press") : robot ? dfT("set.tap_all_overlays") : dfT("set.tap"), "", !cur, box, true));
     };
     const tcur = (robot ? dev().tap : p0.tap || dev().tap) || "";
     const topts = robot ? [{ value: "default", label: "" }, ...TAP_OPTIONS.filter((o) => !["toggle", "readings"].includes(o.value))] : [{ value: "default", label: "" }, ...TAP_OPTIONS];
     mk("tap", "", topts, tcur, tapW, false);
     const hcur = p0.hold || dev().hold || "";
-    const hopts = [{ value: "default", label: "" }, ...HOLD_OPTIONS.filter((o) => o.value !== "default"), { value: "navigate", label: "Open a dashboard" }, { value: "popup", label: "Popup with a card (browser_mod)" }, { value: "press", label: "Press a button" }];
+    const hopts = [{ value: "default", label: "" }, ...HOLD_OPTIONS.filter((o) => o.value !== "default"), { value: "navigate", label: dfT("set.open_a_dashboard") }, { value: "popup", label: dfT("set.popup_with_a_card_browser_mod") }, { value: "press", label: dfT("set.press_a_button") }];
     mk("hold", "hold_", hopts, hcur, holdW, true);
   },
 
@@ -16616,12 +17107,12 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const root = document.createElement("div");
     root.className = "mp";
     body.appendChild(root);
-    root.innerHTML = `<style>${MP_CSS}</style><div class="mpchips">${avail.map((x) => `<button class="mpc ${hidden(x) ? "hidden" : "shown"} ${x === ov ? "cur" : ""}" data-ov="${cesc(x)}" title="${cesc(`${labelOf(x)}: ${hidden(x) ? "hidden here" : "shown"}`)}"><ha-icon icon="${cesc((eng._ovDef(x) || {}).icon || "mdi:layers")}"></ha-icon>${cesc(labelOf(x))}</button>`).join("") || `<p class="mpn">Doors and windows show in Live and Security: neither is on this card.</p>`}</div>`;
+    root.innerHTML = `<style>${MP_CSS}</style><div class="mpchips">${avail.map((x) => `<button class="mpc ${hidden(x) ? "hidden" : "shown"} ${x === ov ? "cur" : ""}" data-ov="${cesc(x)}" title="${cesc(`${labelOf(x)}: ${hidden(x) ? dfT("set.hidden_here") : dfT("set.shown_low")}`)}"><ha-icon icon="${cesc((eng._ovDef(x) || {}).icon || "mdi:layers")}"></ha-icon>${cesc(labelOf(x))}</button>`).join("") || `<p class="mpn">${dfH("set.doors_and_windows_show_in_live")}</p>`}</div>`;
     for (const b of root.querySelectorAll("[data-ov]")) b.addEventListener("click", () => pickOv(b.dataset.ov));
     const row = (label, value, auto, ctrl, dd = false) => {
       const r = document.createElement("div");
       r.className = "mpr";
-      r.innerHTML = `<div class="mpl"><span class="mpk">${cesc(label)}</span><span class="mpv">${dd ? "" : value}${auto ? ` <small>automatic</small>` : ""}</span></div>`;
+      r.innerHTML = `<div class="mpl"><span class="mpk">${cesc(label)}</span><span class="mpv">${dd ? "" : value}${auto ? ` <small>${dfH("set.automatic_3")}</small>` : ""}</span></div>`;
       if (ctrl) r.appendChild(ctrl);
       return r;
     };
@@ -16630,10 +17121,10 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     root.appendChild(sec);
     if (ov) {
       const lbl = labelOf(ov);
-      sec.insertAdjacentHTML("beforeend", `<p class="mpfor">These settings are for <b>${cesc(lbl)}</b> only</p>`);
+      sec.insertAdjacentHTML("beforeend", `<p class="mpfor">${dfH("set.these_settings_are_for_only", { lbl: cesc(lbl) })}</p>`);
       const sw = document.createElement("label");
       sw.className = "mpr mpsw";
-      sw.innerHTML = `<span class="mpk">Show on the plan in ${cesc(lbl)} <small>(Shown by default)</small></span><ha-switch></ha-switch>`;
+      sw.innerHTML = `<span class="mpk">${dfH("set.show_on_the_plan_in", { lbl: cesc(lbl) })} <small>(${dfH("set.shown_by_default")})</small></span><ha-switch></ha-switch>`;
       const hs = sw.querySelector("ha-switch");
       hs.checked = !hidden(ov);
       hs.addEventListener("change", () => {
@@ -16648,36 +17139,36 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         const icon = per().as === "icon";
         const box = document.createElement("div");
         const sel = document.createElement("select");
-        sel.innerHTML = `<option value="" ${icon ? "" : "selected"}>Drawn</option><option value="icon" ${icon ? "selected" : ""}>Icon</option>`;
+        sel.innerHTML = `<option value="" ${icon ? "" : "selected"}>${dfH("set.drawn")}</option><option value="icon" ${icon ? "selected" : ""}>${dfH("set.icon")}</option>`;
         sel.addEventListener("change", () => {
           this._savePer(id, ov, { as: sel.value });
           done();
         });
         box.appendChild(sel);
-        box.insertAdjacentHTML("beforeend", `<p class="mpn">${icon ? "Its devices show as their own markers, with their own settings." : "The door or window itself, in the card's style (Doors &amp; windows show as)."}</p>`);
-        sec.appendChild(row("Shown as", "", false, box, true));
+        box.insertAdjacentHTML("beforeend", `<p class="mpn">${icon ? dfT("set.its_devices_show_as_their_own") : dfH("set.the_door_or_window_itself_in_the")}</p>`);
+        sec.appendChild(row(dfT("set.shown_as"), "", false, box, true));
         if (!icon) {
-          const V = { "more-info": "opens its details", toggle: "switches it on / off", navigate: "opens a dashboard", popup: "opens a popup card", press: "presses a button", none: "does nothing", info: "opens its details", readings: "opens its details", default: "" };
+          const V = { "more-info": dfT("set.opens_its_details"), toggle: dfT("set.switches_it_on_off"), navigate: dfT("set.opens_a_dashboard"), popup: dfT("set.opens_a_popup_card"), press: dfT("set.presses_a_button"), none: dfT("set.does_nothing"), info: dfT("set.opens_its_details"), readings: dfT("set.opens_its_details"), default: "" };
           const r = [eng._opAct(o, false, ov, a), eng._opAct(o, true, ov, a)];
-          const w = (i) => (r[i].from ? V[r[i].act] || r[i].act : i ? "opens its details" : "opens its popup");
+          const w = (i) => (r[i].from ? V[r[i].act] || r[i].act : i ? dfT("set.opens_its_details") : dfT("set.opens_its_popup"));
           const n0 = sec.children.length;
           this._mpActions(sec, row, { item, id, ov, per, dev, eng, sp: null, done, words: { tap: w(0), hold: w(1) } });
           [...sec.children].slice(n0).forEach((el, i) => {
             const own = (per()[i ? "hold" : "tap"] || dev()[i ? "hold" : "tap"]);
-            if (r[i] && r[i].from && !own) el.insertAdjacentHTML("beforeend", `<p class="mpn">From ${cesc(r[i].from)}'s marker</p>`);
+            if (r[i] && r[i].from && !own) el.insertAdjacentHTML("beforeend", `<p class="mpn">${dfH("set.from_s_marker", { from: cesc(r[i].from) })}</p>`);
           });
         }
       }
     }
     const names = item.entities.filter((e) => hass.states[e]).map((e) => entName(hass, e));
-    root.insertAdjacentHTML("beforeend", `<p class="mpn">Its devices: ${cesc(names.join(", "))}. Changed in the Floorplan Editor, Doors &amp; windows.</p>`);
+    root.insertAdjacentHTML("beforeend", `<p class="mpn">${dfH("set.its_devices_changed_in_the_floorplan", { join: cesc(names.join(", ")) })}</p>`);
   },
 
   _personPanel(body, entity, rerender) {
     const curList = () => Array.isArray(this._config.people) ? this._config.people : [];
     const idx = curList().findIndex((x) => x.entity === entity);
     if (idx < 0) {
-      body.innerHTML = `<p class="bg-hint">This person isn't in this card's People list.</p>`;
+      body.innerHTML = `<p class="bg-hint">${dfH("set.this_person_isn_t_in_this")}</p>`;
       return;
     }
     const save = (next, extra = {}) => {
@@ -16691,16 +17182,16 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       { name: "room", selector: { entity: {} } },
       { name: "room2", selector: { entity: {} } },
           { name: "distance", selector: { entity: { domain: "sensor", device_class: "distance" } } },
-    ], { ...curList()[idx] }, { entity: "Person", room: "Room sensor 1", room2: "Room sensor 2 (when 1 is unknown or not a room here)", distance: "Distance sensor (Bermuda; test: Network → Bluetooth)" }, (v) => {
+    ], { ...curList()[idx] }, { entity: dfT("set.person"), room: dfT("set.room_sensor_1"), room2: dfT("set.room_sensor_2_when_1_is"), distance: dfT("set.distance_sensor_bermuda_test") }, (v) => {
       const next = curList().map((x, j) => (j === idx ? { ...x, ...v } : x));
       save(next);
     }));
     const eng = this._engine();
     const ovs = eng._overlays().filter((o) => o !== "plan" && o !== "people" && o !== "network" && o !== "health");
-    body.appendChild(this._form([{ name: "people_in", selector: { select: { options: ovs.map((o) => ({ value: o, label: eng._ovDef(o).label })), multiple: true, mode: "list" } } }], { people_in: this._peopleWhere() }, { people_in: "Show people in these overlays (all people)" }, (v) => save(curList(), this._peopleSet(v.people_in))));
+    body.appendChild(this._form([{ name: "people_in", selector: { select: { options: ovs.map((o) => ({ value: o, label: eng._ovDef(o).label })), multiple: true, mode: "list" } } }], { people_in: this._peopleWhere() }, { people_in: dfT("set.show_people_in_these_overlays_all") }, (v) => save(curList(), this._peopleSet(v.people_in))));
     const del = document.createElement("button");
     del.className = "qbtn";
-    del.textContent = "Remove this person from the card";
+    del.textContent = dfT("set.remove_this_person_from_the_card");
     del.addEventListener("click", () => {
       save(curList().filter((_x, j) => j !== idx));
       rerender(null);
@@ -16712,7 +17203,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     if (this._big) return;
     const wrap = document.createElement("dialog");
     wrap.className = "dfe-big";
-    wrap.innerHTML = `<style>${BIG_CSS}</style><div class="bg-h"><b>Card Editor</b><span></span><button class="bg-x" aria-label="Close">${direct ? "Done" : "Close the window and Press Save"}</button></div><div class="bg-b tab-set"><div class="bg-mid"><div class="bg-zoom"><button data-z="-1" aria-label="Zoom out"><ha-icon icon="mdi:minus"></ha-icon></button><span class="bg-zv">100 %</span><button data-z="1" aria-label="Zoom in"><ha-icon icon="mdi:plus"></ha-icon></button><button data-z="0" class="bg-fit" hidden>Fit</button></div><div class="bg-plan"></div></div><div class="bg-pan"><div class="bg-tabs"><button data-bt="set" class="on">Settings</button><button data-bt="side">Markers</button></div><aside class="bg-set"></aside><aside class="bg-side"></aside></div></div>`;
+    wrap.innerHTML = `<style>${BIG_CSS}</style><div class="bg-h"><b>${dfH("set.card_editor")}</b><span></span><button class="bg-x" aria-label="${dfH("set.close")}">${direct ? dfT("set.done") : dfT("set.close_the_window_and_press_save")}</button></div><div class="bg-b tab-set"><div class="bg-mid"><div class="bg-zoom"><button data-z="-1" aria-label="${dfH("set.zoom_out")}"><ha-icon icon="mdi:minus"></ha-icon></button><span class="bg-zv">100 %</span><button data-z="1" aria-label="${dfH("set.zoom_in")}"><ha-icon icon="mdi:plus"></ha-icon></button><button data-z="0" class="bg-fit" hidden>${dfH("set.fit")}</button></div><div class="bg-plan"></div></div><div class="bg-pan"><div class="bg-tabs"><button data-bt="set" class="on">${dfH("set.settings")}</button><button data-bt="side">${dfH("set.markers")}</button></div><aside class="bg-set"></aside><aside class="bg-side"></aside></div></div>`;
     (this.isConnected ? this : document.body).appendChild(wrap);
     try {
       wrap.showModal();
@@ -16788,20 +17279,20 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       }
       for (const o of card._opList(a)) items.push(card._opItem(o));
       const ovName = def ? (this._config.overlay_names || {})[ov] || def.label : "";
-      side.innerHTML = `<div class="dcol"><h3><ha-icon icon="mdi:map-marker-multiple-outline"></ha-icon>Markers${def ? `<span class="ovchip"><ha-icon icon="${cesc(def.icon || "mdi:layers")}"></ha-icon>${cesc(ovName)}</span><span class="mkn"></span>` : ""}</h3><p>${ov === "plan" || !def ? "Pick an overlay under the plan to edit its markers." : `Every device in ${cesc(ovName)}. Pick one here or on the plan to change what it shows, its icon and what a tap does.`}</p></div><div class="bg-sel"></div><div class="bg-list"><div class="bg-lh"><input class="bg-q" placeholder="Search…" value="${cesc(q)}"></div><div class="bg-groups"></div></div>`;
+      side.innerHTML = `<div class="dcol"><h3><ha-icon icon="mdi:map-marker-multiple-outline"></ha-icon>${dfH("set.markers")}${def ? `<span class="ovchip"><ha-icon icon="${cesc(def.icon || "mdi:layers")}"></ha-icon>${cesc(ovName)}</span><span class="mkn"></span>` : ""}</h3><p>${ov === "plan" || !def ? dfT("set.pick_an_overlay_under_the_plan") : dfT("set.every_device_in_pick_one_here", { ovName: cesc(ovName) })}</p></div><div class="bg-sel"></div><div class="bg-list"><div class="bg-lh"><input class="bg-q" placeholder="${dfH("set.search")}" value="${cesc(q)}"></div><div class="bg-groups"></div></div>`;
       const selBox = side.querySelector(".bg-sel");
       if (id && String(id).startsWith("person:")) {
-        selBox.innerHTML = `<div class="bg-t"><span></span><button class="bg-c" aria-label="Close">✕</button></div><div class="bg-p"></div>`;
+        selBox.innerHTML = `<div class="bg-t"><span></span><button class="bg-c" aria-label="${dfH("set.close")}">✕</button></div><div class="bg-p"></div>`;
         selBox.querySelector(".bg-t span").textContent = entName(this._hass, id.slice(7));
         this._personPanel(selBox.querySelector(".bg-p"), id.slice(7), (x) => render(x));
       } else if (id) {
         const item = items.find((x) => x.id === id);
         if (item) {
-          selBox.innerHTML = `<div class="bg-t"><span></span><button class="bg-c" aria-label="Close">✕</button></div><div class="bg-p"></div>`;
+          selBox.innerHTML = `<div class="bg-t"><span></span><button class="bg-c" aria-label="${dfH("set.close")}">✕</button></div><div class="bg-p"></div>`;
           selBox.querySelector(".bg-t span").textContent = ((this._config.devices || {})[id] || {}).name || item.name;
           this._markerPanel(selBox.querySelector(".bg-p"), item, a, eng, ovs, { current: ov, onOv: (o) => card._setOverlay(o), rerender: () => render(id), openItem: (x) => render(x), saved: () => {
             const nm = side.querySelector(`.lr[data-id="${CSS.escape(id)}"] .lnm`);
-            if (nm) nm.innerHTML = `${cesc(((this._config.devices || {})[id] || {}).name || item.name)}${item.bond ? " <small>(bonded)</small>" : item.phantom ? " <small>(phantom)</small>" : ""}`;
+            if (nm) nm.innerHTML = `${cesc(((this._config.devices || {})[id] || {}).name || item.name)}${item.bond ? ` <small>(${dfH("set.bonded_2")})</small>` : item.phantom ? ` <small>(${dfH("set.phantom_2")})</small>` : ""}`;
           } });
         }
       }
@@ -16838,16 +17329,16 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
           else if (qual) rows.on.push(it);
           else rows.off.push(it);
         }
-        for (const k of Object.keys(rows)) rows[k].sort((x, y) => name(x).localeCompare(name(y), undefined, { sensitivity: "base" }));
+        for (const k of Object.keys(rows)) rows[k].sort((x, y) => name(x).localeCompare(name(y), dfLocale(), { sensitivity: "base" }));
         const hideBtn = () => "";
-        const closeBtn = (it) => (sel === it.id ? `<button class="bg-c2" data-unpick="1" aria-label="Close">✕</button>` : "");
-        const row = (it, btn) => `<div class="lr ${sel === it.id ? "sel" : ""}" data-id="${cesc(it.id)}"><button class="lnm" data-pick="${cesc(it.id)}">${it.op ? `<ha-icon class="lic" icon="${it.op.k === "window" ? "mdi:window-closed-variant" : it.op.k === "garage" ? "mdi:garage" : it.op.k === "gate" ? "mdi:gate" : "mdi:door"}"></ha-icon>` : ((this._config.devices || {})[it.id] || {}).icon ? `<ha-icon class="lic" icon="${cesc(this._config.devices[it.id].icon)}"></ha-icon>` : it.main_entity ? `<ha-state-icon class="lic" data-ent="${cesc(it.main_entity)}"></ha-state-icon>` : `<ha-icon class="lic" icon="mdi:devices"></ha-icon>`}${cesc(name(it))}${it.bond ? " <small>(bonded)</small>" : it.phantom ? " <small>(phantom)</small>" : ""}</button>${btn}${hideBtn(it)}${closeBtn(it)}</div>`;
+        const closeBtn = (it) => (sel === it.id ? `<button class="bg-c2" data-unpick="1" aria-label="${dfH("set.close")}">✕</button>` : "");
+        const row = (it, btn) => `<div class="lr ${sel === it.id ? "sel" : ""}" data-id="${cesc(it.id)}"><button class="lnm" data-pick="${cesc(it.id)}">${it.op ? `<ha-icon class="lic" icon="${it.op.k === "window" ? "mdi:window-closed-variant" : it.op.k === "garage" ? "mdi:garage" : it.op.k === "gate" ? "mdi:gate" : "mdi:door"}"></ha-icon>` : ((this._config.devices || {})[it.id] || {}).icon ? `<ha-icon class="lic" icon="${cesc(this._config.devices[it.id].icon)}"></ha-icon>` : it.main_entity ? `<ha-state-icon class="lic" data-ent="${cesc(it.main_entity)}"></ha-state-icon>` : `<ha-icon class="lic" icon="mdi:devices"></ha-icon>`}${cesc(name(it))}${it.bond ? ` <small>(${dfH("set.bonded_2")})</small>` : it.phantom ? ` <small>(${dfH("set.phantom_2")})</small>` : ""}</button>${btn}${hideBtn(it)}${closeBtn(it)}</div>`;
         const custom = def && def.custom;
         const lbl = def ? def.label : "";
         const og = (this._grpOpen = this._grpOpen || { on: true, hidden: true, off: false });
         const roomName = (it) => {
           const r = e2._roomOf(it, a) || (it.area_id && (a.areas || {})[it.area_id] ? it.area_id : null);
-          return r ? (e2._rooms().names || {})[r] || ((a.areas || {})[r] || {}).name || r : "No room";
+          return r ? (e2._rooms().names || {})[r] || ((a.areas || {})[r] || {}).name || r : "";
         };
         const byRoom = (list, btn) => {
           const g = new Map();
@@ -16856,18 +17347,18 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
             if (!g.has(r)) g.set(r, []);
             g.get(r).push(it);
           }
-          return [...g].sort((x, y) => (x[0] === "No room") - (y[0] === "No room") || x[0].localeCompare(y[0])).map(([r, l]) => `<div class="lroom">${cesc(r)}</div>${l.map((it) => row(it, btn(it))).join("")}`).join("");
+          return [...g].sort((x, y) => !x[0] - !y[0] || x[0].localeCompare(y[0], dfLocale())).map(([r, l]) => `<div class="lroom">${cesc(r || dfT("set.no_room"))}</div>${l.map((it) => row(it, btn(it))).join("")}`).join("");
         };
         const grp = (k, title, list, btn) => (list.length ? `<details class="dgrp" data-g="${k}" ${og[k] || ql || list.some((it) => it.id === sel) ? "open" : ""}><summary>${cesc(title)} <span class="n">${list.length}</span></summary>${k === "on" ? byRoom(list, btn) : list.map((it) => row(it, btn(it))).join("")}</details>` : "");
-        box.innerHTML = grp("on", `Shown in ${lbl}`, rows.on, () => "")
-          + grp("hidden", `Hidden in ${lbl}`, rows.hidden, (it) => `<button class="lb" data-show="${cesc(it.id)}">↩ Show</button>`)
-          + grp("off", `Not shown in ${lbl}`, rows.off, (it) => (custom ? `<button class="lb" data-add="${cesc(it.id)}">+ Add</button>` : ""))
+        box.innerHTML = grp("on", dfT("set.shown_in_2", { lbl }), rows.on, () => "")
+          + grp("hidden", dfT("set.hidden_in", { lbl }), rows.hidden, (it) => `<button class="lb" data-show="${cesc(it.id)}">${dfH("set.show_2")}</button>`)
+          + grp("off", dfT("set.not_shown_in", { lbl }), rows.off, (it) => (custom ? `<button class="lb" data-add="${cesc(it.id)}">+ ${dfH("set.add")}</button>` : ""))
           + [...from].map(([pid, n]) => {
-            const pn = ((((a.property || {}).plans) || []).find((x) => x.id === pid) || {}).name || "their floor";
+            const pn = ((((a.property || {}).plans) || []).find((x) => x.id === pid) || {}).name || dfT("set.their_floor");
             const go = this._floorIds().includes(pid) ? `<button class="lb" data-gofloor="${cesc(pid)}">${cesc(pn)}</button>` : cesc(pn);
-            return `<p class="bg-hint" style="margin-top:10px">Also shown here: ${n} device${n === 1 ? "" : "s"} from ${cesc(pn)}. Change them on ${go}.</p>`;
+            return `<p class="bg-hint" style="margin-top:10px">${dfH("set.also_shown_here_devices_from_change", { n, pn: cesc(pn), go })}</p>`;
           }).join("")
-          + `<p class="bg-hint" style="margin-top:10px">Devices that aren't on the plan yet: place them in the Floorplan Editor first.</p>`;
+          + `<p class="bg-hint" style="margin-top:10px">${dfH("set.devices_that_aren_t_on_the")}</p>`;
         for (const b of box.querySelectorAll("[data-gofloor]")) b.addEventListener("click", () => {
           this._ftab = this._floorIds().indexOf(b.dataset.gofloor);
           this._renderFloors();
@@ -16974,7 +17465,8 @@ if (!window.customCards.some((c) => c.type === "device-floorplan-card")) {
   });
 }
 class DeviceFloorplanChip extends HTMLElement {
-  static getConfigElement() {
+  static async getConfigElement() {
+    await dfSettingsLang();
     return document.createElement("device-floorplan-chip-editor");
   }
 
@@ -17057,7 +17549,7 @@ class DeviceFloorplanChip extends HTMLElement {
       return `${Math.round(v * 10) / 10}${unit === "%" ? "" : " "}${unit}`.trim();
     }
     const on = ents.filter((e) => ["on", "open", "playing", "home"].includes(h.states[e].state)).length;
-    if (ents.length === 1) return h.formatEntityState ? h.formatEntityState(h.states[ents[0]]) : h.states[ents[0]].state;
+    if (ents.length === 1) return dfEntState(h, h.states[ents[0]]);
     return on === 0 ? dfT("chip.off") : on === ents.length ? dfT("chip.on") : dfT("chip.n_of_on", { n: on, t: ents.length });
   }
 
@@ -17106,7 +17598,7 @@ class DeviceFloorplanChip extends HTMLElement {
       if (c.value_style === "short") return k.n ? dfT(`chip.n_${k.word}`, { n: k.n }) : k.word === "open" ? dfT("sec.all_closed") : dfT("scene.all_off");
       return dfT(`chip.n_of_${k.word}`, { n: k.n, t: k.total });
     }
-    if (c.entity && h.states[c.entity]) return h.formatEntityState ? h.formatEntityState(h.states[c.entity]) : h.states[c.entity].state;
+    if (c.entity && h.states[c.entity]) return dfEntState(h, h.states[c.entity]);
     const b = this._bond();
     if (b) return this._bondValue(b);
     const ph = this._phantom();
@@ -17238,8 +17730,8 @@ class DeviceFloorplanChipEditor extends HTMLElement {
 
   _render() {
     if (!this._hass || !this._config) return;
-    const phOpts = [{ value: "", label: "None" }];
-    const bdOpts = [{ value: "", label: "None" }];
+    const phOpts = [{ value: "", label: dfT("set.none") }];
+    const bdOpts = [{ value: "", label: dfT("set.none") }];
     for (const s of planSensors(this._hass)) for (const [pid, ph] of Object.entries(s.attributes.phantoms || {})) phOpts.push({ value: `${s.attributes.plan_id}:${pid}`, label: `${ph.name} (${s.attributes.plan_name || s.attributes.plan_id})` });
     for (const s of planSensors(this._hass)) for (const [bid, b] of Object.entries(s.attributes.bonds || {})) bdOpts.push({ value: `${s.attributes.plan_id}:${bid}`, label: `${bondName(b)} (${s.attributes.plan_name || s.attributes.plan_id})` });
     const schema = [
@@ -17251,15 +17743,15 @@ class DeviceFloorplanChipEditor extends HTMLElement {
       { name: "phantom", selector: { select: { options: phOpts, mode: "dropdown" } } },
       { name: "bond", selector: { select: { options: bdOpts, mode: "dropdown" } } },
       { name: "value_first", selector: { boolean: {} } },
-      { name: "value_style", selector: { select: { options: [{ value: "full", label: "Full: 3 of 8 on" }, { value: "short", label: "Short: 3 on / All off" }], mode: "dropdown" } } },
-      { name: "glow", selector: { select: { options: [{ value: "off", label: "Off" }, { value: "standard", label: "Standard: while something is on (amber lights, blue openings)" }, { value: "custom", label: "Custom: a template returns the colour" }], mode: "dropdown" } } },
+      { name: "value_style", selector: { select: { options: [{ value: "full", label: dfT("set.full_3_of_8_on") }, { value: "short", label: dfT("set.short_3_on_all_off") }], mode: "dropdown" } } },
+      { name: "glow", selector: { select: { options: [{ value: "off", label: dfT("set.off") }, { value: "standard", label: dfT("set.standard_while_something_is_on_amber") }, { value: "custom", label: dfT("set.custom_a_template_returns_the_colour") }], mode: "dropdown" } } },
       ...(this._config.glow === "standard" ? [{ name: "glow_color", selector: { text: {} } }] : []),
       ...(this._config.glow === "custom" ? [{ name: "glow_template", selector: { template: {} } }] : []),
       { name: "toggle", selector: { boolean: {} } },
       { name: "hold_action", selector: { ui_action: {} } },
-      { name: "tap", selector: { select: { options: [{ value: "overlay", label: "Switch the floorplan to this overlay" }, { value: "more-info", label: "Open the value's details" }, { value: "bond", label: "Switch the bond (all together)" }, { value: "none", label: "Nothing" }], mode: "dropdown" } } },
+      { name: "tap", selector: { select: { options: [{ value: "overlay", label: dfT("set.switch_the_floorplan_to_this_overlay") }, { value: "more-info", label: dfT("set.open_the_value_s_details") }, { value: "bond", label: dfT("set.switch_the_bond_all_together") }, { value: "none", label: dfT("set.nothing") }], mode: "dropdown" } } },
     ];
-    const labels = { overlay: "Overlay it opens (and glows for)", card_id: "Card ID of the floorplan card (empty = any on this screen)", label: "Label", icon: "Icon", entity: "Value from an entity (optional)", phantom: "…or from a phantom (optional)", bond: "…or from a bond (optional)", tap: "Tap", value_first: "Value big, label small", value_style: "Value style", glow: "Icon glow", glow_color: "Glow colour (optional, e.g. #F2B84B; empty = by kind)", glow_template: "Template: returns a colour (e.g. #E5534B) or nothing", toggle: "Tap again goes back to the default overlay", hold_action: "Hold (long press)" };
+    const labels = { overlay: dfT("set.overlay_it_opens_and_glows_for"), card_id: dfT("set.card_id_of_the_floorplan_card"), label: dfT("set.label"), icon: dfT("set.icon"), entity: dfT("set.value_from_an_entity_optional"), phantom: dfT("set.or_from_a_phantom_optional"), bond: dfT("set.or_from_a_bond_optional"), tap: dfT("set.tap"), value_first: dfT("set.value_big_label_small"), value_style: dfT("set.value_style"), glow: dfT("set.icon_glow"), glow_color: dfT("set.glow_colour_optional_e_g_f2b84b"), glow_template: dfT("set.template_returns_a_colour_e_g"), toggle: dfT("set.tap_again_goes_back_to_the"), hold_action: dfT("set.hold_long_press") };
     if (!this._f) {
       this._f = document.createElement("ha-form");
       this._f.computeLabel = (s) => labels[s.name] || s.name;
@@ -17289,8 +17781,8 @@ if (!customElements.get("device-floorplan-chip-editor")) customElements.define("
 if (!window.customCards.some((c) => c.type === "device-floorplan-chip")) {
   window.customCards.push({
     type: "device-floorplan-chip",
-    name: "Device Floorplan chip",
-    description: "A chip for your top bar: switches a floorplan card's overlay and glows while it shows; can show a value or a phantom.",
+    name: dfT("chip.card_name"),
+    description: dfT("chip.card_desc"),
     preview: true,
     documentationURL: "https://johnkotrolos.github.io/ha-device-floorplan/reference/chip",
   });
@@ -17525,6 +18017,12 @@ function dfmKeep(html) {
   return html.replace(/>([^<]+)</g, (all, t) => (/\d /.test(t) ? `>${t.replace(/(\d) (?=[^\s\d])/g, "$1\u00a0")}<` : all));
 }
 
+function dfmSourceOpts(cards, saved) {
+  if (!cards.length) return [{ value: saved, label: dfT("mob.cfg_source_own") }];
+  const now = cards.find((c) => c.key === saved) || cards[0];
+  return cards.map((c) => ({ value: c === now ? saved : c.key, label: c.label }));
+}
+
 class DeviceFloorplanMobile extends HTMLElement {
   static getStubConfig() {
     return {};
@@ -17533,9 +18031,9 @@ class DeviceFloorplanMobile extends HTMLElement {
   static async getConfigForm() {
     const ha = document.querySelector("home-assistant");
     const cards = await dfmFloorplanCards(ha && ha.hass).catch(() => []);
-    return {
+    const form = {
       schema: [
-        { name: "source", selector: { select: { mode: "dropdown", options: [{ value: "", label: dfT("mob.cfg_source_auto") }, ...cards.map((c) => ({ value: c.key, label: c.label }))] } } },
+        { name: "source", selector: { select: { mode: "dropdown", options: dfmSourceOpts(cards, "") } } },
         ...(planSensors(ha && ha.hass).some((x) => x.attributes.property) ? [{ name: "scope", selector: { select: { mode: "dropdown", options: [{ value: "property", label: dfT("mob.scope_property") }, { value: "selected", label: dfT("mob.scope_selected") }] } } }] : []),
         { name: "plans", selector: { select: { multiple: true, reorder: true, options: planSensors(ha && ha.hass).map((x) => ({ value: x.attributes.plan_id, label: x.attributes.plan_name || x.attributes.plan_id })) } } },
         { name: "open_floor", selector: { select: { mode: "dropdown", options: dfmOpenOpts(ha && ha.hass) } } },
@@ -17549,6 +18047,8 @@ class DeviceFloorplanMobile extends HTMLElement {
       computeLabel: (s) => dfT(`mob.cfg_${s.name}`),
       computeHelper: (s) => (s.name === "zoom" ? dfT("mob.cfg_zoom_help") : s.name === "open_floor" ? dfT("mob.cfg_open_floor_help") : s.name === "scope" ? dfT("mob.cfg_scope_help") : s.name === "plans" ? dfT("mob.cfg_plans_help") : s.name === "source" ? dfT("mob.cfg_source_help") : s.name === "hide_header" ? dfT("mob.cfg_hide_help") : s.name === "layout" ? dfT("mob.cfg_layout_help") : s.name === "sections" ? dfT("mob.cfg_sections_help") : s.name === "people" ? dfT("mob.cfg_people_help") : undefined),
     };
+    form.assertConfig = (c) => { form.schema[0].selector.select.options = dfmSourceOpts(cards, (c && c.source) || ""); };
+    return form;
   }
 
   setConfig(config) {
@@ -17905,11 +18405,11 @@ class DeviceFloorplanMobile extends HTMLElement {
   _sortRooms(list) {
     const o = this._config.room_order;
     const a = list.slice();
-    if (o === "alpha") return a.sort((x, y) => x.name.localeCompare(y.name));
+    if (o === "alpha") return a.sort((x, y) => x.name.localeCompare(y.name, dfLocale()));
     if (o === "plan") return a;
     const key = a.map((r) => r.id).join(",");
     if (this._frozen && this._frozen.key === key) return this._frozen.ids.map((id) => a.find((r) => r.id === id)).filter(Boolean);
-    a.sort((x, y) => y.score - x.score || x.name.localeCompare(y.name));
+    a.sort((x, y) => y.score - x.score || x.name.localeCompare(y.name, dfLocale()));
     if (this._freeze) this._frozen = { key, ids: a.map((r) => r.id) };
     return a;
   }
@@ -18724,7 +19224,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (x.offline) return dfT("mob.offline");
     let s = "";
     try {
-      s = this._hass.formatEntityState ? this._hass.formatEntityState(st) : st.state;
+      s = dfEntState(this._hass, st);
     } catch (_e) {
       s = st.state;
     }
@@ -19002,9 +19502,9 @@ Object.assign(DeviceFloorplanMobile.prototype, {
 
   _list(o, list) {
     const mem = this._members(o, list);
-    const att = (a, b) => b.attention - a.attention || Number(b.now.has(o) || b.on) - Number(a.now.has(o) || a.on) || a.name.localeCompare(b.name);
-    if (o === "network") return mem.sort((a, b) => Number(b.offline) - Number(a.offline) || a.name.localeCompare(b.name));
-    if (o === "health") return mem.sort((a, b) => b.warn.length - a.warn.length || (a.battery ?? 101) - (b.battery ?? 101) || a.name.localeCompare(b.name));
+    const att = (a, b) => b.attention - a.attention || Number(b.now.has(o) || b.on) - Number(a.now.has(o) || a.on) || a.name.localeCompare(b.name, dfLocale());
+    if (o === "network") return mem.sort((a, b) => Number(b.offline) - Number(a.offline) || a.name.localeCompare(b.name, dfLocale()));
+    if (o === "health") return mem.sort((a, b) => b.warn.length - a.warn.length || (a.battery ?? 101) - (b.battery ?? 101) || a.name.localeCompare(b.name, dfLocale()));
     if (o === "energy") return mem.sort((a, b) => (b.power || 0) - (a.power || 0));
     return mem.sort(att);
   },
@@ -19013,7 +19513,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const st = this._hass.states[eid];
     if (!live(st)) return "—";
     try {
-      return this._hass.formatEntityState ? this._hass.formatEntityState(st) : st.state;
+      return dfEntState(this._hass, st);
     } catch (_e) {
       return st.state;
     }
@@ -19584,7 +20084,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     return DFM_GROUPS.map((g) => {
       const camOf = (x) => !x.ents.some((e) => ["vacuum", "lawn_mower"].includes(domainOf(e))) && x.ents.find((e) => domainOf(e) === "camera" && live(this._hass.states[e]) && !dfcHidden(e));
       const cams = g !== "security" ? [] : r.items.map((x) => ({ x, cam: camOf(x) })).filter((c) => c.cam);
-      const list = r.items.filter((x) => x.g === g && !(g === "security" && domainOf(x.lead) === "camera" && camOf(x))).sort((a, b) => b.attention - a.attention || Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
+      const list = r.items.filter((x) => x.g === g && !(g === "security" && domainOf(x.lead) === "camera" && camOf(x))).sort((a, b) => b.attention - a.attention || Number(b.on) - Number(a.on) || a.name.localeCompare(b.name, dfLocale()));
       const tiles = cams.length ? `<div class="gridw rcams">${cams.map((c) => this._camTile(null, c)).join("")}</div>` : "";
       if (!list.length && !tiles) return "";
       const sum = g === "lights" ? "" : this._sum(DFM_GOV[g] === "live" ? "live" : DFM_GOV[g], list) || "";
@@ -19644,7 +20144,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const f = m.floors.find((z) => z.id === fid);
       const r = rid && m.rooms.find((z) => z.id === rid && z.floor === fid);
       const title = r ? `${r.name}${m.floors.length > 1 ? ` · ${f.name}` : ""}` : `${dfT("mob.no_room")}${m.floors.length > 1 ? ` · ${f.name}` : ""}`;
-      return `<section><h2>${cesc(title)}<span class="gs">${xs.length}</span></h2>${xs.sort((a, b) => a.name.localeCompare(b.name)).map((x) => this._row(x)).join("")}</section>`;
+      return `<section><h2>${cesc(title)}<span class="gs">${xs.length}</span></h2>${xs.sort((a, b) => a.name.localeCompare(b.name, dfLocale())).map((x) => this._row(x)).join("")}</section>`;
     }).join("");
     return `<header class="hd"><div class="grow"><div class="h1">${dfT("mob.devices")}</div><div class="sub">${dfT("mob.n_devices", { n: m.items.length })}</div></div></header>
       <div class="search"><ha-icon icon="mdi:magnify"></ha-icon><input data-a="q" type="search" value="${cesc(this._q || "")}" placeholder="${dfT("mob.search")}"></div>${sec || `<div class="none">${dfT("mob.nothing")}</div>`}`;
@@ -20105,7 +20605,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   _actState(eid, s) {
     const st = this._hass.states[eid];
     try {
-      if (st && this._hass.formatEntityState) return this._hass.formatEntityState(st, s);
+      if (st && this._hass.formatEntityState) return dfEntState(this._hass, st, s);
     } catch (_e) {  }
     return String(s).replace(/_/g, " ");
   },
@@ -20137,7 +20637,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const min = Math.round((Date.now() - t) / 60000);
     if (min < 1) return dfT("act.now");
     if (min < 60) return dfT("act.min_ago", { n: min });
-    return new Date(t).toLocaleTimeString(this._hass.language || undefined, { hour: "2-digit", minute: "2-digit" });
+    return dfClock(t);
   },
 
   _actRow(r, m) {
@@ -20227,7 +20727,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     for (const e of robots.values()) facts.push({ tone: e.verb === "stuck" ? "red" : "appl", x: e.x, eid: e.eid, t: e.name, s: e.verb === "finished" ? dfT("act.r_robot_done") : e.verb === "stuck" ? dfT("act.r_robot_stuck") : dfT("act.r_robot_run") });
     const appl = new Map();
     for (const e of day.filter((q) => q.fam === "appl")) appl.set(e.eid, e);
-    for (const e of appl.values()) facts.push({ tone: "appl", x: e.x, eid: e.eid, t: e.name, s: dfT("act.r_finished_at", { t: this._actWhen(e.t).replace(/^.*ago$/, new Date(e.t).toLocaleTimeString(this._hass.language || undefined, { hour: "2-digit", minute: "2-digit" })) }) });
+    for (const e of appl.values()) facts.push({ tone: "appl", x: e.x, eid: e.eid, t: e.name, s: dfT("act.r_finished_at", { t: this._actWhen(e.t).replace(/^.*ago$/, dfClock(e.t)) }) });
     const arr = new Set(day.filter((e) => e.fam === "person" && e.verb === "arrived").map((e) => e.eid));
     if (arr.size) facts.push({ tone: "ppl", icon: "mdi:home-account", t: dfT("act.r_family"), s: dfT("act.r_family_s", { n: arr.size }) });
     for (const p of dur(day.filter((e) => e.fam === "off"), (e) => e.verb === "offline")) if (p.ms >= 30 * 60000) facts.push({ tone: "amber", x: p.e.x, eid: p.e.eid, t: p.e.name, s: dfT("act.r_offline_s", { d: this._actDur(p.ms) }) });
@@ -20249,7 +20749,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
 
   _notifSheet() {
     const list = Object.values(this._notifs || {}).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-    const rows = list.map((n) => `<div class="ncard"><div class="ntop"><b>${cesc(n.title || dfT("act.notif"))}</b><button class="x" data-a="ndismiss" data-v="${cesc(n.notification_id)}" aria-label="${dfT("act.dismiss")}"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="nmsg">${cesc(String(n.message || "").replace(/[*_`#>]/g, ""))}</div><small>${cesc(new Date(n.created_at).toLocaleString(this._hass.language || undefined))}</small></div>`).join("");
+    const rows = list.map((n) => `<div class="ncard"><div class="ntop"><b>${cesc(n.title || dfT("act.notif"))}</b><button class="x" data-a="ndismiss" data-v="${cesc(n.notification_id)}" aria-label="${dfT("act.dismiss")}"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="nmsg">${cesc(String(n.message || "").replace(/[*_`#>]/g, ""))}</div><small>${cesc(dfClock(n.created_at, { day: "numeric", month: "numeric", year: "numeric" }))}</small></div>`).join("");
     return `<h3 class="sh"><button class="bk" data-a="actback" aria-label="${dfT("mob.back")}"><ha-icon icon="mdi:arrow-left"></ha-icon></button>${dfT("act.notifs", { n: list.length })}${list.length > 1 ? `<button class="x" data-a="ndismissall" title="${dfT("act.dismiss_all")}" aria-label="${dfT("act.dismiss_all")}"><ha-icon icon="mdi:notification-clear-all"></ha-icon></button>` : ""}</h3>${rows || `<p class="empty">${dfT("act.no_notifs")}</p>`}`;
   },
 });
@@ -21053,7 +21553,10 @@ class DeviceFloorplanMobileStrategyEditor extends HTMLElement {
   }
 }
 if (!customElements.get("device-floorplan-mobile-strategy-editor")) customElements.define("device-floorplan-mobile-strategy-editor", DeviceFloorplanMobileStrategyEditor);
-DeviceFloorplanMobileStrategy.getConfigElement = async () => document.createElement("device-floorplan-mobile-strategy-editor");
+DeviceFloorplanMobileStrategy.getConfigElement = async () => {
+  await dfSettingsLang();
+  return document.createElement("device-floorplan-mobile-strategy-editor");
+};
 if (!customElements.get("ll-strategy-dashboard-device-floorplan-mobile")) customElements.define("ll-strategy-dashboard-device-floorplan-mobile", DeviceFloorplanMobileStrategy);
 window.customStrategies = window.customStrategies || [];
 if (!window.customStrategies.some((c) => c.type === "device-floorplan-mobile")) {

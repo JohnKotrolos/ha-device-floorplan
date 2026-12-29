@@ -38,7 +38,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     if (x.offline) return dfT("mob.offline");
     let s = "";
     try {
-      s = this._hass.formatEntityState ? this._hass.formatEntityState(st) : st.state;
+      s = dfEntState(this._hass, st);
     } catch (_e) {
       s = st.state;
     }
@@ -348,9 +348,9 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   /** The devices an overlay lists in full, most important first. */
   _list(o, list) {
     const mem = this._members(o, list);
-    const att = (a, b) => b.attention - a.attention || Number(b.now.has(o) || b.on) - Number(a.now.has(o) || a.on) || a.name.localeCompare(b.name);
-    if (o === "network") return mem.sort((a, b) => Number(b.offline) - Number(a.offline) || a.name.localeCompare(b.name));
-    if (o === "health") return mem.sort((a, b) => b.warn.length - a.warn.length || (a.battery ?? 101) - (b.battery ?? 101) || a.name.localeCompare(b.name));
+    const att = (a, b) => b.attention - a.attention || Number(b.now.has(o) || b.on) - Number(a.now.has(o) || a.on) || a.name.localeCompare(b.name, dfLocale());
+    if (o === "network") return mem.sort((a, b) => Number(b.offline) - Number(a.offline) || a.name.localeCompare(b.name, dfLocale()));
+    if (o === "health") return mem.sort((a, b) => b.warn.length - a.warn.length || (a.battery ?? 101) - (b.battery ?? 101) || a.name.localeCompare(b.name, dfLocale()));
     if (o === "energy") return mem.sort((a, b) => (b.power || 0) - (a.power || 0));
     return mem.sort(att);
   },
@@ -360,7 +360,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const st = this._hass.states[eid];
     if (!live(st)) return "—";
     try {
-      return this._hass.formatEntityState ? this._hass.formatEntityState(st) : st.state;
+      return dfEntState(this._hass, st);
     } catch (_e) {
       return st.state;
     }
@@ -1007,7 +1007,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       // Other, its camera shows here), as the same picture tiles as the Cameras section; read from the camera entity.
       const camOf = (x) => !x.ents.some((e) => ["vacuum", "lawn_mower"].includes(domainOf(e))) && x.ents.find((e) => domainOf(e) === "camera" && live(this._hass.states[e]) && !dfcHidden(e));
       const cams = g !== "security" ? [] : r.items.map((x) => ({ x, cam: camOf(x) })).filter((c) => c.cam);
-      const list = r.items.filter((x) => x.g === g && !(g === "security" && domainOf(x.lead) === "camera" && camOf(x))).sort((a, b) => b.attention - a.attention || Number(b.on) - Number(a.on) || a.name.localeCompare(b.name));
+      const list = r.items.filter((x) => x.g === g && !(g === "security" && domainOf(x.lead) === "camera" && camOf(x))).sort((a, b) => b.attention - a.attention || Number(b.on) - Number(a.on) || a.name.localeCompare(b.name, dfLocale()));
       const tiles = cams.length ? `<div class="gridw rcams">${cams.map((c) => this._camTile(null, c)).join("")}</div>` : "";
       if (!list.length && !tiles) return "";
       const sum = g === "lights" ? "" : this._sum(DFM_GOV[g] === "live" ? "live" : DFM_GOV[g], list) || "";
@@ -1071,7 +1071,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const f = m.floors.find((z) => z.id === fid);
       const r = rid && m.rooms.find((z) => z.id === rid && z.floor === fid);
       const title = r ? `${r.name}${m.floors.length > 1 ? ` · ${f.name}` : ""}` : `${dfT("mob.no_room")}${m.floors.length > 1 ? ` · ${f.name}` : ""}`;
-      return `<section><h2>${cesc(title)}<span class="gs">${xs.length}</span></h2>${xs.sort((a, b) => a.name.localeCompare(b.name)).map((x) => this._row(x)).join("")}</section>`;
+      return `<section><h2>${cesc(title)}<span class="gs">${xs.length}</span></h2>${xs.sort((a, b) => a.name.localeCompare(b.name, dfLocale())).map((x) => this._row(x)).join("")}</section>`;
     }).join("");
     return `<header class="hd"><div class="grow"><div class="h1">${dfT("mob.devices")}</div><div class="sub">${dfT("mob.n_devices", { n: m.items.length })}</div></div></header>
       <div class="search"><ha-icon icon="mdi:magnify"></ha-icon><input data-a="q" type="search" value="${cesc(this._q || "")}" placeholder="${dfT("mob.search")}"></div>${sec || `<div class="none">${dfT("mob.nothing")}</div>`}`;

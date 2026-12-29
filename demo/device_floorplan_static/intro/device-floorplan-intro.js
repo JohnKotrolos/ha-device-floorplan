@@ -7,6 +7,7 @@
  * Usage:
  *   import "./device-floorplan-intro.js";
  *   const intro = document.createElement("device-floorplan-intro");
+ *   intro.t = (key, vars) => …; // the texts, as HTML
  *   intro.addEventListener("intro-action", (e) => {
  *     // e.detail.action: "start" | "sample" | "later"
  *   });
@@ -26,51 +27,10 @@ const SEEN_KEY = "device_floorplan_intro_seen_v1";
 
 // 0.15.16 (PLAN H18): the steps of DF, pictured on one real home (the same crop in every picture); DF terms semibold
 // (UI rule 25). 0.16.5 (John 18 Dec 02:07-02:12): five stages, Doors & windows as its own, texts word for word his.
-const STEPS = [
-  {
-    img: "step-1.webp",
-    title: "Add your floorplan",
-    text: "Upload an image of your home or start with one of our sample plans.",
-    alt: "A floorplan of a home, as uploaded",
-  },
-  {
-    img: "step-2.webp",
-    title: "Define your home",
-    text: 'Measure your floorplan, place your <b class="dft">room pins</b> and let <b class="dft">Auto-Shape</b> draw your room boundaries.',
-    alt: "The same floorplan with its rooms marked and named",
-  },
-  {
-    img: "step-doors.webp",
-    title: "Connect doors & windows",
-    text: "Review detected openings and connect your sensors, shutters, curtains and locks.",
-    alt: "The same floorplan with its doors and windows connected to their devices",
-  },
-  {
-    img: "step-3.webp",
-    title: "Place your devices",
-    text: 'Position your devices where they really are, or let <b class="dft">Auto-place</b> get you started.',
-    alt: "The same floorplan with its devices placed",
-  },
-  {
-    img: "step-4.webp",
-    title: "Experience your home live",
-    text: "Explore, monitor and control your home through interactive dashboards.",
-    alt: "The same home live on a wall panel dashboard, lights on",
-  },
-];
-
-// Tips may contain HTML; {guide} is replaced with the sketch-guide URL.
+// The texts are in src/i18n/en.json, keys "ed.intro."; the Editor hands them over in its language (`t`).
+const STEPS = ["step-1.webp", "step-2.webp", "step-doors.webp", "step-3.webp", "step-4.webp"];
 // 0.16.5 (John 18 Dec): the opening phrase bold, the rest secondary; DF blue only for the link
-const TIPS = [
-  "<b>Start with a good floorplan.</b> A top-down image with clearly defined walls and openings works best. It doesn't need to be an architectural drawing.",
-  "<b>Don't have a floorplan?</b> You don't need specialised software. Read our quick guide: <a href=\"{guide}\" target=\"_blank\" rel=\"noopener\">Turn your sketch into a floorplan in 10 minutes ↗</a>",
-  "<b>Measure for better accuracy.</b> Measuring is optional, but helps DF understand real distances, device positions and the dimensions of your home.",
-  "<b>Let DF do the work.</b> Place your <b class=\"dft\">room pins</b> near the centre of each room and use <b class=\"dft\">Auto-Shape</b>. Review the results and adjust them if needed.",
-  "<b>Only connect what matters to you.</b> You don't need to configure every door, window or device in your home.",
-  "<b>Start with <span class=\"dft\">Auto-place</span>.</b> Then drag your devices to their actual positions. You can personalise their appearance later in the Card Editor.",
-  "<b>Can't find a device?</b> Search by name or entity ID, including skipped devices and standalone helpers.",
-  "<b>Give your home a sense of direction.</b> Set True North to experience realistic sunlight, moonlight and natural day–night transitions.",
-];
+const TIPS = 8;
 
 const ICON = {
   logo: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18 2a4 4 0 0 0-4 4c0 3 4 7 4 7s4-4 4-7a4 4 0 0 0-4-4m0 2.6A1.4 1.4 0 1 1 18 7.4 1.4 1.4 0 0 1 18 4.6M3 6v15h18v-6h-2v4h-5v-3h-2v3H5v-6h5v-2H5V8h6V6z"/></svg>`,
@@ -340,15 +300,16 @@ class DeviceFloorplanIntro extends HTMLElement {
   _render() {
     const base = (this.getAttribute("image-base") || "/device_floorplan/intro/").replace(/\/?$/, "/");
     const guide = this.getAttribute("guide-url") || "#";
-    const steps = STEPS.map((s, i) => `
+    const t = (key, vars) => this.t(key, { dft: '<span class="dft">', "/dft": "</span>", ...vars });
+    const steps = STEPS.map((img, i) => `
       <li class="step">
         <div class="shot-wrap">
-          <div class="shot"><img src="${base}${s.img}" alt="${s.alt}" decoding="async" width="1200" height="750"></div>
+          <div class="shot"><img src="${base}${img}" alt="${t(`step_${i + 1}_alt`)}" decoding="async" width="1200" height="750"></div>
           <span class="arrow">${ICON.arrow}</span>
         </div>
         <span class="num">${i + 1}</span>
-        <h2>${s.title}</h2>
-        <p>${s.text}</p>
+        <h2>${t(`step_${i + 1}`)}</h2>
+        <p>${t(`step_${i + 1}_text`)}</p>
       </li>`).join("");
 
     this.shadowRoot.innerHTML = `
@@ -357,29 +318,29 @@ class DeviceFloorplanIntro extends HTMLElement {
       <div class="dialog" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="dfi-title" part="dialog">
         <header>
           <div class="brand"><img src="${base}../logo.png" alt="" onerror="this.remove()"><span><b>D</b>evice <b>F</b>loorplan</span></div>
-          <button class="icon-btn" data-action="later" aria-label="Close">${ICON.close}</button>
+          <button class="icon-btn" data-action="later" aria-label="${t("close")}">${ICON.close}</button>
         </header>
         <div class="body">
           <div class="hero">
-            <h1 id="dfi-title">Your home. Brought to life.</h1>
-            <p>Turn a simple floorplan image into a live, interactive view of your smart home.</p>
+            <h1 id="dfi-title">${t("hero")}</h1>
+            <p>${t("lead")}</p>
           </div>
           <ol class="steps">${steps}</ol>
           <div class="reassure">
-            <div class="rr">${ICON.tune}<div><b>Make it yours, at your own pace.</b><span>Room shapes and detailed door &amp; window configuration are optional.</span></div></div>
-            <div class="rr ok">${ICON.saved}<div><b>Your progress is saved automatically.</b><span>Leave anytime and pick up where you left off.</span></div></div>
+            <div class="rr">${ICON.tune}<div><b>${t("pace")}</b><span>${t("pace_text")}</span></div></div>
+            <div class="rr ok">${ICON.saved}<div><b>${t("saved")}</b><span>${t("saved_text")}</span></div></div>
           </div>
           <details>
-            <summary><span class="bulb">${ICON.bulb}</span>A few tips before you start<span class="chev">${ICON.chevron}</span></summary>
-            <ul>${TIPS.map((t) => `<li>${t.replace("{guide}", guide)}</li>`).join("")}</ul>
+            <summary><span class="bulb">${ICON.bulb}</span>${t("tips")}<span class="chev">${ICON.chevron}</span></summary>
+            <ul>${Array.from({ length: TIPS }, (_x, i) => `<li>${t(`tip_${i + 1}`, { a: `<a href="${guide}" target="_blank" rel="noopener">`, "/a": "</a>" })}</li>`).join("")}</ul>
           </details>
         </div>
         <footer>${this.hasAttribute("returning")
           // 0.15.16 (H18): opened from the menu by someone who already has plans: nothing to start, only Close
-          ? `<button class="btn primary" data-action="later" style="margin-left:auto">Close</button>`
-          : `<button class="btn ghost" data-action="later">Maybe later</button>
-          <button class="btn secondary" data-action="sample">Try a sample plan</button>
-          <button class="btn primary" data-action="start">Add your first plan ${ICON.arrow}</button>`}
+          ? `<button class="btn primary" data-action="later" style="margin-left:auto">${t("close")}</button>`
+          : `<button class="btn ghost" data-action="later">${t("later")}</button>
+          <button class="btn secondary" data-action="sample">${t("sample")}</button>
+          <button class="btn primary" data-action="start">${t("start")} ${ICON.arrow}</button>`}
         </footer>
       </div>`;
 

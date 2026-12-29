@@ -61,7 +61,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     for (const [eid, cfg] of Object.entries(a.robots || {})) {
       const st = this._hass.states[eid];
       if (!cfg || !st) continue;
-      let d = rbRead(this._hass, eid, cfg, this._rbRedraw());
+      let d = this._rbData(eid, cfg);
       if (!rbOnMap(cfg.map, d)) continue;
       // 0.10: a robot without a map (or not aligned yet) shows where it is placed; that spot is its dock.
       if (!(Array.isArray(cfg.m) && cfg.m.length === 6)) d = { ...d, pos: null, dock: null, lines: [] };
@@ -207,7 +207,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   /** 0.10: rooms tinted by how long ago a robot cleaned them (a layer of Cleaning; tap a room to clean it). */
   _freshHtml(a) {
-    if (this._overlay !== "cleaning" || !this._layerOn("cleaning", "fresh", true)) return "";
+    if (this._overlay !== "cleaning" || this._rpIn() || !this._layerOn("cleaning", "fresh", true)) return ""; // CD67: only today's is known
     const polys = Object.entries(a.areas || {}).filter(([, r]) => Array.isArray(r.shape) && r.shape.length >= 3).map(([id, r]) => {
       const c = (a.cleaned || {})[id];
       const days = c && c.t ? (Date.now() - new Date(c.t).getTime()) / 86400000 : null;
@@ -265,12 +265,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const st = this._hass.states[eid];
     if (!st) return "";
     const cfg = (a.robots || {})[eid] || {};
-    const d = rbRead(this._hass, eid, cfg, this._rbRedraw());
+    const d = this._rbData(eid, cfg), past = this._rpIn(); // Replay: no commands and nothing of today
     const info = this._rbInfo(eid, d);
     const name = st.attributes.friendly_name || eid;
     const col = RB_COL[d.state] || RB_COL.idle;
     const close = `<button data-close="1" aria-label="${dfT("close")}">×</button>`;
-    const mine = Object.values(a.cleaned || {}).filter((c) => c.by === eid).map((c) => c.t).sort().pop();
+    const mine = past ? null : Object.values(a.cleaned || {}).filter((c) => c.by === eid).map((c) => c.t).sort().pop();
     const lastT = info.last.t || mine;
     const rows = [];
     if (lastT) rows.push([eid.startsWith("lawn_mower.") ? dfT("mow.last_cleaning") : dfT("robot.last_cleaning"), this._agoTxt(lastT)]);
@@ -285,7 +285,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<div class="pop"><div class="popin rbpop" role="dialog" aria-label="${cesc(name)}"><h3><ha-icon icon="${cesc(st.attributes.icon || (eid.startsWith("lawn_mower.") ? "mdi:robot-mower" : "mdi:robot-vacuum"))}" style="color:rgb(${col})"></ha-icon>${cesc(name)}${close}</h3>
       <div class="rbst" style="--c:rgb(${col})">${cesc(this._rbTip(st, d, info, a, cfg))}</div>
       ${rows.length ? `<div class="kv">${rows.map(([k, v]) => `<span>${cesc(k)}</span><span>${cesc(v)}</span>`).join("")}</div>` : ""}${cons}${dock}
-      <div class="rbcmds">${btns}</div><button class="more" data-mi="${cesc(eid)}">${dfT("details_more")}</button></div></div>`;
+      ${past ? "" : `<div class="rbcmds">${btns}</div>`}<button class="more" data-mi="${cesc(eid)}">${dfT("details_more")}</button></div></div>`;
   },
 
   /** Does a mower work this area? The robot that last did it (or is doing it now) decides;

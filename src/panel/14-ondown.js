@@ -484,7 +484,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
       } else if (g.kind === "rl") {
         s.refSel = s.refSel === g.i ? null : g.i;
-        s.refLen = this.work.refs[g.i].length.toFixed(2);
+        s.refLen = dfNum(this.work.refs[g.i].length, 2);
         this._render();
         setTimeout(() => {
           const i = this.shadowRoot.getElementById("reflen");
@@ -528,7 +528,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       // 0.15.10: the light's centre dropped onto its marker: glued again (they move together)
       if (g.kind === "lh" && g.which === "c" && g.moved) {
         const pos = this.work.positions[g.id], l = pos && pos.light;
-        if (l && Number.isFinite(l.cx) && this._lightAway(pos) < 18) { delete l.cx; delete l.cy; this._toast("The light is on its marker again: they move together"); }
+        if (l && Number.isFinite(l.cx) && this._lightAway(pos) < 18) { delete l.cx; delete l.cy; this._toast(dfT("ed.act.the_light_is_on_its_marker")); }
       }
       if (g.moved) {
         this._pushUndo(g.snap);
@@ -560,7 +560,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._scheduleSave();
         s.sel = `ph:${g.dropTo.id}`;
         this._render();
-        this._toast(`${d ? d.name : "Device"} added to ${ph.name || "the phantom"} · it stays where it is`);
+        this._toast((d ? dfT("ed.act.added_to_it_stays_where_it", { name: d.name, name2: ph.name || dfT("ed.act.the_phantom") }) : dfT("ed.act.device_added_to_it_stays_where", { name: ph.name || dfT("ed.act.the_phantom") })));
         return;
       }
       const target = this._bondLeader(g.dropTo.id);
@@ -596,7 +596,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           const d = this.byId.get(g.id);
           this._scheduleSave();
           this._render();
-          this._toast(`${d ? d.name : "Device"} removed from the plan`);
+          this._toast((d ? dfT("ed.act.removed_from_the_plan", { name: d.name }) : dfT("ed.act.device_removed_from_the_plan")));
         } else {
           // 0.15.8: a room leaves the plan with its shape (as with the × and the list's menu)
           delete this.work.anchors[g.id];
@@ -606,7 +606,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           const a = this.areaById.get(g.id);
           this._scheduleSave();
           this._render();
-          this._toast(EPTS[g.id] ? `${EPTS[g.id][0]} removed from the plan` : `${a ? a.name : "Room"} removed from the plan`);
+          this._toast(EPTS[g.id] ? dfT("ed.rooms.removed_from_the_plan", { v: EPTS[g.id][0] }) : (a ? dfT("ed.act.removed_from_the_plan", { name: a.name }) : dfT("ed.act.room_removed_from_the_plan")));
         }
       } else this._render(); // anywhere else outside the plan: snaps back
       return;
@@ -730,7 +730,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const t = mk.querySelector(".tip");
       if (t) {
         mk._tip0 = t.innerHTML;
-        t.textContent = to.kind === "ph" ? "Drop to add it to this phantom" : "Drop here: same spot";
+        t.textContent = to.kind === "ph" ? dfT("ed.act.drop_to_add_it_to_this") : dfT("ed.act.drop_here_same_spot");
       }
     }
   },
@@ -805,7 +805,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         Object.assign(s, { m2: this._snapPoint(s.m1, p, e.altKey), mh: null });
         // With one direction measured, offer its estimate for this line (#38): overwrite or keep.
         const est = this._scale().x ? this._distM(s.m1, s.m2) : null;
-        s.lenInput = est ? est.toFixed(2) : "";
+        s.lenInput = est ? dfNum(est, 2) : "";
       }
       this._render();
       if (s.m2) setTimeout(() => {
@@ -832,7 +832,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const d = this.byId.get(id);
     this._flash(id);
     this._render();
-    this._toast(`✓ ${d ? d.name : "Device"} placed`);
+    this._toast((d ? dfT("ed.act.placed", { name: d.name }) : dfT("ed.act.device_placed")));
   },
 
   _renderOverlay(withControls = false) {
@@ -940,7 +940,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (st === "elsewhere") {
       this.s.sel = d.id;
       this._render();
-      this._toast(`${d.name} is on another floor. Use “Move to this floor” first.`, false);
+      this._toast(dfT("ed.act.is_on_another_floor_use_move", { name: d.name }), false);
       return;
     }
     this._change(() => this._placeAt(d.id, p));

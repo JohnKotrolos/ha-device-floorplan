@@ -157,22 +157,22 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // 0.12.6: every light shape can be moved away from its marker (to where the lamp hangs).
     // 0.15.10: not a split part's: the part is the light, so the part itself is moved.
     const part = !!(id && (this.work.positions[id] || {}).of);
-    const c = !part && ["bulb", "spot", "strip", "panel", "wall"].includes(s.type) || (s.type === "xmas" && ["rings", "spiral", "scatter"].includes(s.lay)) ? `<span class="lhd lc" data-lh="c" data-x="${s.x}" data-y="${s.y}" title="Drag: where the light is"></span>` : "";
+    const c = !part && ["bulb", "spot", "strip", "panel", "wall"].includes(s.type) || (s.type === "xmas" && ["rings", "spiral", "scatter"].includes(s.lay)) ? `<span class="lhd lc" data-lh="c" data-x="${s.x}" data-y="${s.y}" title="${dfH("ed.img.drag_where_the_light_is")}"></span>` : "";
     return c + this._shapeHandles0(s);
   },
 
   _shapeHandles0(s) {
     const R = this._ratio();
-    if (s.type === "xmas" && !["rings", "spiral", "scatter"].includes(s.lay)) return (s.pts || []).map((q, i) => `<span class="lhd" data-lh="p${i}" data-x="${q[0]}" data-y="${q[1]}" title="Drag: a corner of the Christmas lights"></span>`).join("");
-    if (s.type === "strip") return `<span class="lhd" data-lh="end" data-x="${s.x2}" data-y="${s.y2}" title="Drag the end of the strip"></span>`;
-    if (s.type === "line") return `<span class="lhd" data-lh="start" data-x="${s.x1}" data-y="${s.y1}" title="Drag: one end of the machine"></span><span class="lhd" data-lh="end" data-x="${s.x2}" data-y="${s.y2}" title="Drag: the other end of the machine"></span>`;
-    if (s.type === "screen") return `<span class="lhd" data-lh="start" data-x="${s.x1}" data-y="${s.y1}" title="Drag: one end of the screen"></span><span class="lhd" data-lh="end" data-x="${s.x2}" data-y="${s.y2}" title="Drag: the other end of the screen"></span>`;
-    if (s.type === "panel") return `<span class="lhd" data-lh="corner" data-x="${s.x + s.w / 2}" data-y="${s.y + s.h / 2}" title="Drag to size the panel"></span>`;
+    if (s.type === "xmas" && !["rings", "spiral", "scatter"].includes(s.lay)) return (s.pts || []).map((q, i) => `<span class="lhd" data-lh="p${i}" data-x="${q[0]}" data-y="${q[1]}" title="${dfH("ed.img.drag_a_corner_of_the_christmas")}"></span>`).join("");
+    if (s.type === "strip") return `<span class="lhd" data-lh="end" data-x="${s.x2}" data-y="${s.y2}" title="${dfH("ed.img.drag_the_end_of_the_strip")}"></span>`;
+    if (s.type === "line") return `<span class="lhd" data-lh="start" data-x="${s.x1}" data-y="${s.y1}" title="${dfH("ed.img.drag_one_end_of_the_machine")}"></span><span class="lhd" data-lh="end" data-x="${s.x2}" data-y="${s.y2}" title="${dfH("ed.img.drag_the_other_end_of_the")}"></span>`;
+    if (s.type === "screen") return `<span class="lhd" data-lh="start" data-x="${s.x1}" data-y="${s.y1}" title="${dfH("ed.img.drag_one_end_of_the_screen")}"></span><span class="lhd" data-lh="end" data-x="${s.x2}" data-y="${s.y2}" title="${dfH("ed.img.drag_the_other_end_of_the_2")}"></span>`;
+    if (s.type === "panel") return `<span class="lhd" data-lh="corner" data-x="${s.x + s.w / 2}" data-y="${s.y + s.h / 2}" title="${dfH("ed.img.drag_to_size_the_panel")}"></span>`;
     if (s.type === "wall") {
       const a = ((s.a ?? 90) * Math.PI) / 180;
-      return `<span class="lhd" data-lh="wall" data-x="${s.x + Math.cos(a) * s.r}" data-y="${s.y + Math.sin(a) * s.r * R}" title="Drag: size and direction"></span>`;
+      return `<span class="lhd" data-lh="wall" data-x="${s.x + Math.cos(a) * s.r}" data-y="${s.y + Math.sin(a) * s.r * R}" title="${dfH("ed.img.drag_size_and_direction")}"></span>`;
     }
-    return `<span class="lhd" data-lh="r" data-x="${s.x + s.r}" data-y="${s.y}" title="Drag to size the light"></span>`;
+    return `<span class="lhd" data-lh="r" data-x="${s.x + s.r}" data-y="${s.y}" title="${dfH("ed.img.drag_to_size_the_light")}"></span>`;
   },
 
   /** 0.13.2: Christmas lights: layout, bulbs, size, effect and speed. */
@@ -183,15 +183,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const cm = window.__dfcXmas ? window.__dfcXmas.cm(s) : Number(s.cm) || 3;
     const gl = window.__dfcXmas && window.__dfcXmas.glow ? window.__dfcXmas.glow(s) : cm * 3.2;
     return `<div style="display:flex;flex-direction:column;gap:6px">
-      ${chips("xlay", lay, [["line", "Line"], ["scatter", "Scattered (a tree)"], ["spiral", "Spiral"], ["rings", "Rings"]])}
-      ${lay === "line" ? `<div class="iacts"><button class="btn" data-act="xpt" data-v="add">+ Add a corner</button><button class="btn" data-act="xpt" data-v="del" ${(s.pts || []).length > 2 ? "" : "disabled"}>− Remove the last corner</button></div>` : ""}
-      <span style="font-size:12px"><b>Bulbs</b></span>${chips("xbulb", bulb, [["multi", "Multicolour"], ["white", "White"], ["own", "The light's colour"]])}
-      ${bulb === "white" ? `<label class="fl"><span style="font-size:12px"><b>White: warm ↔ cool</b> <span style="color:var(--df-sec)">${Number(s.k) || 2700} K · ${(Number(s.k) || 2700) < 3300 ? "warm" : (Number(s.k) || 2700) < 4800 ? "neutral" : "cool"}</span></span><input type="range" id="xmask" min="2200" max="6500" step="100" value="${Number(s.k) || 2700}" aria-label="White, warm to cool"></label>` : ""}
-      <label class="fl"><span style="font-size:12px"><b>Bulb size</b> <span style="color:var(--df-sec)">${cm.toFixed(1)} cm${this._realW() ? "" : " (the plan isn't measured: counted as 12 m wide)"}</span></span><input type="range" id="xmascm" min="0.5" max="8" step="0.5" value="${cm}" aria-label="Bulb size in centimetres"></label>
-      <label class="fl"><span style="font-size:12px"><b>Glow around each bulb</b> <span style="color:var(--df-sec)">${gl.toFixed(0)} cm, in the bulb's own colour</span></span><input type="range" id="xmasgl" min="${cm}" max="50" step="1" value="${gl}" aria-label="Glow around each bulb in centimetres"></label>
-      <span style="font-size:12px"><b>Effect</b></span>${chips("xfx", s.fx || "twinkle", [["steady", "Steady"], ["twinkle", "Twinkle"], ["chase", "Chase"], ["flash", "Flash"]])}
-      ${(s.fx || "twinkle") === "steady" ? "" : chips("xsp", s.sp || "normal", [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]])}
-      <div style="font-size:12px;color:var(--df-sec)">${lay === "line" ? "On the plan: drag the orange dots along the railing, window or wall; add corners where it turns." : lay === "scatter" ? "Bulbs scattered through the tree as seen from above: brightest at the top (the centre), smaller and fainter deeper in the branches. On the plan: drag the dot in the middle onto the tree, and the orange dot on the edge to its size." : lay === "spiral" ? "One string winding round the tree from its top outwards. On the plan: drag the dot in the middle onto the tree, and the orange dot on the edge to its size." : "On the plan: drag the dot in the middle onto the wreath or tree, and the orange dot on the edge to its size; more rings appear as it grows."} The card lights the bulbs while the light or plug is on; when it is off they show dark, or not at all if its marker hides when off.</div></div>`;
+      ${chips("xlay", lay, [["line", dfT("ed.img.line")], ["scatter", dfT("ed.img.scattered_a_tree")], ["spiral", dfT("ed.img.spiral")], ["rings", dfT("ed.img.rings")]])}
+      ${lay === "line" ? `<div class="iacts"><button class="btn" data-act="xpt" data-v="add">+ ${dfH("ed.img.add_a_corner")}</button><button class="btn" data-act="xpt" data-v="del" ${(s.pts || []).length > 2 ? "" : "disabled"}>${dfH("ed.img.remove_the_last_corner")}</button></div>` : ""}
+      <span style="font-size:12px"><b>${dfH("ed.img.bulbs")}</b></span>${chips("xbulb", bulb, [["multi", dfT("ed.img.multicolour")], ["white", dfT("ed.img.white")], ["own", dfT("ed.img.the_light_s_colour")]])}
+      ${bulb === "white" ? `<label class="fl"><span style="font-size:12px"><b>${dfH("ed.img.white_warm_cool")}</b> <span style="color:var(--df-sec)">${(Number(s.k) || 2700) < 3300 ? dfH("ed.img.k_warm", { number: Number(s.k) || 2700 }) : ((Number(s.k) || 2700) < 4800 ? dfH("ed.img.k_neutral", { number: Number(s.k) || 2700 }) : dfH("ed.img.k_cool", { number: Number(s.k) || 2700 }))}</span></span><input type="range" id="xmask" min="2200" max="6500" step="100" value="${Number(s.k) || 2700}" aria-label="${dfH("ed.img.white_warm_to_cool")}"></label>` : ""}
+      <label class="fl"><span style="font-size:12px"><b>${dfH("ed.img.bulb_size")}</b> <span style="color:var(--df-sec)">${this._realW() ? dfH("ed.img.cm", { tofixed: dfNum(cm, 1) }) : dfH("ed.img.cm_the_plan_isn_t_measured", { tofixed: dfNum(cm, 1) })}</span></span><input type="range" id="xmascm" min="0.5" max="8" step="0.5" value="${cm}" aria-label="${dfH("ed.img.bulb_size_in_centimetres")}"></label>
+      <label class="fl"><span style="font-size:12px"><b>${dfH("ed.img.glow_around_each_bulb")}</b> <span style="color:var(--df-sec)">${dfH("ed.img.cm_in_the_bulb_s_own", { tofixed: dfNum(gl, 0) })}</span></span><input type="range" id="xmasgl" min="${cm}" max="50" step="1" value="${gl}" aria-label="${dfH("ed.img.glow_around_each_bulb_in_centimetres")}"></label>
+      <span style="font-size:12px"><b>${dfH("ed.img.effect")}</b></span>${chips("xfx", s.fx || "twinkle", [["steady", dfT("ed.img.steady")], ["twinkle", dfT("ed.img.twinkle")], ["chase", dfT("ed.img.chase")], ["flash", dfT("ed.img.flash")]])}
+      ${(s.fx || "twinkle") === "steady" ? "" : chips("xsp", s.sp || "normal", [["slow", dfT("ed.img.slow")], ["normal", dfT("ed.img.normal")], ["fast", dfT("ed.img.fast")]])}
+      <div style="font-size:12px;color:var(--df-sec)">${lay === "line" ? dfH("ed.img.on_the_plan_drag_the_orange") : (lay === "scatter" ? dfH("ed.img.bulbs_scattered_through_the_tree_as") : (lay === "spiral" ? dfH("ed.img.one_string_winding_round_the_tree") : dfH("ed.img.on_the_plan_drag_the_dot")))}</div></div>`;
   },
 
   /** #112: colour for lights that don't report one (smart bulbs: Auto = their real colour). */
@@ -201,28 +201,28 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const hex = /^#[0-9a-f]{6}$/i.test(col) ? col : "#ffd27f"; // 0.11: only a real colour reaches the HTML
     // 0.15 step 2: Auto · Warm–cool white · Custom, then only the control of the chosen one.
     const mode = col.startsWith("k:") ? "k" : col.startsWith("#") ? "hex" : "auto";
-    return `<div class="fl"><span class="rowl">Colour</span><div class="iseg"><button class="${mode === "auto" ? "on" : ""}" data-act="lightauto" title="Use the real colour of smart lights. Plain lights glow warm white.">Auto</button><button class="${mode === "k" ? "on" : ""}" data-act="lightcol" data-v="k:${k}" title="Warm to cool white">Warm–cool</button><button class="${mode === "hex" ? "on" : ""}" data-act="lightcol" data-v="${hex}">Custom</button></div>
-      ${mode === "k" ? `<div class="lclr"><input type="range" id="lightk" min="2200" max="6500" step="100" value="${k}" class="on" aria-label="Warm to cool white" title="Pick a white: warm ↔ cool"><span>${k} K</span></div>` : ""}
-      ${mode === "hex" ? `<div class="lclr"><input type="color" id="lighthex" value="${hex}" class="on" aria-label="Custom colour" title="Pick any colour"><span>${esc(hex)}</span></div>` : ""}</div>`;
+    return `<div class="fl"><span class="rowl">${dfH("ed.img.colour")}</span><div class="iseg"><button class="${mode === "auto" ? "on" : ""}" data-act="lightauto" title="${dfH("ed.img.use_the_real_colour_of_smart")}">${dfH("ed.img.auto")}</button><button class="${mode === "k" ? "on" : ""}" data-act="lightcol" data-v="k:${k}" title="${dfH("ed.img.warm_to_cool_white")}">${dfH("ed.img.warm_cool")}</button><button class="${mode === "hex" ? "on" : ""}" data-act="lightcol" data-v="${hex}">${dfH("ed.img.custom")}</button></div>
+      ${mode === "k" ? `<div class="lclr"><input type="range" id="lightk" min="2200" max="6500" step="100" value="${k}" class="on" aria-label="${dfH("ed.img.warm_to_cool_white")}" title="${dfH("ed.img.pick_a_white_warm_cool")}"><span>${k} K</span></div>` : ""}
+      ${mode === "hex" ? `<div class="lclr"><input type="color" id="lighthex" value="${hex}" class="on" aria-label="${dfH("ed.img.custom_colour")}" title="${dfH("ed.img.pick_any_colour")}"><span>${esc(hex)}</span></div>` : ""}</div>`;
   },
 
   _lightSectionHtml(d) {
     if (!this.work.positions[d.id] || !this._isLight(d.id)) return "";
     const s = this._shape(d.id);
     const W = this._realW();
-    const v = (pct) => (W ? ((pct * W) / 100).toFixed(1) : pct.toFixed(1));
-    const u = W ? "m" : "% of the plan";
+    const v = (pct) => (W ? dfNum((pct * W) / 100, 1) : dfNum(pct, 1));
+    const u = W ? "m" : dfT("ed.dev.of_the_plan");
     const appl = !this._isTv(d.id) && this._glowKind(d.id);
     if (appl) {
       // 0.7.4: appliances: a drum (machine seen from the front) or a line (seen from above / built in).
-      const kinds = [["washer", "Washer"], ["dryer", "Dryer"], ["dishwasher", "Dishwasher"], ["none_appl", "Something else"]];
-      const shapes = [["drum", "Drum"], ["line", "Line"], ["none", "None"]];
+      const kinds = [["washer", dfT("ed.img.washer")], ["dryer", dfT("ed.img.dryer")], ["dishwasher", dfT("ed.img.dishwasher")], ["none_appl", dfT("ed.g.something_else")]];
+      const shapes = [["drum", dfT("ed.img.drum")], ["line", dfT("ed.img.line")], ["none", dfT("ed.img.none")]];
       const lead = this._bondLeader(d.id);
       const setBy = (this.work.positions[lead] || {}).as;
       // 0.15.0.1: the help text follows the choice; the glow sentence only where there is a glow.
       const glow = s.type === "drum" || s.type === "line";
-      const help = appl === "none_appl" ? "No machine glow. It shows like any other device." : `${s.type === "drum" ? "Put the marker on the machine's drum in your plan and drag the handle to its size. " : s.type === "line" ? "Drag the two handles to the ends of the machine (e.g. under the kitchen counter). " : "No glow; it still shows its status on tap. "}${glow ? "On the card (Live), it glows while it works: aqua for water, warm for drying, green when finished. Tap shows its status, never the plug." : ""}${this._bondOf(d.id) ? " Readings come from the whole bond (plug power, door, status)." : " Tip: bond its plug and door sensor with it."}`;
-      return `<div class="lsec"><div class="lh">🫧 Machine glow on the plan<small>${setBy ? "set by you" : "recognised"}</small></div>
+      const help = appl === "none_appl" ? dfT("ed.img.no_machine_glow_it_shows_like") : `${s.type === "drum" ? `${dfT("ed.img.put_the_marker_on_the_machine")} ` : s.type === "line" ? `${dfT("ed.img.drag_the_two_handles_to_the")} ` : dfT("ed.img.no_glow_it_still_shows_its_status")}${glow ? dfT("ed.img.on_the_card_live_it_glows") : ""}${this._bondOf(d.id) ? ` ${dfT("ed.img.readings_come_from_the_whole_bond")}` : ` ${dfT("ed.img.tip_bond_its_plug_and_door")}`}`;
+      return `<div class="lsec"><div class="lh">${dfH("ed.img.machine_glow_on_the_plan")}<small>${setBy ? dfT("ed.dev.set_by_you") : dfT("ed.dev.recognised")}</small></div>
         <div class="lchips">${kinds.map(([k, l]) => `<button class="${appl === k ? "on" : ""}" data-act="applas" data-as="${k}">${l}</button>`).join("")}</div>
         ${appl === "none_appl" ? "" : `<div class="lchips">${shapes.map(([k, l]) => `<button class="${s.type === k ? "on" : ""}" data-act="lighttype" data-type="${k}">${l}</button>`).join("")}</div>`}
         <div style="font-size:12px;color:var(--df-sec)">${help.trim()}</div></div>`;
@@ -230,29 +230,29 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (this._isTv(d.id)) {
       // 0.7.4: TV glow: the screen is a line (drag its other end), the glow reaches into the room and widens.
       const on = s.type === "screen";
-      return `<div class="lsec"><div class="lh">📺 TV glow on the plan<small>${s.auto ? "automatic" : "set by you"}</small></div>
-        <div class="lchips"><button class="${on ? "on" : ""}" data-act="lighttype" data-type="screen">Screen</button><button class="${!on ? "on" : ""}" data-act="lighttype" data-type="none">None</button></div>
-        ${on ? `<div class="lsz"><label>Reach <input id="lightr" inputmode="decimal" value="${v(s.r)}"></label>${u}<label>Spread <input id="lighta" inputmode="numeric" value="${Math.round(s.a ?? 20)}"></label>°</div>` : ""}
-        <div style="font-size:12px;color:var(--df-sec)">${on ? "On the plan: drag the two orange dots to the ends of the screen, along the wall; the TV marker can sit anywhere. While the TV is on, the card shows a soft, slowly changing glow from the screen into the room." : "No glow on the card."}</div></div>`;
+      return `<div class="lsec"><div class="lh">${dfH("ed.img.tv_glow_on_the_plan")}<small>${s.auto ? dfT("ed.dev.automatic_low") : dfT("ed.dev.set_by_you")}</small></div>
+        <div class="lchips"><button class="${on ? "on" : ""}" data-act="lighttype" data-type="screen">${dfH("ed.img.screen")}</button><button class="${!on ? "on" : ""}" data-act="lighttype" data-type="none">${dfH("ed.img.none")}</button></div>
+        ${on ? `<div class="lsz"><label>${dfH("ed.img.reach")} <input id="lightr" inputmode="decimal" value="${v(s.r)}"></label>${u}<label>${dfH("ed.img.spread")} <input id="lighta" inputmode="numeric" value="${Math.round(s.a ?? 20)}"></label>°</div>` : ""}
+        <div style="font-size:12px;color:var(--df-sec)">${on ? dfT("ed.img.on_the_plan_drag_the_two_orange") : dfT("ed.img.no_glow_on_the_card")}</div></div>`;
     }
-    const types = [["bulb", "Bulb"], ["spot", "Spot"], ["strip", "Strip"], ["panel", "Panel"], ["wall", "Wall lamp"], ["xmas", "🎄 Christmas lights"], ["none", "None"]];
+    const types = [["bulb", dfT("ed.img.bulb")], ["spot", dfT("ed.img.spot")], ["strip", dfT("ed.img.strip")], ["panel", dfT("ed.img.panel")], ["wall", dfT("ed.dev.wall_lamp")], ["xmas", dfT("ed.img.christmas_lights")], ["none", dfT("ed.img.none")]];
     let size = "";
-    if (s.type === "panel") size = `<label>Width <input id="lightw" inputmode="decimal" value="${v(s.w)}"></label><label>Height <input id="lighth" inputmode="decimal" value="${v((s.h / this._ratio()))}"></label>${u}`;
-    else if (s.type !== "none" && s.type !== "xmas") size = `<label>${s.type === "strip" ? "Glow width" : "Radius"} <input id="lightr" inputmode="decimal" value="${v(s.r)}"></label>${u}`;
+    if (s.type === "panel") size = `<label>${dfH("ed.img.width")} <input id="lightw" inputmode="decimal" value="${v(s.w)}"></label><label>${dfH("ed.img.height")} <input id="lighth" inputmode="decimal" value="${v((s.h / this._ratio()))}"></label>${u}`;
+    else if (s.type !== "none" && s.type !== "xmas") size = `<label>${s.type === "strip" ? dfT("ed.img.glow_width") : dfT("ed.img.radius")} <input id="lightr" inputmode="decimal" value="${v(s.r)}"></label>${u}`;
     // 0.12.6: a bond of lamps: one light for the whole bond (default) or one per lamp, each at its own place.
     const bd = this._bondOf(d.id);
     const lampsOf = bd ? bd[1].filter((m) => this.work.positions[m]) : [];
     const lead = this._lightLead(d.id);
     const mName = (m) => (this.byId.get(m) || {}).name || m;
     const bondRow = bd && lampsOf.length > 1
-      ? `<div class="lchips">${this._tip("lamps")}<button class="${this._lampMode(d.id) ? "" : "on"}" data-act="bondlights" data-v="">One light for the whole bond</button><button class="${this._lampMode(d.id) ? "on" : ""}" data-act="bondlights" data-v="lamp">One light per lamp</button></div>
-        ${this._lampMode(d.id) ? `<div class="lchips">${lampsOf.map((m) => { const t = (this.work.positions[m].light || {}).type; return `<button class="${m === lead ? "on" : ""}" data-act="lampof" data-m="${esc(m)}">${esc(mName(m))}: ${esc(t ? (types.find((x) => x[0] === t) || [t, t])[1] : "Bulb")}</button>`; }).join("")}</div>` : ""}`
+      ? `<div class="lchips">${this._tip("lamps")}<button class="${this._lampMode(d.id) ? "" : "on"}" data-act="bondlights" data-v="">${dfH("ed.img.one_light_for_the_whole_bond")}</button><button class="${this._lampMode(d.id) ? "on" : ""}" data-act="bondlights" data-v="lamp">${dfH("ed.img.one_light_per_lamp")}</button></div>
+        ${this._lampMode(d.id) ? `<div class="lchips">${lampsOf.map((m) => { const t = (this.work.positions[m].light || {}).type; return `<button class="${m === lead ? "on" : ""}" data-act="lampof" data-m="${esc(m)}">${esc(mName(m))}: ${esc(t ? (types.find((x) => x[0] === t) || [t, t])[1] : dfT("ed.img.bulb"))}</button>`; }).join("")}</div>` : ""}`
       : "";
-    return `<div class="lsec"><div class="lh">💡 Light on the plan<small>${s.auto ? "automatic" : "set by you"}</small></div>${bondRow}
-      <label class="fl"><span class="rowl">Light type ${this._tip("light")}</span><select data-act="lighttypes">${types.map(([k, l]) => `<option value="${k}" ${s.type === k ? "selected" : ""}>${l.replace("🎄 ", "")}${s.auto && s.type === k ? " (automatic)" : ""}</option>`).join("")}</select></label>
+    return `<div class="lsec"><div class="lh">${dfH("ed.img.light_on_the_plan")}<small>${s.auto ? dfT("ed.dev.automatic_low") : dfT("ed.dev.set_by_you")}</small></div>${bondRow}
+      <label class="fl"><span class="rowl">${dfH("ed.g.light_type")} ${this._tip("light")}</span><select data-act="lighttypes">${types.map(([k, l]) => `<option value="${k}" ${s.type === k ? "selected" : ""}>${l.replace("🎄 ", "")}${s.auto && s.type === k ? ` (${dfT("ed.img.automatic")})` : ""}</option>`).join("")}</select></label>
       ${size ? `<div class="lsz">${size}</div>` : ""}${this._lightLmHtml(lead, s)}
       ${s.type === "xmas" ? this._xmasHtml(s) : s.type === "none" ? "" : this._lightColourHtml(s)}
-      ${this._lightAwayHtml(lead)}<div style="font-size:12px;color:var(--df-sec)">${s.type === "none" ? "No light pool on the card." : `${this._lightHandleText(s, !!(this.work.positions[lead] || {}).of)} ${this._tip("pool")}`}${this._bondOf(d.id) ? (this._lampMode(d.id) ? " Each lamp has its own light; it glows while that lamp is on." : " One light for the whole bond.") : ""}</div></div>`;
+      ${this._lightAwayHtml(lead)}<div style="font-size:12px;color:var(--df-sec)">${s.type === "none" ? dfT("ed.img.no_light_pool_on_the_card") : `${this._lightHandleText(s, !!(this.work.positions[lead] || {}).of)} ${this._tip("pool")}`}${this._bondOf(d.id) ? (this._lampMode(d.id) ? dfT("ed.img.each_lamp_has_its_own_light_it") : ` ${dfT("ed.img.one_light_for_the_whole_bond_2")}`) : ""}</div></div>`;
   },
 
   /** CD6 / CD8 (John 22 Dec): a lamp's approximate light output, from its size and its mounting height (Position tab),
@@ -276,7 +276,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _lightLmHtml(lead, s) {
     const lm = this._lightLm(lead, s);
     if (lm == null) return "";
-    return `<div class="lsz"><label>Approx. light output <input id="lightlm" inputmode="numeric" value="${lmRound(lm)}"></label>lm</div>`;
+    return `<div class="lsz"><label>${dfH("ed.img.approx_light_output")} <input id="lightlm" inputmode="numeric" value="${lmRound(lm)}"></label>${dfH("ed.img.lm")}</div>`;
   },
 
   /** Lumens typed: the size that gives them (a round lamp's reach; a panel grows evenly; a strip's glow, its length stays). */
@@ -296,10 +296,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** 0.15.10 (agreed 9 Dec): where, what to drag, what it does. A split part's light is where the part is. */
   _lightHandleText(s, part) {
-    const move = part ? "" : "drag the dot in the middle to move the light away from its marker, and ";
-    const what = s.type === "strip" ? "the orange dot at its end to set its length" : s.type === "panel" ? "the orange dot at its corner to change its size" : s.type === "wall" ? "the orange dot to change its size and direction" : "the orange dot on the circle to change its size";
-    const t = `On the plan: ${move}${what}.`;
-    return part ? t.replace("On the plan: the", "On the plan: drag the") : t;
+    if (part) return s.type === "strip" ? dfT("ed.img.on_the_plan_drag_the_orange_2") : s.type === "panel" ? dfT("ed.img.on_the_plan_drag_the_orange_3") : s.type === "wall" ? dfT("ed.img.on_the_plan_drag_the_orange_4") : dfT("ed.img.on_the_plan_drag_the_orange_5");
+    return s.type === "strip" ? dfT("ed.img.on_the_plan_drag_the_dot_2") : s.type === "panel" ? dfT("ed.img.on_the_plan_drag_the_dot_3") : s.type === "wall" ? dfT("ed.img.on_the_plan_drag_the_dot_4") : dfT("ed.img.on_the_plan_drag_the_dot_5");
   },
 
   /** 0.15.10: a light moved away from its marker: how far, and the way back. */
@@ -308,13 +306,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!l || pos.of || !Number.isFinite(l.cx) || !Number.isFinite(l.cy)) return "";
     const W = this._realW();
     const m = W ? Math.hypot(((l.cx - pos.x) * W) / 100, ((l.cy - pos.y) * (W / this._ratio())) / 100) : 0;
-    const txt = W ? `The light is ${m < 10 ? m.toFixed(1) : Math.round(m)} m from its device.` : "The light is away from its marker.";
-    return `<div class="iacts" style="align-items:center;gap:8px"><span style="font-size:12px;flex:1">${txt}</span><button class="btn" data-act="lightback" data-id="${esc(lead)}" title="Put the light back on its marker; they move together again">Bring it back</button></div>`;
+    const txt = W ? dfT("ed.img.the_light_is_m_from_its", { v: m < 10 ? dfNum(m, 1) : Math.round(m) }) : dfT("ed.img.the_light_is_away_from_its");
+    return `<div class="iacts" style="align-items:center;gap:8px"><span style="font-size:12px;flex:1">${txt}</span><button class="btn" data-act="lightback" data-id="${esc(lead)}" title="${dfH("ed.img.put_the_light_back_on_its")}">${dfH("ed.guide.bring_it_back")}</button></div>`;
   },
 
   _extraCtlHtml() {
     if (this.s.tool !== "place") return "";
-    return `<button class="ovbtn ${this.s.nightPrev ? "on" : ""}" data-act="nightprev" aria-pressed="${!!this.s.nightPrev}" title="Day / night: see it at night, all lights as if on" aria-label="Day / night">${SVG.moon}</button>`;
+    return `<button class="ovbtn ${this.s.nightPrev ? "on" : ""}" data-act="nightprev" aria-pressed="${!!this.s.nightPrev}" title="${dfH("ed.img.day_night_see_it_at_night")}" aria-label="${dfH("ed.img.day_night")}">${SVG.moon}</button>`;
   },
 
   /** Night preview and light-shape outlines in the SVG layer. */
@@ -370,9 +368,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _tip(key, custom = null) {
     const T = custom ? [custom[0], custom[1], ""] : {
       ...TIP_TEXT,
-      autobond: ["Bonded automatically", "This device is connected through the other one, comes from the same integration, has no network of its own and its name starts with the other's name or model. Unbond it if you want them separate.", "bonds"],
-      phantom: ["Phantom", "One combined value from devices anywhere in your home, shown like a device: average temperature, any window open, motion anywhere. Its devices stay where they are.", "phantoms"],
-      stack: ["Same spot", "Devices on the same spot stay separate devices. Bond them only if they are one thing (like bulbs in one lamp): drag one onto the other.", "bonds"],
+      autobond: [dfT("ed.img.bonded_automatically"), dfT("ed.img.this_device_is_connected_through_the"), "bonds"],
+      phantom: [dfT("ed.img.phantom"), dfT("ed.img.one_combined_value_from_devices_anywhere"), "phantoms"],
+      stack: [dfT("ed.plan.same_spot"), dfT("ed.img.devices_on_the_same_spot_stay"), "bonds"],
     }[key];
     if (!T) return "";
     // 0.14.9.15: the shared connections guide; 0.15.8: a small example under the device suggestions info
@@ -388,7 +386,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (t.startsWith("- ")) return acc.endsWith("</ul>") ? `${acc.slice(0, -5)}<li>${esc(t.slice(2))}</li></ul>` : `${acc}<ul><li>${esc(t.slice(2))}</li></ul>`;
       return `${acc}${/\?$/.test(t) ? `<span class="iph">${esc(t)}</span>` : `<span class="ipp">${esc(t)}</span>`}`;
     }, "")}</span>` : `<span class="ipb">${esc(T[1])}</span>`;
-    if (on && !this._ipop) this._ipop = `<span class="ipop ${(T[1] || "").length > 400 ? "long" : extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b>${body}${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">Learn more</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="Close">✕</button></span>`;
-    return `<span class="itipw"><button class="itip ${on ? "on" : ""}" data-act="itip" data-key="${key}" aria-label="What is ${esc(T[0])}?" aria-expanded="${on}">i</button></span>`;
+    if (on && !this._ipop) this._ipop = `<span class="ipop ${(T[1] || "").length > 400 ? "long" : extra ? "wide" : ""}" role="note"><b>${esc(T[0])}</b>${body}${T[2] ? ` <a href="${DOCS}together/${T[2]}" target="_blank" rel="noopener">${dfH("ed.img.learn_more")}</a>` : ""}${extra}<button class="x" data-act="itip" data-key="${key}" aria-label="${dfH("ed.img.close")}">✕</button></span>`;
+    return `<span class="itipw"><button class="itip ${on ? "on" : ""}" data-act="itip" data-key="${key}" aria-label="${dfH("ed.img.what_is", { v: esc(T[0]) })}" aria-expanded="${on}">i</button></span>`;
   },
 });

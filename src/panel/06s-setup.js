@@ -34,7 +34,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (role === "lock") return DW_ROLE.lock;
     if (role !== "shutter") return DW_ROLE.state;
     const dc = this._dwClassOf(eid);
-    return g === "c" || ["curtain", "blind", "shade"].includes(dc) ? (dc === "curtain" ? "Curtain motor" : "Motor") : g === "p" ? "Motor" : DW_ROLE.shutter;
+    return g === "c" || ["curtain", "blind", "shade"].includes(dc) ? (dc === "curtain" ? dfT("ed.door.curtain_motor") : dfT("ed.door.motor")) : g === "p" ? dfT("ed.door.motor") : DW_ROLE.shutter;
   },
 
   /** The places of each group: one, or Left and Right. */
@@ -247,37 +247,37 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** The groups of an opening (S-1): its devices in their places, each row draggable, ↑ / ↓ to the next group. */
   _dwGroupsHtml(o, items, mode) {
-    const pl = this._dwPlaces(o), kindT = ((this._dwKnown(o) || mode === "sug") && (DW_KINDS.find((x) => x[0] === o.k) || [])[1]) || "Door or window";
+    const pl = this._dwPlaces(o), kindT = ((this._dwKnown(o) || mode === "sug") && (DW_KINDS.find((x) => x[0] === o.k) || [])[1]) || dfT("ed.door.door_or_window");
     const chip = (f, v, on, l) => `<button class="${on ? "on" : ""}" data-act="dwset" data-f="${f}" data-v="${v}">${l}</button>`;
-    const gs = [["p", kindT, this._dwIcon(o)], ["s", "Shutter", "mdi:window-shutter"]];
-    if (this._dwShowC(o, items)) gs.push(["c", "Inside", "mdi:curtains"]);
-    if (items.some((x) => x.role === "lock")) gs.push(["l", "Lock", "mdi:lock-outline"]);
+    const gs = [["p", kindT, this._dwIcon(o)], ["s", dfT("ed.door.shutter"), "mdi:window-shutter"]];
+    if (this._dwShowC(o, items)) gs.push(["c", dfT("ed.door.inside"), "mdi:curtains"]);
+    if (items.some((x) => x.role === "lock")) gs.push(["l", dfT("ed.door.lock"), "mdi:lock-outline"]);
     const row = (x, two) => {
       const r = this._dwRow(x.key), nm0 = r ? r.name : x.eid, seq = this._dwSeq(o, items, x), i = seq.indexOf(x.slot ? x.slot[0] : "");
       const fl = this.s.dwFlash && this.s.dwFlash.op === o.id && this.s.dwFlash.keys.includes(x.key) ? "dwfl" : "";
-      const pos = this.work.positions[x.key], where = mode === "card" ? (pos ? (pos.approx ? " · approximate place" : "") : " · not placed") : "";
+      const pos = this.work.positions[x.key], where = mode === "card" ? (pos ? (pos.approx ? ` · ${dfT("ed.door.approximate_place")}` : "") : ` · ${dfT("ed.door.not_placed")}`) : "";
       // RW-1 (John 12 Dec 03:14-03:16, his mockup): the second line says only its part, in plain words ("Left panel",
       // "Left shutter"); the group's own name above already says what it is
-      const g = x.slot ? x.slot[0] : "", L = x.slot && x.slot[1] === "1" ? "Right" : "Left", rw = this._dwRoleW(x.eid, x.role, g);
-      const part = g === "p" ? (x.role === "shutter" ? `${rw}${two ? `, ${L.toLowerCase()} panel` : ""}` : two ? `${L} panel` : rw) : g === "s" ? (x.role === "shutter" ? (two ? `${L} shutter` : "Shutter") : `Contact, ${two ? `${L.toLowerCase()} shutter` : "shutter"}`) : g === "c" ? (two ? `${rw}, ${L.toLowerCase()}` : rw) : rw;
+      const g = x.slot ? x.slot[0] : "", L = x.slot && x.slot[1] === "1" ? dfT("ed.door.right") : dfT("ed.door.left"), rw = this._dwRoleW(x.eid, x.role, g);
+      const part = g === "p" ? (x.role === "shutter" ? `${rw}${two ? `, ${dfT("ed.door.panel", { dflow: dfLow(L) })}` : ""}` : two ? dfT("ed.door.panel_2", { L }) : rw) : g === "s" ? (x.role === "shutter" ? (two ? dfT("ed.door.shutter_2", { L }) : dfT("ed.door.shutter")) : (two ? dfT("ed.door.contact_shutter", { dflow: dfLow(L) }) : dfT("ed.door.contact_shutter_2"))) : g === "c" ? (two ? `${rw}, ${dfLow(L)}` : rw) : rw;
       // only the moves it can make, each saying where it goes
       const gName = (k) => (gs.find((q) => q[0] === k) || [])[1];
-      const mvB = (to, v, ic) => `<button class="small dwarr" data-act="dwmv" data-id="${esc(x.key)}" data-v="${v}" title="${gName(to) ? `Move to ${esc(gName(to))}` : v === "up" ? "Move up" : "Move down"}" aria-label="Move ${esc(nm0)}${gName(to) ? ` to ${esc(gName(to))}` : ""}"><ha-icon icon="${ic}"></ha-icon></button>`;
+      const mvB = (to, v, ic) => `<button class="small dwarr" data-act="dwmv" data-id="${esc(x.key)}" data-v="${v}" title="${gName(to) ? dfT("ed.door.move_to_2", { gname: esc(gName(to)) }) : v === "up" ? dfT("ed.door.move_up") : dfT("ed.door.move_down")}" aria-label="${gName(to) ? dfH("ed.door.move_to", { nm0: esc(nm0), gname: esc(gName(to)) }) : dfH("ed.door.move", { nm0: esc(nm0) })}"><ha-icon icon="${ic}"></ha-icon></button>`;
       const mv = seq.length > 1 ? `${i > 0 ? mvB(seq[i - 1], "up", "mdi:arrow-up") : ""}${i < seq.length - 1 ? mvB(seq[i + 1], "down", "mdi:arrow-down") : ""}` : "";
-      const x2 = mode === "card" ? `<button class="small" data-act="dwdetach" data-e="${esc(x.eid)}" title="Unassign: the device stays where it is" aria-label="Unassign ${esc(nm0)}">✕</button>` : "";
+      const x2 = mode === "card" ? `<button class="small" data-act="dwdetach" data-e="${esc(x.eid)}" title="${dfH("ed.door.unassign_the_device_stays_where_it")}" aria-label="${dfH("ed.door.unassign", { nm0: esc(nm0) })}">✕</button>` : "";
       return `<div class="prt dwprt dwgr ${fl}" draggable="true" data-dwmv="${esc(x.key)}"${x.slot ? ` data-dwpart="${esc(o.id)}|${x.slot}"` : ""}><span class="grip" aria-hidden="true"><ha-icon icon="mdi:drag-vertical"></ha-icon></span>${this._dwDevMain(r, nm0, `${esc(part)}${where}`)}${mv}${x2}</div>`;
     };
     const html = gs.map(([g, title, icon]) => {
-      const xs = items.filter((x) => x.slot && x.slot[0] === g).sort((p, q) => p.slot.localeCompare(q.slot)), two = pl[g].length === 2;
+      const xs = items.filter((x) => x.slot && x.slot[0] === g).sort((p, q) => p.slot.localeCompare(q.slot, dfLocale())), two = pl[g].length === 2;
       let extra = "";
-      if (g === "s" && o.sh) extra = `<div class="lchips">${[["roller", "Roller"], ["sliding", "Sliding"], ["hinged", "Hinged"]].map(([v, l]) => chip("sht", v, o.sh.t === v, l)).join("")}</div>`;
-      if (g === "c" && o.cv) extra = `<div class="lchips">${chip("cvt", "curtain", o.cv.t === "curtain", "Curtain")}${chip("cvt", "roller", o.cv.t === "roller", "Roller")}</div><div class="lchips">${chip("cvl", "dark", o.cv.lt === "dark", "Blackout")}${chip("cvl", "light", o.cv.lt !== "dark", "Lets light in")}</div>`;
-      const swap = two && xs.length ? `<button class="link dwswap" data-act="dwswapg" data-v="${g}" title="Left and Right trade places">⇅ Swap</button>` : "";
-      return `<div class="dwgrp" data-dwgrp="${g}"><div class="dwgh"><span class="dwpi"><ha-icon icon="${icon}"></ha-icon></span><b>${esc(title)}</b><span style="flex:1"></span>${swap}</div>${extra}${xs.map((x) => row(x, two)).join("") || `<p class="dwgempty">${g === "s" ? "No shutter. Drag its device here." : g === "c" ? "No curtain or roller. Drag its motor here." : "Drag its device here."}</p>`}</div>`;
+      if (g === "s" && o.sh) extra = `<div class="lchips">${[["roller", dfT("ed.door.roller")], ["sliding", dfT("ed.door.sliding")], ["hinged", dfT("ed.door.hinged")]].map(([v, l]) => chip("sht", v, o.sh.t === v, l)).join("")}</div>`;
+      if (g === "c" && o.cv) extra = `<div class="lchips">${chip("cvt", "curtain", o.cv.t === "curtain", dfT("ed.door.curtain"))}${chip("cvt", "roller", o.cv.t === "roller", dfT("ed.door.roller"))}</div><div class="lchips">${chip("cvl", "dark", o.cv.lt === "dark", dfT("ed.door.blackout"))}${chip("cvl", "light", o.cv.lt !== "dark", dfT("ed.door.lets_light_in"))}</div>`;
+      const swap = two && xs.length ? `<button class="link dwswap" data-act="dwswapg" data-v="${g}" title="${dfH("ed.door.left_and_right_trade_places")}">${dfH("ed.door.swap")}</button>` : "";
+      return `<div class="dwgrp" data-dwgrp="${g}"><div class="dwgh"><span class="dwpi"><ha-icon icon="${icon}"></ha-icon></span><b>${esc(title)}</b><span style="flex:1"></span>${swap}</div>${extra}${xs.map((x) => row(x, two)).join("") || `<p class="dwgempty">${g === "s" ? dfT("ed.door.no_shutter_drag_its_device_here") : g === "c" ? dfT("ed.door.no_curtain_or_roller_drag_its") : dfT("ed.door.drag_its_device_here")}</p>`}</div>`;
     }).join("");
     const pool = items.filter((x) => !x.slot);
-    const left = mode === "sug" ? `<div class="dwgrp pool" data-dwgrp=""><div class="dwgh"><b>Suggested devices</b></div>${pool.length ? pool.map((x) => row(x, false)).join("") : `<p class="dwgempty">All sorted.</p>`}</div>` : "";
-    const lr = gs.some(([g]) => pl[g].length === 2 && items.some((x) => x.slot && x.slot[0] === g)) ? `<p class="fhelp">Top is Left, bottom is Right, seen from inside the room. Swap them if they are the other way round.</p>` : "";
-    return `<div class="dwgrps">${html}${left}</div><p class="fhelp">Drag each device to the part it belongs to.</p>${lr}`;
+    const left = mode === "sug" ? `<div class="dwgrp pool" data-dwgrp=""><div class="dwgh"><b>${dfH("ed.door.suggested_devices")}</b></div>${pool.length ? pool.map((x) => row(x, false)).join("") : `<p class="dwgempty">${dfH("ed.door.all_sorted")}</p>`}</div>` : "";
+    const lr = gs.some(([g]) => pl[g].length === 2 && items.some((x) => x.slot && x.slot[0] === g)) ? `<p class="fhelp">${dfH("ed.door.top_is_left_bottom_is_right")}</p>` : "";
+    return `<div class="dwgrps">${html}${left}</div><p class="fhelp">${dfH("ed.door.drag_each_device_to_the_part")}</p>${lr}`;
   },
 });

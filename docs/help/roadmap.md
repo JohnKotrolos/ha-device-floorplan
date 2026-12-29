@@ -4,7 +4,6 @@ What's coming, roughly in order. No dates: it's built in spare time, and your fe
 
 ## Next
 
-- **The Floorplan Editor in more languages.**
 - **Mobile card: a focus view in portrait**: the plan zoomed on where things are happening (or following motion, or one room you choose), so a big home stays readable on a phone.
 - **Mobile card: room tiles and the rooms list style** (icons, thumbnails, photos), and smarter room pills.
 - **Gas and water in Energy**.
@@ -16,6 +15,7 @@ What's coming, roughly in order. No dates: it's built in spare time, and your fe
 
 ## Done recently
 
+- **0.17 Device Floorplan learns new languages**: the Floorplan Editor and the card settings in Greek, German, Ukrainian and Simplified Chinese, lamps dimmed by holding and sweeping on the plan, simpler Layers, a Home Replay that shows only what was recorded, and Dark / Light for light sensors without lux.
 - **0.16.3 Understand your home**: Thermal behaviour, heating on your floorplan, one outside temperature, floors connected with Sextant, Zigbee2MQTT in Network, Light levels with a night simulation, stuck sensors in Health, the Dashboards window, and three densities on the mobile card.
 - **0.16.2 Your home, in its own light**: natural daylight, sunlight and moonlight, the Sun & Moon layer, doors and windows without a sensor, and Simplified Chinese.
 - **0.16.1 Housekeeping and True North**: one True North for your whole property (Align on map or a compass), buildings in their real positions on the site, lighting boundaries per floor, a simpler door and window popup, and "Something not right?" in every Quick Guide.

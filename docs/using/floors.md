@@ -68,6 +68,6 @@ With Sextant installed, open **Settings & tools → Sextant and Device Floorplan
 - [Measure](/using/measure) the floor first, so Sextant gets its size in metres. To line up two existing floorplans, they need at least two rooms in common (the same Home Assistant areas).
 - After you use Sextant's floorplan, check the floor's line-up in your property and your robot maps.
 
-**Keep Bluetooth proxies in sync** (on a connected floor, off by default): choose the direction, and **Automatically** or **Manually**. With Manually, Device Floorplan tells you when a proxy moved and you review it first.
+**Keep Bluetooth proxies in sync** (on a connected floor, off by default): choose the direction, and **Automatically** or **Manually**. Proxies you move, add or remove, and new heights, are changes. With Manually, Device Floorplan tells you when something changed and you review it first, each change on a piece of your plan. With Automatically, moved and added proxies are synced by themselves; a removed proxy, or one changed on both sides, still waits for your review.
 
 To show people where Sextant places them, see [People](/reference/card#people).

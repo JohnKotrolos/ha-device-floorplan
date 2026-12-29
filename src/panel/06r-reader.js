@@ -401,7 +401,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       delete this.work.anchors[id];
       if (this.work.shapes) delete this.work.shapes[id];
     });
-    this._toast(`${pt ? pt[0] : this._areaName(id)} removed from the plan`);
+    this._toast(dfT("ed.rooms.removed_from_the_plan", { v: pt ? pt[0] : this._areaName(id) }));
   },
 
   /** Done with the shape being adjusted (the Done button, or a tap on the plan outside every room). A shape the
@@ -411,7 +411,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!id || !(this.work.shapes || {})[id]) return;
     if (this.s.shapeEdit === id) this.s.shapeEdit = null;
     this._change(() => delete this.work.shapes[id]);
-    this._toast(`${this._areaName(id)}'s shape removed`);
+    this._toast(dfT("ed.rooms.s_shape_removed", { areaname: this._areaName(id) }));
   },
 
   _shapeDone() {

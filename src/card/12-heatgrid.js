@@ -290,7 +290,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   /** Under the plan in Cleaning: what the colours mean, and how strong they are. */
   _cleanLegendHtml() {
-    if (this._overlay !== "cleaning" || !this._layerOn("cleaning", "fresh", true) || !Object.keys((this._a || {}).robots || {}).length) return "";
+    if (this._overlay !== "cleaning" || this._rpIn() || !this._layerOn("cleaning", "fresh", true) || !Object.keys((this._a || {}).robots || {}).length) return "";
     const sw = (c, t) => `<span class="cl"><i style="background:${c}"></i>${t}</span>`;
     return `<div class="heatleg cleanleg"><span class="ht">${this._mowerFor(this._a || {}, null) ? dfT("mow.last_cleaned") : dfT("clean.last_cleaned")}</span>${sw("rgba(33,150,243,.55)", dfT("clean.leg_now"))}${sw("rgba(76,175,80,.85)", dfT("clean.leg_fresh"))}${sw("rgba(255,152,0,.7)", dfT("clean.due"))}<span class="hb"></span><label class="hop" title="${dfT("leg.colour_strength")}"><ha-icon icon="mdi:circle-opacity"></ha-icon><input type="range" min="15" max="100" step="5" value="${this._cleanOp()}" data-cleanop="1" aria-label="${dfT("leg.colour_strength")}"></label></div>`;
   },
@@ -314,7 +314,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const r = this._rooms();
     const names = this._layerOn(this._overlay, "rooms", this._roomsDefault(this._overlay));
     // 0.10: how long ago each room was cleaned belongs to the Last cleaned layer (alone when names are off).
-    const ages = this._overlay === "cleaning" && this._layerOn("cleaning", "fresh", true);
+    const ages = this._overlay === "cleaning" && !this._rpIn() && this._layerOn("cleaning", "fresh", true);
     const ew = this._overlay === "energy" ? this._eRooms(2) : null; // 0.11: energy per room
     const rv = this._config.room_values && this._overlay === "live" ? this._roomVals(a) : null; // 0.13.9.15 (mobile)
     const fa = this._config.focus_area;
@@ -339,7 +339,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       // Being cleaned now: progress instead of the age (it counts as cleaned when the run ends).
       const cl = nw && this._mowerFor(a, id) ? dfT("mow.cleaning_l") : dfT("clean.cleaning_l"); 
       const age = nw ? `<small class="rage now">${cesc(nw.pct != null ? `${cl} · ${nw.pct}%` : cl)}</small>` : c ? `<small class="rage">${cesc(this._ageTxt(c))}</small>` : "";
-      const tap = this._overlay === "cleaning" && Object.keys(a.robots || {}).length ? ` data-croom="${cesc(id)}"` : "";
+      const tap = this._overlay === "cleaning" && !this._rpIn() && Object.keys(a.robots || {}).length ? ` data-croom="${cesc(id)}"` : "";
       // #82: with values, two lines centred on the room; near the plan's edge the label stays inside it.
       const two = vv && names ? ` rvw${room.x < 12 ? " el" : room.x > 88 ? " er" : ""}` : "";
       // #109: the room chosen on the mobile card's plan: its own label becomes the mark (name + values).
@@ -421,11 +421,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const icon = s.icon || wic
       ? `<ha-icon icon="${cesc(s.icon || wic)}"></ha-icon>`
       : s.eid && this._hass.states[s.eid]
-        ? `<ha-state-icon data-ent="${cesc(s.eid)}"></ha-state-icon>`
+        ? `<ha-state-icon data-ent="${cesc(s.eid)}"${s.lit ? ' data-lit="1"' : ""}></ha-state-icon>`
         : `<ha-icon icon="mdi:help-circle-outline"></ha-icon>`;
     // 0.12.6: the icon is the fallback look: a device drawn by its touch area (or its light while on) has none.
     const noi = !!s.noicon || !!(s.item && this._per(s.item, this._overlay).noicon) || this._lookHere(s);
-    const cls = ["m", edgeCls(s.x, s.y, this._em), s.kind, s.on ? "on" : "off", s.dim ? "dim" : "", s.unavail ? "unavail" : "", this._hl === s.key ? "hl" : "", s.glow ? "glow" : "", s.extras && s.extras.length ? "hasx" : "", noi ? "noi" : "", this._pick && this._selId === s.item.id ? "sel" : "", s.ghost ? "ghost" : ""].join(" ");
+    const cls = ["m", edgeCls(s.x, s.y, this._em), s.kind, s.on ? "on" : "off", s.dim ? "dim" : "", s.unavail ? "unavail" : "", this._hl === s.key ? "hl" : "", s.glow ? "glow" : "", (s.extras && s.extras.length) || (s.reads && s.reads.length) ? "hasx" : "", noi ? "noi" : "", this._pick && this._selId === s.item.id ? "sel" : "", s.ghost ? "ghost" : ""].join(" ");
     // #112: a light that's on shows its real colour (or the lamp colour from the Editor).
     let lc = "";
     if (s.kind === "light" && s.on) {
@@ -433,10 +433,18 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const rgb = bulbRgb(st0 ? st0.attributes : {}, s.item.light && s.item.light.color);
       if (rgb) lc = `;--dfc-lc:rgb(${rgb})`;
     }
-    const xs = s.extras && s.extras.length ? `<span class="xs">${s.extras.map((x) => `<span class="xl">${x.icon ? `<ha-icon icon="${cesc(x.icon)}"></ha-icon>` : `<ha-state-icon data-ent="${cesc(x.eid)}"></ha-state-icon>`}${cesc(x.text)}</span>`).join("")}</span>` : "";
+    const xl = s.extras && s.extras.length ? `<span class="xs">${s.extras.map((x) => `<span class="xl">${x.icon ? `<ha-icon icon="${cesc(x.icon)}"></ha-icon>` : `<ha-state-icon data-ent="${cesc(x.eid)}"></ha-state-icon>`}${cesc(x.text)}</span>`).join("")}</span>` : "";
+    // CD65: light readings as their own card, next to the marker; other lines keep their box
+    const xs = s.reads && s.reads.length ? `<span class="xs lxw">${s.reads.map((r) => `<span class="lxr">${this._luxHtml(r)}</span>`).join("")}${xl.replace('class="xs"', 'class="xsn"')}</span>` : xl;
     const bond = ""; // #86: a bond is one device on the card, no badge
     const label = `${s.name}${s.st ? ` · ${this._fmt(s.eid)}` : ""}`;
-    return `<button class="${cls}" style="left:${s.x}%;top:${s.y}%;--dfc-c:${s.color}${lc}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(label)}"><span class="ic">${icon}${bond}${s.badge && !noi ? `<span class="bdg">${cesc(s.badge)}</span>` : ""}</span>${s.badge && noi ? `<span class="bdg nb">${cesc(s.badge)}</span>` : ""}${s.value ? `<span class="val">${cesc(s.value)}</span>` : ""}${xs}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}${s.item.ofName ? `<br><small>${dfT("net.through", { d: cesc(s.item.ofName) })}${(s.item.conns || []).length ? ` · ${cesc(s.item.conns.map((c) => (CONNS[c] || { label: c }).label).join(" + "))}` : ""}</small>` : ""}</span></button>`;
+    const bri = noi ? "" : this._dimRing(s); // CD59: the brightness of a dimmable lamp on the border
+    return `<button class="${cls}" style="left:${s.x}%;top:${s.y}%;--dfc-c:${s.color}${lc}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(label)}"><span class="ic${bri ? " br" : ""}">${bri}${icon}${bond}${s.badge && !noi ? `<span class="bdg">${cesc(s.badge)}</span>` : ""}</span>${s.badge && noi ? `<span class="bdg nb">${cesc(s.badge)}</span>` : ""}${s.value ? `<span class="val">${cesc(s.value)}</span>` : ""}${xs}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}${s.item.ofName ? `<br><small>${dfT("net.through", { d: cesc(s.item.ofName) })}${(s.item.conns || []).length ? ` · ${cesc(s.item.conns.map((c) => (CONNS[c] || { label: c }).label).join(" + "))}` : ""}</small>` : ""}</span></button>`;
+  },
+
+  /** What a light reading's card says: a sun or a moon (or your own icon), the number or word, a small "lx". */
+  _luxHtml(r) {
+    return `<span class="t"><ha-icon class="lxs ${r.dark ? "dk" : ""}" icon="${cesc(r.icon || (r.dark ? "mdi:weather-night" : "mdi:white-balance-sunny"))}"></ha-icon>${cesc(r.lx)}${r.lx !== "—" && r.unit ? `<span class="lxu">${cesc(r.unit)}</span>` : ""}</span>`;
   },
 
   _chipHtml(s) {
@@ -457,7 +465,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const h = s.rd.h ? `<span class="${t ? "h" : "t"}"><ha-icon icon="mdi:water"></ha-icon>${cesc(s.rd.h)}</span>` : "";
       // CD3: an illuminance reading: amber sun, the number, a small "lx"
       // CD14: a Light / Dark sensor: its word, a sun or a moon; CD15: "lx" only when the sensor says lx
-      const lx = s.rd.lx ? `<span class="t"><ha-icon class="lxs ${s.rd.dark ? "dk" : ""}" icon="${s.rd.dark ? "mdi:weather-night" : "mdi:white-balance-sunny"}"></ha-icon>${cesc(s.rd.lx)}${s.rd.lx !== "—" && s.rd.unit ? `<span class="lxu">${cesc(s.rd.unit)}</span>` : ""}</span>` : "";
+      const lx = s.rd.lx ? this._luxHtml(s.rd) : "";
       return `<button class="chip rd ${s.cls} ${this._hl === s.key ? "hl" : ""} ${this._pick && this._selId === s.item.id ? "sel" : ""} ${s.ghost ? "ghost" : ""}" style="left:${s.x}%;top:${s.y}%;${s.color ? `--dfc-c:${s.color}` : ""}" data-k="${cesc(s.key)}" data-name="${cesc(s.name || "")}" data-x="${s.x}" data-y="${s.y}" aria-label="${cesc(`${s.name}: ${s.lines.join(", ")}`)}"><span class="tc">${t}${h}${lx}</span>${xl}${this._xb(s)}<span class="tip">${cesc(s.name)}${this._tipState(s) ? `<span class="tst"> · ${cesc(this._tipState(s))}</span>` : ""}</span></button>`;
     }
     const first = s.icon ? `<span class="ico"><ha-icon icon="${cesc(s.icon)}"></ha-icon>${cesc(s.lines[0] || "")}</span>` : `<span class="l1">${cesc(s.lines[0] || "")}</span>`;
@@ -493,59 +501,70 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const on = this._layerOn(ov, name, this._layerDefault(ov, name));
       return `<button class="${on ? "on" : ""}" data-lay="${name}">${tick(on)}<ha-icon icon="${icon}"></ha-icon>${label}</button>`;
     };
+    // CD60: a layer with sublayers: the eye shows or hides the whole layer, its name or arrow opens its group. A closed
+    // group and an unused count keep their place in the width, so no choice makes the menu wider or narrower.
+    const group = (name, icon, label, parts, body) => {
+      const n = parts.filter((k) => this._layerOn(ov, k, this._layerDefault(ov, k))).length;
+      const on = this._layerOn(ov, name, this._layerDefault(ov, name)) && (!parts.length || n > 0), open = this._lexp === name;
+      const some = n < parts.length; // the count stays while the layer is hidden
+      return `<div class="lgr ${on ? "on" : ""}"><button class="leye ${on ? "on" : ""}" data-lay="${name}" aria-pressed="${on}" aria-label="${label}">${tick(on)}</button><button class="lnm" data-lexp="${name}" aria-expanded="${open}"><ha-icon icon="${icon}"></ha-icon><span>${label}</span>${parts.length ? `<i class="lct ${some ? "" : "no"}">${n}/${parts.length}</i>` : ""}<ha-icon class="lar" icon="${open ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon></button></div><div class="llpanel ${open ? "" : "shut"} ${on ? "" : "faint"}">${body}</div>`;
+    };
+    const part = (k, icon, label) => { const on = this._layerOn(ov, k, this._layerDefault(ov, k)); return `<button class="chk ${on ? "on" : ""}" data-lay="${cesc(k)}">${chk(on)}${icon ? `<ha-icon icon="${icon}"></ha-icon>` : ""}${label}</button>`; };
+    // CD66: Replay lists only what can be switched there; the rest is left out (its choice stays for the normal view)
+    const rp = this._rpIn();
     // SP-1 (John 17 Dec): the sun's path, Live and Comfort, once True North is set
     const sunp = (ov === "live" || ov === "comfort") && a && a.north != null && this._sunLoc() ? lay("sunpath", "mdi:white-balance-sunny", dfT("lay.sunpath")) : "";
-    const comfort = ov === "comfort" ? `${lay("heat", "mdi:thermometer-lines", dfT("lay.heat"))}${lay("labels", "mdi:thermometer", dfT("lay.labels"))}${lay("clim", "mdi:air-conditioner", dfT("lay.clim"))}${this._tbCan() ? lay("thermal", "mdi:home-thermometer-outline", dfT("tb.thermal")) : ""}` : "";
-    const reset = this._lay[ov] || ((this._lay._all || {}).night) || (ov === "network" && Object.keys(lsGet(`dfc_net_${this._lsKey()}`) || {}).length) ? `<hr><button data-layreset="1"><ha-icon icon="mdi:restore"></ha-icon>${dfT("lay.reset")}</button>` : "";
+    const comfort = ov === "comfort" ? `${lay("heat", "mdi:thermometer-lines", dfT("lay.heat"))}${lay("labels", "mdi:thermometer", dfT("lay.labels"))}${lay("clim", "mdi:air-conditioner", dfT("lay.clim"))}${this._tbCan() && !rp ? lay("thermal", "mdi:home-thermometer-outline", dfT("tb.thermal")) : ""}` : "";
+    const anyOwn = this._lay[ov] || ((this._lay._all || {}).night) || (ov === "network" && Object.keys(lsGet(`dfc_net_${this._lsKey()}`) || {}).length);
+    const reset = `<div class="lrst ${anyOwn ? "" : "shut"}"><hr><button data-layreset="1"><ha-icon icon="mdi:restore"></ha-icon>${dfT("lay.reset")}</button></div>`;
     const running = (this._rb || []).some((r) => r.active);
-    const rpath = (ov === "live" && (this._rb || []).length) || ov === "cleaning" ? lay("rpath", "mdi:vector-polyline", ov === "cleaning" && !running ? dfT("lay.path_last") : dfT("lay.path")) : "";
-    const fresh = ov === "cleaning" ? lay("fresh", "mdi:clock-check-outline", this._mowerFor(a || {}, null) ? dfT("mow.last_cleaned") : dfT("clean.last_cleaned")) : "";
+    const rpath = (!rp || (this._rb || []).some((r) => r.d.trail)) && ((ov === "live" && (this._rb || []).length) || ov === "cleaning") ? lay("rpath", "mdi:vector-polyline", ov === "cleaning" && !running ? dfT("lay.path_last") : dfT("lay.path")) : "";
+    const fresh = ov === "cleaning" && !rp ? lay("fresh", "mdi:clock-check-outline", this._mowerFor(a || {}, null) ? dfT("mow.last_cleaned") : dfT("clean.last_cleaned")) : "";
     const secAll = ov === "security" ? lay("all", "mdi:shield-search", dfT("lay.all_sensors")) : "";
     // LG-1 (John 12 Dec 02:49): the doors and windows legend, Security only, off by default (Network's own word)
     const opLeg = ov === "security" && this._a && this._opList(this._a).some((o) => this._opShow(o) === "drawn") ? lay("opleg", "mdi:map-legend", dfT("net.legend")) : "";
     // 0.11: Cameras, and with 2+ cameras one tick per camera (this screen only; triggers still pop up).
     const camItems = (ov === "live" || ov === "security") && this._a ? this._items(this._a).filter((it) => this._camOf(it)) : [];
-    const camsOn = camItems.length && this._layerOn(ov, "cams", false);
-    const snaps = camItems.length && this._rpOn() ? `<button class="dis" disabled title="${dfT("lay.no_cam_replay")}"><ha-icon class="eye" icon="mdi:eye-off-outline"></ha-icon><ha-icon icon="mdi:cctv-off"></ha-icon>${dfT("lay.cams_not_replay")}</button>` : camItems.length ? lay("cams", "mdi:cctv", dfT("lay.cams")) + (camsOn && camItems.length > 1 ? camItems.map((it) => lay(`cam:${it.id}`, "mdi:circle-small", cesc(this._dev(it.id).name || it.name)).replace("<button ", '<button style="padding-left:28px" ')).join("") : "") : "";
+    const snaps = !camItems.length || rp ? ""
+      : camItems.length < 2 ? lay("cams", "mdi:cctv", dfT("lay.cams"))
+        : group("cams", "mdi:cctv", dfT("lay.cams"), camItems.map((it) => `cam:${it.id}`), camItems.map((it) => part(`cam:${it.id}`, "", cesc(this._dev(it.id).name || it.name))).join(""));
     const elec = ov === "energy" ? `${lay("fill", "mdi:texture-box", dfT("lay.fill"))}${lay("flow", "mdi:transit-connection-variant", dfT("lay.flow"))}` : "";
     // 0.15: the main floor's picture on the site plan (all overlays).
     const hOn = a && a.house_plan ? this._layerOn("_all", "house", this._houseDefault(a)) : null;
     const house = hOn == null ? "" : `<button class="${hOn ? "on" : ""}" data-lay="house">${tick(hOn)}<ha-icon icon="mdi:home-outline"></ha-icon>${dfT("lay.house")}</button>`;
     // F-7 (John 13 Dec 19:38): how dark the night gets, for this screen (only while the night look is on here)
     // CD18: not while Light levels is on (the slider only darkens the picture; the levels don't use it)
-    const nn = this._night(), nOn = (this._ns || { f: 0 }).f > 0 && (nn.overlays || []).includes(ov) && !this._llOn();
-    const night = nOn ? `<label class="lnight"><ha-icon icon="mdi:weather-night"></ha-icon><span>${dfT("lay.night")}</span><input type="range" min="20" max="100" step="5" value="${this._nightPct()}" data-nightop="1" aria-label="${dfT("lay.night")}"></label>` : "";
+    const nn = this._night(), nOn = (this._ns || { f: 0 }).f > 0 && (nn.overlays || []).includes(ov);
+    const night = nOn ? `<label class="lnight ${this._llOn() ? "shut" : ""}"><ha-icon icon="mdi:weather-night"></ha-icon><span>${dfT("lay.night")}</span><input type="range" min="20" max="100" step="5" value="${this._nightPct()}" data-nightop="1" aria-label="${dfT("lay.night")}"></label>` : "";
     // CD1 / CD2 (John 22 Dec): Room activity (Live, while Live shows motion) and People (where the card shows people)
     const act = ov === "live" && (this._ov("live").show || LIVE_DEFAULT).includes("motion") ? lay("activity", "mdi:pulse", dfT("lay.activity")) : "";
     const ppl = this._peopleShown(true) ? lay("people", "mdi:account-multiple-outline", dfT("ov.people")) : "";
     // CD3 / CD4: Lights: the lights' own markers (their light stays) and the illuminance sensors' readings
     const lmk = ov === "lights" ? lay("lmarkers", "mdi:lightbulb-outline", dfT("lay.lmarkers")) : "";
-    const lux = ov === "lights" && a && this._items(a).some((it) => !it.phantom && this._luxEnt(it)) ? lay("lux", "mdi:white-balance-sunny", dfT("lay.lux")) : "";
+    const lux = ov === "lights" && a && this._items(a).some((it) => !it.phantom && (this._luxEnt(it) || this._specsFor(it, "lights", true).some((x) => x.rd))) ? lay("lux", "mdi:white-balance-sunny", dfT("lay.lux")) : "";
     // CD9 / CD13: Light levels (a measured plan), then its two views
-    const llOn = ov === "lights" && a && Number(a.real_width_m) > 0 && this._layerOn("lights", "levels", false), llSim = this._llSimOn();
-    const lev = ov === "lights" && a && Number(a.real_width_m) > 0 ? `${lay("levels", "mdi:crop-free", dfT("lay.levels"))}${llOn ? this._llMenuHtml(llSim, chk) : ""}` : "";
+    const lev = ov === "lights" && !rp && a && Number(a.real_width_m) > 0 ? group("levels", "mdi:crop-free", dfT("lay.levels"), [], this._llMenuHtml(this._llSimOn(), chk)) : "";
     // HT5: Heating (radiators, underfloor), Live and Comfort, where the plan has heaters set up
     // HT15: Heating & cooling, one row; its parts with DF's checkboxes (as Light levels), only those the plan has
     let heatL = "";
     if ((ov === "live" || ov === "comfort") && a) {
       const has = this._hcHas(a);
       if (has.air || has.rads || has.ufh) {
-        const hcOn = this._layerOn(ov, "hc", true);
-        const part = (k, icon, label) => { const on = this._layerOn(ov, k, this._layerDefault(ov, k)); return `<button class="chk ${on ? "on" : ""}" data-lay="${k}">${chk(on)}<ha-icon icon="${icon}"></ha-icon>${label}</button>`; };
-        heatL = lay("hc", "mdi:thermometer", dfT("lay.hc")) + (hcOn ? `<div class="llpanel">${has.air ? part("air", "mdi:air-conditioner", dfT("lay.hc_air")) : ""}${has.rads ? part("rads", "mdi:radiator", dfT("lay.hc_rads")) : ""}${has.ufh ? part("ufh", "mdi:heating-coil", dfT("lay.hc_ufh")) : ""}</div>` : "");
+        const rows = [["air", "mdi:air-conditioner", "lay.hc_air"], ["rads", "mdi:radiator", "lay.hc_rads"], ["ufh", "mdi:heating-coil", "lay.hc_ufh"]].filter(([k]) => has[k]);
+        heatL = group("hc", "mdi:thermometer", dfT("lay.hc"), rows.map((r) => r[0]), rows.map(([k, ic, l]) => part(k, ic, dfT(l))).join(""));
       }
     }
     const general = `<h4>${dfT("layers")}</h4><button class="${rooms ? "on" : ""}" data-lay="rooms">${tick(rooms)}<ha-icon icon="mdi:label-outline"></ha-icon>${dfT("lay.rooms")}</button>${act}${ppl}${lmk}${lux}${lev}${house}${sunp}${comfort}${heatL}${rpath}${fresh}${secAll}${opLeg}${night}${snaps}${elec}`;
-    if (ov !== "network") return `<div class="lmenu" role="menu" style="visibility:hidden">${general}${reset}</div>`;
-    return `<div class="lmenu" role="menu" style="visibility:hidden">${general}<hr><h4>${dfT("net.connections")}</h4>
+    if (ov !== "network") return `<div class="lmenu" role="menu" style="${this._menuAt ? `left:${this._menuAt.x}px;top:${this._menuAt.y}px;max-height:${this._menuAt.h}px` : "visibility:hidden"}">${general}${reset}</div>`;
+    return `<div class="lmenu" role="menu" style="${this._menuAt ? `left:${this._menuAt.x}px;top:${this._menuAt.y}px;max-height:${this._menuAt.h}px` : "visibility:hidden"}">${general}<hr><h4>${dfT("net.connections")}</h4>
       <button class="chk ${!custom ? "on" : ""}" data-conn="__default">${chk(!custom)}<ha-icon icon="mdi:star-outline"></ha-icon>${dfT("net.default")}</button>
       ${present.map((cn) => `<button class="chk ${custom && shown.includes(cn) ? "on" : ""}" data-conn="${cn}">${chk(custom && shown.includes(cn))}<ha-icon icon="${CONNS[cn].icon}"></ha-icon>${cesc(CONNS[cn].label)}</button>`).join("")}
       <hr>
-      ${hasZ ? `<button class="${n.links ? "on" : ""}" data-tg="links">${tick(n.links)}${dfT("net.zigbee_links")}</button>` : ""}
-      ${hasW ? `<button class="${n.wlinks ? "on" : ""}" data-tg="wlinks">${tick(n.wlinks)}${dfT("net.wifi_links")}</button>` : ""}
-      ${hasH || n.hubs === false ? `<button class="${n.hubs ? "on" : ""}" data-tg="hubs">${tick(n.hubs)}${dfT("net.hub_links")}</button>` : ""}
+      ${hasZ && !rp ? `<button class="${n.links ? "on" : ""}" data-tg="links">${tick(n.links)}${dfT("net.zigbee_links")}</button>` : ""}
+      ${hasW && !rp ? `<button class="${n.wlinks ? "on" : ""}" data-tg="wlinks">${tick(n.wlinks)}${dfT("net.wifi_links")}</button>` : ""}
+      ${(hasH || n.hubs === false) && !rp ? `<button class="${n.hubs ? "on" : ""}" data-tg="hubs">${tick(n.hubs)}${dfT("net.hub_links")}</button>` : ""}
       <button class="${n.legend ? "on" : ""}" data-tg="legend">${tick(n.legend)}${dfT("net.legend")}</button>
-      ${shown.includes("bluetooth") && this._people().some((p) => p.distance) ? `<hr><h4>${dfT("ov.people")}</h4>${lay("pdist", "mdi:account-badge-outline", dfT("lay.pdist"))}${this._layerOn(ov, "pdist", true) ? lay("pall", "mdi:radar", dfT("lay.pall")) : ""}` : ""}
+      ${!rp && shown.includes("bluetooth") && this._people().some((p) => p.distance) ? `<hr><h4>${dfT("ov.people")}</h4>${lay("pdist", "mdi:account-badge-outline", dfT("lay.pdist"))}${this._layerOn(ov, "pdist", true) ? lay("pall", "mdi:radar", dfT("lay.pall")) : ""}` : ""}
 ${reset}
     </div>`;
   },
@@ -585,7 +604,7 @@ ${reset}
       if (hubDrawn) lines.push(`<span><i class="dash"></i>${dfT("net.via_hub")}</span>`);
       const rts = showWifi ? specs.filter((s) => s.rt && s.rt.home) : [];
       if (rts.length && this._net.wlinks) lines.push(`<span><i class="cab"></i>${dfT("net.cable")}</span><span><i class="dash wf"></i>Wi-Fi</span>`);
-      if (lines.length) groups.push(lines.join(""));
+      if (lines.length && !this._rpIn()) groups.push(lines.join("")); // Replay draws no lines
       if (rts.length) {
         const aps = this._apList();
         const by = {};
@@ -609,7 +628,7 @@ ${reset}
       const at = zm ? zm.at && zm.at * 1000 : this._zhaAt;
       const day = zm && at && new Date(at).toDateString() !== new Date().toDateString() ? { day: "numeric", month: "short" } : {};
       const busy = this._scanning || (zm && zm.scanning);
-      const t = at ? new Date(at).toLocaleString(dfLocale(), { ...day, hour: "2-digit", minute: "2-digit" }) : !zm ? "–" : busy ? "" : dfT("net.z2m_first");
+      const t = at ? dfClock(at, day) : !zm ? "–" : busy ? "" : dfT("net.z2m_first");
       groups.push(`<span class="upd" title="${at ? dfT("net.zha_at", { t }) : ""}"><button class="rf ${busy ? "busy" : ""}" data-refresh="1" title="${dfT(zm ? "net.z2m_scan" : "net.rescan")}"><ha-icon icon="mdi:refresh"></ha-icon>${busy ? dfT("net.scanning") : dfT("net.refresh")}</button>${zm && zm.failed && !busy ? `${dfT("net.z2m_failed")} · ` : ""}${t}</span>`);
     }
     if (withLayers) groups.push(this._layersBtn());
@@ -686,6 +705,7 @@ ${reset}
   },
 
   _ovActsHtml(ov) {
+    if (this._rpIn()) return ""; // CD67: nothing is started in Replay (as the scenes in Lights)
     const a = this._a || {};
     const b = [];
     if (ov === "cleaning" && (this._config.cleaning || {}).robot_buttons !== false) {

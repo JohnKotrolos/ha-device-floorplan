@@ -154,8 +154,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:
         _LOGGER.warning("Could not migrate replaced devices", exc_info=True)
     from .identify import load_dkb
+    from .texts import load_texts, text
 
     # 0.15.5: the Device Knowledge Base, read once off the event loop
+    await hass.async_add_executor_job(load_texts)
     dkb = await hass.async_add_executor_job(load_dkb, str(Path(__file__).parent / "dkb.json"))
     _LOGGER.debug("Device Knowledge Base %s loaded", dkb)
     from .devices import pin_categories
@@ -226,9 +228,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # Dismissed when the first plan is created (store.create_plan).
         persistent_notification.async_create(
             hass,
-            f"Open the **[Floorplan Editor](/{PANEL_URL_PATH})** in your sidebar to create your "
-            "first plan: name it, add a floorplan image and put your devices on it.",
-            f"{NAME} is ready",
+            text(hass, "ready", path=f"/{PANEL_URL_PATH}"),
+            text(hass, "ready_title"),
             START_NOTIFICATION_ID,
         )
     NewDeviceWatcher(hass, entry, data).async_start()

@@ -68,18 +68,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const geo = !gref ? null : d.geo ? (d.geo.clear ? null : d.geo.plan_id === gref.id ? d.geo : gref.geo) : gref.geo;
     const st = { on: geo ? "map" : nv != null ? "compass" : "", pending: !!(d.geo && !d.geo.clear) };
     const done = this.property && this.property.done;
-    const when = done ? "Save" : "Finish";
+    const when = done ? dfT("ed.north.save") : dfT("ed.north.finish");
     const changed = d.north !== undefined || (d.geo && !d.geo.clear);
     const ok = (t) => `<small class="nok"><ha-icon icon="mdi:check-circle-outline"></ha-icon>${t}</small>`;
     let state, from;
     if (nv == null) { state = ""; from = ""; }
-    else if (changed) { state = ok(st.on === "map" ? "Aligned on the map" : "Set with compass"); from = `Saved when you press ${when}.`; }
-    else { state = ok("Orientation already configured"); from = st.on === "map" ? `Aligned on the map · ${esc(gref.name)}` : main && main.north != null ? `Taken from ${esc(main.name)} · Main floorplan` : `Taken from ${esc(site.name)}`; }
+    else if (changed) { state = ok(st.on === "map" ? dfT("ed.north.aligned_on_the_map") : dfT("ed.north.set_with_compass")); from = dfT("ed.north.saved_when_you_press", { when }); }
+    else { state = ok(dfT("ed.north.orientation_already_configured")); from = st.on === "map" ? dfT("ed.north.aligned_on_the_map_2", { name: esc(gref.name) }) : main && main.north != null ? dfT("ed.north.taken_from_main_floorplan", { name: esc(main.name) }) : dfT("ed.north.taken_from", { name: esc(site.name) }); }
     // Not set: no card (the two ways below are what to do); the intro already says it is shared, so the card doesn't
     const card = nv == null ? "" : `<div class="pocard">${this._northMini(nv)}<div class="pocv">${state}<b class="pov">${nv}°</b><small>${from}</small></div></div>`;
     // The two picture cards (Align on map, Use compass), as in Floor settings, with John's sentences (15 Dec)
-    Object.assign(st, { mapSub: "Find your property on a map and align your floorplan to automatically determine True North.", compSub: "Choose a direction or enter the angle manually if you already know your property's orientation." });
-    const q = `Where is true north on ${main ? main.name : site.name}?`;
+    Object.assign(st, { mapSub: dfT("ed.north.find_your_property_on_a_map"), compSub: dfT("ed.north.choose_a_direction_or_enter_the_2") });
+    const q = dfT("ed.north.where_is_true_north_on", { v: main ? main.name : site.name });
     const methods = `<div class="pometh">${this._northMethods(gref || site, nv, "p", "prop", geo, "", q, st)}</div>`;
     const swap = d.geo && d.geo.clear ? this._northSwapHtml("p", gref, true) : "";
     const conflict = done ? this._northConflictHtml() : "";
@@ -88,11 +88,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const blds = this._propBlds(d);
     const cut = main && main.cut_from && main.cut_from === site.id;
     const houseTurn = d.a != null ? d.a : Number((main && main.on_site && main.on_site.a) || 0);
-    const rows = [`<div class="bldrow"><span class="asi"><ha-icon icon="mdi:home-outline"></ha-icon></span><span class="ast"><b>${hn}</b><small>${esc(name(d.main))}</small></span><span class="bldt">${this._turnTxt(houseTurn)}</span><span class="bldst ok">${cut ? "Cut from the site plan" : "Lined up in Building alignment"}</span></div>`];
+    const rows = [`<div class="bldrow"><span class="asi"><ha-icon icon="mdi:home-outline"></ha-icon></span><span class="ast"><b>${hn}</b><small>${esc(name(d.main))}</small></span><span class="bldt">${this._turnTxt(houseTurn)}</span><span class="bldst ok">${cut ? dfT("ed.north.cut_from_the_site_plan") : dfT("ed.north.lined_up_in_building_alignment")}</span></div>`];
     for (const g of blds) {
       const pl = this._bldPlace(d, g);
       const on = d.bsel === g.name;
-      const st = !g.ref ? "No picture" : pl.x != null ? "✓ Lined up" : "Not lined up";
+      const st = !g.ref ? dfT("ed.north.no_picture") : pl.x != null ? dfT("ed.north.lined_up") : dfT("ed.north.not_lined_up");
       rows.push(`<button class="bldrow ${on ? "on" : ""}" data-act="bldsel" data-b="${esc(g.name)}" ${g.ref ? "" : "disabled"}><span class="asi"><ha-icon icon="mdi:office-building-outline"></ha-icon></span><span class="ast"><b>${esc(g.name)}</b><small>${esc(g.ref ? g.ref.name : g.plans.map((p) => p.name).join(", "))}</small></span><span class="bldt">${this._turnTxt(pl.a)}</span><span class="bldst ${pl.x != null ? "ok" : ""}">${st}</span></button>`);
     }
     const sel = blds.find((g) => g.name === d.bsel && g.ref);
@@ -108,29 +108,29 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       // The house where it stands, faint, to line the building up against
       const on = d.x != null ? { x: d.x, y: d.y, w: d.w, a: d.a } : main && main.on_site && main.on_site.x != null ? main.on_site : null;
       const house = on && main && main.width && !cut ? `<img class="alimg bldhouse" src="${esc(this._imgSrc(main) || "")}" alt="" draggable="false" style="position:absolute;left:${on.x}%;top:${on.y}%;width:${on.w}%;height:${on.w * (main.height / main.width) * ar}%;transform:translate(-50%,-50%) rotate(${on.a || 0}deg)">` : "";
-      const turn = (v, label) => `<button class="btn" data-act="bldnudge" data-k="a" data-v="${v}" title="Turn ${Math.abs(v)}° ${v < 0 ? "left" : "right"}">${label}</button>`;
+      const turn = (v, label) => `<button class="btn" data-act="bldnudge" data-k="a" data-v="${v}" title="${v < 0 ? dfH("ed.prop.turn_left", { abs: Math.abs(v) }) : dfH("ed.prop.turn_right", { abs: Math.abs(v) })}">${label}</button>`;
       const size = measured
-        ? `<span class="alhint">From the measurements of both plans.</span>`
-        : `<button class="btn" data-act="bldnudge" data-k="w" data-v="0.97" title="Smaller" aria-label="Smaller">−</button><button class="btn" data-act="bldnudge" data-k="w" data-v="1.03" title="Larger" aria-label="Larger">+</button><span class="alhint">By eye: measure both plans for the real size.</span>`;
-      stage = `<div class="proprow"><span>Drag ${esc(sel.ref.name)} onto ${esc(sel.name)} on ${nm(name(d.site))}, then turn it until the walls match.</span></div>
+        ? `<span class="alhint">${dfH("ed.north.from_the_measurements_of_both_plans")}</span>`
+        : `<button class="btn" data-act="bldnudge" data-k="w" data-v="0.97" title="${dfH("ed.north.smaller")}" aria-label="${dfH("ed.north.smaller")}">−</button><button class="btn" data-act="bldnudge" data-k="w" data-v="1.03" title="${dfH("ed.north.larger")}" aria-label="${dfH("ed.north.larger")}">+</button><span class="alhint">${dfH("ed.north.by_eye_measure_both_plans_for")}</span>`;
+      stage = `<div class="proprow"><span>${dfH("ed.north.drag_onto_on_then_turn_it", { name: esc(sel.ref.name), name2: esc(sel.name), name3: nm(name(d.site)) })}</span></div>
         <div class="frstage alstage" id="bldstage" style="--ar:${ar};--sh:clamp(220px, calc(var(--dh, 90vh) - 560px), 56vh)">
           <img class="alref" src="${esc(this._imgSrc(site) || "")}" alt="" style="left:0;top:0;width:100%;height:100%" draggable="false">${house}
           <div class="alimgw" data-bldimg="1" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%;transform:translate(-50%,-50%) rotate(${pl.a}deg)"><img class="alimg" src="${esc(this._imgSrc(sel.ref) || "")}" alt="" draggable="false" style="opacity:${op / 100}"></div>
         </div>
         <div class="stcard alctl">
-          <div class="alrow"><span class="ash">Rotation</span>${turn(-15, "−15°")}${turn(-1, "−1°")}<b class="siteang">${this._turnTxt(pl.a)}</b>${turn(1, "+1°")}${turn(15, "+15°")}</div>
-          <div class="alrow"><span class="ash">Size</span>${size}</div>
-          <div class="alrow"><span class="ash">Transparency</span><input type="range" id="bldop" min="20" max="100" step="5" value="${op}" aria-label="Transparency of ${esc(sel.ref.name)}"></div>
+          <div class="alrow"><span class="ash">${dfH("ed.north.rotation")}</span>${turn(-15, "−15°")}${turn(-1, "−1°")}<b class="siteang">${this._turnTxt(pl.a)}</b>${turn(1, "+1°")}${turn(15, "+15°")}</div>
+          <div class="alrow"><span class="ash">${dfH("ed.north.size")}</span>${size}</div>
+          <div class="alrow"><span class="ash">${dfH("ed.north.transparency")}</span><input type="range" id="bldop" min="20" max="100" step="5" value="${op}" aria-label="${dfH("ed.north.transparency_of", { name: esc(sel.ref.name) })}"></div>
         </div>`;
     }
-    const bsec = blds.length ? `<h3 class="proph"><ha-icon icon="mdi:crop-rotate"></ha-icon>Line up the other buildings</h3>
-      <p class="fhelp">Optional. Place each building where it stands and turn it like it is on the site: its north follows. ${blds.length === 1 ? "It isn't" : "They aren't"} shown on the site plan's cards.</p>
+    const bsec = blds.length ? `<h3 class="proph"><ha-icon icon="mdi:crop-rotate"></ha-icon>${dfH("ed.north.line_up_the_other_buildings")}</h3>
+      <p class="fhelp">${dfH("ed.north.optional_place_each_building_where_it", { n: blds.length })}</p>
       <div class="bldlist">${rows.join("")}</div>${stage}` : "";
     // Rule 39 (John 15 Dec): what to do, why it matters (here), what happens if it's skipped (the note, in the Builder).
     // From Manage property the window's own title says "Property orientation"; in the Builder it's a step.
-    const intro = `<p class="prolead">Set True North for your property. This orientation is shared across all your floorplans, helping Device Floorplan simulate natural daylight and enabling AI assistants to understand directions such as “the north side of the garden” or “the east-facing bedroom”.</p>`;
-    const head = d.single ? intro : `<div class="poh"><ha-icon icon="mdi:compass-outline"></ha-icon><b>Property orientation</b></div>${intro}`;
-    const skip = d.single ? "" : `<p class="fhelp ponote">This step is optional. Your floorplans and dashboards will work without it, but accurate sunlight direction and geographical directions for AI assistants require True North. You can configure it later in Property settings.</p>`;
+    const intro = `<p class="prolead">${dfH("ed.north.set_true_north_for_your_property")}</p>`;
+    const head = d.single ? intro : `<div class="poh"><ha-icon icon="mdi:compass-outline"></ha-icon><b>${dfH("ed.head.property_orientation")}</b></div>${intro}`;
+    const skip = d.single ? "" : `<p class="fhelp ponote">${dfH("ed.north.this_step_is_optional_your_floorplans")}</p>`;
     return `${head}${north}${bsec}${skip}`;
   },
 

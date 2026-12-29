@@ -338,7 +338,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
   /** CD19: the Night simulation label sits on the card's visible area, outside the zoom and pan. */
   _llFloatHtml() {
     if (!this._llOn() || !this._llSimOn()) return "";
-    return `<div class="llsimp"><ha-icon icon="mdi:weather-night"></ha-icon><span><b>${dfT("ll.sim")}</b><i>${dfT("ll.sim_note")}</i></span><button class="llx" data-llsimx="1" title="${dfT("ll.back_live")}" aria-label="${dfT("ll.back_live")}"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
+    // the open menu and the label never on the same side
+    return `<div class="llsimp ${this._menu && this._layersPos(true).endsWith("left") ? "rt" : ""}"><ha-icon icon="mdi:weather-night"></ha-icon><span><b>${dfT("ll.sim")}</b><i>${dfT("ll.sim_note")}</i></span><button class="llx" data-llsimx="1" title="${dfT("ll.back_live")}" aria-label="${dfT("ll.back_live")}"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
   },
 
   /** CD20: the bar under the plan: the selected virtual light's controls, and "3 virtual lights · Reset all". */
@@ -357,9 +358,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
   /** CD17: under Light levels in Layers: Live / Night simulation, room words, suggestions, and what the view shows. */
   _llMenuHtml(sim, chk) {
     const ro = this._layerOn("lights", "llrooms", false), sg = this._layerOn("lights", "llsug", true);
-    return `<div class="llpanel"><div class="llseg"><button class="${!sim ? "on" : ""}" data-llsim="0">${dfT("ll.live")}</button><button class="${sim ? "on" : ""}" data-llsim="1">${dfT("ll.sim")}</button></div>
+    return `<div class="llseg"><button class="${!sim ? "on" : ""}" data-llsim="0">${dfT("ll.live")}</button><button class="${sim ? "on" : ""}" data-llsim="1">${dfT("ll.sim")}</button></div>
       <button class="chk ${ro ? "on" : ""}" data-lay="llrooms">${chk(ro)}${dfT("ll.rooms")}</button><button class="chk ${sg ? "on" : ""}" data-lay="llsug">${chk(sg)}${dfT("ll.sug")}</button>
-      <p>${dfT(sim ? "ll.sim_what" : "ll.live_what")}</p></div>`;
+      <p>${dfT(sim ? "ll.sim_what" : "ll.live_what")}</p>`;
   },
 
   _llLegendHtml() {
@@ -493,7 +494,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (sim) {
       // CD20: the virtual lights stay, to compare the same arrangement in both views
       this._setLayer("lights", "llsim", sim.dataset.llsim === "1", false);
-      if (sim.dataset.llsim === "1") this._menu = false; // CD19: the result shows at once; its label's × returns to Live
+      if (sim.dataset.llsim != null) this._setLayer("lights", "levels", true, false); // CD60: chosen in a hidden layer: it shows; the menu stays open
       this._update(true);
       return true;
     }

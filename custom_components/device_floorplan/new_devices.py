@@ -29,7 +29,6 @@ from .const import (
     DEFAULT_AUTO_PLACE_NEW,
     DEFAULT_NOTIFY_NEW,
     EVENT_NEW_DEVICE,
-    NAME,
     NEW_DEVICE_BATCH_SECONDS,
     NOTIFICATION_ID,
     PANEL_URL_PATH,
@@ -47,6 +46,7 @@ from .devices import (
     room_names,
 )
 from .store import FloorplanData
+from .texts import text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -190,20 +190,17 @@ class NewDeviceWatcher:
             info = next((b for b in batch if b["device_id"] == device_id), None)
             name = device.name_by_user or device.name or device_id
             if info and info["auto_placed"]:
-                lines.append(f"- **{name}**: placed approximately near {info['area_name']}")
+                lines.append(text(self.hass, "new_placed", name=name, room=info["area_name"]))
             elif info and info["area_name"]:
-                lines.append(f"- **{name}** ({info['area_name']}): mark that room on a plan to place it")
+                lines.append(text(self.hass, "new_room", name=name, room=info["area_name"]))
             else:
-                lines.append(f"- **{name}**: choose where it goes")
+                lines.append(text(self.hass, "new_free", name=name))
         more = len(open_ids) - len(lines)
         if more > 0:
-            lines.append(f"- and {more} more")
+            lines.append(text(self.hass, "new_more", n=more))
         count = len(open_ids)
-        title = f"{NAME}: {count} new device{'s' if count != 1 else ''}"
-        message = (
-            "\n".join(lines)
-            + f"\n\n[Open the planner](/{PANEL_URL_PATH}?new=1) to fine-tune or skip them."
-        )
+        title = text(self.hass, "new_title", n=count)
+        message = "\n".join(lines) + "\n\n" + text(self.hass, "new_end", path=f"/{PANEL_URL_PATH}?new=1")
         persistent_notification.async_create(self.hass, message, title, NOTIFICATION_ID)
 
     @callback

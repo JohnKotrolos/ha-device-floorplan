@@ -848,6 +848,14 @@ function luxKind(eid, st) {
   if (!dc && /illuminat/i.test(`${eid} ${at.friendly_name || ""}`) && (num(st.state) || !live(st))) return "num";
   return null;
 }
+/** CD62: a number without a unit (a light level such as SwitchBot's 0-31, a count, an index), or a light reading that isn't
+ *  lux (the Xiaomi gateway's "lm"): "Dark / Light" can be chosen for it. Never a battery, a temperature, a power. */
+function plainNum(eid, st) {
+  if (domainOf(eid) !== "sensor" || !st || !st.attributes) return false;
+  const at = st.attributes, u = String(at.unit_of_measurement || "").toLowerCase();
+  if (luxKind(eid, st) === "num") return u !== "lx" && u !== "lux";
+  return !u && !at.device_class && !Array.isArray(at.options) && (live(st) ? num(st.state) : !!at.state_class);
+}
 /** CD14: is a Light / Dark sensor on "Light"? */
 const luxLit = (eid, st) => (domainOf(eid) === "binary_sensor" ? st.state === "on" : String(st.state).toLowerCase() === "light");
 
@@ -1265,7 +1273,25 @@ svg.lines line.hub { stroke: var(--dfc-accent); stroke-width:1.6; stroke-dasharr
 @media (pointer: coarse) { :where(button) { position: relative; } button:not(.m)::after { content:""; position:absolute; inset: min(0px, calc(50% - 22px)); border-radius: inherit; } }
 .m.on .ic { border-color: var(--dfc-c, var(--dfc-accent)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dfc-c, var(--dfc-accent)) 25%, transparent), 0 1px 6px rgba(0,0,0,.35); }
 .m.light.on .ic { background: color-mix(in srgb, var(--dfc-lc, #ffc107) 22%, var(--card-background-color, #fff)); color: color-mix(in srgb, var(--dfc-lc, #ffc107) 80%, #000 12%); box-shadow: 0 0 16px 2px color-mix(in srgb, var(--dfc-lc, #ffc107) 55%, transparent); border-color: var(--dfc-lc, #ffc107); }
+/* CD59: the border of a dimmable lamp: a 240 degree scale, 4 px on a 34 px marker, inwards; its lit part = the brightness */
+.m .ic.br, .m.light.on .ic.br { border-color: transparent; }
+.m .bri { --bc: var(--dfc-lc, #ffc107); --bt: color-mix(in srgb, var(--bc) 34%, #fff); position:absolute; inset:-2px; border-radius:50%; pointer-events:none; background: conic-gradient(from 240deg, var(--bc) 0 calc(var(--p) * 2.4deg), var(--bt) calc(var(--p) * 2.4deg) 240deg, transparent 240deg); --bw: max(3px, calc(var(--dfc-size) * .1177)); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - var(--bw)), #000 calc(100% - var(--bw) + .6px)); mask: radial-gradient(closest-side, transparent calc(100% - var(--bw)), #000 calc(100% - var(--bw) + .6px)); }
+.m .bri.off { --bc: #5f6168; --bt: #b4b5b9; }
+.m .bri::before, .m .bri::after { content:""; position:absolute; inset:0; transform: rotate(240deg); background: radial-gradient(circle at 50% calc(var(--bw) / 2), var(--bc) calc(var(--bw) / 2), transparent calc(var(--bw) / 2 + .5px)); }
+.m .bri::after { transform: rotate(calc(240deg + var(--p) * 2.4deg)); }
+.m .bri.none { background:#b4b5b9; } .m .bri.none::before, .m .bri.none::after { display:none; }
+/* CD58: the arc while a lamp is held */
+.m { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+/* the marker itself is what a finger holds: its icon changes while it is dimmed, and a touch dies with its target */
+.m.light .ic, .m.light .ic * { pointer-events:none; }
+.m.dm { z-index:9; opacity:1; } .m.dm .tip, .m.dm .val { opacity:0 !important; } .dmf { opacity:.3 !important; }
+.m .darc { position:absolute; left:50%; top:50%; width: calc(var(--dfc-size) * 3.3); height: calc(var(--dfc-size) * 3.3); min-width:104px; min-height:104px; transform: translate(-50%,-50%); pointer-events:none; }
+.m .darc svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; filter: drop-shadow(0 0 2px rgba(10,13,22,.9)) drop-shadow(0 0 5px rgba(10,13,22,.6)); }
+.m .darc line { stroke:#fff; stroke-opacity:.75; stroke-width:5; stroke-linecap:round; } .m .darc line.on { stroke: var(--dfc-lc, #ffb648); stroke-opacity:1; }
+.m .darc > b { font-style:normal; position:absolute; left:50%; bottom: calc(100% + 6px); transform: translateX(-50%); font-size:16px; line-height:30px; font-weight:600; min-width:44px; text-align:center; padding:0 9px; border-radius:16px; background:#1f2430; color:#fff; font-variant-numeric: tabular-nums; }
+.m .darc.dn > b { bottom:auto; top: calc(100% - 4px); }
 .m.glow .ic, .m.glow .val { opacity:0; }
+.m.dm .ic, .m.dm.glow .ic { opacity:1; transform: scale(1.12); border-color: var(--dfc-lc, #ffb648); } .m.dm .bri { display:none; }
 .m.noi .ic { display:none; }
 .bdg { position:absolute; top:-7px; right:-9px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; background: var(--dfc-c, var(--primary-color, #03a9f4)); color:#fff; font-size:10px; font-weight:600; line-height:16px; text-align:center; white-space:nowrap; box-shadow:0 0 0 2px var(--card-background-color, #fff); pointer-events:none; }
 .chip .bdg { top:-8px; right:-8px; }
@@ -1273,6 +1299,9 @@ svg.lines line.hub { stroke: var(--dfc-accent); stroke-width:1.6; stroke-dasharr
 .m.noi .bdg.nb { position:static; display:inline-block; }
 .m .xs, .chip .xs { display:flex; flex-direction:column; align-items:flex-start; gap:0; font-size: calc(var(--dfc-chipsize, 34px) * .3); line-height:1.25; }
 .m .xs { position:absolute; top: calc(100% + 2px); left:50%; transform: translateX(-50%); background: var(--dfc-chipbg); color: var(--dfc-chipfg); border:1px solid var(--dfc-chipborder); border-radius:8px; padding:2px 7px; white-space:nowrap; pointer-events:none; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+.m .xsn { display:flex; flex-direction:column; align-items:flex-start; background: var(--dfc-chipbg); color: var(--dfc-chipfg); border:1px solid var(--dfc-chipborder); border-radius:8px; padding:2px 7px; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+.m .xs.lxw { align-items:center; gap:3px; margin:2px 0; padding:0; background:none; border:0; box-shadow:none; } .m.er .xs.lxw { align-items:flex-end; } .m.el .xs.lxw { align-items:flex-start; } .m.dm .xs.lxw { opacity:0; }
+.lxr { padding:5px 9px; border-radius:12px; background: var(--dfc-chipbg); color: var(--dfc-chipfg); border:1px solid var(--dfc-chipborder); box-shadow:0 2px 8px rgba(0,0,0,.28); backdrop-filter: blur(4px); line-height:1.15; }
 .chip .xs { margin-top:2px; opacity:.85; }
 .m.eb .xs { top:auto; bottom: calc(100% + 2px); }
 .m.eb.hasx .tip { bottom:auto; top: calc(100% + 6px); }
@@ -1285,7 +1314,7 @@ svg.lines line.hub { stroke: var(--dfc-accent); stroke-width:1.6; stroke-dasharr
 .chip.cl2.cmp { gap:5px; padding: 4px 9px 4px 6px; }
 .chip.cl2.cmp .t { font-size: calc(var(--dfc-chipsize, 34px) * .42); font-weight:500; white-space:nowrap; }
 .chip.cl2.cmp .mw { font-size: calc(var(--dfc-chipsize, 34px) * .32); opacity:.8; }
-.m.dim .ic { opacity:.55; transform: scale(.82); }
+.m.dim .ic { opacity:.55; transform: scale(.82); } .m.dim .ic.br { opacity:.85; }
 .m.unavail .ic { opacity:.45; border: 2px dashed var(--secondary-text-color); }
 ha-card.ov-security .m.unavail .ic { opacity:1; border-color: var(--error-color, #e53935); color: var(--error-color, #e53935); }
 .m.motion.on .ic::after { content:''; position:absolute; inset:-2px; border-radius:50%; border:2px solid var(--dfc-c); animation: dfcpulse 1.8s ease-out infinite; }
@@ -1521,16 +1550,32 @@ canvas.llev { position:absolute; inset:0; width:100%; height:100%; pointer-event
 .llspot.vl.off { opacity:.5; background: rgba(30,34,48,.55); }
 .llspot.vl.sel { background:#f2a93b; color:#fff; box-shadow: 0 0 0 3px rgba(242,169,59,.35), 0 0 16px rgba(242,169,59,.7); }
 .lmenu .llpanel { margin: 0 4px 4px 30px; padding: 6px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.12)); display:flex; flex-direction:column; gap:2px; }
+/* CD60: a closed group (and "Back to the card's defaults" while nothing was changed) keeps the menu's width, no height */
+.lmenu .llpanel.shut, .lmenu .lrst.shut, .lmenu .lnight.shut { height:0; padding-top:0; padding-bottom:0; margin-top:0; margin-bottom:0; overflow:hidden; visibility:hidden; }
+.lmenu .llpanel.faint { opacity:.45; }
+.lmenu .lgr { display:flex; align-items:stretch; }
+.lmenu .lgr .leye { flex:none; width:auto; padding-right:5px; }
+.lmenu .lgr .lnm { flex:1 1 auto; padding-left:5px; white-space:nowrap; }
+.lmenu .lgr .lnm > span { flex:1 1 auto; }
+.lmenu .lgr .lct { font-style:normal; font-size:12px; line-height:1.35; padding:2px 7px; border-radius:9px; background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+.lmenu .lgr .lct.no { visibility:hidden; }
+.lmenu .lgr .lar { color: var(--secondary-text-color); }
+.lmenu .lgr button:hover { background:transparent; }
+@media (pointer: coarse) {
+  .lmenu > button, .lmenu .lgr button, .lmenu .llpanel button.chk, .lmenu .llseg button { min-height:48px; }
+  .lmenu .lgr .leye { width:44px; } .lmenu .lgr .lnm { margin-left:-4px; padding-left:0; }
+}
 .lmenu .llseg { display:flex; gap:2px; padding:2px; border-radius:9px; background: var(--card-background-color, #fff); margin-bottom:4px; }
 .lmenu .llseg button { flex: 1 1 auto; width:auto; justify-content:center; padding:5px 10px; border-radius:7px; font-size:13px; white-space:nowrap; color: var(--secondary-text-color); }
 .lmenu .llseg button.on { background: var(--dfc-accent, var(--primary-color)); color:#fff; }
 .lmenu .llpanel button.chk { padding: 4px 6px; }
-.lmenu .llpanel p { margin: 2px 6px 0; font-size:11.5px; line-height:1.35; color: var(--secondary-text-color); white-space:normal; }
+.lmenu .llpanel p { box-sizing:border-box; width:0; min-width: calc(100% - 12px); margin: 2px 6px 0; font-size:11.5px; line-height:1.35; color: var(--secondary-text-color); white-space:normal; }
 .llleg { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px 14px; padding: 6px 12px 2px; font-size:12.5px; color: var(--secondary-text-color); }
 .llleg .llt { display:flex; flex-direction:column; line-height:1.25; } .llleg .llt b { color: var(--primary-text-color); font-weight:600; } .llleg .llt i { font-style:normal; font-size:11.5px; }
 .llleg .llb { display:flex; flex-direction:column; gap:3px; width: min(260px, 60vw); } .llleg .bar { height:8px; border-radius:5px; }
 .llleg .tk { display:flex; justify-content:space-between; font-size:11.5px; }
 .llsimp { position:absolute; left:12px; top:12px; z-index:6; display:flex; align-items:center; gap:8px; padding:6px 6px 6px 10px; border-radius:12px; background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 2px 10px rgba(0,0,0,.25); --mdc-icon-size:20px; }
+.llsimp.rt, ha-card.narrow .llsimp.rt { left:auto; right:12px; }
 .llsimp .llx { border:0; background:transparent; color: var(--secondary-text-color); cursor:pointer; padding:4px; --mdc-icon-size:18px; }
 ha-card.narrow .llsimp { left:6px; top:6px; padding:3px 4px 3px 8px; gap:6px; --mdc-icon-size:16px; } ha-card.narrow .llsimp i { display:none; } ha-card.narrow .llsimp b { font-size:12px; }
 .llsimp ha-icon { color:#8fa3e8; } .llsimp span { display:flex; flex-direction:column; line-height:1.25; } .llsimp b { font-size:13px; } .llsimp i { font-style:normal; font-size:11px; color: var(--secondary-text-color); }
@@ -1593,11 +1638,11 @@ svg circle.md { fill:#263040; stroke:none; } svg .ml { fill:#e8eefa; stroke:none
 .lmenu { position:absolute; left:0; top:0; z-index:6; min-width: 230px; box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain; background: var(--card-background-color, #fff); color: var(--primary-text-color); border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.35); padding: 10px 6px; font-size:14px; }
 .lmenu h4 { margin: 2px 10px 6px; font-size:13px; font-weight:500; color: var(--secondary-text-color); }
 .lmenu button { display:flex; align-items:center; gap:10px; width:100%; border:0; background:transparent; color:inherit; font: inherit; padding: 7px 10px; border-radius: 8px; cursor:pointer; text-align:left; --mdc-icon-size: 20px; }
-.lmenu button:hover { background: var(--secondary-background-color); }
+@media (hover: hover) and (pointer: fine) { .lmenu button:hover { background: var(--secondary-background-color); } }
+/* the Night row comes and goes with Light levels: it keeps its place in the width */
 .lmenu .lnight { display:flex; align-items:center; gap:10px; padding: 7px 10px; }
-.lmenu .lnight input { flex:1; min-width:90px; accent-color: var(--primary-color); }
-.lmenu button.dis { opacity:.45; cursor:default; }
-.lmenu button.dis:hover { background:transparent; }
+.lmenu .lnight ha-icon { flex:none; } .lmenu .lnight span { white-space:nowrap; }
+.lmenu .lnight input { flex:1 1 90px; width:90px; min-width:90px; accent-color: var(--primary-color); }
 .lmenu button ha-icon.eye { color: var(--secondary-text-color); }
 .lmenu button.on ha-icon.eye { color: var(--dfc-accent); }
 .lmenu .sl { padding: 6px 10px 2px; display:flex; flex-direction:column; gap:4px; font-size:13px; }
@@ -1716,9 +1761,9 @@ svg.tbf { position:absolute; inset:0; width:100%; height:100%; } svg.tbf polygon
 .chip.rd { padding: 5px 9px; }
 .chip.rd .tc, .chip.cl2 .tc { display:flex; flex-direction:column; align-items:flex-end; line-height:1.15; }
 .chip.rd .tc { align-items:center; }
-.chip.rd .lxs { color:#f2a93b; margin-right:3px; } .chip.rd .lxs.dk { color:#8fa3e8; } /* CD3 / CD14: light readings in Lights */
-.chip.rd .lxu { font-size:.62em; font-weight:400; opacity:.75; margin-left:2px; align-self:flex-end; padding-bottom:.12em; }
-.chip.rd .t { font-size: calc(var(--dfc-chipsize, 34px) * .44); font-weight:500; white-space:nowrap; display:flex; align-items:center; gap:1px; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .38); }
+.chip.rd .lxs, .lxr .lxs { color:#f2a93b; margin-right:3px; } .chip.rd .lxs.dk, .lxr .lxs.dk { color:#8fa3e8; } /* CD3 / CD14: light readings in Lights */
+.chip.rd .lxu, .lxr .lxu { font-size:.62em; font-weight:400; opacity:.75; margin-left:2px; align-self:flex-end; padding-bottom:.12em; }
+.chip.rd .t, .lxr .t { font-size: calc(var(--dfc-chipsize, 34px) * .44); font-weight:500; white-space:nowrap; display:flex; align-items:center; gap:1px; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .38); }
 .chip.rd .h { font-size: calc(var(--dfc-chipsize, 34px) * .31); opacity:.8; white-space:nowrap; display:flex; align-items:center; gap:1px; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .32); }
 .narrow .chip.cl2 .mw { display:none; }
 /* highlight from a popup list */

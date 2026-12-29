@@ -352,7 +352,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (q.length) return q.slice(0, 1);
     if (ov === "health") return item.main_entity ? [this._offChip(item, name)] : []; // shows only when offline
     // 0.12.9: as it would look once shown (added): as itself, never a settings / technical value.
-    const sp = this._asItself(item, name, this._addedLead(item));
+    const sp = this._asItself(item, name, (ov === "lights" && this._lvlCands(item)[0]) || this._addedLead(item), ov);
     return sp ? [this._withExtras(sp, item, ov)] : [];
   },
 

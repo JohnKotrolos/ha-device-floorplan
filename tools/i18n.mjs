@@ -1,243 +1,98 @@
-// 0.14 (L1): validates translations against the English source and literal dfT("key") calls.
-// Runtime-built keys (dfT(`chip.n_${x}`)) are listed for manual checking.
+// Checks the texts (src/i18n) and the code that uses them. `node tools/i18n.mjs`; GitHub runs it on every change.
+//  Errors: a key the code uses that isn't in en.json; a key a language has and English hasn't; a place ({name}), mark ({b})
+//  or label name ({@key}) that is in one and not in the other; HTML or a straight double quote in a translation; a
+//  plural form the language doesn't have; a glossary name written otherwise (glossary.json); a name that stays
+//  English translated; the sketch page's English different from en.json.
+//  Listed only: texts a language has no translation for (they show in English).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const rootDirectory = fileURLToPath(new URL("..", import.meta.url));
-const i18nDirectory = join(rootDirectory, "src", "i18n");
-const sourceDirectories = ["card", "panel"];
-const englishLanguageCode = "en";
+const root = fileURLToPath(new URL("..", import.meta.url));
+const dir = join(root, "src", "i18n");
+const load = (l) => JSON.parse(readFileSync(join(dir, `${l}.json`), "utf8"));
+const en = load("en");
+const glossary = JSON.parse(readFileSync(join(root, "tools", "glossary.json"), "utf8"));
+const errors = [];
+const err = (l, key, what) => errors.push(`${l}: ${key}: ${what}`);
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const HTML = /<\/?(a|b|i|p|em|br|hr|div|span|strong|small|img|svg|script|style|button|code|kbd|ul|li)\b/i;
+const CATS = new Set(["zero", "one", "two", "few", "many", "other"]);
+const isPlural = (v) => isObj(v) && Object.keys(v).every((k) => CATS.has(k));
+const marks = (s) => (String(s).match(/\{[^{}]*\}/g) || []).sort();
+const flat = (v) => (isObj(v) ? Object.values(v).flatMap(flat) : [String(v)]);
 
-/** @typedef {Record<string, string | Record<string, string>>} TranslationDictionary */
-
-/**
- * Reads and parses a language file from the i18n directory.
- *
- * @param {string} languageCode - The language file name without its extension.
- * @returns {TranslationDictionary} The parsed translations.
- */
-function loadTranslations(languageCode) {
-  const path = join(i18nDirectory, `${languageCode}.json`);
-  return JSON.parse(readFileSync(path, "utf8"));
-}
-
-/**
- * Finds literal translation keys referenced by the card and panel source files.
- *
- * @returns {Set<string>} The set of literal keys passed to dfT().
- */
-function findUsedTranslationKeys() {
-  const usedKeys = new Set();
-  const keyPattern = /dfT\("([^"]+)"/g;
-
-  for (const directory of sourceDirectories) {
-    const directoryPath = join(rootDirectory, "src", directory);
-    const sourceFiles = readdirSync(directoryPath).filter((file) => file.endsWith(".js"));
-
-    for (const file of sourceFiles) {
-      const source = readFileSync(join(directoryPath, file), "utf8");
-      for (const match of source.matchAll(keyPattern)) usedKeys.add(match[1]);
-    }
+// ---------------------------------------------------------------- the keys the code uses
+const used = new Set();
+const built = new Set(); // dfT(`chip.n_${x}`): its fixed beginning
+for (const d of ["card", "panel", "shared"]) {
+  for (const f of readdirSync(join(root, "src", d)).filter((x) => x.endsWith(".js"))) {
+    const s = readFileSync(join(root, "src", d, f), "utf8");
+    for (const m of s.matchAll(/\bdf[TH]\("([^"]+)"/g)) used.add(m[1]);
+    for (const m of s.matchAll(/\bdf[TH]\(`([^`$]+)\$\{/g)) built.add(m[1]);
   }
-
-  return usedKeys;
+}
+for (const k of used) if (!(k in en)) err("en", k, "used in the code, not in en.json");
+for (const [k, v] of Object.entries(en)) for (const s of flat(v)) {
+  for (const m of s.matchAll(/\{@([\w.]+)\}/g)) if (!(m[1] in en)) err("en", k, `names ${m[1]}, which doesn't exist`);
+  if (HTML.test(s)) err("en", k, "HTML in a text (use {b}…{/b})");
 }
 
-/**
- * Returns the own enumerable keys of a dictionary-like value.
- *
- * @param {object | null | undefined} value - The value to inspect.
- * @returns {string[]} The value's own keys, or an empty list.
- */
-function getKeys(value) {
-  return value == null ? [] : Object.keys(value);
+// ---------------------------------------------------------------- the sketch page's own English
+{
+  const html = readFileSync(join(root, "custom_components/device_floorplan/frontend/guide/sketch.html"), "utf8");
+  const plain = (s) => s.replace(/<(\/?)(b|em)>/g, "{$1$2}").replace(/&amp;/g, "&").replace(/&quot;/g, '"');
+  for (const m of html.matchAll(/data-t="(\w+)">([\s\S]*?)<\/(?:h1|h2|p|span|figcaption|button|div)>/g)) {
+    if (en[`ed.sketch.${m[1]}`] !== plain(m[2])) err("en", `ed.sketch.${m[1]}`, "guide/sketch.html says it otherwise");
+  }
 }
 
-/**
- * Checks whether a value is a non-null, non-array object used for plural forms.
- *
- * @param {unknown} value - The value to inspect.
- * @returns {boolean} True when the value is a plain plural-form object.
- */
-function isPluralForms(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-/**
- * Extracts and sorts interpolation placeholders from a string.
- *
- * @param {string} value - The translated string.
- * @returns {string[]} The sorted placeholder names.
- */
-function getPlaceholders(value) {
-  return [...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
-}
-
-/**
- * Compares a localized value with its English source, using English other as
- * the matching English category, or English other for locale-only categories.
- *
- * @param {string} key - The translation key or plural-form path.
- * @param {unknown} sourceValue - The English value.
- * @param {unknown} translatedValue - The localized value.
- * @param {Set<string>} allowedPluralForms - Plural categories supported by the locale.
- * @param {string[]} errors - The error list to append validation issues to.
- * @returns {void}
- */
-function compareTranslationValue(key, sourceValue, translatedValue, allowedPluralForms, errors) {
-  const sourceIsPlural = isPluralForms(sourceValue);
-  const translationIsPlural = isPluralForms(translatedValue);
-  const sourceIsArray = Array.isArray(sourceValue);
-  const translationIsArray = Array.isArray(translatedValue);
-
-  if (sourceIsPlural !== translationIsPlural || sourceIsArray !== translationIsArray || typeof sourceValue !== typeof translatedValue) {
-    const expectedType = sourceIsPlural ? "plural forms" : sourceIsArray ? "array" : typeof sourceValue;
-    const actualType = translationIsPlural ? "plural forms" : translationIsArray ? "array" : typeof translatedValue;
-    errors.push(key + ": expected " + expectedType + ", got " + actualType);
+// ---------------------------------------------------------------- one language
+function compare(l, key, a, b, cats) {
+  if (isObj(a) && !isPlural(a)) { // one sentence per kind ({floor, plan})
+    if (!isObj(b)) return err(l, key, "needs one text per kind");
+    for (const k of Object.keys(a)) if (k in b) compare(l, `${key}.${k}`, a[k], b[k], cats); else err(l, `${key}.${k}`, "missing");
+    for (const k of Object.keys(b)) if (!(k in a)) err(l, `${key}.${k}`, "English has no such kind");
     return;
   }
-
-  if (!sourceIsPlural) {
-    if (!sameValues(getPlaceholders(String(sourceValue)), getPlaceholders(String(translatedValue)))) {
-      errors.push(key + ": placeholders differ");
-    }
+  if (isObj(b)) {
+    if (!isPlural(a) && !String(a).includes("{n}")) return err(l, key, "plural forms, but English counts nothing here");
+    for (const c of Object.keys(b)) if (!cats.has(c)) err(l, key, `this language has no plural form "${c}"`);
+    if (!("other" in b)) err(l, key, 'plural form "other" is missing');
+    for (const [c, s] of Object.entries(b)) one(l, `${key}.${c}`, isObj(a) ? a[c] ?? a.other : a, s, c === "one" && isObj(a) ? a.one : null);
     return;
   }
-
-  if (!Object.hasOwn(sourceValue, "other")) {
-    errors.push(key + ": English source is missing required plural form other");
-    return;
-  }
-  if (!Object.hasOwn(translatedValue, "other")) {
-    errors.push(key + ": missing required plural form other");
-  }
-
-  for (const form of getKeys(translatedValue)) {
-    if (!allowedPluralForms.has(form)) {
-      errors.push(key + ": unsupported plural form " + form);
-      continue;
-    }
-    const sourceForm = Object.hasOwn(sourceValue, form) ? sourceValue[form] : sourceValue.other;
-    compareTranslationValue(key + "." + form, sourceForm, translatedValue[form], allowedPluralForms, errors);
+  if (isObj(a)) return cats.size > 1 ? err(l, key, "needs plural forms") : one(l, key, a.other, b);
+  one(l, key, a, b);
+}
+const bare = (x) => x.normalize("NFD").replace(/[\u0300\u0301]/g, "").normalize("NFC"); // without accents (ενοποίηση, ενοποιημένη)
+function one(l, key, a, b, alt = null) {
+  if (typeof b !== "string" || !b.trim()) return err(l, key, "empty");
+  const same = (x) => JSON.stringify(marks(x)) === JSON.stringify(marks(b));
+  const noN = (x) => marks(x).filter((m) => m !== "{n}").join() === marks(b).filter((m) => m !== "{n}").join();
+  if (((glossary.norefs || {})[l] || []).includes(key)) a = a.replace(/\{@[^}]*\}/g, (m) => (b.includes(m) ? m : "")); // John's wording describes the label instead of quoting it
+  if (!same(a) && !(alt && same(alt)) && !(/\.(one|two|zero)$/.test(key) && noN(a))) err(l, key, `places differ: ${marks(a).join(" ") || "none"} / ${marks(b).join(" ") || "none"}`);
+  if (HTML.test(b)) err(l, key, "HTML in a text");
+  if (b.includes('"')) err(l, key, 'a straight " (use the language\'s own quotes)');
+  for (const w of glossary.keep) if (a.includes(w) && !b.includes(w)) err(l, key, `"${w}" stays in English`);
+  const plain = glossary.keep.reduce((x, w) => x.replaceAll(w, ""), a.replace(/\{@[^}]*\}/g, ""));
+  for (const [term, t] of Object.entries(glossary.terms)) {
+    if (!new RegExp(`(?<![\\w-])${term}(?![\\w-])`).test(plain) || (glossary.free[l] || []).includes(key)) continue;
+    const want = [].concat(t[l]);
+    if (!want.some((w) => new RegExp(w, "iu").test(bare(b)))) err(l, key, `"${term}" is "${want[0]}" (${b.slice(0, 70)})`);
   }
 }
-
-/**
- * Gets the plural categories supported by the language engine for a locale.
- *
- * @param {string} languageCode - The locale code from the language file name.
- * @param {string[]} errors - The error list to append an invalid locale issue to.
- * @returns {Set<string>} The locale's supported plural categories.
- */
-function getAllowedPluralForms(languageCode, errors) {
-  try {
-    return new Set(new Intl.PluralRules(languageCode).resolvedOptions().pluralCategories);
-  } catch (_error) {
-    errors.push(languageCode + ": invalid locale for Intl.PluralRules");
-    return new Set(["other"]);
-  }
+for (const f of readdirSync(dir).filter((x) => x.endsWith(".json") && x !== "en.json").sort()) {
+  const l = f.replace(/\.json$/, ""), t = load(l);
+  const cats = new Set(new Intl.PluralRules(l).resolvedOptions().pluralCategories);
+  const missing = Object.keys(en).filter((k) => !(k in t));
+  for (const k of Object.keys(t)) if (!(k in en)) err(l, k, "English has no such text");
+  for (const k of Object.keys(en)) if (k in t) compare(l, k, en[k], t[k], cats);
+  console.log(`${l}: ${Object.keys(en).length - missing.length} of ${Object.keys(en).length} texts${missing.length ? `; shown in English: ${missing.slice(0, 20).join(", ")}${missing.length > 20 ? " …" : ""}` : ""}`);
 }
-
-/**
- * Compares two values by their JSON representation.
- *
- * @param {unknown} first - The first value.
- * @param {unknown} second - The second value.
- * @returns {boolean} True when both values have the same JSON representation.
- */
-function sameValues(first, second) {
-  return JSON.stringify(first) === JSON.stringify(second);
-}
-
-/**
- * Validates a language's keys, locale-supported plural forms, value shapes and placeholders.
- *
- * @param {string} languageCode - The language being checked.
- * @param {TranslationDictionary} englishTranslations - The English source dictionary.
- * @returns {{ languageCode: string, translatedKeyCount: number, totalKeyCount: number, errors: string[] }} The validation report.
- */
-function validateLanguage(languageCode, englishTranslations) {
-  const translations = loadTranslations(languageCode);
-  const englishKeys = getKeys(englishTranslations);
-  const translatedKeys = getKeys(translations);
-  const errors = [];
-  const allowedPluralForms = getAllowedPluralForms(languageCode, errors);
-
-  for (const key of englishKeys) {
-    if (!Object.hasOwn(translations, key)) errors.push(`${key}: missing key`);
-  }
-  for (const key of translatedKeys) {
-    if (!Object.hasOwn(englishTranslations, key)) errors.push(`${key}: extra key`);
-  }
-  for (const key of englishKeys) {
-    if (Object.hasOwn(translations, key)) {
-      compareTranslationValue(key, englishTranslations[key], translations[key], allowedPluralForms, errors);
-    }
-  }
-
-  return {
-    languageCode,
-    translatedKeyCount: englishKeys.length - englishKeys.filter((key) => !Object.hasOwn(translations, key)).length,
-    totalKeyCount: englishKeys.length,
-    errors,
-  };
-}
-
-/**
- * Prints a language validation report and its detailed errors.
- *
- * @param {{ languageCode: string, translatedKeyCount: number, totalKeyCount: number, errors: string[] }} report - The validation report.
- * @returns {void}
- */
-function printLanguageReport(report) {
-  const { languageCode, translatedKeyCount, totalKeyCount, errors } = report;
-  const result = errors.length ? `${errors.length} error(s)` : "structure and placeholders match";
-  console.log(`${languageCode}: ${translatedKeyCount}/${totalKeyCount} keys; ${result}`);
-  for (const error of errors) console.error(`  ${languageCode}: ${error}`);
-}
-
-/**
- * Prints English keys that have no literal source reference, which may be built at runtime.
- *
- * @param {TranslationDictionary} englishTranslations - The English source dictionary.
- * @param {Set<string>} usedKeys - Literal translation keys found in source files.
- * @returns {void}
- */
-function printUnusedEnglishKeys(englishTranslations, usedKeys) {
-  const unusedKeys = getKeys(englishTranslations).filter((key) => !usedKeys.has(key));
-  if (unusedKeys.length) {
-    console.log(`en keys not found as dfT("…") (built at run time?): ${unusedKeys.join(", ")}`);
-  }
-}
-
-/**
- * Runs translation validation and returns the process exit code.
- *
- * @returns {number} Zero when all checks pass; otherwise, one.
- */
-function main() {
-  const englishTranslations = loadTranslations(englishLanguageCode);
-  const usedKeys = findUsedTranslationKeys();
-  let failed = false;
-
-  for (const key of usedKeys) {
-    if (!Object.hasOwn(englishTranslations, key)) {
-      console.error(`missing in en.json: ${key}`);
-      failed = true;
-    }
-  }
-
-  const languageFiles = readdirSync(i18nDirectory).filter((file) => file.endsWith(".json") && file !== `${englishLanguageCode}.json`);
-  for (const file of languageFiles) {
-    const languageCode = file.replace(/\.json$/, "");
-    const report = validateLanguage(languageCode, englishTranslations);
-    printLanguageReport(report);
-    if (report.errors.length) failed = true;
-  }
-
-  printUnusedEnglishKeys(englishTranslations, usedKeys);
-  return failed ? 1 : 0;
-}
-
-process.exitCode = main();
+const named = new Set(Object.values(en).flatMap(flat).flatMap((s) => [...s.matchAll(/\{@([\w.]+)\}/g)].map((m) => m[1])));
+const idle = Object.keys(en).filter((k) => !used.has(k) && !named.has(k) && !/^(ntf|ed\.(srv|kind|sketch))\./.test(k) && ![...built].some((b) => k.startsWith(b)));
+if (idle.length) console.log(`in en.json, not found in the code: ${idle.join(", ")}`);
+for (const e of errors.slice(0, 200)) console.error(`  ${e}`);
+if (errors.length) console.error(`${errors.length} error(s)`);
+process.exitCode = errors.length ? 1 : 0;

@@ -56,8 +56,8 @@ const DF_GEO = (() => {
 /** Map sources. Street: Home Assistant's own map tiles (2026.9+, OpenStreetMap through HA's proxy and cache).
  *  Aerial: a place kept for a provider whose terms allow it (Esri asked, 14 Dec); off until then, no address. */
 const DF_TILE_SOURCES = {
-  street: { name: "Street", attr: "© OpenStreetMap contributors", maxZ: 19, minZ: 1, ha: true },
-  aerial: { name: "Aerial", attr: "", maxZ: 23, minZ: 1, off: true, why: "Aerial imagery isn't available yet." },
+  street: { attr: "© OpenStreetMap contributors", maxZ: 19, minZ: 1, ha: true },
+  aerial: { attr: "", maxZ: 23, minZ: 1, off: true },
 };
 
 /** One tile address per source, with Home Assistant's token, shared by every map of the page. */
@@ -67,7 +67,7 @@ const dfTiles = {
   async get(hass, id = "street", fresh = false) {
     if (typeof window !== "undefined" && window.__dfTileFixture) return { minZ: 1, ...window.__dfTileFixture };
     const src = DF_TILE_SOURCES[id];
-    if (!src || src.off) return { none: true, why: src ? src.why : "Unknown map." };
+    if (!src || src.off) return { none: true, why: src ? dfT("ed.geo.why_aerial") : dfT("ed.geo.why_unknown") };
     const c = this._c[id];
     if (c && !fresh && (c.none || Date.now() - c.at < 30 * 60000)) return c.p ? c.p : c;
     if (c && fresh && Date.now() - c.at < 60000) return c.p ? c.p : c; // a new token at most once a minute
@@ -81,7 +81,7 @@ const dfTiles = {
           : (z, x, y) => `/api/map_tiles/raster/${z}/${x}/${y}.png?token=${encodeURIComponent(tok)}`;
         return { url, attr: src.attr, maxZ: src.maxZ, minZ: src.minZ, at: Date.now() };
       } catch (_e) {
-        return { none: true, why: "The map needs Home Assistant 2026.9 or newer, with its Map tiles.", at: Date.now() };
+        return { none: true, why: dfT("ed.geo.why_ha"), at: Date.now() };
       }
     })();
     this._c[id] = { p, at: Date.now() };

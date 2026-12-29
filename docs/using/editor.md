@@ -1,6 +1,6 @@
 # The editor
 
-The editor has a header with your floors, the three steps, the plan, and a list on the right. It always fits the window: the plan grows or shrinks to use the space that is left, and the legend under it always stays visible.
+The editor has a header with your floors, the four steps, the plan, and a list on the right. It always fits the window: the plan grows or shrinks to use the space that is left, and the legend under it always stays visible.
 
 ![The editor while placing devices](/screens/place-auto.webp){.shot}
 
@@ -12,6 +12,20 @@ The editor has a header with your floors, the three steps, the plan, and a list 
 - **✓ I'm ready** appears after the first device is placed. See [I'm ready](/using/ready).
 - **Undo / Redo**.
 - **⚙ Settings & tools**: **Build your property** (or **Manage property**, see [Property](/using/property)), **Device inclusion** (which devices are offered), **AI assistants**, a new **Floorplan Dashboard** or **Mobile dashboard**, and **Show introduction**.
+
+### Language
+
+**⚙ Settings & tools → Editor settings → Language.** The Floorplan Editor speaks **English, Greek, German, Ukrainian and Simplified Chinese**.
+
+- **Automatic** follows your Home Assistant language. If Device Floorplan doesn't have that language, it shows English.
+- Choose a language to use the Floorplan Editor in it, whatever Home Assistant's language is. The choice is yours alone: it is saved with your Home Assistant user, not with the plan.
+- **Your dashboards are not affected.** The cards and their settings always follow the Home Assistant language of the person looking at them, so everyone at home sees them in their own.
+- Numbers follow the language too: *1.25 m* in English is *1,25 m* in German.
+- Names you or Device Floorplan already saved, such as a floor or a room, stay as they are.
+
+Auto-Shape, Re-Shape, Home Replay and Floorplan Editor keep their English names in every language, so you find them under the same name here in the guide.
+
+Greek is checked by Device Floorplan's author. German, Ukrainian and Chinese have not been checked by a native speaker yet: if a word is wrong or could be better, please [open an issue](https://github.com/JohnKotrolos/ha-device-floorplan/issues) or send a pull request.
 
 ## Steps
 

@@ -107,10 +107,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 
   /** 0.12.6: a device drawn as itself, the look of the overlay that owns its kind (Live and own overlays). */
-  _asItself(item, name, lead) {
+  _asItself(item, name, lead, ov = this._overlay) {
     const hass = this._hass;
     const st = lead && hass.states[lead];
     if (!st) return null;
+    const lvl = this._lvl(item, ov, lead);
+    if (lvl) return { ...this._chipSpec(item, name, { lines: [lvl.text], ents: [lead], kind: "reading" }), rd: { lx: lvl.text, unit: "", dark: lvl.dark } };
     const k = kindOf(lead, st);
     if (domainOf(lead) === "climate") return this._climateChip(item, name, lead, null, null, { compact: true });
     if (k === "temperature" || k === "humidity") {
@@ -159,7 +161,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const st = this._hass.states[eid];
     if (!st || !live(st)) return "—";
     try {
-      if (this._hass.formatEntityState) return this._hass.formatEntityState(st);
+      if (this._hass.formatEntityState) return dfEntState(this._hass, st);
     } catch (_e) {
       /* fall back */
     }
@@ -172,6 +174,34 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const hass = this._hass, all = this._allowed(item).filter((e) => hass.states[e] && dfcCat(e) !== "diagnostic");
     const kind = (e) => luxKind(e, hass.states[e]);
     return all.find((e) => kind(e) === "num") || all.find((e) => kind(e) === "state") || null;
+  },
+
+  /** CD62: the plain numbers and light sensors a device can show in Lights; Home Assistant's own "light level" first. */
+  _lvlCands(item) {
+    const hass = this._hass, own = (e) => ((hass.entities || {})[e] || {}).translation_key === "light_level";
+    return this._allowed(item).filter((e) => hass.states[e] && !this._aux(e) && (plainNum(e, hass.states[e]) || luxKind(e, hass.states[e]))).sort((x, y) => own(y) - own(x));
+  },
+
+  /** CD62: "Shows Dark / Light" chosen for this number, in this overlay: { dark, text }, else null. */
+  _lvl(item, ov, e) {
+    const m = (this._per(item, ov).lvl || {})[e], st = this._hass.states[e];
+    if (m == null || !num(m) || !plainNum(e, st) || !live(st) || !num(st.state)) return null;
+    const dark = Number(st.state) <= Number(m);
+    return { dark, text: dark ? dfT("lux.dark") : dfT("lux.light") };
+  },
+
+  /** CD65: is this entity a light sensor's reading (known as one, or shown as Dark / Light)? */
+  _isLightRead(item, ov, e) {
+    const st = this._hass.states[e];
+    return !!luxKind(e, st) || ((this._hass.entities || {})[e] || {}).translation_key === "light_level" || !!this._lvl(item, ov, e);
+  },
+
+  /** The reading card of a light sensor: its number or word, "lx" only for real lux, a moon when dark. */
+  _luxRd(item, ov, e) {
+    const st = this._hass.states[e], lvl = this._lvl(item, ov, e);
+    if (lvl) return { lx: lvl.text, unit: "", dark: lvl.dark };
+    const word = luxKind(e, st) === "state", u = (st.attributes.unit_of_measurement || "").toLowerCase();
+    return { lx: this._fmtLux(e), unit: !word && (u === "lx" || u === "lux") ? "lx" : "", dark: word && live(st) && !luxLit(e, st) };
   },
 
   /** CD3: a lux reading, whole numbers with the viewer's thousands separator ("1,240"); "—" when offline.
@@ -297,12 +327,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
       setTimeout(() => Promise.resolve(this._rp.loading).catch(() => {}).then(() => this._rpLoad()).then(seek), 0);
     }
     this._popup = null;
-    this._menu = false;
+    this._menuShut();
     this._update(true);
   },
 
   _update(force = false) {
     if (!this._hass || !this._config || !this.shadowRoot) return;
+    if (this._dm) return; // CD58: a lamp is being dimmed; the card is drawn again when it ends
     // Nothing to do while nobody can see it: catch up when visible again (#72).
     if (document.hidden || !this.isConnected) {
       this._dirty = true;
@@ -553,7 +584,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     for (const el of this.shadowRoot.querySelectorAll("[data-ent]")) {
       el.hass = this._hass;
-      el.stateObj = this._hass.states[el.dataset.ent];
+      const eso = this._hass.states[el.dataset.ent];
+      el.stateObj = el.dataset.lit && eso ? { ...eso, state: "on" } : eso; // the Night simulation: the lit icon
     }
     const img = this.shadowRoot.querySelector("img.plan");
     if (img && a.image_fallback_url && !this._imgFailed && !img._dfErr) {
@@ -614,6 +646,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const menu = this.shadowRoot.querySelector(".lmenu");
     if (!card || !btn || !menu) return;
     const c = card.getBoundingClientRect();
+    const at = this._menuAt, top = menu.scrollTop;
     // 0.8.1: a long menu scrolls inside the card.
     menu.style.maxHeight = `${Math.max(120, c.height - 12)}px`;
     const b = btn.getBoundingClientRect();
@@ -651,7 +684,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
       y = b.top - m.height - 8;
     }
     x = Math.max(c.left + 6, Math.min(c.right - m.width - 6, x));
+    // CD60: beside a side bar the menu is centred on its button when it opens; a group opening in it only makes it longer
+    if (at && (pos === "left" || pos === "right")) y = c.top + at.y;
     y = Math.max(c.top + 6, Math.min(c.bottom - m.height - 6, y));
+    this._menuAt = { x: x - c.left, y: y - c.top, h: Math.max(120, c.height - 12), s: at && at.s };
+    if (at && at.s && !top) menu.scrollTop = at.s; // a redraw keeps the place in a long menu
+    if (!menu._sc) { menu._sc = true; menu.addEventListener("scroll", () => this._menuAt && (this._menuAt.s = menu.scrollTop), { passive: true }); }
     menu.style.left = `${x - c.left}px`;
     menu.style.top = `${y - c.top}px`;
     menu.style.visibility = "visible";
@@ -771,7 +809,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     });
     box.addEventListener("pointerup", (e) => {
       // Zoomed in (or just pinched), a drag moves the plan, never the floor.
-      if (!st || this._floorStack().length < 2 || this._config.floor_swipe === false || (this._zoomBusy && this._zoomBusy())) return (st = null);
+      if (!st || this._floorStack().length < 2 || this._config.floor_swipe === false || this._held || (this._zoomBusy && this._zoomBusy())) return (st = null);
       const dx = e.clientX - st.x;
       const dy = e.clientY - st.y;
       const fast = Date.now() - st.t < 700;

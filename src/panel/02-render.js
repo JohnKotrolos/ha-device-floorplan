@@ -2,6 +2,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   // ---------------------------------------------------------------- render
   _render() {
+    if (!this._langOk) return; // its texts are still loading
     // 0.15.8: another device selected: what was open in place for the last one closes
     if (this._openFor !== this.s.sel) {
       this._openFor = this.s.sel;
@@ -29,7 +30,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const ctl = document.createElement("div");
         ctl.className = "dzctl";
         // It zooms the view only; the titles say so.
-        ctl.innerHTML = `<button data-act="dzz" data-v="out" aria-label="Zoom the view out" title="Zoom the view out (nothing changes size)">−</button><span></span><button data-act="dzz" data-v="in" aria-label="Zoom the view in" title="Zoom the view in (nothing changes size)">+</button><button data-act="dzz" data-v="fit" aria-label="Fit the view" title="Fit the view">Fit</button>`;
+        ctl.innerHTML = `<button data-act="dzz" data-v="out" aria-label="${dfH("ed.g.zoom_the_view_out")}" title="${dfH("ed.g.zoom_the_view_out_nothing_changes")}">−</button><span></span><button data-act="dzz" data-v="in" aria-label="${dfH("ed.g.zoom_the_view_in")}" title="${dfH("ed.g.zoom_the_view_in_nothing_changes")}">+</button><button data-act="dzz" data-v="fit" aria-label="${dfH("ed.g.fit_the_view")}" title="${dfH("ed.g.fit_the_view")}">${dfH("ed.g.fit")}</button>`;
         st.appendChild(ctl);
       }
       this._dzShow(st);
@@ -152,7 +153,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._renderNow0();
     } catch (err) {
       console.error("Device Floorplan:", err);
-      if (!this.shadowRoot.getElementById("dferr")) this._app.insertAdjacentHTML("beforeend", `<div class="toast" id="dferr" role="alert"><span>Something went wrong while drawing the Editor.</span><button data-act="pagereload">Reload</button></div>`);
+      if (!this.shadowRoot.getElementById("dferr")) this._app.insertAdjacentHTML("beforeend", `<div class="toast" id="dferr" role="alert"><span>${dfH("ed.g.something_went_wrong_while_drawing_the")}</span><button data-act="pagereload">${dfH("ed.g.reload")}</button></div>`);
     }
   },
 
@@ -354,6 +355,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** 0.14.9.13: one header row while the tabs fit; two rows (tabs below) as soon as they'd be cut; the ⌄ list of
    * all plans when even the full-width row is too short. Measured, so it works for any number of floors. */
   _fitHeader() {
+    this._fitSteps();
+    this._fitViews();
     const h = this.shadowRoot && this.shadowRoot.querySelector("header");
     const t = h && h.querySelector(".tabs");
     if (!t) return;
@@ -361,6 +364,33 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     h.classList.remove("two", "cut");
     if (cut()) h.classList.add("two");
     if (cut()) h.classList.add("cut");
+  },
+
+  /** The view tabs of the side panel: whole words; too narrow for the language: "More" becomes ⋯, then a second row. */
+  _fitViews() {
+    for (const nav of this.shadowRoot ? this.shadowRoot.querySelectorAll(".vnav") : []) {
+      nav.classList.remove("tight", "wrap");
+      for (const c of ["tight", "wrap"]) if (nav.scrollWidth > nav.clientWidth + 1) nav.classList.add(c);
+    }
+  },
+
+  /** The step row (TR20): short names for all steps when the full ones don't fit beside the buttons; the full name in the hover text. */
+  _fitSteps() {
+    const bar = this.shadowRoot && this.shadowRoot.querySelector(".toolbar"), names = bar ? bar.querySelectorAll(".stlong, .stname") : [];
+    if (!names.length) return;
+    bar.classList.remove("short", "tiny");
+    const g = bar.querySelector(".rguide");
+    const cut = () => { // its buttons may also run out on the left, over the steps
+      const box = g && g.getBoundingClientRect();
+      return bar.scrollWidth > bar.clientWidth + 1 || !!box && [...g.children].some((c) => { const r = c.getBoundingClientRect(); return r.width && (r.left < box.left - 1 || r.right > box.right + 1); });
+    };
+    for (const c of ["short", "tiny"]) if (cut()) bar.classList.add(c);
+    const short = bar.classList.contains("short");
+    for (const n of names) {
+      const b = n.parentElement;
+      if (short && !b.title) b.title = b.dataset.full = n.textContent;
+      else if (!short && b.dataset.full) { b.removeAttribute("title"); delete b.dataset.full; }
+    }
   },
 
   _sizeViewport() {
@@ -477,7 +507,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       try {
         await import(`${STATIC}/device-floorplan-card.js?v=${VERSION}`);
       } catch (_e) {
-        box.textContent = "Could not load the card.";
+        box.textContent = dfT("ed.g.could_not_load_the_card");
         return;
       }
     }
@@ -498,10 +528,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** The scale's status, in one wording (Measurements panel; the toolbar only while the panel is hidden). */
   _scaleStat() {
     const sc = this._scale();
-    if (!sc.x) return this._stat("off", "Not measured");
+    if (!sc.x) return this._stat("off", dfT("ed.g.not_measured"));
     // 0.15.7: what has been achieved, and nothing else. A second measurement is optional and two scales that differ
     // are information (the Scale difference row), so neither is a warning.
-    return sc.h && sc.v ? this._stat("ok", "Both directions measured") : "";
+    return sc.h && sc.v ? this._stat("ok", dfT("ed.g.both_directions_measured")) : "";
   },
 
   _iconHtml(d) {
@@ -531,8 +561,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _html0() {
     const s = this.s;
-    if (s.loading) return `<div class="welcome"><p>Loading…</p></div>`;
-    if (s.error) return `${this._headerHtml(true)}<div class="welcome"><div class="dialog"><h2>Could not load</h2><p class="err">${esc(s.error)}</p><div class="acts"><button class="btn primary" data-act="reload">Try again</button></div></div></div>`;
+    if (s.loading) return `<div class="welcome"><p>${dfH("ed.g.loading")}</p></div>`;
+    if (s.error) return `${this._headerHtml(true)}<div class="welcome"><div class="dialog"><h2>${dfH("ed.g.could_not_load")}</h2><p class="err">${esc(s.error)}</p><div class="acts"><button class="btn primary" data-act="reload">${dfH("ed.g.try_again")}</button></div></div></div>`;
     // First run: create the plan first, then choose which kinds of devices go on it.
     if (!this.plans.length) return `${this._headerHtml(true)}<div class="welcome">${this._planFormHtml("create", true)}</div>${this._modalHtml()}${this._menuHtml()}`;
     if (!this.setupDone) return `${this._headerHtml(true)}${this._setupHtml()}`;
@@ -548,8 +578,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     };
     const restart = !this.backendVersion || this.backendVersion === VERSION ? ""
       : vcmp(this.backendVersion, VERSION) > 0
-        ? `<div class="restartbar">${this._stat("warn", RELOAD_MSG)} <button class="btn" data-act="pagereload">Reload page</button></div>`
-        : `<div class="restartbar">${this._stat("warn", RESTART_MSG)}</div>`;
+        ? `<div class="restartbar">${this._stat("warn", RELOAD_MSG())} <button class="btn" data-act="pagereload">${dfH("ed.g.reload_page")}</button></div>`
+        : `<div class="restartbar">${this._stat("warn", RESTART_MSG())}</div>`;
     return `${this._headerHtml(false)}${restart}<div class="body"><div class="lcol">${noImage ? "" : this._toolbarHtml()}
       <main>${this._planHtml()}</main></div>${noImage ? "" : this._sideHtml()}</div>${this.s.wn === "first" ? this._wnHtml() : ""}${noImage ? "" : this._qgHtml()}${this._toastHtml()}${this._modalHtml()}${this._menuHtml()}`;
   },

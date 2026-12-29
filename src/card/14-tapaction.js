@@ -27,14 +27,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const st = e && this._hass.states[e];
     const dm = e ? domainOf(e) : "";
     const dc = (st && st.attributes.device_class) || "";
-    if (this._applOf(item)) return "it's running";
-    if (dm === "cover" || ["door", "window", "opening", "garage_door", "garage"].includes(dc)) return "it's open";
-    if (["motion", "moving", "vibration"].includes(dc)) return "motion is detected";
-    if (["occupancy", "presence"].includes(dc)) return "someone is there";
-    if (dm === "media_player") return "it's playing";
-    if (dm === "lock") return "it's unlocked";
-    if (dm === "climate") return "it's running";
-    return "it's on";
+    if (this._applOf(item)) return dfT("set.it_s_running");
+    if (dm === "cover" || ["door", "window", "opening", "garage_door", "garage"].includes(dc)) return dfT("set.it_s_open");
+    if (["motion", "moving", "vibration"].includes(dc)) return dfT("set.motion_is_detected");
+    if (["occupancy", "presence"].includes(dc)) return dfT("set.someone_is_there");
+    if (dm === "media_player") return dfT("set.it_s_playing");
+    if (dm === "lock") return dfT("set.it_s_unlocked");
+    if (dm === "climate") return dfT("set.it_s_running");
+    return dfT("set.it_s_on");
   },
 
   /** Marker editing: ✕ on the selected marker hides it in this overlay (#108). */
@@ -131,7 +131,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
       return;
     }
     if (t.closest("[data-menu]")) {
-      this._menu = !this._menu;
+      if (this._menu) this._menuShut();
+      else this._menu = true;
       this._fopen = false;
       return this._update(true);
     }
@@ -186,7 +187,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (t.closest("[data-refresh]")) return this._refreshZha();
     if (t.closest("[data-fbtn]")) {
       this._fopen = true;
-      this._menu = false;
+      this._menuShut();
       return this._update(true);
     }
     const fl = t.closest("[data-floor]");
@@ -303,9 +304,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
       return;
     }
+    const lx = t.closest("[data-lexp]");
+    if (lx) {
+      this._lexp = this._lexp === lx.dataset.lexp ? null : lx.dataset.lexp; // CD60: one group open at a time
+      return this._update(true);
+    }
     const ly = t.closest("[data-lay]");
     if (ly) {
       const name = ly.dataset.lay;
+      if (this._layGroupTap(name)) return this._update(true);
       const ov = name === "house" ? "_all" : this._overlay; // 0.15: the house plan is one choice for every overlay
       const dflt = name === "rooms" ? this._roomsDefault(ov) : name === "house" ? this._houseDefault(this._a || (this._sensor() || {}).attributes || {}) : this._layerDefault(ov, name);
       this._setLayer(ov, name, !this._layerOn(ov, name, dflt), dflt);
@@ -323,7 +330,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     if (t.closest(".lmenu")) return;
     if (this._menu) {
-      this._menu = false;
+      this._menuShut();
       this._update(true);
       if (!t.closest("[data-k]")) return;
     }
@@ -569,6 +576,44 @@ Object.assign(DeviceFloorplanCard.prototype, {
   },
 
   /** Hold / right-click: Home Assistant's details (graphs for a phantom). In Edit markers it's only simulated. */
+  /** CD61: a right click beside an open DF window or the Layers menu closes it, as a click there does. */
+  _rightAway(el) {
+    const win = this._popup && el && el.classList.contains("pop") && !(this._pick && el.classList.contains("prev"));
+    if (!win && !(this._menu && !(el && el.closest(".lmenu")))) return;
+    if (win) this._popup = null;
+    else this._menuShut();
+    this._update(true);
+  },
+
+  /** CD60: a tap on a layer with sublayers, or on one of them. The eye: hides the layer; shows it with the parts as they
+   *  were chosen (none chosen: all). A part or extra chosen in a hidden layer shows the layer. */
+  _layGroupTap(name) {
+    const ov = this._overlay, on = (k) => this._layerOn(ov, k, this._layerDefault(ov, k)), set = (k, v) => this._setLayer(ov, k, v, this._layerDefault(ov, k));
+    const a = this._a || {};
+    const parts = name === "hc" || ["air", "rads", "ufh"].includes(name) && ov !== "energy" ? Object.entries(this._hcHas(a)).filter((x) => x[1]).map((x) => x[0])
+      : name === "cams" ? this._items(a).filter((it) => this._camOf(it)).map((it) => `cam:${it.id}`) : [];
+    if (name === "hc" || name === "cams") {
+      if (parts.length < 2 && name === "cams") return false;
+      const show = !(on(name) && parts.some(on));
+      set(name, show);
+      if (show && !parts.some(on)) for (const k of parts) set(k, true);
+      return true;
+    }
+    const owner = name.startsWith("cam:") ? "cams" : ["air", "rads", "ufh"].includes(name) ? "hc" : name === "llrooms" || name === "llsug" ? "levels" : null;
+    if (!owner) return false;
+    // in a hidden layer a tap shows the layer again: a part that was chosen stays chosen
+    const hidden = !on(owner);
+    set(name, hidden || !on(name));
+    if (hidden) set(owner, true);
+    return true;
+  },
+
+  _menuShut() {
+    this._menu = false;
+    this._lexp = null; // CD60: closing the menu closes its groups
+    this._menuAt = null;
+  },
+
   _holdEl(t) {
     if (t.dataset.oplk) this._opLockRun(t.dataset.oplk, true); // LK-2
     else if (t.dataset.op) this._opRun(t.dataset.op, true); // OM-1
@@ -613,15 +658,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
   /** 0.12.6: what a tap / long press does, in words (Edit markers, the card editor). */
   _actWords(s, hold) {
     const multi = (s.phantom || s.item.bond || s.item.phantom) && !this._rdPhantom(s);
-    const W = { "more-info": "details", toggle: "switch on / off", readings: "readings with history", navigate: "open a dashboard", popup: "a popup card", none: "nothing", press: "press a button", network: "network info", robot: "robot panel", info: "info card" };
     if (hold) {
       const h = this._holdAction(s);
-      if (h && h !== "default") return W[h] || h;
-      return this._rdPhantom(s) ? "info card" : s.phantom ? "graphs" : this._lampBond(s.item) ? "info card" : "details";
+      if (h && h !== "default") return h;
+      return this._rdPhantom(s) ? "info" : s.phantom ? "graphs" : this._lampBond(s.item) ? "info" : "more-info";
     }
-    if (this._lampBond(s.item) && !this._dev(s.item.id).tap && !this._per(s.item, this._overlay).tap) return "switch all";
-    if (multi && !this._per(s.item, this._overlay).tap && !this._dev(s.item.id).tap) return "info card";
-    return W[this._tapAction(s)] || this._tapAction(s);
+    if (this._lampBond(s.item) && !this._dev(s.item.id).tap && !this._per(s.item, this._overlay).tap) return "all";
+    if (multi && !this._per(s.item, this._overlay).tap && !this._dev(s.item.id).tap) return "info";
+    return this._tapAction(s);
   },
 
   /** 0.12.6: tell the card editor which device was tapped / held (big editor: select it; HA's preview: open

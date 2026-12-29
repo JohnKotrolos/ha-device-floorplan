@@ -18,12 +18,19 @@
  * (card_id + overlay, every screen) or a link with ?overlay=<name>[&card=<card_id>].
  */
 
-const CARD_VERSION = "0.16.3";
+const CARD_VERSION = "0.17.0";
 // 0.13.2: one tip per version for admins, closed per Home Assistant user (follows them across devices).
 // A version without a tip: set it to null. "go" opens the Floorplan Editor.
-const RELEASE_TIP = { v: "0.16", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
+const RELEASE_TIP = { v: "0.17", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
 const TIP_KEY = "device_floorplan_release_tip";
 const PANEL_PATH = "/device-floorplan";
+function dfLangOf(hass) {
+  if (!hass) return;
+  dfSetLang(dfHassLang(hass));
+  dfSetTime(hass);
+}
+/** The texts of the settings windows, in the language of Home Assistant, before such a window opens. */
+const dfSettingsLang = () => dfLoadLang((document.documentElement && document.documentElement.lang) || dfLocale(), STATIC_BASE, CARD_VERSION);
 
 const OVERLAYS = {
   plan: { get label() { return dfT("ov.plan"); }, icon: "mdi:floor-plan" },
@@ -105,53 +112,53 @@ function barStatus(hass, st) {
 // What Live (and custom overlays) can show, by kind.
 // 0.12.1: the names of the one category list (the keys stay, so saved choices keep working; a moved member
 // follows its old switch: fans with Switches & plugs, robots with Appliances, garage doors with Covers).
-const LIVE_KINDS = {
-  lights: "Lights",
-  switches: "Switches & plugs (and fans)",
-  covers: "Covers (and garage doors, gates)",
-  climate: "Climate",
-  motion: "Motion & presence",
-  openings: "Doors & windows",
-  locks: "Security (locks, alarm)",
-  media: "Media & screens",
-  appliances: "Appliances and moving things (robots)",
-  cameras: "Cameras",
-  safety: "Safety (smoke, leak, gas, siren)",
-};
+const LIVE_KINDS = dfLive(() => ({
+  lights: dfT("set.lights"),
+  switches: dfT("set.switches_and_plugs_and_fans"),
+  covers: dfT("set.covers_and_garage_doors_gates"),
+  climate: dfT("set.climate"),
+  motion: dfT("set.motion_and_presence"),
+  openings: dfT("set.doors_and_windows"),
+  locks: dfT("set.security_locks_alarm"),
+  media: dfT("set.media_and_screens"),
+  appliances: dfT("set.appliances_and_moving_things_robots"),
+  cameras: dfT("set.cameras"),
+  safety: dfT("set.safety_smoke_leak_gas_siren"),
+}));
 const LIVE_DEFAULT = ["lights", "switches", "covers", "climate", "motion", "openings", "locks", "media", "appliances"];
-const READING_KINDS = { temperature: "Temperature", humidity: "Humidity", battery: "Battery" };
-const CUSTOM_KINDS = { ...LIVE_KINDS, ...READING_KINDS };
+const READING_KINDS = dfLive(() => ({ temperature: dfT("set.temperature"), humidity: dfT("set.humidity"), battery: dfT("set.battery") }));
+const CUSTOM_KINDS = dfLive(() => ({ ...LIVE_KINDS, ...READING_KINDS }));
 const NO_VALUE = new Set(["button", "input_button", "update", "event", "scene", "script"]); // 0.12.6: actions, no value to show
 const READ_KIND = new Set(["temperature", "humidity", "battery", "sensor", "reading"]); // 0.12.6: kinds with a value, no switch
 
-const TAP_KINDS = {
-  light: "Lights",
-  switch: "Switches, plugs & fans",
-  cover: "Covers & blinds",
-  climate: "Climate (ACs, thermostats)",
-  lock: "Locks",
-  reading: "Readings (temperature, humidity, battery)",
-  other: "Everything else",
-};
+const TAP_KINDS = dfLive(() => ({
+  light: dfT("set.lights"),
+  switch: dfT("set.switches_plugs_and_fans"),
+  cover: dfT("set.covers_and_blinds"),
+  climate: dfT("set.climate_acs_thermostats"),
+  lock: dfT("set.locks"),
+  reading: dfT("set.readings_temperature_humidity_battery"),
+  other: dfT("set.everything_else"),
+}));
 const TAP_DEFAULT = { light: "toggle", switch: "toggle", cover: "more-info", climate: "more-info", lock: "more-info", reading: "readings", other: "more-info" };
-const TAP_OPTIONS = [
-  { value: "toggle", label: "Switch on / off" },
-  { value: "more-info", label: "Open details / controls (more-info)" },
-  { value: "readings", label: "Readings popup with history" },
-  { value: "navigate", label: "Open a dashboard" },
-  { value: "popup", label: "Popup with a card (browser_mod)" },
-  { value: "press", label: "Press a button" }, // 0.13.9.19 #63
-  { value: "none", label: "Nothing" },
-];
+const TAP_OPTIONS = dfLive(() => ([
+  { value: "toggle", label: dfT("set.switch_on_off") },
+  { value: "more-info", label: dfT("set.open_details_controls_more_info") },
+  { value: "readings", label: dfT("set.readings_popup_with_history") },
+  { value: "navigate", label: dfT("set.open_a_dashboard") },
+  { value: "popup", label: dfT("set.popup_with_a_card_browser_mod") },
+  { value: "press", label: dfT("set.press_a_button") }, // 0.13.9.19 #63
+  { value: "none", label: dfT("set.nothing") },
+]));
 // 0.12.6: long press per kind / per device; "default" = details (a phantom: graphs; a bond of lamps: its info card).
-const HOLD_OPTIONS = [
-  { value: "default", label: "Details (default; a bond of lamps: its info card)" },
-  { value: "info", label: "Info card" },
-  { value: "toggle", label: "Switch on / off" },
-  { value: "more-info", label: "Open details / controls (more-info)" },
-  { value: "readings", label: "Readings popup with history" },
-  { value: "none", label: "Nothing" },
-];
+const HOLD_OPTIONS = dfLive(() => ([
+  { value: "default", label: dfT("set.details_default_a_bond_of_lamps") },
+  { value: "info", label: dfT("set.info_card") },
+  { value: "toggle", label: dfT("set.switch_on_off") },
+  { value: "more-info", label: dfT("set.open_details_controls_more_info") },
+  { value: "readings", label: dfT("set.readings_popup_with_history") },
+  { value: "none", label: dfT("set.nothing") },
+]));
 const HOLD_DEFAULT = Object.fromEntries(Object.keys(TAP_KINDS).map((k) => [k, "default"]));
 const CLEAN_AREA = 16384; // VacuumEntityFeature.CLEAN_AREA (HA 2026.3)
 
@@ -264,7 +271,7 @@ const RP_RANGES = [6, 12, 24, 48]; // hours
 // test10: Energy is out again: it is hourly amounts, with its own hours under the plan (the last 24 hours).
 const RP_SKIP = new Set(["plan", "energy"]); // test11: Network replays too (online / offline, signal where recorded)
 const CAM_SIZES = { s: [120, 0.22], m: [160, 0.3], l: [240, 0.42] }; // max px, max share of the plan width
-const rpClock = (t) => new Date(t).toLocaleTimeString(dfLocale(), { hour: "2-digit", minute: "2-digit" });
+const rpClock = (t) => dfClock(t);
 /** 0.11.1 test8: the replay timeline. One rule: it shows only what the overlay itself shows, in three forms
  *  with one meaning each: bars = how much happened in a slot, spans = how long something ran, a line = a measured
  *  value. Kinds (and colours): lt lights, dv devices, op doors / windows / shutters / locks / doorbell, mv motion,

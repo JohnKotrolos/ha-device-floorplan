@@ -56,7 +56,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const h = this._heatRec(id) || {};
     const r = (h.rads || []).length, u = (h.ufh || []).length;
     const all = (h.ufh || []).some((x) => x.all);
-    return [r ? `${r} radiator${r === 1 ? "" : "s"}` : "", all ? "whole floor" : u ? `${u} room${u === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "Warm glow while heating";
+    return [r ? dfT("ed.heat.radiators", { n: r }) : "", all ? dfT("ed.heat.whole_floor") : u ? dfT("ed.heat.rooms", { n: u }) : ""].filter(Boolean).join(" · ") || dfT("ed.dev.warm_glow_while_heating");
   },
 
   /** The total size of some rooms, in the plan's units ("" without a scale). */
@@ -68,7 +68,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!(a > 0)) return "";
     const us = this._hass && this._hass.config && this._hass.config.unit_system && this._hass.config.unit_system.length === "mi";
     const v = us ? a * 10.7639 : a;
-    return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${us ? "ft²" : "m²"}`;
+    return `${v < 10 ? dfNum(v, 1) : Math.round(v)} ${us ? dfT("ed.heat.ft2") : "m²"}`;
   },
 
   /** HT12: underfloor heating of this floor: "none", "all" (the whole floor) or "some" (ticked rooms). */
@@ -80,10 +80,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   /** A radiator's length on the plan, in metres when the plan has a scale. */
-  _heatLen(r) {
+  _heatLen(r, field) {
     const W = this._realW(), ar = this._ratio() || 1.6;
     const l = Math.hypot(r.x2 - r.x1, (r.y2 - r.y1) / ar);
-    return W ? `${((l * W) / 100).toFixed(2).replace(/0$/, "")} m` : `${l.toFixed(1)} %`;
+    if (field) return ((l * W) / 100).toFixed(2).replace(/0$/, ""); // a number field takes 1.25
+    return W ? `${dfNum((l * W) / 100, 2).replace(/0$/, "")} ${dfT("ed.g.m")}` : `${dfNum(l, 1)} %`;
   },
 
   /** "Now: …" with where it comes from (approved picture: "Now: Idle (reported by Legrand)"). */
@@ -91,9 +92,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const main = this._heatMain(d.id), now = dfHeatNow(this._hass, main, hs);
     const st = main && this._hass && this._hass.states[main];
     let from = "";
-    if (hs.src === "entity" && hs.ent) from = ` (from ${entName(this._hass, hs.ent)})`;
-    else if (!now.assumed && st && st.attributes && st.attributes.hvac_action != null) from = ` (reported by ${d.name})`;
-    return `Now: ${now.why}${from}`;
+    if (hs.src === "entity" && hs.ent) from = ` (${dfT("ed.heat.from", { entname: entName(this._hass, hs.ent) })})`;
+    else if (!now.assumed && st && st.attributes && st.attributes.hvac_action != null) from = ` (${dfT("ed.heat.reported_by", { name: d.name })})`;
+    return dfT("ed.heat.now", { why: now.why, from });
   },
 
   /** The section: the approved picture (25 Dec 02:05) with HT9 / HT10 / HT12. On its own floor: activity, radiators,
@@ -113,37 +114,37 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     let act = "";
     if (own) {
       const seg = (v, lab) => `<button class="${(hs.src || "auto") === v ? "on" : ""}" data-act="htsrc" data-v="${v}" aria-pressed="${(hs.src || "auto") === v}">${lab}</button>`;
-      const help = { auto: "Use reported heating activity when available. Otherwise, assume heating when the device is in heating mode.", reported: "Show heating only when the device reports that it is actively heating.", entity: "Use another entity to determine when heating is active." }[hs.src || "auto"];
+      const help = { auto: dfT("ed.heat.use_reported_heating_activity_when_available"), reported: dfT("ed.heat.show_heating_only_when_the_device"), entity: dfT("ed.heat.use_another_entity_to_determine_when") }[hs.src || "auto"];
       const ents = Object.keys((this._hass && this._hass.states) || {}).filter((e) => /^(binary_sensor|switch|input_boolean|climate)\./.test(e)).sort();
-      act = `<div class="htl">Heating activity from</div><div class="htseg" role="group">${seg("auto", "Automatic")}${seg("reported", "Reported activity only")}${seg("entity", "Separate entity")}</div>
+      act = `<div class="htl">${dfH("ed.heat.heating_activity_from")}</div><div class="htseg" role="group">${seg("auto", dfT("ed.heat.automatic"))}${seg("reported", dfT("ed.heat.reported_activity_only"))}${seg("entity", dfT("ed.heat.separate_entity"))}</div>
         <div class="hth">${help}</div>
-        ${hs.src === "entity" ? `<div class="htfield"><span class="htl">Entity</span>${this._heatPicker("ent", hs.ent, `<select data-act="htent"><option value="">Choose…</option>${ents.map((e) => `<option value="${esc(e)}" ${hs.ent === e ? "selected" : ""}>${esc(entName(this._hass, e))}</option>`).join("")}</select>`)}</div>` : ""}`;
-    } else act = `<div class="hth">Heating activity is set on ${esc(home.plan.name)}, where ${esc(d.name)} is placed. <button class="htlink" style="padding:0" data-act="plan" data-id="${esc(home.plan.id)}">Open ${esc(home.plan.name)}</button></div>`;
+        ${hs.src === "entity" ? `<div class="htfield"><span class="htl">${dfH("ed.heat.entity")}</span>${this._heatPicker("ent", hs.ent, `<select data-act="htent"><option value="">${dfH("ed.heat.choose")}</option>${ents.map((e) => `<option value="${esc(e)}" ${hs.ent === e ? "selected" : ""}>${esc(entName(this._hass, e))}</option>`).join("")}</select>`)}</div>` : ""}`;
+    } else act = `<div class="hth">${dfH("ed.heat.heating_activity_is_set_on_where", { name: esc(home.plan.name), name2: esc(d.name) })} <button class="htlink" style="padding:0" data-act="plan" data-id="${esc(home.plan.id)}">${dfH("ed.heat.open", { name: esc(home.plan.name) })}</button></div>`;
     act += `<div class="htnow">${esc(this._heatNowText(d, hs))}</div>`;
     // Radiators: a row each, › opens its page
     const drawing = s.placingBox && s.placingBox.startsWith(`heat:${d.id}|`);
-    const radRows = rads.map((r) => `<button class="htrow" data-act="htsel" data-r="${esc(r.id)}"><span class="htt"><b>${esc(r.name || "Radiator")}</b><small>${esc(plan ? plan.name : "")} · ${this._heatLen(r)}${r.sensor ? " · sensor on it" : ""}</small></span><ha-icon icon="mdi:chevron-right"></ha-icon></button>`).join("");
-    const addRad = drawing ? `<div class="hth">${s.heatA ? "Now click its other end." : "Click one end of the radiator on the plan, then the other."} <button class="htlink" style="padding:0" data-act="boxcancel">Cancel</button></div>` : `<button class="htlink" data-act="htadd">+ Add a radiator</button>`;
+    const radRows = rads.map((r) => `<button class="htrow" data-act="htsel" data-r="${esc(r.id)}"><span class="htt"><b>${esc(r.name || dfT("ed.heat.radiator"))}</b><small>${esc(plan ? plan.name : "")} · ${this._heatLen(r)}${r.sensor ? ` · ${dfT("ed.heat.sensor_on_it")}` : ""}</small></span><ha-icon icon="mdi:chevron-right"></ha-icon></button>`).join("");
+    const addRad = drawing ? `<div class="hth">${s.heatA ? dfT("ed.heat.now_click_its_other_end") : dfT("ed.heat.click_one_end_of_the_radiator")} <button class="htlink" style="padding:0" data-act="boxcancel">${dfH("ed.heat.cancel")}</button></div>` : `<button class="htlink" data-act="htadd">+ ${dfH("ed.heat.add_a_radiator")}</button>`;
     // HT12: underfloor heating: None · Whole floor · Some rooms (a dropdown of the floor's rooms)
     const shapes = this.work.shapes || {};
-    const areas = Object.keys(shapes).filter((k) => Array.isArray(shapes[k]) && shapes[k].length >= 3 && this.areaById.get(k)).map((k) => ({ k, name: this.areaById.get(k).name })).sort((a, b) => a.name.localeCompare(b.name));
+    const areas = Object.keys(shapes).filter((k) => Array.isArray(shapes[k]) && shapes[k].length >= 3 && this.areaById.get(k)).map((k) => ({ k, name: this.areaById.get(k).name })).sort((a, b) => a.name.localeCompare(b.name, dfLocale()));
     const ufh = h.ufh || [];
     const mode = this._heatUfhMode(d.id, h);
     const useg = (v, lab) => `<button class="${mode === v ? "on" : ""}" data-act="htufhmode" data-v="${v}" aria-pressed="${mode === v}">${lab}</button>`;
-    let ufhHtml = `<div class="htseg" role="group">${useg("none", "None")}${useg("all", "Whole floor")}${useg("some", "Some rooms")}</div>`;
-    if (!areas.length && mode !== "none") ufhHtml += `<div class="hth">The rooms need their shapes (Mark rooms) first.</div>`;
+    let ufhHtml = `<div class="htseg" role="group">${useg("none", dfT("ed.heat.none"))}${useg("all", dfT("ed.heat.whole_floor_2"))}${useg("some", dfT("ed.heat.some_rooms"))}</div>`;
+    if (!areas.length && mode !== "none") ufhHtml += `<div class="hth">${dfH("ed.heat.the_rooms_need_their_shapes_mark")}</div>`;
     else if (mode === "all") {
       // John 25 Dec 12:32: the whole floor leaves out its outdoor rooms (kept when it was chosen), and says which
       const skip = new Set((ufh.find((u) => u.all) || {}).skip || []);
       const m = this._heatRoomsM2(areas.filter((a) => !skip.has(a.k)).map((a) => a.k));
       const out = areas.filter((a) => skip.has(a.k)).map((a) => a.name);
-      ufhHtml += `<div class="hth">All rooms of ${esc(plan ? plan.name : "this floor")}${out.length ? ` except ${esc(out.join(", "))}` : ""}${m ? ` · ${m}` : ""}</div>`;
+      ufhHtml += `<div class="hth">${out.length ? dfH("ed.heat.all_rooms_of_except", { v: esc(plan ? plan.name : dfT("ed.guide.this_floor")), join: esc(out.join(", ")), v2: m ? ` · ${m}` : "" }) : dfH("ed.heat.all_rooms_of", { v: esc(plan ? plan.name : dfT("ed.guide.this_floor")), v2: m ? ` · ${m}` : "" })}</div>`;
     }
     else if (mode === "some") {
       const ticked = areas.filter((a) => ufh.some((u) => u.area === a.k));
       const m = this._heatRoomsM2(ticked.map((a) => a.k));
       const open = s.htddOpen === d.id;
-      ufhHtml += `<div class="htddw"><button class="htdd" data-act="htdd" aria-expanded="${open}"><span>${ticked.length ? `${esc(ticked.map((a) => a.name).join(", "))}${m ? ` · ${m}` : ""}` : "Choose rooms"}</span><ha-icon icon="${open ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon></button>${open ? `<div class="htddm">${areas.map((a) => `<label class="htrow"><input type="checkbox" data-act="htufh" data-k="${esc(a.k)}" ${ufh.some((u) => u.area === a.k) ? "checked" : ""}><span class="htt"><b>${esc(a.name)}</b></span></label>`).join("")}</div>` : ""}</div>`;
+      ufhHtml += `<div class="htddw"><button class="htdd" data-act="htdd" aria-expanded="${open}"><span>${ticked.length ? `${esc(ticked.map((a) => a.name).join(", "))}${m ? ` · ${m}` : ""}` : dfT("ed.heat.choose_rooms")}</span><ha-icon icon="${open ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon></button>${open ? `<div class="htddm">${areas.map((a) => `<label class="htrow"><input type="checkbox" data-act="htufh" data-k="${esc(a.k)}" ${ufh.some((u) => u.area === a.k) ? "checked" : ""}><span class="htt"><b>${esc(a.name)}</b></span></label>`).join("")}</div>` : ""}</div>`;
     }
     // HT10 / TB19: the floors it heats, its own first (ticked until unticked)
     let also = "";
@@ -155,13 +156,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const here = this._plan();
         if (here) floors.unshift(here);
         // John 25 Dec 12:32: its help line, word for word; 26 Dec 03:46: "Floors served"
-        also = `<div class="htl">Floors served</div><label class="htrow"><input type="checkbox" data-act="htfloor" data-v="house" ${all && hs.own !== false ? "checked" : ""}><span class="htt"><b>Whole house</b></span></label>${floors.map((p) => `<label class="htrow"><input type="checkbox" data-act="htfloor" data-v="${esc(p.id)}" ${on(p.id) ? "checked" : ""}><span class="htt"><b>${esc(p.name)}</b></span></label>`).join("")}<div class="hth">Make this heating device available on these floors to configure radiators and underfloor heating.</div>`;
+        also = `<div class="htl">${dfH("ed.heat.floors_served")}</div><label class="htrow"><input type="checkbox" data-act="htfloor" data-v="house" ${all && hs.own !== false ? "checked" : ""}><span class="htt"><b>${dfH("ed.heat.whole_house")}</b></span></label>${floors.map((p) => `<label class="htrow"><input type="checkbox" data-act="htfloor" data-v="${esc(p.id)}" ${on(p.id) ? "checked" : ""}><span class="htt"><b>${esc(p.name)}</b></span></label>`).join("")}<div class="hth">${dfH("ed.heat.make_this_heating_device_available_on")}</div>`;
       }
     }
-    const rmFloor = !own && (rads.length || ufh.length) ? `<button class="htlink htdanger" data-act="htrmfloor">Remove heating on this floor…</button>` : "";
+    const rmFloor = !own && (rads.length || ufh.length) ? `<button class="htlink htdanger" data-act="htrmfloor">${dfH("ed.heat.remove_heating_on_this_floor")}</button>` : "";
     return `<div class="htsec">${act}
-      <div class="htl">Radiators</div>${radRows}${addRad}
-      <div class="htl">Underfloor heating</div>${ufhHtml}
+      <div class="htl">${dfH("ed.heat.radiators_2")}</div>${radRows}${addRad}
+      <div class="htl">${dfH("ed.heat.underfloor_heating")}</div>${ufhHtml}
       ${also}${rmFloor}</div>`;
   },
 
@@ -169,17 +170,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _heatRadHtml(d, r) {
     const sens = Object.keys(this._hass.states).filter((e) => e.startsWith("sensor.") && (this._hass.states[e].attributes || {}).device_class === "temperature").sort();
     return `<div class="htsec">
-      <button class="htlink" data-act="htsel" data-r="${esc(r.id)}">‹ Radiators</button>
+      <button class="htlink" data-act="htsel" data-r="${esc(r.id)}">${dfH("ed.heat.radiators_3")}</button>
       ${this._heatPreview(r)}
-      <div class="htname"><b>${esc(r.name || "Radiator")} radiator</b><small>Heated by ${esc(d.name)}</small></div>
-      <label class="htfield"><span class="htl">Name</span><input id="ht_name" data-act="htname" value="${esc(r.name || "")}" maxlength="60"></label>
-      <label class="htfield"><span class="htl">Length</span><span class="htlen">${this._realW() ? `<input id="ht_len" data-act="htlen" type="number" min="0.1" max="10" step="0.01" value="${this._heatLen(r).replace(" m", "")}" aria-label="Length in metres"><span>m</span>` : `<span>${this._heatLen(r)}</span>`}<small>drag the ends on the plan</small></span></label>
-      <label class="htrow"><input type="checkbox" data-act="htwall" ${r.wall ? "checked" : ""}><span class="htt"><b>On the wall</b><small>Snaps to the nearest wall, turns with it</small></span></label>
-      <div class="htfield"><span class="htl">Sensor on the radiator or its pipe (optional)</span>${this._heatPicker("sensor", r.sensor, `<select data-act="htsensor"><option value="">None</option>${sens.map((e) => `<option value="${esc(e)}" ${r.sensor === e ? "selected" : ""}>${esc(entName(this._hass, e))}</option>`).join("")}</select>`)}</div>
-      <label class="htfield"><span class="htl">Glow reach · <span data-out="htreach">${(r.reach || 0.6).toFixed(1)} m</span></span><input type="range" min="0.2" max="2" step="0.1" data-act="htreach" value="${r.reach || 0.6}"></label>
-      <label class="htrow"><input type="checkbox" data-act="htoutline" ${r.outline ? "checked" : ""}><span class="htt"><b>Show radiator outline</b><small>For plans that don't show their radiators</small></span></label>
-      <button class="htlink" data-act="htflip" data-r="${esc(r.id)}">Switch side</button>
-      <div class="htacts"><button class="htlink" data-act="htdup" data-r="${esc(r.id)}"><ha-icon icon="mdi:content-copy"></ha-icon> Duplicate</button><button class="htlink htdanger" data-act="htrm" data-r="${esc(r.id)}"><ha-icon icon="mdi:delete-outline"></ha-icon> Remove radiator</button></div></div>`;
+      <div class="htname"><b>${dfH("ed.heat.radiator_2", { name: esc(r.name || dfT("ed.heat.radiator")) })}</b><small>${dfH("ed.heat.heated_by", { name: esc(d.name) })}</small></div>
+      <label class="htfield"><span class="htl">${dfH("ed.heat.name")}</span><input id="ht_name" data-act="htname" value="${esc(r.name || "")}" maxlength="60"></label>
+      <label class="htfield"><span class="htl">${dfH("ed.heat.length")}</span><span class="htlen">${this._realW() ? `<input id="ht_len" data-act="htlen" type="number" min="0.1" max="10" step="0.01" value="${this._heatLen(r, true)}" aria-label="${dfH("ed.heat.length_in_metres")}"><span>m</span>` : `<span>${this._heatLen(r)}</span>`}<small>${dfH("ed.heat.drag_the_ends_on_the_plan")}</small></span></label>
+      <label class="htrow"><input type="checkbox" data-act="htwall" ${r.wall ? "checked" : ""}><span class="htt"><b>${dfH("ed.heat.on_the_wall")}</b><small>${dfH("ed.heat.snaps_to_the_nearest_wall_turns")}</small></span></label>
+      <div class="htfield"><span class="htl">${dfH("ed.heat.sensor_on_the_radiator_or_its")}</span>${this._heatPicker("sensor", r.sensor, `<select data-act="htsensor"><option value="">${dfH("ed.heat.none")}</option>${sens.map((e) => `<option value="${esc(e)}" ${r.sensor === e ? "selected" : ""}>${esc(entName(this._hass, e))}</option>`).join("")}</select>`)}</div>
+      <label class="htfield"><span class="htl">${dfH("ed.heat.glow_reach")} · <span data-out="htreach">${dfNum(r.reach || 0.6, 1)} ${dfT("ed.g.m")}</span></span><input type="range" min="0.2" max="2" step="0.1" data-act="htreach" value="${r.reach || 0.6}"></label>
+      <label class="htrow"><input type="checkbox" data-act="htoutline" ${r.outline ? "checked" : ""}><span class="htt"><b>${dfH("ed.heat.show_radiator_outline")}</b><small>${dfH("ed.heat.for_plans_that_don_t_show")}</small></span></label>
+      <button class="htlink" data-act="htflip" data-r="${esc(r.id)}">${dfH("ed.heat.switch_side")}</button>
+      <div class="htacts"><button class="htlink" data-act="htdup" data-r="${esc(r.id)}"><ha-icon icon="mdi:content-copy"></ha-icon> ${dfH("ed.heat.duplicate")}</button><button class="htlink htdanger" data-act="htrm" data-r="${esc(r.id)}"><ha-icon icon="mdi:delete-outline"></ha-icon> ${dfH("ed.heat.remove_radiator")}</button></div></div>`;
   },
 
   /** Home Assistant's own entity picker (search, icon, name, area, entity ID), filtered to what the field takes; the
@@ -416,7 +417,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         });
         break;
       case "htrmfloor":
-        if (!own && window.confirm("Remove the radiators and heated rooms of this heater on this floor? The heater stays as it is.")) this._change(() => delete this.work.heat_ext[id]);
+        if (!own && window.confirm(dfT("ed.heat.remove_the_radiators_and_heated_rooms"))) this._change(() => delete this.work.heat_ext[id]);
         break;
       default:
         return false;
@@ -486,7 +487,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           ok = this._heatSnap(r);
           if (ok) r.wall = true;
         });
-        if (!ok) this._toast("No wall close enough. Drag it nearer to its wall first.", false);
+        if (!ok) this._toast(dfT("ed.heat.no_wall_close_enough_drag_it"), false);
         break;
       }
       case "htoutline":
@@ -565,7 +566,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     for (const r of (h && h.rads) || []) {
       const on = s.heatSel && s.heatSel.id === s.sel && s.heatSel.r === r.id;
       out.push(`<line x1="${r.x1 * 10}" y1="${r.y1 * 10}" x2="${r.x2 * 10}" y2="${r.y2 * 10}" stroke="#e8743a" stroke-width="${on ? 6 : 4}" stroke-linecap="round" stroke-opacity=".85" vector-effect="non-scaling-stroke"/>`);
-      if (on) out.push(`<line class="htgrab" data-htline="1" x1="${r.x1 * 10}" y1="${r.y1 * 10}" x2="${r.x2 * 10}" y2="${r.y2 * 10}" stroke="transparent" stroke-width="18" vector-effect="non-scaling-stroke"><title>Drag to move it. Alt: anywhere</title></line>`);
+      if (on) out.push(`<line class="htgrab" data-htline="1" x1="${r.x1 * 10}" y1="${r.y1 * 10}" x2="${r.x2 * 10}" y2="${r.y2 * 10}" stroke="transparent" stroke-width="18" vector-effect="non-scaling-stroke"><title>${dfH("ed.heat.drag_to_move_it_alt_anywhere")}</title></line>`);
     }
     if (s.heatA && s.placingBox && s.placingBox.startsWith(`heat:${s.sel}|`)) out.push(`<circle cx="${s.heatA.x * 10}" cy="${s.heatA.y * 10}" r="5" fill="#e8743a" vector-effect="non-scaling-stroke"/>`);
     return out.join("");
@@ -577,7 +578,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!this.work || !s.sel || !s.heatSel || s.heatSel.id !== s.sel) return "";
     const r = ((this._heatRec(s.sel) || {}).rads || []).find((x) => x.id === s.heatSel.r);
     if (!r) return "";
-    return `<span class="ohd dwend" data-htend="1" data-x="${r.x1}" data-y="${r.y1}" title="Drag to move this end"></span><span class="ohd dwend" data-htend="2" data-x="${r.x2}" data-y="${r.y2}" title="Drag to move this end"></span>`;
+    return `<span class="ohd dwend" data-htend="1" data-x="${r.x1}" data-y="${r.y1}" title="${dfH("ed.heat.drag_to_move_this_end")}"></span><span class="ohd dwend" data-htend="2" data-x="${r.x2}" data-y="${r.y2}" title="${dfH("ed.heat.drag_to_move_this_end")}"></span>`;
   },
 
   _heatEndMove(g, p) {

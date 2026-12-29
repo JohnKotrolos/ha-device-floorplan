@@ -12,20 +12,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const cur = p.light_bounds === "both" ? "both" : "auto", v = d.v || cur;
     const opt = (k, t, sub) => `<label class="lbopt ${v === k ? "on" : ""}"><input type="radio" name="flb" value="${k}" ${v === k ? "checked" : ""}><span><b>${t}</b><small>${sub}</small></span></label>`;
     const CAP = {
-      auto: "The room shape wins. Furniture incorrectly detected as a wall does not block the light.",
+      auto: dfT("ed.light.the_room_shape_wins_furniture_incorrectly"),
       // OF-1 (John 15 Dec 12:09): open floor between rooms lets the light through here too
-      both: "Light stops at every detected wall, also inside rooms, and at room edges where a wall or door is. Open floor between rooms lets it through.",
+      both: dfT("ed.light.light_stops_at_every_detected_wall"),
     };
-    const tip = this._tip("lightb", ["Lighting boundaries", "What stops a lamp's light on your dashboards: the walls Device Floorplan detected in the picture, with your room shapes. Windows, glass doors, open doors and passages set up in Doors & windows let the light into the next room."]);
-    return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="mdi:lightbulb-outline"></ha-icon></span><span class="ast"><h2>Lighting boundaries ${tip}</h2><small>${esc(p.name)}</small></span><button class="small" data-act="closedlg" aria-label="Close">✕</button></div>
-      <p class="fhelp lbsub">Choose what prevents light from spreading.</p>
+    const tip = this._tip("lightb", [dfT("ed.head.lighting_boundaries"), dfT("ed.light.what_stops_a_lamp_s_light")]);
+    return wrap(`<div class="inchd"><span class="asi big"><ha-icon icon="mdi:lightbulb-outline"></ha-icon></span><span class="ast"><h2>${dfH("ed.light.lighting_boundaries", { tip })}</h2><small>${esc(p.name)}</small></span><button class="small" data-act="closedlg" aria-label="${dfH("ed.light.close")}">✕</button></div>
+      <p class="fhelp lbsub">${dfH("ed.light.choose_what_prevents_light_from_spreading")}</p>
       <div class="lbopts">
-        ${opt("auto", "Automatic (recommended)", "Use room shapes where available and detected walls everywhere else.")}
-        ${opt("both", "Walls and room shapes", "Respect both detected walls and room boundaries for stricter light containment.")}
+        ${opt("auto", dfT("ed.light.automatic_recommended"), dfT("ed.light.use_room_shapes_where_available_and"))}
+        ${opt("both", dfT("ed.light.walls_and_room_shapes"), dfT("ed.light.respect_both_detected_walls_and_room"))}
       </div>
       <div class="lbpic">${this._lightBoundsArt(v)}</div>
       <p class="fhelp lbcap">${CAP[v]}</p>
-      <div class="acts"><span style="flex:1"></span><button class="btn" data-act="closedlg">Cancel</button><button class="btn primary" data-act="lbsave" ${v === cur ? "disabled" : ""}>Save</button></div>`, 620);
+      <div class="acts"><span style="flex:1"></span><button class="btn" data-act="closedlg">${dfH("ed.light.cancel")}</button><button class="btn primary" data-act="lbsave" ${v === cur ? "disabled" : ""}>${dfH("ed.light.save")}</button></div>`, 620);
   },
 
   /** The small drawing under the choices (original artwork): a lit Living Room with a piece of furniture the reader
@@ -34,7 +34,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const shade = v !== "auto"; // the furniture stops the light
     const shape = true; // the room's shape counts (drawn dashed)
     const lit = shade ? "20,20 196,20 196,90 90,90 135,150 20,150" : "20,20 196,20 196,150 20,150";
-    return `<svg viewBox="0 0 400 170" role="img" aria-label="${shade ? "The furniture blocks part of the light" : "The light fills the room shape"}" style="fill:none;stroke:none">
+    return `<svg viewBox="0 0 400 170" role="img" aria-label="${shade ? dfT("ed.light.the_furniture_blocks_part_of_the") : dfT("ed.light.the_light_fills_the_room_shape")}" style="fill:none;stroke:none">
       <defs><radialGradient id="lbg" cx="60" cy="50" r="190" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:#fff1c4;stop-opacity:1"/><stop offset=".55" style="stop-color:#d9b36c;stop-opacity:.85"/><stop offset="1" style="stop-color:#8a7140;stop-opacity:.6"/></radialGradient>
       <clipPath id="lbc"><polygon points="${lit}"/></clipPath></defs>
       <rect x="6" y="6" width="388" height="158" rx="4" style="fill:#7d8796"/>
@@ -43,8 +43,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <rect x="90" y="90" width="106" height="10" rx="3" style="fill:#9aa1ad"/>
       ${shape ? `<rect x="22" y="22" width="172" height="126" style="stroke:#5aa6ff;stroke-width:2;stroke-dasharray:7 5"/>` : ""}
       <circle cx="60" cy="50" r="9" style="fill:#fff3d0;stroke:#e0a23a;stroke-width:3"/>
-      <text x="108" y="132" text-anchor="middle" style="fill:#f4f1ea;font:600 15px system-ui,sans-serif;opacity:.9">Living Room</text>
-      <text x="295" y="90" text-anchor="middle" style="fill:#9aa3b2;font:600 17px system-ui,sans-serif">Bedroom</text></svg>`;
+      <text x="108" y="132" text-anchor="middle" style="fill:#f4f1ea;font:600 15px system-ui,sans-serif;opacity:.9">${dfH("ed.ai.living_room")}</text>
+      <text x="295" y="90" text-anchor="middle" style="fill:#9aa3b2;font:600 17px system-ui,sans-serif">${dfH("ed.light.bedroom")}</text></svg>`;
   },
 
   /** The walls follow the room shapes (John 15 Dec: a moved room shape recalculates them): furniture inside a room is
@@ -122,9 +122,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** The Mark rooms Quick Guide's block when they disagree (John's text, 15 Dec). */
   _lbGuideHtml() {
     if (!this._lbDisagree()) return "";
-    return `<div class="qgref"><div class="qgrefh"><ha-icon icon="mdi:information-outline"></ha-icon><span class="ast"><b>Room shapes and lighting</b></span></div>
-      <p>Some detected walls do not match your room shapes. You can choose which boundaries DF uses for realistic lighting.</p>
-      <div class="qgrefa"><button class="link" data-act="lbgo">Adjust lighting boundaries ›</button></div></div>`;
+    return `<div class="qgref"><div class="qgrefh"><ha-icon icon="mdi:information-outline"></ha-icon><span class="ast"><b>${dfH("ed.light.room_shapes_and_lighting")}</b></span></div>
+      <p>${dfH("ed.light.some_detected_walls_do_not_match")}</p>
+      <div class="qgrefa"><button class="link" data-act="lbgo">${dfH("ed.light.adjust_lighting_boundaries")} ›</button></div></div>`;
   },
 });
 

@@ -392,7 +392,7 @@ More languages are welcome through community contributions. Tell us in [Discussi
 
 </details>
 
-No floorplan yet? [Turn your sketch into a floorplan in 10 minutes →](https://johnkotrolos.github.io/ha-device-floorplan/images/sketch)
+No floorplan yet? [Turn your sketch into a floorplan in 15 minutes →](https://johnkotrolos.github.io/ha-device-floorplan/images/sketch)
 
 <details>
 <summary><b>Good to know · Compatibility and prerequisites</b></summary>

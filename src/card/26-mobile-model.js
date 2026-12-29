@@ -266,6 +266,14 @@ function dfmKeep(html) {
   return html.replace(/>([^<]+)</g, (all, t) => (/\d /.test(t) ? `>${t.replace(/(\d) (?=[^\s\d])/g, "$1\u00a0")}<` : all));
 }
 
+/** The choices of "Settings from": the Floorplan cards. The card in use now carries the saved value ("" = none saved), so
+ *  opening the settings changes nothing. No Floorplan card at all: the plan's own settings. */
+function dfmSourceOpts(cards, saved) {
+  if (!cards.length) return [{ value: saved, label: dfT("mob.cfg_source_own") }];
+  const now = cards.find((c) => c.key === saved) || cards[0];
+  return cards.map((c) => ({ value: c === now ? saved : c.key, label: c.label }));
+}
+
 class DeviceFloorplanMobile extends HTMLElement {
   static getStubConfig() {
     return {};
@@ -276,9 +284,9 @@ class DeviceFloorplanMobile extends HTMLElement {
   static async getConfigForm() {
     const ha = document.querySelector("home-assistant");
     const cards = await dfmFloorplanCards(ha && ha.hass).catch(() => []);
-    return {
+    const form = {
       schema: [
-        { name: "source", selector: { select: { mode: "dropdown", options: [{ value: "", label: dfT("mob.cfg_source_auto") }, ...cards.map((c) => ({ value: c.key, label: c.label }))] } } },
+        { name: "source", selector: { select: { mode: "dropdown", options: dfmSourceOpts(cards, "") } } },
         // #9: the whole property (it follows the property) or only the floorplans picked here.
         ...(planSensors(ha && ha.hass).some((x) => x.attributes.property) ? [{ name: "scope", selector: { select: { mode: "dropdown", options: [{ value: "property", label: dfT("mob.scope_property") }, { value: "selected", label: dfT("mob.scope_selected") }] } } }] : []),
         { name: "plans", selector: { select: { multiple: true, reorder: true, options: planSensors(ha && ha.hass).map((x) => ({ value: x.attributes.plan_id, label: x.attributes.plan_name || x.attributes.plan_id })) } } },
@@ -294,6 +302,9 @@ class DeviceFloorplanMobile extends HTMLElement {
       computeLabel: (s) => dfT(`mob.cfg_${s.name}`),
       computeHelper: (s) => (s.name === "zoom" ? dfT("mob.cfg_zoom_help") : s.name === "open_floor" ? dfT("mob.cfg_open_floor_help") : s.name === "scope" ? dfT("mob.cfg_scope_help") : s.name === "plans" ? dfT("mob.cfg_plans_help") : s.name === "source" ? dfT("mob.cfg_source_help") : s.name === "hide_header" ? dfT("mob.cfg_hide_help") : s.name === "layout" ? dfT("mob.cfg_layout_help") : s.name === "sections" ? dfT("mob.cfg_sections_help") : s.name === "people" ? dfT("mob.cfg_people_help") : undefined),
     };
+    // CD55: the list starts on the saved card, else on the card the mobile uses now (HA gives the config here)
+    form.assertConfig = (c) => { form.schema[0].selector.select.options = dfmSourceOpts(cards, (c && c.source) || ""); };
+    return form;
   }
 
   setConfig(config) {
@@ -694,12 +705,12 @@ class DeviceFloorplanMobile extends HTMLElement {
   _sortRooms(list) {
     const o = this._config.room_order;
     const a = list.slice();
-    if (o === "alpha") return a.sort((x, y) => x.name.localeCompare(y.name));
+    if (o === "alpha") return a.sort((x, y) => x.name.localeCompare(y.name, dfLocale()));
     if (o === "plan") return a;
     // Most active first; the order is taken once while the list is open, so rows do not jump.
     const key = a.map((r) => r.id).join(",");
     if (this._frozen && this._frozen.key === key) return this._frozen.ids.map((id) => a.find((r) => r.id === id)).filter(Boolean);
-    a.sort((x, y) => y.score - x.score || x.name.localeCompare(y.name));
+    a.sort((x, y) => y.score - x.score || x.name.localeCompare(y.name, dfLocale()));
     if (this._freeze) this._frozen = { key, ids: a.map((r) => r.id) };
     return a;
   }

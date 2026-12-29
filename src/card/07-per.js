@@ -34,6 +34,16 @@ Object.assign(DeviceFloorplanCard.prototype, {
     // 0.12.6: only entities with a value (a button or an update has none) and not already part of the marker.
     const list = (Array.isArray(per.extras) ? per.extras : defaults).filter((e) => e && this._hass.states[e] && !NO_VALUE.has(domainOf(e)) && !(spec.ents || []).includes(e) && e !== spec.eid);
     spec.core = [...(spec.ents || [])]; // 0.12.9: the marker's own entities, before its extra lines
+    // CD65: a light sensor's reading beside a marker in Lights is the reading card of the other light sensors, never a line or a badge
+    if (ov === "lights" && spec.type !== "chip") {
+      const lx = list.filter((e) => this._isLightRead(item, ov, e));
+      if (lx.length) {
+        const hid = !this._layerOn("lights", "lux", true) || this._llSimNow(); // Layers → Illuminance sensors; CD16
+        for (const e of lx) list.splice(list.indexOf(e), 1);
+        if (!hid) spec.reads = lx.map((e) => ({ eid: e, icon: (per.extra_icons || {})[e] || null, ...this._luxRd(item, ov, e) }));
+        spec.ents = [...(spec.ents || []), ...lx];
+      }
+    }
     if (per.icon) spec.icon = per.icon;
     if (per.noicon) {
       spec.icon0 = spec.icon;
@@ -42,13 +52,17 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     // One extra can be a badge on the marker's corner instead of a line (#116: FP2 people count).
     if (per.badge && list.includes(per.badge)) {
-      spec.badge = this._extraText(per.badge);
+      const lb = this._lvl(item, ov, per.badge);
+      spec.badge = lb ? lb.text : this._extraText(per.badge);
       list.splice(list.indexOf(per.badge), 1);
       spec.ents = [...(spec.ents || []), per.badge];
     }
     if (list.length) {
       const ics = per.extra_icons || {};
-      spec.extras = list.map((e) => ({ eid: e, text: this._extraText(e), icon: ics[e] || null }));
+      spec.extras = list.map((e) => {
+        const l = this._lvl(item, ov, e); // CD62: Dark / Light: its word, with a moon or a sun (else your own icon)
+        return { eid: e, text: l ? l.text : this._extraText(e), icon: ics[e] || (l ? (l.dark ? "mdi:weather-night" : "mdi:white-balance-sunny") : null) };
+      });
       spec.ents = [...(spec.ents || []), ...list];
     }
     return spec;
@@ -187,7 +201,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         if (cam && !live(hass.states[cam])) return [];
         if (!hass.states[lead]) return [];
         // 0.12.6: a device with a picked trigger shows as itself, with its value (a camera: its picture).
-        const sp = cam ? this._liveSpec(item, name, lead, hass.states[lead], kindOfE(lead), { ...opts, values: false }) : this._asItself(item, name, lead);
+        const sp = cam ? this._liveSpec(item, name, lead, hass.states[lead], kindOfE(lead), { ...opts, values: false }) : this._asItself(item, name, lead, ov);
         if (!sp) return [];
         return one({ ...sp, key: `${item.id}|${lead}`, on: true, dim: false, ents: trig ? [lead, trig] : [lead], trig: layer ? null : trig, cam: !!cam, win: true });
       }
@@ -209,7 +223,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!lead0 && !added) return [];
       if (!lead0 || (added && READ_KIND.has(kindOfE(lead0)))) {
         if (q) return [{ key: item.id }];
-        return one(this._asItself(item, name, lead0 || this._addedLead(item)), []);
+        return one(this._asItself(item, name, lead0 || this._addedLead(item), ov), []);
       }
       const lead = lead0;
       const kind = kindOfE(lead);
@@ -252,17 +266,23 @@ Object.assign(DeviceFloorplanCard.prototype, {
         return k === "light" || (opts.switches !== false && (k === "switch" || k === "fan") && (item.actsAs ? item.actsAs === "light" : item.group === "lights"));
       };
       const lead = item.bond && !this._per(item, ov).lead ? (fits(item.main_entity) ? item.main_entity : null) : this._leadFor(item, ov, fits);
-      if (!lead) {
+      // CD62: a number or light sensor picked under Follows, or a device added to Lights by hand
+      const pick = lead && domainOf(lead) !== "light" && this._lvlCands(item).includes(lead) ? lead : null;
+      if (!lead || pick) {
         // CD3 (John 22 Dec): an illuminance sensor shows its lux here, in Comfort's reading card (Layers → Illuminance sensors)
-        const lx = this._luxEnt(item);
+        const lx = pick || this._luxEnt(item) || (this._added(item, "lights") ? this._lvlCands(item)[0] : null);
         if (!lx || (!q && (!this._layerOn("lights", "lux", true) || this._llSimNow()))) return []; // CD16: no live readings in the simulation
-        const lst = hass.states[lx], word = luxKind(lx, lst) === "state", u = (lst.attributes.unit_of_measurement || "").toLowerCase();
-        return one({ ...this._chipSpec(item, name, { lines: [this._fmtLux(lx)], ents: [lx], kind: "reading" }), rd: { lx: this._fmtLux(lx), unit: !word && (u === "lx" || u === "lux") ? "lx" : "", dark: word && live(lst) && !luxLit(lx, lst) } }, []);
+        const rd = this._luxRd(item, ov, lx);
+        return one({ ...this._chipSpec(item, name, { lines: [rd.lx], ents: [lx], kind: "reading" }), rd }, []);
       }
       // CD4: Layers → Light markers off hides the lights' own markers; their light stays
       if (!q && !this._layerOn("lights", "lmarkers", true)) return [];
       const spec = this._liveSpec(item, name, lead, hass.states[lead], "light", { quiet_small: false });
-      if (!q && this._llSimNow()) spec.on = true; // CD16: every lamp drawn on in the Night simulation (nothing switched)
+      if (!q && this._llSimNow()) {
+        // CD16: every lamp drawn on in the Night simulation (nothing switched); one that is off also has the lit icon
+        if (!spec.on) spec.lit = true;
+        spec.on = true;
+      }
       if (!q && !spec.on && opts.off === "hidden") return [];
       spec.dim = !spec.on && opts.off !== "normal";
       spec.value = "";
@@ -443,9 +463,9 @@ Object.assign(DeviceFloorplanCard.prototype, {
     else if (["light", "switch", "fan"].includes(kind)) {
       // 0.7.4: a bond counts once (on while any of its members is on).
       const units = (item.units || list.map((e) => [e])).map((u) => u.filter((e) => list.includes(e))).filter((u) => u.length);
-      value = `${units.filter((u) => u.some((e) => this._isOn(e, hass.states[e], kindOf(e, hass.states[e])))).length} of ${units.length} on`;
+      value = dfT("chip.n_of_on", { n: units.filter((u) => u.some((e) => this._isOn(e, hass.states[e], kindOf(e, hass.states[e])))).length, t: units.length });
     }
-    else value = n ? `${n} active` : "";
+    else value = n ? dfT("per.n_active", { n }) : "";
     const color = kind === "motion" ? "#43a047" : kind === "opening" ? "#fb8c00" : "var(--dfc-accent)";
     return [{ key: item.id, type: "marker", item, name, ents: list, eid: list[0], st: null, kind, on: n > 0, dim: false, unavail: false, color, value: this._look().markers !== "icon" ? value : "", icon: icon || kindIcon[kind] || "mdi:shape-outline", x: item.x, y: item.y, phantom: true }];
   },
@@ -458,13 +478,13 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const on = live(st) && st.state !== "off";
     const act = on && a.hvac_action && CLIMATE_ACTION[a.hvac_action] ? CLIMATE_ACTION[a.hvac_action] : null;
     const mode = live(st) ? st.state : "off";
-    const word = !live(st) ? dfT("offline") : act ? act.word : CLIMATE_MODE_WORD[mode] || (this._hass.formatEntityState ? this._hass.formatEntityState(st) : mode);
+    const word = !live(st) ? dfT("offline") : act ? act.word : CLIMATE_MODE_WORD[mode] || dfEntState(this._hass, st);
     const color = !on ? "#9e9e9e" : act ? act.color : (CLIMATE_MODES[mode] || CLIMATE_MODES.auto).color;
     let set = "";
     if (on) {
-      if (a.temperature != null) set = `Set ${this._num1(a.temperature)}°`;
-      else if (a.target_temp_low != null && a.target_temp_high != null) set = `Set ${this._num1(a.target_temp_low)}–${this._num1(a.target_temp_high)}°`;
-      else if (a.target_humidity != null) set = `Set ${a.target_humidity}%`;
+      if (a.temperature != null) set = dfT("per.set_t", { v: this._num1(a.temperature) });
+      else if (a.target_temp_low != null && a.target_temp_high != null) set = dfT("per.set_range", { lo: this._num1(a.target_temp_low), hi: this._num1(a.target_temp_high) });
+      else if (a.target_humidity != null) set = dfT("per.set_h", { v: a.target_humidity });
     }
     // 0.7.5: a real room thermometer bonded with the unit beats its built-in sensor; "own_temp: off"
     // keeps the unit's own readings out of the chip, Comfort and the heatmap.

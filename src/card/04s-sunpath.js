@@ -189,12 +189,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   /** A clock time in the home's time zone, 12 or 24 hours as the user's HA profile says. */
   _sunClock(ms) {
-    const loc = this._sunLoc() || {}, tf = ((this._hass && this._hass.locale) || {}).time_format;
-    const o = { hour: "2-digit", minute: "2-digit", ...(tf === "24" ? { hourCycle: "h23" } : tf === "12" ? { hour12: true } : {}) };
     try {
-      return new Date(ms).toLocaleTimeString(dfLocale(), { ...o, timeZone: loc.tz });
+      return dfClock(ms, { timeZone: (this._sunLoc() || {}).tz });
     } catch (_) {
-      return new Date(ms).toLocaleTimeString(dfLocale(), o);
+      return dfClock(ms);
     }
   },
 
@@ -285,7 +283,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     return {
       box: moonBox || `<div class="sunbox">${item("mdi:weather-sunset-up", "sun.rise", day.rise != null ? this._sunClock(day.rise) : "–")}${item("mdi:weather-sunset-down", "sun.set", day.set != null ? this._sunClock(day.set) : "–")}${item("mdi:white-balance-sunny", "sun.day", hm)}</div>`,
-      cmp: `<div class="suncmp" title="${dfT("sun.north")}"><svg viewBox="0 0 40 40" aria-hidden="true" style="transform:rotate(${north}deg)"><polygon points="20,9 27,31 20,26"/><polygon points="20,9 13,31 20,26"/></svg><span style="transform:translate(-50%,-50%) rotate(${north}deg) translateY(-30px) rotate(${-north}deg)">N</span></div>`,
+      cmp: `<div class="suncmp" title="${dfT("sun.north")}"><svg viewBox="0 0 40 40" aria-hidden="true" style="transform:rotate(${north}deg)"><polygon points="20,9 27,31 20,26"/><polygon points="20,9 13,31 20,26"/></svg><span style="transform:translate(-50%,-50%) rotate(${north}deg) translateY(-30px) rotate(${-north}deg)">${dfT("sun.n")}</span></div>`,
     };
   },
 });

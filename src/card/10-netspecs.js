@@ -157,7 +157,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (k) n[k] = (n[k] || 0) + 1;
     }
     this._apA = a;
-    this._aps = Object.keys(n).sort((x, y) => n[y] - n[x] || x.localeCompare(y));
+    this._aps = Object.keys(n).sort((x, y) => n[y] - n[x] || x.localeCompare(y, dfLocale()));
     return this._aps;
   },
 

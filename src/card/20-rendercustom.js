@@ -5,12 +5,12 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const box = this.querySelector("#custom");
     if (!box) return;
     const curList = () => this._custom(); // read fresh: edits save without a redraw
-    box.innerHTML = curList().map((o, i) => `<div class="row" data-i="${i}"><button class="hd" data-copen="${i}"><ha-icon icon="${cesc(o.icon || "mdi:layers-outline")}"></ha-icon>${cesc(o.name || "Custom")}<small style="margin-left:auto">${cesc(o.mode === "manual" ? "devices you add" : `${(o.kinds || []).length} kind${(o.kinds || []).length === 1 ? "" : "s"}`)}</small><ha-icon class="cv ${this._copen === i ? "up" : ""}" icon="mdi:chevron-down"></ha-icon></button>${this._copen === i ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-cadd="1"><ha-icon icon="mdi:plus"></ha-icon>Add overlay</button>`;
+    box.innerHTML = curList().map((o, i) => `<div class="row" data-i="${i}"><button class="hd" data-copen="${i}"><ha-icon icon="${cesc(o.icon || "mdi:layers-outline")}"></ha-icon>${cesc(o.name || dfT("set.custom"))}<small style="margin-left:auto">${cesc(o.mode === "manual" ? dfT("set.devices_you_add") : dfT("set.kinds", { n: (o.kinds || []).length }))}</small><ha-icon class="cv ${this._copen === i ? "up" : ""}" icon="mdi:chevron-down"></ha-icon></button>${this._copen === i ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-cadd="1"><ha-icon icon="mdi:plus"></ha-icon>${dfH("set.add_overlay")}</button>`;
     box.querySelector("[data-cadd]").addEventListener("click", () => {
       const used = new Set([...curList().map((o) => o.id), ...OVERLAY_ORDER]);
       let n = 1;
       while (used.has(`custom${n}`)) n++;
-      const next = [...curList(), { id: `custom${n}`, name: `Custom ${n}`, icon: "mdi:layers-outline", kinds: [] }];
+      const next = [...curList(), { id: `custom${n}`, name: dfT("set.custom_2", { n }), icon: "mdi:layers-outline", kinds: [] }];
       const c = { ...this._config, custom_overlays: next };
       if (Array.isArray(c.overlays)) c.overlays = [...c.overlays, `custom${n}`];
       this._copen = next.length - 1;
@@ -29,12 +29,12 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       [
         { name: "name", selector: { text: {} } },
         { name: "icon", selector: { icon: {} } },
-        { name: "mode", selector: { select: { options: [{ value: "kinds", label: "By kinds (new devices join automatically)" }, { value: "manual", label: "Only devices I add (in Edit markers)" }], mode: "dropdown" } } },
+        { name: "mode", selector: { select: { options: [{ value: "kinds", label: dfT("set.by_kinds_new_devices_join_automatically") }, { value: "manual", label: dfT("set.only_devices_i_add_in_edit") }], mode: "dropdown" } } },
         ...(o.mode === "manual" ? [] : [{ name: "kinds", selector: { select: { options: Object.entries(CUSTOM_KINDS).map(([value, label]) => ({ value, label })), multiple: true, mode: "list" } } }]),
-        { name: "lights_as", selector: { select: { options: [{ value: "markers", label: "Markers" }, { value: "glow", label: "Glow only" }], mode: "dropdown" } } },
+        { name: "lights_as", selector: { select: { options: [{ value: "markers", label: dfT("set.markers") }, { value: "glow", label: dfT("set.glow_only") }], mode: "dropdown" } } },
       ],
       { kinds: [], mode: "kinds", lights_as: "markers", ...o },
-      { name: "Button name", icon: "Icon", mode: "Which devices", kinds: "Shows these kinds (the order below decides what leads)", lights_as: "Lights show as" },
+      { name: dfT("set.button_name"), icon: dfT("set.icon"), mode: dfT("set.which_devices"), kinds: dfT("set.shows_these_kinds_the_order_below"), lights_as: dfT("set.lights_show_as") },
       (v) => {
         const prev = curList()[i] || {};
         // Keep the user's order for kinds that stay; new ones go to the end (#109).
@@ -51,14 +51,14 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         this._refreshForms();
         this._renderDevices();
         const hd = box.querySelector(`.row[data-i="${i}"] .hd`);
-        if (hd) hd.innerHTML = `<ha-icon icon="${cesc(v.icon || "mdi:layers-outline")}"></ha-icon>${cesc(v.name || "Custom")}<small style="margin-left:auto">${cesc(o.id)}</small>`;
+        if (hd) hd.innerHTML = `<ha-icon icon="${cesc(v.icon || "mdi:layers-outline")}"></ha-icon>${cesc(v.name || dfT("set.custom"))}<small style="margin-left:auto">${cesc(o.id)}</small>`;
       },
     ));
     // Order of kinds (#109): the first one a device matches leads, the others become extra lines.
     if (o.mode !== "manual" && (o.kinds || []).length > 1) {
       const ord = document.createElement("div");
       ord.className = "kord";
-      ord.innerHTML = `<h5>What leads (first match) · the rest show as small lines</h5>${o.kinds.map((k, n) => `<div class="kr"><span>${n + 1}. ${cesc(CUSTOM_KINDS[k] || k)}</span>${n ? `<button data-up="${n}" title="Move up">▲</button>` : ""}</div>`).join("")}`;
+      ord.innerHTML = `<h5>${dfH("set.what_leads_first_match_the_rest")}</h5>${o.kinds.map((k, n) => `<div class="kr"><span>${n + 1}. ${cesc(CUSTOM_KINDS[k] || k)}</span>${n ? `<button data-up="${n}" title="${dfH("set.move_up")}">▲</button>` : ""}</div>`).join("")}`;
       for (const b of ord.querySelectorAll("[data-up]")) b.addEventListener("click", () => {
         const n = Number(b.dataset.up);
         const ks = [...o.kinds];
@@ -71,7 +71,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     }
     const btns = document.createElement("div");
     btns.className = "btns";
-    btns.innerHTML = `<button class="del"><ha-icon icon="mdi:delete-outline"></ha-icon>Remove this overlay</button>`;
+    btns.innerHTML = `<button class="del"><ha-icon icon="mdi:delete-outline"></ha-icon>${dfH("set.remove_this_overlay")}</button>`;
     btns.querySelector(".del").addEventListener("click", () => {
       const next = curList().filter((_x, j) => j !== i);
       const c = { ...this._config, custom_overlays: next };
@@ -100,10 +100,10 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const show = st.show === "icon" ? "color" : st.show || "dot";
     const badge = show === "count" || show === "value";
     return [
-      { name: "st_mode", selector: { select: { options: [...(allowAuto ? [{ value: "auto", label: "Automatic" }] : []), { value: "off", label: "None" }, { value: "custom", label: "From entities I pick" }], mode: "dropdown" } } },
+      { name: "st_mode", selector: { select: { options: [...(allowAuto ? [{ value: "auto", label: dfT("set.automatic") }] : []), { value: "off", label: dfT("set.none") }, { value: "custom", label: dfT("set.from_entities_i_pick") }], mode: "dropdown" } } },
       ...(mode === "custom" ? [
         { name: "st_entity", selector: { entity: { multiple: true } } },
-        { name: "st_show", selector: { select: { options: [{ value: "color", label: "Icon colour" }, { value: "dot", label: "Dot" }, { value: "count", label: "Badge: how many are active" }, { value: "value", label: "Badge: short value (e.g. 62%)" }], mode: "dropdown" } } },
+        { name: "st_show", selector: { select: { options: [{ value: "color", label: dfT("set.icon_colour") }, { value: "dot", label: dfT("set.dot") }, { value: "count", label: dfT("set.badge_how_many_are_active") }, { value: "value", label: dfT("set.badge_short_value_e_g_62") }], mode: "dropdown" } } },
         ...(badge
           ? [{ name: "st_when_1", selector: { text: {} } }, { name: "st_color_1", selector: { text: {} } }]
           : [1, 2, 3].flatMap((n) => [{ name: `st_when_${n}`, selector: { text: {} } }, { name: `st_color_${n}`, selector: { text: {} } }])),
@@ -170,8 +170,8 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       if (redraw) this._renderActs();
     };
     const rb = (this._config.cleaning || {}).robot_buttons !== false;
-    box.innerHTML = (scope ? "" : `<div class="oaopt"></div>`) + idx.map((i) => [curList()[i], i]).map(([x, i]) => `<div class="row" data-i="${i}"><button class="hd" data-aopen="${i}"><ha-icon icon="${cesc(x.icon || "mdi:gesture-tap")}"></ha-icon>${cesc(x.name || `Action ${i + 1}`)}<small style="margin-left:auto">${cesc(ovName(x.overlay || "cleaning"))} · ${cesc(Array.isArray(x.plans) && x.plans.length ? x.plans.map((id) => (plans.find((q) => q.value === id) || {}).label || id).join(", ") : "every floor")}</small></button>${this._aopen === i ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-aadd="1"><ha-icon icon="mdi:plus"></ha-icon>Add action</button>`;
-    if (!scope) box.querySelector(".oaopt").appendChild(this._form([{ name: "rb", selector: { boolean: {} } }], { rb }, { rb: "Cleaning: the robot's Start / Pause / Dock under the plan" }, (v) => {
+    box.innerHTML = (scope ? "" : `<div class="oaopt"></div>`) + idx.map((i) => [curList()[i], i]).map(([x, i]) => `<div class="row" data-i="${i}"><button class="hd" data-aopen="${i}"><ha-icon icon="${cesc(x.icon || "mdi:gesture-tap")}"></ha-icon>${cesc(x.name || dfT("set.action", { v: i + 1 }))}<small style="margin-left:auto">${cesc(ovName(x.overlay || "cleaning"))} · ${cesc(Array.isArray(x.plans) && x.plans.length ? x.plans.map((id) => (plans.find((q) => q.value === id) || {}).label || id).join(", ") : dfT("set.every_floor"))}</small></button>${this._aopen === i ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-aadd="1"><ha-icon icon="mdi:plus"></ha-icon>${dfH("set.add_action")}</button>`;
+    if (!scope) box.querySelector(".oaopt").appendChild(this._form([{ name: "rb", selector: { boolean: {} } }], { rb }, { rb: dfT("set.cleaning_the_robot_s_start_pause") }, (v) => {
       const c = { ...(this._config.cleaning || {}) };
       if (v.rb) delete c.robot_buttons;
       else c.robot_buttons = false;
@@ -182,7 +182,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     }));
     box.querySelector("[data-aadd]").addEventListener("click", () => {
       this._aopen = curList().length;
-      save([...curList(), { name: "Action", icon: "mdi:gesture-tap", overlay: "cleaning", ...(scope ? { plans: [scope] } : {}) }]);
+      save([...curList(), { name: dfT("set.action_2"), icon: "mdi:gesture-tap", overlay: "cleaning", ...(scope ? { plans: [scope] } : {}) }]);
     });
     for (const el of box.querySelectorAll("[data-aopen]")) el.addEventListener("click", () => {
       const i = Number(el.dataset.aopen);
@@ -204,16 +204,16 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       hold_action: x.hold_action || undefined,
       ...this._statusData(x.status || {}, false),
     };
-    const LBL = { name: "Name", icon: "Icon", overlay: "Shown in", plans: "Floors (none ticked = every floor)", tap_kind: "Tap", tap_action: "Tap action", popup_title: "Popup title", popup_card: "Card in the popup (YAML, like any card)", hold_kind: "Hold", hold_action: "Hold action", st_mode: "Status on the button", st_entity: "Entities", st_show: "Shows", st_when_1: "When (states like cleaning, on, or a number test like >50; empty = on / open / armed / unlocked)", st_color_1: "Colour (e.g. green, #E5534B)", st_when_2: "Else when", st_color_2: "Colour", st_when_3: "Else when", st_color_3: "Colour" };
+    const LBL = { name: dfT("set.name"), icon: dfT("set.icon"), overlay: dfT("set.shown_in"), plans: dfT("set.floors_none_ticked_every_floor"), tap_kind: dfT("set.tap"), tap_action: dfT("set.tap_action"), popup_title: dfT("set.popup_title"), popup_card: dfT("set.card_in_the_popup_yaml_like"), hold_kind: dfT("set.hold"), hold_action: dfT("set.hold_action"), st_mode: dfT("set.status_on_the_button"), st_entity: dfT("set.entities"), st_show: dfT("set.shows"), st_when_1: dfT("set.when_states_like_cleaning_on_or_a"), st_color_1: dfT("set.colour_e_g_green_e5534b"), st_when_2: dfT("set.else_when"), st_color_2: dfT("set.colour"), st_when_3: dfT("set.else_when"), st_color_3: dfT("set.colour") };
     const schema = [
       { name: "name", selector: { text: {} } },
       { name: "icon", selector: { icon: {} } },
       { name: "overlay", selector: { select: { options: this._ovOptions(), mode: "dropdown" } } },
       { name: "plans", selector: { select: { options: plans, multiple: true, mode: "list" } } },
-      { name: "tap_kind", selector: { select: { options: [{ value: "details", label: "Details of the status entity" }, { value: "action", label: "A Home Assistant action (script, scene, service, page…)" }, { value: "popup", label: "Popup on this browser only (browser_mod)" }], mode: "dropdown" } } },
+      { name: "tap_kind", selector: { select: { options: [{ value: "details", label: dfT("set.details_of_the_status_entity") }, { value: "action", label: dfT("set.a_home_assistant_action_script_scene") }, { value: "popup", label: dfT("set.popup_on_this_browser_only_browser") }], mode: "dropdown" } } },
       ...(data.tap_kind === "action" ? [{ name: "tap_action", selector: { ui_action: {} } }] : []),
       ...(data.tap_kind === "popup" ? [{ name: "popup_title", selector: { text: {} } }, { name: "popup_card", selector: { object: {} } }] : []),
-      { name: "hold_kind", selector: { select: { options: [{ value: "details", label: "Details of the status entity" }, { value: "action", label: "A Home Assistant action" }], mode: "dropdown" } } },
+      { name: "hold_kind", selector: { select: { options: [{ value: "details", label: dfT("set.details_of_the_status_entity") }, { value: "action", label: dfT("set.a_home_assistant_action") }], mode: "dropdown" } } },
       ...(data.hold_kind === "action" ? [{ name: "hold_action", selector: { ui_action: {} } }] : []),
       ...this._statusSchema(x.status || {}, false),
     ];
@@ -221,7 +221,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       const nx = { name: v.name || "", icon: v.icon || "", overlay: v.overlay || "cleaning" };
       if (Array.isArray(v.plans) && v.plans.length) nx.plans = v.plans;
       if (v.tap_kind === "action") nx.tap_action = v.tap_action && v.tap_action.action ? v.tap_action : { action: "perform-action" };
-      else if (v.tap_kind === "popup") nx.tap_action = { action: "fire-dom-event", browser_mod: { service: "browser_mod.popup", data: { ...(v.popup_title ? { title: v.popup_title } : {}), content: v.popup_card || { type: "markdown", content: "Pick a card" } } } };
+      else if (v.tap_kind === "popup") nx.tap_action = { action: "fire-dom-event", browser_mod: { service: "browser_mod.popup", data: { ...(v.popup_title ? { title: v.popup_title } : {}), content: v.popup_card || { type: "markdown", content: dfT("set.pick_a_card") } } } };
       if (v.hold_kind === "action") nx.hold_action = v.hold_action && v.hold_action.action ? v.hold_action : { action: "perform-action" };
       const st = this._statusFrom(v, false);
       if (st) nx.status = st;
@@ -229,7 +229,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       save(curList().map((y, j) => (j === i ? nx : y)), redraw);
     }));
     const at = idx.indexOf(i);
-    body.insertAdjacentHTML("beforeend", `<div class="btns"><button data-amv="-1" ${at <= 0 ? "disabled" : ""}><ha-icon icon="mdi:arrow-up"></ha-icon>Up</button><button data-amv="1" ${at >= idx.length - 1 ? "disabled" : ""}><ha-icon icon="mdi:arrow-down"></ha-icon>Down</button><button class="del" data-adel="1"><ha-icon icon="mdi:delete-outline"></ha-icon>Remove</button></div>`);
+    body.insertAdjacentHTML("beforeend", `<div class="btns"><button data-amv="-1" ${at <= 0 ? "disabled" : ""}><ha-icon icon="mdi:arrow-up"></ha-icon>${dfH("set.up")}</button><button data-amv="1" ${at >= idx.length - 1 ? "disabled" : ""}><ha-icon icon="mdi:arrow-down"></ha-icon>${dfH("set.down")}</button><button class="del" data-adel="1"><ha-icon icon="mdi:delete-outline"></ha-icon>${dfH("set.remove")}</button></div>`);
     for (const el of body.querySelectorAll("[data-amv]")) el.addEventListener("click", () => {
       const j = idx[at + Number(el.dataset.amv)];
       const next = [...curList()];
@@ -250,10 +250,10 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const actions = b.actions || {};
     const shortcuts = Array.isArray(b.shortcuts) ? b.shortcuts : [];
     const ovs = (Array.isArray(this._config.overlays) && this._config.overlays.length ? this._config.overlays : [...OVERLAY_ORDER, ...this._custom().map((x) => x.id)]).filter((o) => o !== "plan" && o !== "people");
-    const def = (o) => OVERLAYS[o] || (this._custom().find((x) => x.id === o) ? { label: this._custom().find((x) => x.id === o).name || "Custom", icon: this._custom().find((x) => x.id === o).icon || "mdi:layers-outline" } : null);
-    const AUTO = { lights: "badge with how many of the lights the Lights overlay shows are on", security: "red dot when a door or window is open, the alarm armed or a lock unlocked (not shutters)", health: "amber dot when a battery is low or a device offline", network: "red dot when a device is offline", cleaning: "red dot when a robot reports an error, amber when it needs attention" };
-    const actTxt = (a) => (!a ? "" : { reload: "reload page", back: "back", navigate: "open a page", url: "open a link", "more-info": "details", "perform-action": "action", "call-service": "action", toggle: "toggle", "fire-dom-event": "popup", assist: "Assist", none: "" }[a.action] || a.action);
-    const stTxt = (st, o) => (st && st.mode === "off" ? "no status" : st && st.mode === "auto" ? "auto status" : st && st.mode === "custom" ? `status: ${{ color: "icon colour", icon: "icon colour", dot: "dot", count: "badge", value: "badge" }[st.show || "dot"]}` : o && AUTO[o] && b.auto_status ? "auto status" : "");
+    const def = (o) => OVERLAYS[o] || (this._custom().find((x) => x.id === o) ? { label: this._custom().find((x) => x.id === o).name || dfT("set.custom"), icon: this._custom().find((x) => x.id === o).icon || "mdi:layers-outline" } : null);
+    const AUTO = { lights: dfT("set.badge_with_how_many_of_the"), security: dfT("set.red_dot_when_a_door_or"), health: dfT("set.amber_dot_when_a_battery_is"), network: dfT("set.red_dot_when_a_device_is"), cleaning: dfT("set.red_dot_when_a_robot_reports") };
+    const actTxt = (a) => (!a ? "" : { reload: dfT("set.reload_page"), back: dfT("set.act_back"), navigate: dfT("set.open_a_page"), url: dfT("set.open_a_link"), "more-info": dfT("set.act_details"), "perform-action": dfT("set.act_action"), "call-service": dfT("set.act_action"), toggle: dfT("set.act_toggle"), "fire-dom-event": dfT("set.act_popup"), assist: dfT("set.assist"), none: "" }[a.action] || a.action);
+    const stTxt = (st, o) => (st && st.mode === "off" ? dfT("set.no_status") : st && st.mode === "auto" ? dfT("set.auto_status") : st && st.mode === "custom" ? dfT("set.status_is", { what: { color: dfT("set.icon_colour_2"), icon: dfT("set.icon_colour_2"), dot: dfT("set.show_dot"), count: dfT("set.show_badge"), value: dfT("set.show_badge") }[st.show || "dot"] }) : o && AUTO[o] && b.auto_status ? dfT("set.auto_status") : "");
     const save = (nb, redraw = true) => {
       const next = { ...nb };
       if (next.actions && !Object.keys(next.actions).length) delete next.actions;
@@ -263,13 +263,13 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       if (redraw) this._renderBar();
     };
     const rows = [
-      ...ovs.filter(def).map((o) => ({ key: `o:${o}`, icon: def(o).icon, name: (this._config.overlay_names || {})[o] || def(o).label, small: [actions[o] && actions[o].hold_action ? `hold: ${actTxt(actions[o].hold_action)}` : "", stTxt((actions[o] || {}).status, o)].filter(Boolean).join(" · ") || "overlay" })),
-      ...shortcuts.map((sc, i) => ({ key: `s:${i}`, icon: sc.icon || "mdi:gesture-tap", name: sc.name || `Shortcut ${i + 1}`, small: [sc.hidden ? "hidden shortcut" : "shortcut", sc.tap_action ? `tap: ${actTxt(sc.tap_action)}` : "", sc.hold_action ? `hold: ${actTxt(sc.hold_action)}` : "", stTxt(sc.status)].filter(Boolean).join(" · ") })),
+      ...ovs.filter(def).map((o) => ({ key: `o:${o}`, icon: def(o).icon, name: (this._config.overlay_names || {})[o] || def(o).label, small: [actions[o] && actions[o].hold_action ? dfT("set.hold_is", { what: actTxt(actions[o].hold_action) }) : "", stTxt((actions[o] || {}).status, o)].filter(Boolean).join(" · ") || dfT("set.overlay_low") })),
+      ...shortcuts.map((sc, i) => ({ key: `s:${i}`, icon: sc.icon || "mdi:gesture-tap", name: sc.name || dfT("set.shortcut", { v: i + 1 }), small: [sc.hidden ? dfT("set.hidden_shortcut") : dfT("set.shortcut_low"), sc.tap_action ? dfT("set.tap_is", { what: actTxt(sc.tap_action) }) : "", sc.hold_action ? dfT("set.hold_is", { what: actTxt(sc.hold_action) }) : "", stTxt(sc.status)].filter(Boolean).join(" · ") })),
     ];
-    box.innerHTML = rows.map((r) => `<div class="row" data-bk="${cesc(r.key)}"><button class="hd" data-bopen="${cesc(r.key)}"><ha-icon icon="${cesc(r.icon)}"></ha-icon>${cesc(r.name)}<small style="margin-left:auto">${cesc(r.small)}</small></button>${this._bopen === r.key ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-badd="1"><ha-icon icon="mdi:plus"></ha-icon>Add shortcut</button>`;
+    box.innerHTML = rows.map((r) => `<div class="row" data-bk="${cesc(r.key)}"><button class="hd" data-bopen="${cesc(r.key)}"><ha-icon icon="${cesc(r.icon)}"></ha-icon>${cesc(r.name)}<small style="margin-left:auto">${cesc(r.small)}</small></button>${this._bopen === r.key ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-badd="1"><ha-icon icon="mdi:plus"></ha-icon>${dfH("set.add_shortcut")}</button>`;
     box.querySelector("[data-badd]").addEventListener("click", () => {
       this._bopen = `s:${shortcuts.length}`;
-      save({ ...b, shortcuts: [...shortcuts, { name: "Shortcut", icon: "mdi:gesture-tap" }] });
+      save({ ...b, shortcuts: [...shortcuts, { name: dfT("set.shortcut_2"), icon: "mdi:gesture-tap" }] });
     });
     for (const el of box.querySelectorAll("[data-bopen]")) el.addEventListener("click", () => {
       this._bopen = this._bopen === el.dataset.bopen ? null : el.dataset.bopen;
@@ -278,7 +278,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     const body = this._bopen && box.querySelector(`.row[data-bk="${CSS.escape(this._bopen)}"] .body`);
     if (!body) return;
     const [kind, id] = [this._bopen.slice(0, 1), this._bopen.slice(2)];
-    const LBL = { hold_action: "Hold action", st_mode: "Status on the button", st_entity: "Entities", st_show: "Shows", st_when_1: "When (states like running, prepare, or a number test like >50; empty = on / open / armed / unlocked)", st_color_1: "Colour (e.g. green, #E5534B)", st_when_2: "Else when", st_color_2: "Colour", st_when_3: "Else when", st_color_3: "Colour", name: "Name", icon: "Icon", shown: "Show in the Overlay Bar (off: it stays here with all its settings)", tap_kind: "Tap", tap_action: "Tap action", popup_title: "Popup title", popup_card: "Card in the popup (YAML, like any card)", hold_kind: "Hold" };
+    const LBL = { hold_action: dfT("set.hold_action"), st_mode: dfT("set.status_on_the_button"), st_entity: dfT("set.entities"), st_show: dfT("set.shows"), st_when_1: dfT("set.when_states_like_running_prepare"), st_color_1: dfT("set.colour_e_g_green_e5534b"), st_when_2: dfT("set.else_when"), st_color_2: dfT("set.colour"), st_when_3: dfT("set.else_when"), st_color_3: dfT("set.colour"), name: dfT("set.name"), icon: dfT("set.icon"), shown: dfT("set.show_in_the_overlay_bar_off"), tap_kind: dfT("set.tap"), tap_action: dfT("set.tap_action"), popup_title: dfT("set.popup_title"), popup_card: dfT("set.card_in_the_popup_yaml_like"), hold_kind: dfT("set.hold") };
     if (kind === "o") {
       const cur = actions[id] || {};
       const hk = (cur.hold_action || {}).action;
@@ -287,7 +287,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       if (canAuto && !cur.status) stData.st_mode = b.auto_status ? "auto" : "off"; // 0.13.1: unset follows the switch above
       const data = { hold_kind: hk === "reload" || hk === "back" ? hk : cur.hold_action ? "action" : "none", hold_action: hk && hk !== "reload" && hk !== "back" ? cur.hold_action : undefined, ...stData };
       const schema = [
-        { name: "hold_kind", selector: { select: { options: [{ value: "none", label: "Nothing" }, { value: "action", label: "A Home Assistant action" }, { value: "reload", label: "Reload this page" }, { value: "back", label: "Back to where you were" }], mode: "dropdown" } } },
+        { name: "hold_kind", selector: { select: { options: [{ value: "none", label: dfT("set.nothing") }, { value: "action", label: dfT("set.a_home_assistant_action") }, { value: "reload", label: dfT("set.reload_this_page") }, { value: "back", label: dfT("set.back_to_where_you_were") }], mode: "dropdown" } } },
         ...(data.hold_kind === "action" ? [{ name: "hold_action", selector: { ui_action: {} } }] : []),
         ...this._statusSchema(cur.status || { mode: stData.st_mode }, canAuto),
       ];
@@ -306,7 +306,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         save({ ...b, actions: na }, redraw);
       });
       body.appendChild(f);
-      if (AUTO[id]) body.insertAdjacentHTML("beforeend", `<p class="note">Automatic: ${cesc(AUTO[id])}, for the floor shown. A button you haven't set follows <i>Automatic status</i> above.</p>`);
+      if (AUTO[id]) body.insertAdjacentHTML("beforeend", `<p class="note">${dfH("set.automatic_for_the_floor_shown_a", { v: cesc(AUTO[id]) })}</p>`);
       return;
     }
     const i = Number(id);
@@ -323,7 +323,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       hold_action: hk && hk !== "reload" && hk !== "back" ? sc.hold_action : undefined,
       ...this._statusData(sc.status || {}, false),
     };
-    const kinds = (withPopup) => [{ value: "details", label: "Details of the status entity" }, { value: "action", label: "A Home Assistant action (page, link, action…)" }, ...(withPopup ? [{ value: "popup", label: "Popup on this browser only (browser_mod)" }] : []), { value: "reload", label: "Reload this page" }, { value: "back", label: "Back to where you were" }];
+    const kinds = (withPopup) => [{ value: "details", label: dfT("set.details_of_the_status_entity") }, { value: "action", label: dfT("set.a_home_assistant_action_page_link") }, ...(withPopup ? [{ value: "popup", label: dfT("set.popup_on_this_browser_only_browser") }] : []), { value: "reload", label: dfT("set.reload_this_page") }, { value: "back", label: dfT("set.back_to_where_you_were") }];
     const schema = [
       { name: "name", selector: { text: {} } },
       { name: "icon", selector: { icon: {} } },
@@ -340,7 +340,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       if (v.shown === false) nx.hidden = true; // test10: kept with all its settings, not drawn in the Overlay Bar
       if (v.tap_kind === "reload" || v.tap_kind === "back") nx.tap_action = { action: v.tap_kind };
       else if (v.tap_kind === "action") nx.tap_action = v.tap_action && v.tap_action.action ? v.tap_action : { action: "navigate", navigation_path: "/" };
-      else if (v.tap_kind === "popup") nx.tap_action = { action: "fire-dom-event", browser_mod: { service: "browser_mod.popup", data: { ...(v.popup_title ? { title: v.popup_title } : {}), content: v.popup_card || { type: "markdown", content: "Pick a card" } } } };
+      else if (v.tap_kind === "popup") nx.tap_action = { action: "fire-dom-event", browser_mod: { service: "browser_mod.popup", data: { ...(v.popup_title ? { title: v.popup_title } : {}), content: v.popup_card || { type: "markdown", content: dfT("set.pick_a_card") } } } };
       if (v.hold_kind === "reload" || v.hold_kind === "back") nx.hold_action = { action: v.hold_kind };
       else if (v.hold_kind === "action") nx.hold_action = v.hold_action && v.hold_action.action ? v.hold_action : { action: "navigate", navigation_path: "/" };
       const st = this._statusFrom(v, false);
@@ -348,7 +348,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       const redraw = (v.shown !== false) !== data.shown || v.tap_kind !== data.tap_kind || v.hold_kind !== data.hold_kind || v.st_mode !== data.st_mode || (v.st_show === "count" || v.st_show === "value") !== (data.st_show === "count" || data.st_show === "value");
       save({ ...b, shortcuts: shortcuts.map((x, j) => (j === i ? nx : x)) }, redraw);
     }));
-    body.insertAdjacentHTML("beforeend", `<div class="btns"><button data-bmv="-1" ${i === 0 ? "disabled" : ""}><ha-icon icon="mdi:arrow-up"></ha-icon>Up</button><button data-bmv="1" ${i === shortcuts.length - 1 ? "disabled" : ""}><ha-icon icon="mdi:arrow-down"></ha-icon>Down</button><button class="del" data-bdel="1"><ha-icon icon="mdi:delete-outline"></ha-icon>Remove</button></div>`);
+    body.insertAdjacentHTML("beforeend", `<div class="btns"><button data-bmv="-1" ${i === 0 ? "disabled" : ""}><ha-icon icon="mdi:arrow-up"></ha-icon>${dfH("set.up")}</button><button data-bmv="1" ${i === shortcuts.length - 1 ? "disabled" : ""}><ha-icon icon="mdi:arrow-down"></ha-icon>${dfH("set.down")}</button><button class="del" data-bdel="1"><ha-icon icon="mdi:delete-outline"></ha-icon>${dfH("set.remove")}</button></div>`);
     for (const el of body.querySelectorAll("[data-bmv]")) el.addEventListener("click", () => {
       const j = i + Number(el.dataset.bmv);
       const next = [...shortcuts];
@@ -383,10 +383,10 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         this._emit();
       }
     };
-    box.innerHTML = idx.map((i) => [curList()[i], i]).map(([s, i]) => `<div class="row" data-i="${i}"><button class="hd" data-sopen="${i}"><ha-icon icon="${cesc(s.icon || "mdi:palette-outline")}"></ha-icon>${cesc(s.name || `Scene ${i + 1}`)}<small style="margin-left:auto">${s.entity ? cesc(s.entity) : `${(s.lights || []).length} lights${s.states ? " · saved state" : ""}`}</small></button>${this._sopen === i ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-sadd="1"><ha-icon icon="mdi:plus"></ha-icon>Add scene</button>`;
+    box.innerHTML = idx.map((i) => [curList()[i], i]).map(([s, i]) => `<div class="row" data-i="${i}"><button class="hd" data-sopen="${i}"><ha-icon icon="${cesc(s.icon || "mdi:palette-outline")}"></ha-icon>${cesc(s.name || dfT("set.scene", { v: i + 1 }))}<small style="margin-left:auto">${s.entity ? cesc(s.entity) : (s.states ? dfT("set.lights_saved_state", { n: (s.lights || []).length }) : dfT("set.lights_2", { n: (s.lights || []).length }))}</small></button>${this._sopen === i ? `<div class="body"></div>` : ""}</div>`).join("") + `<button class="add" data-sadd="1"><ha-icon icon="mdi:plus"></ha-icon>${dfH("set.add_scene")}</button>`;
     box.querySelector("[data-sadd]").addEventListener("click", () => {
       this._sopen = curList().length;
-      setList([...curList(), { name: curList().length ? `Scene ${curList().length + 1}` : "Movie night", icon: "mdi:movie-open-outline", lights: [], brightness: 30, ...(scope ? { plans: [scope] } : {}) }]);
+      setList([...curList(), { name: curList().length ? dfT("set.scene", { v: curList().length + 1 }) : dfT("set.movie_night"), icon: "mdi:movie-open-outline", lights: [], brightness: 30, ...(scope ? { plans: [scope] } : {}) }]);
     });
     for (const b of box.querySelectorAll("[data-sopen]")) b.addEventListener("click", () => {
       const i = Number(b.dataset.sopen);
@@ -407,7 +407,7 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         { name: "plans", selector: { select: { options: planSensors(this._hass).map((x) => ({ value: x.attributes.plan_id, label: x.attributes.plan_name || x.attributes.plan_id })), multiple: true, mode: "list" } } },
       ],
       { lights: [], brightness: 50, plans: [], ...s },
-      { name: "Button name", icon: "Icon", lights: "Lights in this scene", brightness: "Brightness (0 = off), unless the state is saved below", entity: "…or run a Home Assistant scene / script instead", plans: "Floors (none ticked = every floor)" },
+      { name: dfT("set.button_name"), icon: dfT("set.icon"), lights: dfT("set.lights_in_this_scene"), brightness: dfT("set.brightness_0_off_unless_the_state"), entity: dfT("set.or_run_a_home_assistant_scene"), plans: dfT("set.floors_none_ticked_every_floor") },
       (v) => {
         const next = curList().map((x, j) => (j === i ? { ...v, ...(x.states ? { states: x.states } : {}) } : x));
         if (!next[i].entity) delete next[i].entity;
@@ -416,15 +416,15 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
         if (next[i].states) for (const e of Object.keys(next[i].states)) if (!(next[i].lights || []).includes(e)) delete next[i].states[e];
         setList(next, false);
         const hd = box.querySelector(`.row[data-i="${i}"] .hd`);
-        if (hd) hd.innerHTML = `<ha-icon icon="${cesc(v.icon || "mdi:palette-outline")}"></ha-icon>${cesc(v.name || `Scene ${i + 1}`)}`;
+        if (hd) hd.innerHTML = `<ha-icon icon="${cesc(v.icon || "mdi:palette-outline")}"></ha-icon>${cesc(v.name || dfT("set.scene", { v: i + 1 }))}`;
       },
     ));
     const btns = document.createElement("div");
     btns.className = "btns";
-    btns.innerHTML = `<button class="cap"><ha-icon icon="mdi:camera-outline"></ha-icon>Save the lights' current state</button>${s.states ? `<button class="clr"><ha-icon icon="mdi:close"></ha-icon>Forget saved state</button>` : ""}<button class="del"><ha-icon icon="mdi:delete-outline"></ha-icon>Remove scene</button>`;
+    btns.innerHTML = `<button class="cap"><ha-icon icon="mdi:camera-outline"></ha-icon>${dfH("set.save_the_lights_current_state")}</button>${s.states ? `<button class="clr"><ha-icon icon="mdi:close"></ha-icon>${dfH("set.forget_saved_state")}</button>` : ""}<button class="del"><ha-icon icon="mdi:delete-outline"></ha-icon>${dfH("set.remove_scene")}</button>`;
     const note = document.createElement("div");
     note.className = "note";
-    note.textContent = s.states ? `Saved: on/off, brightness and colour of ${Object.keys(s.states).length} light(s).` : "Tip: set the lights the way you want them, then save their current state.";
+    note.textContent = s.states ? dfT("set.saved_on_off_brightness_and_colour", { n: Object.keys(s.states).length }) : dfT("set.tip_set_the_lights_the_way");
     btns.querySelector(".cap").addEventListener("click", () => {
       const cur = (this._config.lights && this._config.lights.scenes) || curList();
       const sc = { ...cur[i] };
@@ -488,11 +488,11 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
       g.appendChild(this._form(
         [
           { name: "show_in", selector: { select: { options: this._ovOptions(), multiple: true, mode: "list" } } },
-          { name: "style", selector: { select: { options: [{ value: "label", label: "Text only" }, { value: "pill", label: "Text on a chip" }, { value: "pill_icon", label: "Chip with the room's icon" }], mode: "dropdown" } } },
-          { name: "size", selector: { select: { options: [{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }], mode: "dropdown" } } },
+          { name: "style", selector: { select: { options: [{ value: "label", label: dfT("set.text_only") }, { value: "pill", label: dfT("set.text_on_a_chip") }, { value: "pill_icon", label: dfT("set.chip_with_the_room_s_icon") }], mode: "dropdown" } } },
+          { name: "size", selector: { select: { options: [{ value: "s", label: dfT("set.small") }, { value: "m", label: dfT("set.medium") }, { value: "l", label: dfT("set.large") }], mode: "dropdown" } } },
         ],
         { show_in: r.show_in, style: r.style, size: r.size },
-        { show_in: "Room names shown by default in (viewers can switch them under Layers)", style: "Style", size: "Size" },
+        { show_in: dfT("set.room_names_shown_by_default_in"), style: dfT("set.style"), size: dfT("set.size") },
         (v) => save({ show_in: v.show_in, style: v.style, size: v.size }),
       ));
     }
@@ -502,18 +502,18 @@ Object.assign(DeviceFloorplanCardEditor.prototype, {
     box.innerHTML = "";
     const areas = this._floorAreas();
     if (!Object.keys(areas).length) {
-      box.innerHTML = `<p>No Rooms on this floor yet. Place them in the Floorplan Editor (step Rooms).</p>`;
+      box.innerHTML = `<p>${dfH("set.no_rooms_on_this_floor_yet")}</p>`;
       return;
     }
     const here = Object.keys(areas);
     const roomOpts = Object.entries(areas).map(([value, a]) => ({ value, label: a.name }));
-    const labels = { hidden: "Hide these Rooms on the card" };
-    for (const [id, a] of Object.entries(areas)) labels[id] = `${a.name}: name on the card`;
+    const labels = { hidden: dfT("set.hide_these_rooms_on_the_card") };
+    for (const [id, a] of Object.entries(areas)) labels[id] = dfT("set.name_on_the_card", { name: a.name });
     const names0 = r.names || {};
     box.appendChild(this._form(
       [
         { name: "hidden", selector: { select: { options: roomOpts, multiple: true, mode: "dropdown" } } },
-        { type: "expandable", name: "names", title: "Custom Room names", schema: here.map((id) => ({ name: id, selector: { text: {} } })) },
+        { type: "expandable", name: "names", title: dfT("set.custom_room_names"), schema: here.map((id) => ({ name: id, selector: { text: {} } })) },
       ],
       { hidden: (r.hidden || []).filter((h) => here.includes(h)), names: Object.fromEntries(here.filter((k) => names0[k]).map((k) => [k, names0[k]])) },
       labels,

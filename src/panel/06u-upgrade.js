@@ -80,11 +80,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const gLock = (x, y) => `<path transform="translate(${x - 6} ${y - 6}) scale(.5)" fill="#333" d="${OP_LOCK}"/>`;
     const dl = (a, b, c, d, col) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${col || C.dash}" stroke-width="1.2" stroke-dasharray="3 3"/>`;
     const pill = (x, y, t) => `<rect x="${x - t.length * 3.1 - 8}" y="${y - 9}" width="${t.length * 6.2 + 16}" height="18" rx="9" fill="#1f2326"/><text x="${x}" y="${y + 3.5}" text-anchor="middle" font-size="10" fill="#fff">${t}</text>`;
-    const tag = (x, y) => `<rect x="${x}" y="${y}" width="40" height="14" rx="4" fill="#fff" stroke="#b9b2a6" stroke-width=".8"/><text x="${x + 20}" y="${y + 10}" text-anchor="middle" font-size="8" fill="#3b4a6b">Opening</text>`;
-    const ctl = `<text x="160" y="126" text-anchor="middle" font-size="8.5" fill="#4d555a">Controller</text>`;
-    if (kind === "hero") s += `${pill(205, 96, "Shutter · 40% open")}${pill(505, 118, "Door open")}`;
-    else if (kind === "today") s += dl(46, 80, 184, 104, C.rose) + mk(46, 80, gShut, "Split part", true) + mk(96, 80, gSensor, "Sensor") + mk(160, 72, gLock, "Lock") + mk(184, 106, gCtrl, "", true) + ctl;
-    else s += dl(67, wy + T / 2, 96, 72) + dl(67, wy + T / 2, 184, 98) + tag(28, 68) + mk(96, 80, gSensor, "Sensor") + mk(184, 106, gCtrl, "") + ctl;
+    const tag = (x, y) => `<rect x="${x}" y="${y}" width="40" height="14" rx="4" fill="#fff" stroke="#b9b2a6" stroke-width=".8"/><text x="${x + 20}" y="${y + 10}" text-anchor="middle" font-size="8" fill="#3b4a6b">${dfH("ed.upg.opening")}</text>`;
+    const ctl = `<text x="160" y="126" text-anchor="middle" font-size="8.5" fill="#4d555a">${dfH("ed.upg.controller")}</text>`;
+    if (kind === "hero") s += `${pill(205, 96, dfT("ed.upg.shutter_40_open"))}${pill(505, 118, dfT("ed.upg.door_open"))}`;
+    else if (kind === "today") s += dl(46, 80, 184, 104, C.rose) + mk(46, 80, gShut, dfT("ed.g.split_part"), true) + mk(96, 80, gSensor, dfT("ed.upg.sensor")) + mk(160, 72, gLock, dfT("ed.upg.lock")) + mk(184, 106, gCtrl, "", true) + ctl;
+    else s += dl(67, wy + T / 2, 96, 72) + dl(67, wy + T / 2, 184, 98) + tag(28, 68) + mk(96, 80, gSensor, dfT("ed.upg.sensor")) + mk(184, 106, gCtrl, "") + ctl;
     return `<svg viewBox="0 0 ${W} ${H}" style="stroke:none" aria-hidden="true">${s}</svg>`;
   },
 
@@ -94,15 +94,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const icon = (i, t) => `<div><ha-icon icon="${i}"></ha-icon><p>${t}</p></div>`;
     const pic = (k, t, d) => `<div><div class="dwupic">${this._dwUpgPic(k, 200, 130)}</div><b>${t}</b><span>${d}</span></div>`;
     return `<div class="modal dwupm" data-act="modalbg"><div class="dialog stickyacts dwupg" role="dialog" aria-modal="true" aria-labelledby="dwupgt">
-      <div class="dwuph">${dfName()}<span style="flex:1"></span><button class="iconbtn" data-act="dlgx" aria-label="Close" title="Close">${SVG.close}</button></div>
-      <p class="dwupk">INTRODUCING</p><h2 id="dwupgt">Doors &amp; windows</h2><p class="dwups">More than a line on your floorplan.</p>
+      <div class="dwuph">${dfName()}<span style="flex:1"></span><button class="iconbtn" data-act="dlgx" aria-label="${dfH("ed.upg.close")}" title="${dfH("ed.upg.close")}">${SVG.close}</button></div>
+      <p class="dwupk">${dfH("ed.upg.introducing")}</p><h2 id="dwupgt">${dfH("ed.g.doors_and_windows")}</h2><p class="dwups">${dfH("ed.upg.more_than_a_line_on_your")}</p>
       <div class="dwupic hero">${this._dwUpgPic("hero", 600, 150)}</div>
-      <p class="dwupt">Your doors, windows, shutters, curtains and locks come together in one place. See them move, check their status and control them directly from your floorplan.</p>
-      <div class="dwup3">${icon("mdi:door-open", "Enhanced movement")}${icon("mdi:gesture-tap", "One-tap controls")}${icon("mdi:shield-check-outline", "Smarter security")}</div>
-      <div class="dwupsec"><p class="dwuph2">Your existing openings. A whole new experience.</p><p>${n} of your existing openings ${n === 1 ? "is" : "are"} ready to upgrade.</p>
-      <div class="dwupp">${pic("today", "Your setup today", `Individual bars and ${b("Split parts")}.`)}${pic("classic", "Upgraded · Classic", "One opening. Fewer markers. Same dashboard look.")}${pic("real", "New · Realistic", "Animated doors, windows and shutters.")}</div>
-      <div class="dwupok"><ha-icon icon="mdi:check-circle-outline"></ha-icon><div><b>Upgrade with confidence</b><p>Your devices stay where they are, your ${b("bonds")} are preserved, and your dashboard keeps its familiar ${b("Classic")} style. Try ${b("Realistic")} whenever you're ready.</p></div></div></div>
-      <div class="acts" style="justify-content:space-between"><button class="btn" data-act="dlgx">Maybe later</button><button class="btn primary" data-act="dwupgo">Explore your openings →</button></div>
+      <p class="dwupt">${dfH("ed.upg.your_doors_windows_shutters_curtains_and")}</p>
+      <div class="dwup3">${icon("mdi:door-open", dfT("ed.upg.enhanced_movement"))}${icon("mdi:gesture-tap", dfT("ed.upg.one_tap_controls"))}${icon("mdi:shield-check-outline", dfT("ed.upg.smarter_security"))}</div>
+      <div class="dwupsec"><p class="dwuph2">${dfH("ed.upg.your_existing_openings_a_whole_new")}</p><p>${dfH("ed.upg.of_your_existing_openings_are_ready", { n })}</p>
+      <div class="dwupp">${pic("today", dfT("ed.upg.your_setup_today"), dfT("ed.upg.individual_bars_and", { bx: b(dfT("ed.g.split_parts")) }))}${pic("classic", dfT("ed.upg.upgraded_classic"), dfT("ed.upg.one_opening_fewer_markers_same_dashboard"))}${pic("real", dfT("ed.upg.new_realistic"), dfT("ed.upg.animated_doors_windows_and_shutters"))}</div>
+      <div class="dwupok"><ha-icon icon="mdi:check-circle-outline"></ha-icon><div><b>${dfH("ed.upg.upgrade_with_confidence")}</b><p>${dfH("ed.upg.your_devices_stay_where_they_are", { bx: b("bonds"), bx2: b(dfT("ed.upg.classic")), bx3: b(dfT("ed.upg.realistic")) })}</p></div></div></div>
+      <div class="acts" style="justify-content:space-between"><button class="btn" data-act="dlgx">${dfH("ed.upg.maybe_later")}</button><button class="btn primary" data-act="dwupgo">${dfH("ed.upg.explore_your_openings")} →</button></div>
     </div></div>`;
   },
 });

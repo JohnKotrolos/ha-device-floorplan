@@ -1,84 +1,73 @@
-// WN-1 (John 12 Dec 16:52): What's New for 0.16, one content in two looks.
+// WN-1 (John 12 Dec 16:52): What's New, one content in two looks.
 // First open after the update: an announcement in the middle of the screen, the version at the top (it stays while
-// the list scrolls under it), every item open, "Got it" at the bottom. From Settings & tools: DF's floating window,
-// compact, every section and item folding. Each item can end with a small arrow to its page in the guide (a new tab).
+// the list scrolls under it), with pictures, "Got it" at the bottom. From Settings & tools: DF's floating window, compact,
+// every item folding. In both, New is open and the other sections are folded (John 29 Dec 11:35).
+// Each item can end with a small arrow to its page in the guide (a new tab).
 
-/** The 0.16 content. New: [picture, menu icon, title, text, what to do, link {t, tool} or null, guide page or ""].
- *  Improved: [title, text, guide page or ""]. Fixed: one line each. */
-const WN = {
-  tag: "Your home. More alive than ever.",
-  sub: "Doors & windows · Auto-Shape · Wall-aware lighting · Guided setup",
+/** The 0.17 content. News and since (what came after the last What's New): [picture, menu icon, title, text, what to do,
+ *  link {t, tool} or null, guide page or ""]. Improved: [title, text, guide page or ""]. Fixed: one line each. */
+const WN = dfLive(() => ({
+  tag: dfT("ed.news.v17_tag"),
+  sub: dfT("ed.news.v17_sub"),
   news: [
-    ["walls", "mdi:floor-plan", "DF understands your floorplan", "DF recognises the walls in your plan, for more realistic lighting and day and night effects on your dashboard.", "Simply open the Floorplan Editor once for the changes to take effect. No room pins or shapes needed: the biggest change is for plans without room shapes.", null, "using/rooms#place-the-rooms"],
-    ["shape", "mdi:shape-outline", "Auto-Shape", "Let DF draw the shapes of your rooms for you, without tracing them by hand.", "For new floorplans or new rooms, place each room's pin near its centre (the crosshair helps), then press Auto-Shape. Room shapes you already have stay as they are.", null, "using/rooms#place-the-rooms"],
-    ["doors", "mdi:door", "Introducing Doors & windows", "Discover your doors, windows, garage doors and passages, and connect them with their sensors, shutters, curtains, blinds and locks.", "Your existing bars keep working. When you upgrade them, your dashboard keeps their familiar Classic look.", null, "using/openings#your-existing-bars"],
-    ["alive", "mdi:window-shutter", "Your openings come to life", "Enhanced movement, one-tap controls and smarter security. Watch doors swing, windows slide, shutters and garage doors roll and curtains move.", "Upgrade your existing bars in the new Doors & windows step, then set Doors & windows show to Realistic in your card's Live settings. New cards start as Realistic.", { t: "Visit Doors & windows", tool: "doors" }, "using/openings#on-the-dashboard"],
-    ["editor", "mdi:format-list-checks", "A new guided Editor", "Four intuitive steps, interactive Quick Guides, contextual layers and visual legends make setting up your home easier.", "No action needed. Explore the new Editor and its Quick Guides at your own pace.", null, "using/editor"],
-    ["uk", "", "Ukrainian language support", "Device Floorplan is now available in Ukrainian, thanks to a community contribution.", "Available automatically when using Ukrainian in Home Assistant.", null, ""],
+    ["lang", "mdi:translate", dfT("ed.news.v17_lang_t"), dfT("ed.news.v17_lang_d"), dfT("ed.news.v17_lang_a"), null, "using/editor#language"],
+    ["dim", "mdi:brightness-6", dfT("ed.news.v17_dim_t"), dfT("ed.news.v17_dim_d"), dfT("ed.news.v17_dim_a"), null, "reference/card#tapping"],
+  ],
+  since: [
+    ["light", "mdi:weather-sunny", dfT("ed.news.v17_sun_t"), dfT("ed.news.v17_sun_d"), dfT("ed.news.v17_sun_a"), null, "reference/card#day-night"],
+    ["thermal", "mdi:home-thermometer-outline", dfT("tb.thermal"), dfT("ed.news.v17_th_d"), dfT("ed.news.v17_th_a"), null, "using/heating#thermal-behaviour"],
+    ["heat", "mdi:radiator", dfT("ed.news.v17_he_t"), dfT("ed.news.v17_he_d"), dfT("ed.news.v17_he_a"), null, "using/heating#radiators-and-underfloor-heating"],
+    ["levels", "mdi:crop-free", dfT("lay.levels"), dfT("ed.news.v17_ll_d"), dfT("ed.news.v17_ll_a"), null, "reference/card#light-levels"],
   ],
   improved: [
-    ["Complete plan backup & restore", "All plan settings and openings are now included, preserving existing dashboard connections.", "using/export"],
-    ["Device parts & bonds", "Simpler management of device relationships.", "together/"],
-    ["Dashboard zoom & touch", "Consistent marker sizes and more accurate touch areas.", "reference/card#pinch-to-zoom-swipe"],
-    ["Security alerts your way", "Choose when an open door or window is an alert: always, at night or at set times, and which overlays show it.", "using/openings#security-alerts"],
-    ["Removed devices", "Health shows a device as Offline before its battery, and the Editor points to devices no longer in Home Assistant.", ""],
-    ["Live Editor updates", "New devices, areas and floors appear without refreshing.", ""],
-    ["Navigation", "Open device pages and dashboards without leaving the Editor in your browser.", ""],
+    [dfT("ed.news.v17_i1_t"), dfT("ed.news.v17_i1_d"), ""],
+    [dfT("rp.name"), dfT("ed.news.v17_i2_d"), ""],
+    [dfT("ed.news.v17_i3_t"), dfT("ed.news.v17_i3_d"), ""],
+    [dfT("ed.news.v17_i4_t"), dfT("ed.news.v17_i4_d"), "using/floors#connect-a-floor-with-sextant"],
   ],
-  fixed: [
-    "Editor responsiveness when switching browser tabs.",
-    "Ecovacs cleaning route alignment.",
-    "Manual robot map alignment status.",
-    "Editor step persistence after refreshing.",
-    "Reset view affecting other steps.",
-    "Steps bar appearance in dark themes.",
-    "Introduction window positioning and background.",
-    "Marker touch area alignment.",
-    "Room motion glow in Live while Motion & presence is off.",
-    "People could not be hidden in Live.",
-  ],
+  fixed: [dfT("ed.news.v17_f1"), dfT("ed.news.v17_f2"), dfT("ed.news.v17_f3"), dfT("ed.news.v17_f4")],
   notes: "help/changelog",
-};
+}));
+
+const WN_BULB = "M12,2A7,7 0 0,0 5,9C5,11.38 6.19,13.47 8,14.74V17A1,1 0 0,0 9,18H15A1,1 0 0,0 16,17V14.74C17.81,13.47 19,11.38 19,9A7,7 0 0,0 12,2M9,21A1,1 0 0,0 10,22H14A1,1 0 0,0 15,21V20H9V21Z";
 
 Object.assign(DeviceFloorplanPanel.prototype, {
-  /** The pictures of the New items, one look for all (the colours of the upgrade dialog), 108 × 72. */
+  /** The pictures of the New items, one look for all, 108 × 72. The Editor's icon style outlines every shape, so: no stroke. */
   _wnPic(k) {
+    if (k === "dim") return this._wnDim();
     const C = { sky: "#e9e3d8", wall: "#3a4044", floor: "#d8c6a5" };
     let s = "";
-    if (k === "walls") {
-      // a lamp in one room: its light stops at the wall and goes on through the door
-      s = `<defs><radialGradient id="wnL"><stop offset="0" stop-color="#ffe08a" stop-opacity=".95"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></radialGradient><linearGradient id="wnD"><stop offset="0" stop-color="#ffe08a" stop-opacity=".75"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></linearGradient><clipPath id="wnC"><path d="M8 8H56V64H8ZM56 30H66V46H56Z"/></clipPath></defs>
-        <rect width="108" height="72" fill="${C.floor}"/><circle cx="32" cy="36" r="40" fill="url(#wnL)" clip-path="url(#wnC)"/>
-        <path d="M58 30L100 14V58L58 42Z" fill="url(#wnD)"/>
-        <path d="M6 6H102V66H6ZM58 6V30M58 46V66" fill="none" stroke="${C.wall}" stroke-width="4"/><circle cx="32" cy="36" r="4" fill="#fff6d6" stroke="#c99a2e"/>`;
-    } else if (k === "shape") {
-      s = `<rect width="108" height="72" fill="${C.wall}"/><rect x="6" y="6" width="46" height="60" fill="#9cb6cf"/><rect x="56" y="6" width="46" height="28" fill="#b5c9a3"/><rect x="56" y="38" width="46" height="28" fill="#c7b0cf"/>
-        <path d="M29 6V66M6 36H52" stroke="#fff" stroke-width="1" stroke-dasharray="3 2" opacity=".9"/>
-        ${[[29, 36], [79, 20], [79, 52]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.5" fill="#fff" stroke="#2f6fd0" stroke-width="2"/>`).join("")}`;
-    } else if (k === "doors" || k === "alive") {
-      const real = OP_STYLES.realistic, T = 12, wy = 28, live = k === "alive";
-      const win = [8, 46], door = [68, 30];
-      s = `<rect width="108" height="72" fill="${C.sky}"/><rect y="${wy + T / 2}" width="108" height="${72 - wy - T / 2}" fill="${C.floor}"/>`;
-      s += [[0, win[0]], [win[0] + win[1], door[0]], [door[0] + door[1], 108]].map(([a, b]) => `<rect x="${a}" y="${wy - T / 2}" width="${b - a}" height="${T}" fill="${C.wall}"/>`).join("");
-      const wsp = { L: win[1], T, k: "window", mo: "sliding", pn: 2, sh: { t: "roller", n: 1 }, out: -1, into: 1, st: { open: [false, live], shut: [live ? 45 : 100, 0] }, sz: { box: T * 0.9, pane: 3 }, pct: false };
-      const dsp = { L: door[1], T, k: "door", mo: "hinged", pn: 1, into: 1, h: 1, out: -1, st: { open: [live, live] }, sz: { leaf: 3 } };
-      s += `<g transform="translate(${win[0]} ${wy})">${real(wsp)}</g><g transform="translate(${door[0]} ${wy})">${real(dsp)}</g>`;
-      if (!live) s += [[31, 54], [83, 54]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="#43a047" stroke-width="2"/><rect x="${x - 2}" y="${y - 3.5}" width="4" height="7" rx="1" fill="#333"/>`).join("");
-    } else if (k === "editor") {
-      const rows = [["Measure", 2], ["Mark rooms", 2], ["Doors & windows", 1], ["Place devices", 0]];
-      s = `<rect width="108" height="72" fill="#1f2326"/>${rows.map(([t, st], i) => {
-        const y = 4 + i * 16.5, c = st === 2 ? "#43a047" : st === 1 ? "#2f6fd0" : "#5b6368";
-        return `<rect x="5" y="${y}" width="98" height="14" rx="3" fill="${st === 1 ? "#2b3f5e" : "#2a2f33"}"/><circle cx="12" cy="${y + 6.5}" r="4" fill="${c}"/>${st === 2 ? `<path d="M10 ${y + 6.5}l1.5 1.5 3-3" stroke="#fff" stroke-width="1.2" fill="none"/>` : `<text x="12" y="${y + 8.6}" font-size="6" text-anchor="middle" fill="#fff">${i + 1}</text>`}<text x="20" y="${y + 10}" font-size="8.5" font-weight="600" fill="#e8eaec">${t}</text>`;
-      }).join("")}`;
-    } else if (k === "uk") {
-      s = `<rect width="108" height="72" fill="#1f2326"/><rect x="24" y="16" width="60" height="20" fill="#3b6fd6"/><rect x="24" y="36" width="60" height="20" fill="#f6d84a"/>`;
+    if (k === "lang") {
+      const T = [["Ω", 20, 24, "#2f7de1"], ["Ä", 54, 24, "#c9742e"], ["Ї", 88, 24, "#8a6fc0"], ["A", 37, 52, "#5b6368"], ["中", 71, 52, "#2e9b4f"]];
+      s = `<rect width="108" height="72" fill="${C.sky}"/>${T.map(([t, x, y, c]) => `<rect x="${x - 13}" y="${y - 12}" width="26" height="24" rx="6" fill="${c}"/><text x="${x}" y="${y + 6}" font-size="17" font-weight="700" text-anchor="middle" fill="#fff" font-family="Roboto,Noto Sans CJK SC,Noto Sans,sans-serif">${t}</text>`).join("")}`;
+    } else if (k === "light") {
+      s = `<defs><linearGradient id="wnS" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#ffe9a8" stop-opacity=".15"/></linearGradient></defs><rect width="108" height="72" fill="#b39f7f"/><path d="M34 13H70L98 62H62Z" fill="url(#wnS)"/><rect width="108" height="13" fill="${C.wall}"/><rect x="34" y="3" width="36" height="7" fill="#dff0fb"/><path d="M52 3v7" stroke="${C.wall}" stroke-width="1.5"/><path d="M52 13L80 62" stroke="#b39f7f" stroke-width="2.5"/><circle cx="17" cy="32" r="6.5" fill="#ffc93d"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((g) => `<path d="M17 21.5v-3" transform="rotate(${g} 17 32)" stroke="#ffc93d" stroke-width="2" stroke-linecap="round"/>`).join("")}`;
+    } else if (k === "thermal") {
+      const R = [[0, 0, 56, 38, "#6fa3e0", "−3.4°"], [56, 0, 52, 38, "#c3d8f2", "−0.8°"], [0, 38, 40, 34, "#dfe9f6", "−0.5°"], [40, 38, 68, 34, "#93bbe9", "−2.1°"]];
+      s = `<rect width="108" height="72" fill="${C.wall}"/>${R.map(([x, y, w, h, c, t]) => `<rect x="${x + 2}" y="${y + 2}" width="${w - 4}" height="${h - 4}" fill="${c}"/><rect x="${x + w / 2 - 15}" y="${y + h / 2 - 7}" width="30" height="14" rx="5" fill="#1f2430" opacity=".85"/><text x="${x + w / 2}" y="${y + h / 2 + 3.6}" font-size="10" font-weight="600" text-anchor="middle" fill="#fff">${t}</text>`).join("")}`;
+    } else if (k === "heat") {
+      s = `<defs><radialGradient id="wnH" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#ff5a2e" stop-opacity=".75"/><stop offset="1" stop-color="#ff5a2e" stop-opacity="0"/></radialGradient></defs><rect width="108" height="72" fill="${C.floor}"/><rect x="14" y="17" width="80" height="48" fill="url(#wnH)"/><rect width="108" height="12" fill="${C.wall}"/><rect x="28" y="13" width="52" height="7" rx="1.5" fill="#f4f4f2" stroke="#9aa0a4" stroke-width=".8"/>${Array.from({ length: 9 }, (_, i) => `<path d="M${33 + i * 5.2} 13.5v6" stroke="#b9bec2" stroke-width=".8"/>`).join("")}${[30, 40, 50].map((y, i) => `<path d="M30 ${y - 3}Q54 ${y + 7} 78 ${y - 3}" fill="none" stroke="#e8431c" stroke-width="2" stroke-linecap="round" opacity="${0.8 - i * 0.22}"/>`).join("")}`;
+    } else if (k === "levels") {
+      s = `<defs><radialGradient id="wnV"><stop offset="0" stop-color="#e6d98a"/><stop offset=".45" stop-color="#7db9a8"/><stop offset="1" stop-color="#3d4a8f"/></radialGradient></defs><rect width="108" height="72" fill="#3d4a8f"/><circle cx="36" cy="40" r="46" fill="url(#wnV)"/><path d="M3 3H105V69H3ZM70 3V28M70 48V69" fill="none" stroke="${C.wall}" stroke-width="5"/><circle cx="88" cy="38" r="9" fill="#1f2430" fill-opacity=".7" stroke="#f2a93b" stroke-width="1.8" stroke-dasharray="4 2.6"/><path transform="translate(82.5 32.5) scale(.46)" fill="#f2a93b" d="${WN_BULB}"/>`;
     }
-    return `<svg viewBox="0 0 108 72" aria-hidden="true">${s}</svg>`;
+    return `<svg viewBox="0 0 108 72" aria-hidden="true"><g stroke="none">${s}</g></svg>`;
+  },
+
+  /** Dimming: the arc while sweeping, and a lamp's outline on and off (two pictures, one under the other). */
+  _wnDim() {
+    const at = (r, g) => { const w = (g * Math.PI) / 180; return `${(Math.cos(w) * r).toFixed(2)} ${(Math.sin(w) * r).toFixed(2)}`; };
+    const arc = (v, c) => `<path d="M${at(14.6, 150)}A14.6 14.6 0 ${v > 0.75 ? 1 : 0} 1 ${at(14.6, 150 + 240 * v)}" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`;
+    const lamp = (x, y, k, v, on) => `<g transform="translate(${x} ${y}) scale(${k})">${on ? `<circle r="38" fill="url(#wnG)"/>` : ""}<circle r="17" fill="#fff"/>${arc(1, on ? "#ffe0ad" : "#b4b5b9")}${arc(v, on ? "#f59a1b" : "#5f6168")}<path transform="translate(-8.6 -9) scale(.72)" fill="${on ? "#e8871a" : "#5f6168"}" d="${WN_BULB}"/></g>`;
+    const pic = (b) => `<svg viewBox="0 0 108 72" aria-hidden="true"><g stroke="none"><defs><radialGradient id="wnG"><stop offset="0" stop-color="#ffc15a" stop-opacity=".6"/><stop offset="1" stop-color="#ffc15a" stop-opacity="0"/></radialGradient></defs><rect width="108" height="72" fill="#2b2f33"/>${b}</g></svg>`;
+    const ticks = Array.from({ length: 15 }, (_, i) => `<path transform="translate(54 45)" d="M${at(21, 150 + (240 * i) / 14)}L${at(27, 150 + (240 * i) / 14)}" stroke="${i < 10 ? "#ffb648" : "#fff"}" stroke-opacity="${i < 10 ? 1 : 0.7}" stroke-width="2.6" stroke-linecap="round"/>`).join("");
+    const pct = `<rect x="40" y="2" width="28" height="13" rx="6.5" fill="#0c0e10"/><text x="54" y="11.6" font-size="8.6" font-weight="700" text-anchor="middle" fill="#fff">68%</text>`;
+    const arrows = `<path d="M89 45h12m-4-4 4 4-4 4M19 45H7m4-4-4 4 4 4" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return pic(ticks + lamp(54, 45, 0.86, 0.68, true) + pct + arrows) + pic(lamp(29, 36, 1.05, 0.3, true) + lamp(79, 36, 1.05, 0.3, false));
   },
 
   /** A small arrow to the item's page in the guide (a new tab, rule 34); nothing while the page is not there yet. */
   _wnGuide(page) {
-    return page ? `<a class="wngd" href="${DOCS}${page}" target="_blank" rel="noopener" title="Read more in the guide" aria-label="Read more in the guide"><ha-icon icon="mdi:arrow-right"></ha-icon></a>` : "";
+    return page ? `<a class="wngd" href="${DOCS}${page}" target="_blank" rel="noopener" title="${dfH("ed.news.read_more_in_the_guide")}" aria-label="${dfH("ed.news.read_more_in_the_guide")}"><ha-icon icon="mdi:arrow-right"></ha-icon></a>` : "";
   },
 
   /** One New item, open: its text, what to do (with the person icon), its link and the guide arrow. */
@@ -91,33 +80,41 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const s = this.s;
     if (!s.wn) return "";
     const hero = (cls) => `<div class="wnhero ${cls}"><div class="wnname">${dfName()}</div><div class="wnver">${QG_NEWS}</div><div class="wntag">${esc(WN.tag)}</div>${cls === "wnbig" ? `<div class="wnsub">${esc(WN.sub)}</div>` : ""}</div>`;
-    const notes = `<a class="wnnotes" href="${DOCS}${WN.notes}" target="_blank" rel="noopener">View full release notes</a>`;
+    const notes = `<a class="wnnotes" href="${DOCS}${WN.notes}" target="_blank" rel="noopener">${dfH("ed.news.view_full_release_notes")}</a>`;
     const imp = (it) => `<div class="wnimp"><b>${esc(it[0])}</b><span>${esc(it[1])}</span>${this._wnGuide(it[2])}</div>`;
     const fix = (t) => `<div class="wnfix"><ha-icon icon="mdi:check"></ha-icon><span>${esc(t)}</span></div>`;
+    // the sections, the same in both looks: [key, title, what stands beside it, its items]
+    const sec = s.wnSec || { n: true };
+    const secs = (item, list) => [
+      ["n", dfT("ed.news.new"), dfT("ed.news.features", { n: WN.news.length }), () => WN.news.map((it, i) => item(it, `n${i}`))],
+      ["m", dfT("ed.news.v17_missed"), dfT("ed.news.v17_range"), () => WN.since.map((it, i) => item(it, `m${i}`))],
+      ["i", dfT("ed.news.improved"), dfT("ed.news.items", { n: WN.improved.length }), () => WN.improved.map(imp)],
+      ["f", dfT("ed.news.fixed"), dfT("ed.news.items", { n: WN.fixed.length }), () => WN.fixed.map(fix)],
+    ].map(([k, t, n, get]) => `<button class="wnsh" data-act="wnsec" data-k="${k}" aria-expanded="${!!sec[k]}"><b>${t}</b><small>${n}</small><span class="${sec[k] ? "flip" : ""}" style="display:flex">${SVG.down}</span></button>${sec[k] ? list(get().join("")) : ""}`).join("");
     if (s.wn === "first") {
       const item = (it) => `<div class="wnit"><div class="wnpic">${this._wnPic(it[0])}</div><div class="wnbd"><b>${esc(it[2])}</b>${this._wnBody(it)}</div></div>`;
-      return `<div class="modal wnm"><div class="wnbox" role="dialog" aria-modal="true" aria-label="What's new">
-        <div class="wntop"><span>What's new</span><button class="iconbtn" data-act="wnx" aria-label="Close" title="Close">${SVG.close}</button></div>
+      return `<div class="modal wnm"><div class="wnbox" role="dialog" aria-modal="true" aria-label="${dfH("ed.head.what_s_new")}">
+        <div class="wntop"><span>${dfH("ed.head.what_s_new")}</span><button class="iconbtn" data-act="wnx" aria-label="${dfH("ed.news.close")}" title="${dfH("ed.news.close")}">${SVG.close}</button></div>
         ${hero("wnbig")}
-        <div class="wnscroll" id="wnscroll"><h3>New</h3>${WN.news.map(item).join("")}<h3>Improved</h3>${WN.improved.map(imp).join("")}<h3>Fixed</h3>${WN.fixed.map(fix).join("")}</div>
-        <button class="wnmore" data-act="wnmore" aria-label="Scroll down" title="More below"><ha-icon icon="mdi:arrow-down"></ha-icon></button>
-        <div class="wnfoot"><span class="wnfl">${notes}<small>You can open What's New again any time from the gear menu (Settings &amp; tools) in the Floorplan Editor.</small></span><button class="btn primary" data-act="wnx">Got it</button></div>
+        <div class="wnscroll" id="wnscroll">${secs(item, (h) => h)}</div>
+        <button class="wnmore" data-act="wnmore" aria-label="${dfH("ed.news.scroll_down")}" title="${dfH("ed.news.more_below")}"><ha-icon icon="mdi:arrow-down"></ha-icon></button>
+        <div class="wnfoot"><span class="wnfl">${notes}<small>${dfH("ed.news.you_can_open_what_s_new")}</small></span><button class="btn primary" data-act="wnx">${dfH("ed.news.got_it")}</button></div>
       </div></div>`;
     }
-    // From Settings & tools: the floating window, compact; New open with its first item, the rest folded
-    const sec = s.wnSec || { n: true };
-    const head = (k, t, n) => `<button class="wnsh" data-act="wnsec" data-k="${k}" aria-expanded="${!!sec[k]}"><b>${t}</b><small>${n}</small><span class="${sec[k] ? "flip" : ""}" style="display:flex">${SVG.down}</span></button>`;
-    const open = s.wnOpen == null ? 0 : s.wnOpen;
-    const card = (it, i) => {
-      const o = i === open, ic = it[0] === "uk" ? `<span class="wnico wnuk"><i></i><i></i></span>` : `<span class="wnico"><ha-icon icon="${it[1]}"></ha-icon></span>`;
-      return `<div class="wncard${o ? " open" : ""}"><button class="wnrow" data-act="wnitem" data-i="${i}" aria-expanded="${o}">${ic}<b>${esc(it[2])}</b><span class="${o ? "flip" : ""}" style="display:flex">${SVG.down}</span></button>${o ? `<div class="wncb">${this._wnBody(it)}</div>` : ""}</div>`;
+    // From Settings & tools: the floating window, compact; the New items open, each folds
+    const card = (it, id) => {
+      const o = this._wnIsOpen(id);
+      return `<div class="wncard"><button class="wnrow" data-act="wnitem" data-i="${id}" aria-expanded="${o}"><span class="wnico"><ha-icon icon="${it[1]}"></ha-icon></span><b>${esc(it[2])}</b><span class="${o ? "flip" : ""}" style="display:flex">${SVG.down}</span></button>${o ? `<div class="wncb">${this._wnBody(it)}</div>` : ""}</div>`;
     };
-    return `<div class="shbox qg qgnews" id="qgbox"><div class="shhd" data-shgrip="1" title="Drag to move this window"><span class="shgr" aria-hidden="true">⋮⋮</span><span class="asi"><ha-icon icon="mdi:creation"></ha-icon></span><span class="ast"><b>What's New</b><small>${dfName()} ${QG_NEWS}</small></span><button class="iconbtn qgx" data-act="wnx" aria-label="Close" title="Close">${SVG.close}</button></div>
+    return `<div class="shbox qg qgnews" id="qgbox"><div class="shhd" data-shgrip="1" title="${dfH("ed.guide.drag_to_move_this_window")}"><span class="shgr" aria-hidden="true">⋮⋮</span><span class="asi"><ha-icon icon="mdi:creation"></ha-icon></span><span class="ast"><b>${dfH("ed.head.what_s_new")}</b><small>${dfName()} ${QG_NEWS}</small></span><button class="iconbtn qgx" data-act="wnx" aria-label="${dfH("ed.news.close")}" title="${dfH("ed.news.close")}">${SVG.close}</button></div>
       ${hero("wnmini")}
-      ${head("n", "New", `${WN.news.length} features`)}${sec.n ? `<div class="wnlist">${WN.news.map(card).join("")}</div>` : ""}
-      ${head("i", "Improved", `${WN.improved.length} items`)}${sec.i ? `<div class="wnlist">${WN.improved.map(imp).join("")}</div>` : ""}
-      ${head("f", "Fixed", `${WN.fixed.length} items`)}${sec.f ? `<div class="wnlist">${WN.fixed.map(fix).join("")}</div>` : ""}
+      ${secs(card, (h) => `<div class="wnlist">${h}</div>`)}
       <div class="wnfoot wnfm">${notes}</div></div>`;
+  },
+
+  /** An item of the small window: the New ones start open, the others folded. */
+  _wnIsOpen(id) {
+    return (this.s.wnOpen || {})[id] ?? id[0] === "n";
   },
 
   /** The announcement's arrow shows while there is more below; called after every draw. */

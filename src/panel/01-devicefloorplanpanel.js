@@ -93,11 +93,15 @@ class DeviceFloorplanPanel extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    dfSetTime(hass);
     this._watchConn(hass);
     this._sxWatch(hass && hass.connection); // 0.15.11: changes made in Sextant to DF's items
     if (first) {
       this._init();
-    } else this._hydrateSoon();
+    } else {
+      if (this._langOk && !this._langOwn && dfPickLang(dfHassLang(hass)) !== dfLang) this._langUse();
+      this._hydrateSoon();
+    }
   }
   get hass() {
     return this._hass;
@@ -202,10 +206,40 @@ class DeviceFloorplanPanel extends HTMLElement {
     return this._hass.callWS({ type: `${WS}/${type}`, ...extra });
   }
 
+  /** The Editor's language: the user's Home Assistant language, or his own choice in Settings & tools, kept with his Home
+   *  Assistant user (not with a plan). Its texts are loaded before the first draw, so no English shows first. */
+  async _langInit() {
+    try {
+      const r = await Promise.race([this._hass.callWS({ type: "frontend/get_user_data", key: LANG_KEY }), new Promise((ok) => setTimeout(ok, 2000))]);
+      this._langOwn = (r && r.value && r.value.editor) || "";
+    } catch (_e) {
+      this._langOwn = "";
+    }
+    await this._langUse();
+    this._langOk = true;
+  }
+
+  async _langUse() {
+    const lang = this._langOwn || dfHassLang(this._hass);
+    await dfLoadLang(lang, STATIC, VERSION);
+    dfSetLang(lang);
+    this.setAttribute("lang", dfLang === "en" ? "en" : dfLocale());
+    if (!this._langOk) return;
+    Object.assign(this.s, { type: [] }); // the type filter holds words of the old language
+    this._render();
+  }
+
+  async _langSet(v) {
+    this._langOwn = v;
+    await this._langUse();
+    this._hass.callWS({ type: "frontend/set_user_data", key: LANG_KEY, value: { editor: v } }).catch((e) => this._toast(errText(e), false));
+  }
+
   async _init() {
     this.shadowRoot.innerHTML = `<style>${STYLE}</style><div class="app" id="app"></div>`;
     this._app = this.shadowRoot.getElementById("app");
     this._bindRoot();
+    await this._langInit();
     if (!customElements.get("ha-state-icon")) customElements.whenDefined("ha-state-icon").then(() => this._render());
     fetch(`${STATIC}/templates/templates.json?v=${VERSION}`)
       .then((r) => r.json())
@@ -267,12 +301,13 @@ class DeviceFloorplanPanel extends HTMLElement {
     let el = this.shadowRoot.querySelector("device-floorplan-intro");
     if (el) el.remove();
     el = document.createElement("device-floorplan-intro");
+    el.t = (key, vars) => dfH(`ed.intro.${key}`, vars);
     el.setAttribute("image-base", `${STATIC}/intro/`);
     if (this.plans && this.plans.length) el.setAttribute("returning", ""); // H18: only Close for someone with plans
     // 0.14.9.11: above the side panel and dialogs. 0.15.16 (H17): only the layer; the intro keeps its own full-screen,
     // fixed placement (an inline position made it a 0-high box at the end of the page: no backdrop, window low)
     el.style.setProperty("z-index", "var(--z-intro, 80)");
-    el.setAttribute("guide-url", `${STATIC}/guide/sketch.html`);
+    el.setAttribute("guide-url", `${STATIC}/guide/sketch.html?lang=${dfPickLang(dfLocale())}`);
     el.addEventListener("intro-action", (e) => {
       el.remove();
       const action = e.detail && e.detail.action;
@@ -453,7 +488,7 @@ class DeviceFloorplanPanel extends HTMLElement {
 
   /** The house's name (a building of the property, renameable); "House" by default. */
   _houseName() {
-    return (this.property && this.property.house_name) || "House";
+    return (this.property && this.property.house_name) || dfT("ed.g.house");
   }
 
   /** 0.14.9.29: the building name of a plan linked to the property (another building), else null. */
@@ -486,8 +521,8 @@ class DeviceFloorplanPanel extends HTMLElement {
   /** "In House" on the site plan, else "On another floor". */
   _elseName() {
     const p = this._plan();
-    if (this._containerSrc(p)) return `On ${this._containerSrc(p).name}`;
-    return p && p.site && this.property ? `In ${this._houseName()}` : "On another floor";
+    if (this._containerSrc(p)) return dfT("ed.g.on", { name: this._containerSrc(p).name });
+    return p && p.site && this.property ? dfT("ed.g.in", { housename: this._houseName() }) : dfT("ed.g.on_another_floor");
   }
 
   _status(d) {
@@ -589,7 +624,7 @@ class DeviceFloorplanPanel extends HTMLElement {
       .filter((a) => this._placedHere(a.area_id) || ((withEmpty || counts[a.area_id]) && (view || all || (mine(a) && !this._placedOn(a.area_id)))))
       .map((a) => {
         const mate = this._placedHere(a.area_id) ? null : this._placedOn(a.area_id);
-        const away = f && a.floor_id && a.floor_id !== f ? (this.floors.find((x) => x.floor_id === a.floor_id) || {}).name || "another floor" : null;
+        const away = f && a.floor_id && a.floor_id !== f ? (this.floors.find((x) => x.floor_id === a.floor_id) || {}).name || dfT("ed.g.another_floor") : null;
         return { ...a, count: counts[a.area_id] || 0, pos: this.work ? this.work.anchors[a.area_id] : null, ignored: this._ignoredRooms().includes(a.area_id), mate: mate ? mate.name : null, away };
       });
   }
@@ -669,7 +704,7 @@ class DeviceFloorplanPanel extends HTMLElement {
     if (!(a > 0)) return "";
     const us = this._hass && this._hass.config && this._hass.config.unit_system && this._hass.config.unit_system.length === "mi";
     const v = us ? a * 10.7639 : a;
-    return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${us ? "ft²" : "m²"}`;
+    return `${v < 10 ? dfNum(v, 1) : Math.round(v)} ${us ? dfT("ed.g.ft2") : "m²"}`;
   }
 
   _distM(a, b) {
@@ -911,7 +946,7 @@ class DeviceFloorplanPanel extends HTMLElement {
   _setTool(tool) {
     if (tool === "measure" && this._imageType() === "angled") return;
     if ((tool === "place" || tool === "doors") && this._gluePending()) {
-      this._toast("Glue the rooms first in Mark rooms", false);
+      this._toast(dfT("ed.g.glue_the_rooms_first_in_mark"), false);
       return;
     }
     // 0.15.13 (John 10 Dec): a change DF made that waits for the user's OK (the glue) is never kept by itself:

@@ -180,7 +180,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!(g.v > 0) || g.v < min) continue;
       const n = g.list.length;
       const fmt = g.unit === "W" ? fmtW(g.v) : fmtKwh(g.v);
-      const name = n > 1 ? `${g.ar.name || area} · ${n} devices` : g.list[0].name;
+      const name = n > 1 ? dfT("energy.room_devices", { room: g.ar.name || area, n }) : g.list[0].name;
       const item = { id: `energy:${area}`, name, main_entity: g.list[0].ent, entities: g.list.map((x) => x.ent), x: g.ar.x, y: g.ar.y, area_id: area };
       const sp = this._chipSpec(item, name, { lines: [n > 1 ? `${n} · ${fmt}` : fmt], icon: "mdi:flash", ents: item.entities.filter((e) => this._hass.states[e]), kind: "reading", cls: "en" });
       sp.color = E_COLORS[g.i % E_COLORS.length];

@@ -12,118 +12,119 @@
 // Texts: the doc "DF Quick Guide texts" (edited by John, 8 Dec 2026).
 
 /** What's New is shown once per value; a first-time user never sees it. */
-const QG_NEWS = "0.16";
+const QG_NEWS = "0.17";
 const QG_W = 520; // the guide's width; a minimised guide is narrower and keeps its right edge
 
 /** Activities per step: [id, title, how it works, why it matters, labels, picture, chips [icon, word, hover],
  *  rows [picture, title, text]]. */
-const QG = {
+const QG = dfLive(() => ({
   measure: {
-    icon: "mdi:ruler", title: "Measure your home", step: 1,
+    icon: "mdi:ruler", title: dfT("ed.guide.measure_your_home"), step: 1, opt: true,
+    foot: dfT("ed.guide.this_step_is_optional_without_a"),
     acts: [
-      { id: "one", t: "Measure one length", how: "Set the scale using a known distance.",
-        why: "Accurate room sizes, device coverage, indoor positioning and robot vacuum maps.",
-        lab: ["A few seconds"], pic: "m1",
-        chips: [["mdi:cursor-default-click-outline", "Click start", "Click where the thing you know starts"], ["mdi:cursor-default-click-outline", "Click end", "Click where it ends"], ["mdi:form-textbox", "Type length", "Type its real length in the label of the line"], ["mdi:keyboard-esc", "Esc = cancel", "Esc or ✕ cancels a line you are drawing"]],
-        rows: [["m1a", "Pick something you know", "Click both ends of a wall or door whose length you know."], ["m1", "Enter its real length", "Type the distance in the label. Click it again to make changes."]] },
-      { id: "two", t: "Measure the other direction", how: "Add a second measurement in the other direction for greater accuracy.",
-        why: "Improves accuracy when your floorplan is stretched or not perfectly to scale, without changing its appearance.",
-        lab: ["Optional", "A few seconds"], pic: "m2",
-        chips: [["mdi:arrow-all", "Drag an end", "Drag the ends of a line to adjust it"], ["mdi:form-textbox", "Click the label", "Click a line's label to change its length or to delete it"], ["mdi:swap-horizontal", "Draw again = replace", "A new line in the same direction replaces the old one"]],
-        rows: [["m2", "One across, one down", "Draw the second line in the other direction. It starts with an estimate from the first."], ["m2a", "Adjust any time", "Drag the ends of a line to adjust it. A new line in the same direction replaces the old one."]] },
+      { id: "one", t: dfT("ed.guide.measure_one_length"), how: dfT("ed.guide.set_the_scale_using_a_known"),
+        why: dfT("ed.guide.accurate_room_sizes_device_coverage_indoor"),
+        lab: [dfT("ed.guide.a_few_seconds")], pic: "m1",
+        chips: [["mdi:cursor-default-click-outline", dfT("ed.guide.click_start"), dfT("ed.guide.click_where_the_thing_you_know")], ["mdi:cursor-default-click-outline", dfT("ed.guide.click_end"), dfT("ed.guide.click_where_it_ends")], ["mdi:form-textbox", dfT("ed.guide.type_length"), dfT("ed.guide.type_its_real_length_in_the")], ["mdi:keyboard-esc", dfT("ed.guide.esc_cancel"), dfT("ed.guide.esc_or_cancels_a_line_you")]],
+        rows: [["m1a", dfT("ed.guide.pick_something_you_know"), dfT("ed.guide.click_both_ends_of_a_wall")], ["m1", dfT("ed.guide.enter_its_real_length"), dfT("ed.guide.type_the_distance_in_the_label")]] },
+      { id: "two", t: dfT("ed.guide.measure_the_other_direction"), how: dfT("ed.guide.add_a_second_measurement_in_the"),
+        why: dfT("ed.guide.improves_accuracy_when_your_floorplan_is"),
+        lab: [dfT("ed.guide.optional"), dfT("ed.guide.a_few_seconds")], pic: "m2",
+        chips: [["mdi:arrow-all", dfT("ed.guide.drag_an_end"), dfT("ed.guide.drag_the_ends_of_a_line")], ["mdi:form-textbox", dfT("ed.guide.click_the_label"), dfT("ed.guide.click_a_line_s_label_to")], ["mdi:swap-horizontal", dfT("ed.guide.draw_again_replace"), dfT("ed.guide.a_new_line_in_the_same")]],
+        rows: [["m2", dfT("ed.guide.one_across_one_down"), dfT("ed.guide.draw_the_second_line_in_the")], ["m2a", dfT("ed.guide.adjust_any_time"), dfT("ed.guide.drag_the_ends_of_a_line_2")]] },
     ],
   },
   rooms: {
-    icon: "mdi:view-grid-outline", title: "Give your rooms shape", step: 2, foot: `Auto-Shape · Powered by <button class="link qgabout" data-act="reshapeabout" title="About ${RESHAPE.name}">${RESHAPE.name}</button>, by ${RESHAPE.by}`,
+    icon: "mdi:view-grid-outline", title: dfT("ed.guide.give_your_rooms_shape"), step: 2, foot: dfH("ed.guide.auto_shape_powered_by", { engine: `<button class="link qgabout" data-act="reshapeabout" title="${dfH("ed.guide.about", { name: RESHAPE.name })}">${RESHAPE.name}</button>`, by: RESHAPE.by }),
     acts: [
-      { id: "place", t: "Place room pins", how: "Drag each room's pin to the centre of the room, using the crosshair as a guide.",
-        why: "Helps DF locate your rooms and automatically place their devices.", lab: ["A few seconds per room"], pic: "r1",
-        chips: [["mdi:cursor-move", "Drag & drop", "Drag a room from the list, or click it and then click on the plan"], ["mdi:crosshairs", "Centre", "The crosshair turns green when the pin is centred"], ["mdi:arrow-expand-vertical", "Alignment", "The pin stays level with a centre you found, or with a pin already placed"], ["mdi:keyboard-outline", "Alt = free placement", "Hold Alt to place freely"]],
-        rows: [["r1", "Find the centre", "Drag the pin until the crosshair turns green."], ["r1b", "Keep your alignment", "A blue line keeps the pin level with a centre you already found, or with a pin already placed."]] },
-      { id: "shape", t: "Watch them take shape", how: "Press Auto-Shape to find your room shapes.",
-        why: "Gives your rooms comfort overlays, realistic lighting, occupancy highlights and accurate room sizes.", lab: ["A few seconds"], pic: "r2",
-        chips: [["mdi:eye-check-outline", "Review", "Tap a room to see its shape"], ["mdi:vector-polygon", "Edit shape", "The shape button on a room's row opens it for changes"], ["mdi:creation", "Auto-Shape again", "After you add or move a pin"]],
-        rows: [["r2", "Review your rooms", "Check that each coloured area follows its room."], ["r2b", "A room takes too much space?", "A room next to it has no pin yet. Place it and press Auto-Shape again."], ["r2c", "No shape found", "The picture gave no shape for this pin, for example outside the walls. Draw it by hand."]] },
-      { id: "yours", t: "Make it yours", how: "Review and adjust room shapes where needed. Your manual changes are preserved.",
-        why: "Makes lighting effects, comfort overlays and occupancy highlights follow the actual shape of your rooms.", lab: ["Optional", "Less than a minute where needed"], pic: "r3", conn: true,
-        chips: [["mdi:arrow-all", "Corner", "Drag a corner to move it"], ["mdi:arrow-expand-vertical", "Wall", "Drag a wall to move it"], ["mdi:plus-circle-outline", "Add", "Click + on a wall to add a corner"], ["mdi:vector-curve", "Bend", "Drag + sideways to bend a wall into an arc; drag it back to the line to make it straight"], ["mdi:minus-circle-outline", "Double-click", "Double-click a corner to remove it"], ["mdi:angle-acute", "Alt = free angle", "Edges snap straight; hold Alt for a free angle"]],
-        rows: [["r3", "Adjust if needed", "Only where Auto-Shape missed. Open a room with its shape button and correct it. Your manual changes are kept."]] },
-      { id: "focus", t: "Focus on this plan", how: "Hide rooms that don't belong to this floorplan.",
-        why: "Keeps your room and device lists relevant to this space.", lab: ["Optional"], pic: "i:mdi:eye-off-outline",
+      { id: "place", t: dfT("ed.guide.place_room_pins"), how: dfT("ed.guide.drag_each_room_s_pin_to"),
+        why: dfT("ed.guide.helps_df_locate_your_rooms_and"), lab: [dfT("ed.guide.a_few_seconds_per_room")], pic: "r1",
+        chips: [["mdi:cursor-move", dfT("ed.guide.drag_and_drop"), dfT("ed.guide.drag_a_room_from_the_list")], ["mdi:crosshairs", dfT("ed.guide.centre"), dfT("ed.guide.the_crosshair_turns_green_when_the")], ["mdi:arrow-expand-vertical", dfT("ed.guide.alignment"), dfT("ed.guide.the_pin_stays_level_with_a")], ["mdi:keyboard-outline", dfT("ed.guide.alt_free_placement"), dfT("ed.guide.hold_alt_to_place_freely")]],
+        rows: [["r1", dfT("ed.guide.find_the_centre"), dfT("ed.guide.drag_the_pin_until_the_crosshair")], ["r1b", dfT("ed.guide.keep_your_alignment"), dfT("ed.guide.a_blue_line_keeps_the_pin")]] },
+      { id: "shape", t: dfT("ed.guide.watch_them_take_shape"), how: dfT("ed.guide.press_auto_shape_to_find_your"),
+        why: dfT("ed.guide.gives_your_rooms_comfort_overlays_realistic"), lab: [dfT("ed.guide.a_few_seconds")], pic: "r2",
+        chips: [["mdi:eye-check-outline", dfT("ed.guide.review"), dfT("ed.guide.tap_a_room_to_see_its")], ["mdi:vector-polygon", dfT("ed.guide.edit_shape"), dfT("ed.guide.the_shape_button_on_a_room")], ["mdi:creation", dfT("ed.guide.auto_shape_again"), dfT("ed.guide.after_you_add_or_move_a")]],
+        rows: [["r2", dfT("ed.guide.review_your_rooms"), dfT("ed.guide.check_that_each_coloured_area_follows")], ["r2b", dfT("ed.guide.a_room_takes_too_much_space"), dfT("ed.guide.a_room_next_to_it_has")], ["r2c", dfT("ed.guide.no_shape_found"), dfT("ed.guide.the_picture_gave_no_shape_for")]] },
+      { id: "yours", t: dfT("ed.guide.make_it_yours"), how: dfT("ed.guide.review_and_adjust_room_shapes_where"),
+        why: dfT("ed.guide.makes_lighting_effects_comfort_overlays_and"), lab: [dfT("ed.guide.optional"), dfT("ed.guide.less_than_a_minute_where_needed")], pic: "r3", conn: true,
+        chips: [["mdi:arrow-all", dfT("ed.guide.corner"), dfT("ed.guide.drag_a_corner_to_move_it")], ["mdi:arrow-expand-vertical", dfT("ed.guide.wall"), dfT("ed.guide.drag_a_wall_to_move_it")], ["mdi:plus-circle-outline", dfT("ed.guide.add"), dfT("ed.guide.click_on_a_wall_to_add")], ["mdi:vector-curve", dfT("ed.guide.bend"), dfT("ed.guide.drag_sideways_to_bend_a_wall_into")], ["mdi:minus-circle-outline", dfT("ed.guide.double_click"), dfT("ed.guide.double_click_a_corner_to_remove")], ["mdi:angle-acute", dfT("ed.guide.alt_free_angle"), dfT("ed.guide.edges_snap_straight_hold_alt_for")]],
+        rows: [["r3", dfT("ed.guide.adjust_if_needed"), dfT("ed.guide.only_where_auto_shape_missed_open")]] },
+      { id: "focus", t: dfT("ed.guide.focus_on_this_plan"), how: dfT("ed.guide.hide_rooms_that_don_t_belong"),
+        why: dfT("ed.guide.keeps_your_room_and_device_lists"), lab: [dfT("ed.guide.optional")], pic: "i:mdi:eye-off-outline",
         chips: [],
-        rows: [["i:mdi:eye-off-outline", "Hide a room", "The eye on a room's row hides it on this plan. Its devices leave the list."], ["i:mdi:eye-outline", "Bring it back", "Hidden rooms are at the end of the list. The eye shows a room again."]] },
+        rows: [["i:mdi:eye-off-outline", dfT("ed.guide.hide_a_room"), dfT("ed.guide.the_eye_on_a_room_s")], ["i:mdi:eye-outline", dfT("ed.guide.bring_it_back"), dfT("ed.guide.hidden_rooms_are_at_the_end")]] },
     ],
   },
   doors: {
-    icon: "mdi:door", title: "Doors & windows", step: 3, opt: true,
-    foot: "This step is optional. Set up only the doors and windows that matter to you.",
+    icon: "mdi:door", title: dfT("ed.g.doors_and_windows"), step: 3, opt: true,
+    foot: dfT("ed.guide.this_step_is_optional_set_up"),
     acts: [
-      { id: "connect", t: "Assign your devices", how: "Drag a door or window sensor, a shutter or a lock onto its door or window. DF finds the opening for you, or helps you add one.",
-        why: "Your doors and windows come alive on your dashboard: see what is open, closed or locked, and control your shutters.", lab: ["Optional", "Seconds per device"], pic: "i:mdi:gesture-tap-hold",
-        chips: [["mdi:cursor-move", "Drag & drop", "Drag a device from the list onto its door or window on the plan"], ["mdi:gesture-tap", "Or click", "Under a device, click its door or window. On a door or window's card, + assigns a device"], ["mdi:link-variant", "Suggested", "Where DF is sure, it suggests where a device belongs."], ["mdi:eye-off-outline", "Not on an opening", "A gate or a mailbox sensor leaves the list"]],
-        rows: [["i:mdi:gesture-tap-hold", "Drop it on its door or window", "No door or window there? DF proposes one: check its ends, then Create & assign."], ["i:mdi:check-circle-outline", "One device after another", "A door or window can take several devices, like a contact and a shutter."]] },
-      { id: "check", t: "Check your openings", how: "Open a door or window to rename it, change its type or its size, or remove it. Add one DF didn't find with + Opening.",
-        why: "The doors and windows DF found are proposals. Only the ones you confirm show on your dashboards. The others change nothing.", lab: ["Optional"], pic: "i:mdi:window-closed-variant",
-        chips: [["mdi:arrow-expand-horizontal", "Ends", "Drag the round ends of a selected opening to fit it"], ["mdi:pencil-outline", "Rename", "Click the pen next to its name, in its card"], ["mdi:door", "+ Opening", "Click where a door or window is"], ["mdi:trash-can-outline", "Remove", "Not a door or window? Remove it. Undo brings it back"]],
-        rows: [["i:mdi:door", "Door, window or passage", "A passage is open floor between rooms. Doors and windows open and close."], ["i:mdi:help-circle-outline", "Not a real door or window?", "Leave it, it changes nothing. Or remove it: DF won't propose it again on this plan."]] },
+      { id: "connect", t: dfT("ed.guide.assign_your_devices"), how: dfT("ed.guide.drag_a_door_or_window_sensor"),
+        why: dfT("ed.guide.your_doors_and_windows_come_alive"), lab: [dfT("ed.guide.optional"), dfT("ed.guide.seconds_per_device")], pic: "i:mdi:gesture-tap-hold",
+        chips: [["mdi:cursor-move", dfT("ed.guide.drag_and_drop"), dfT("ed.guide.drag_a_device_from_the_list")], ["mdi:gesture-tap", dfT("ed.guide.or_click"), dfT("ed.guide.under_a_device_click_its_door")], ["mdi:link-variant", dfT("ed.guide.suggested"), dfT("ed.guide.where_df_is_sure_it_suggests")], ["mdi:eye-off-outline", dfT("ed.g.not_on_an_opening"), dfT("ed.guide.a_gate_or_a_mailbox_sensor")]],
+        rows: [["i:mdi:gesture-tap-hold", dfT("ed.guide.drop_it_on_its_door_or"), dfT("ed.guide.no_door_or_window_there_df")], ["i:mdi:check-circle-outline", dfT("ed.guide.one_device_after_another"), dfT("ed.guide.a_door_or_window_can_take")]] },
+      { id: "check", t: dfT("ed.guide.check_your_openings"), how: dfT("ed.guide.open_a_door_or_window_to"),
+        why: dfT("ed.guide.the_doors_and_windows_df_found"), lab: [dfT("ed.guide.optional")], pic: "i:mdi:window-closed-variant",
+        chips: [["mdi:arrow-expand-horizontal", dfT("ed.guide.ends"), dfT("ed.guide.drag_the_round_ends_of_a")], ["mdi:pencil-outline", dfT("ed.guide.rename"), dfT("ed.guide.click_the_pen_next_to_its")], ["mdi:door", `+ ${dfT("ed.guide.opening")}`, dfT("ed.guide.click_where_a_door_or_window")], ["mdi:trash-can-outline", dfT("ed.guide.remove"), dfT("ed.guide.not_a_door_or_window_remove")]],
+        rows: [["i:mdi:door", dfT("ed.guide.door_window_or_passage"), dfT("ed.guide.a_passage_is_open_floor_between")], ["i:mdi:help-circle-outline", dfT("ed.guide.not_a_real_door_or_window"), dfT("ed.guide.leave_it_it_changes_nothing_or")]] },
     ],
   },
   place: {
-    icon: "mdi:map-marker-outline", title: "Bring your home to life", step: 4,
+    icon: "mdi:map-marker-outline", title: dfT("ed.guide.bring_your_home_to_life"), step: 4,
     acts: [
-      { id: "place", t: "Place your devices", how: "Put your devices where they really are.",
-        why: "Your devices show on the dashboard where they really are.", lab: ["One click with Auto-place"], pic: "p1",
-        chips: [["mdi:cursor-default-click-outline", "Click to place", "Click a device in the Device Explorer, then click on the plan"], ["mdi:auto-fix", "Auto-place", "Auto-place puts all devices near their room's pin"], ["mdi:magic-staff", "Room wand", "A room's wand auto-places only that room"], ["mdi:magnify", "Search", "Type a name or an entity id to find a device"]],
-        rows: [["p1a", "One by one", "Click a device in the list, then click its spot on the plan."], ["p1", "All at once", "Auto-place puts every device near its room's pin. You fine-tune afterwards."]] },
-      { id: "spots", t: "Get the spots right", how: "Move approximate devices to their exact spot.",
-        why: "Light and effects come from the right place. With every device where it really is, you can see how your Wi-Fi, Zigbee and Bluetooth networks perform and whether a device or a repeater should move. AI assistants understand where things are in your home.",
-        lab: ["Optional", "seconds per device"], pic: "p2",
-        chips: [["mdi:arrow-all", "Drag", "Drag a device to its exact spot"], ["mdi:check-circle-outline", "Confirm", "Confirm an approximate spot as it is"], ["mdi:eye-off-outline", "Skip", "Skip a device that should not be on the plan"]],
-        rows: [["p2", "Dashed amber rings are approximate", "Drag them to the exact spot, or confirm them."], ["i:mdi:close-circle-outline", "Not for the plan?", "Skip a device. You find it again under More."]] },
-      { id: "dash", t: "Put it on a dashboard", how: "Show your plan on a dashboard.", why: "Your floorplan becomes a live card.", lab: ["One click"], pic: "p3",
+      { id: "place", t: dfT("ed.guide.place_your_devices"), how: dfT("ed.guide.put_your_devices_where_they_really"),
+        why: dfT("ed.guide.your_devices_show_on_the_dashboard"), lab: [dfT("ed.guide.one_click_with_auto_place")], pic: "p1",
+        chips: [["mdi:cursor-default-click-outline", dfT("ed.guide.click_to_place"), dfT("ed.guide.click_a_device_in_the_device")], ["mdi:auto-fix", dfT("ed.guide.auto_place"), dfT("ed.guide.auto_place_puts_all_devices_near")], ["mdi:magic-staff", dfT("ed.guide.room_wand"), dfT("ed.guide.a_room_s_wand_auto_places")], ["mdi:magnify", dfT("ed.guide.search"), dfT("ed.guide.type_a_name_or_an_entity")]],
+        rows: [["p1a", dfT("ed.guide.one_by_one"), dfT("ed.guide.click_a_device_in_the_list")], ["p1", dfT("ed.guide.all_at_once"), dfT("ed.guide.auto_place_puts_every_device_near")]] },
+      { id: "spots", t: dfT("ed.guide.get_the_spots_right"), how: dfT("ed.guide.move_approximate_devices_to_their_exact"),
+        why: dfT("ed.guide.light_and_effects_come_from_the"),
+        lab: [dfT("ed.guide.optional"), dfT("ed.guide.seconds_per_device_2")], pic: "p2",
+        chips: [["mdi:arrow-all", dfT("ed.guide.drag"), dfT("ed.guide.drag_a_device_to_its_exact")], ["mdi:check-circle-outline", dfT("ed.guide.confirm"), dfT("ed.guide.confirm_an_approximate_spot_as_it")], ["mdi:eye-off-outline", dfT("ed.guide.skip"), dfT("ed.guide.skip_a_device_that_should_not")]],
+        rows: [["p2", dfT("ed.guide.dashed_amber_rings_are_approximate"), dfT("ed.guide.drag_them_to_the_exact_spot")], ["i:mdi:close-circle-outline", dfT("ed.guide.not_for_the_plan"), dfT("ed.guide.skip_a_device_you_find_it")]] },
+      { id: "dash", t: dfT("ed.guide.put_it_on_a_dashboard"), how: dfT("ed.guide.show_your_plan_on_a_dashboard"), why: dfT("ed.guide.your_floorplan_becomes_a_live_card"), lab: [dfT("ed.guide.one_click")], pic: "p3",
         chips: [],
-        rows: [["p3", "I'm ready", "Everything is saved automatically. Press \"I'm ready\" at the top to put the plan on a dashboard."], ["i:mdi:new-box", "Come back any time", "New devices you add to Home Assistant show up here marked New."]] },
+        rows: [["p3", dfT("ed.guide.i_m_ready"), dfT("ed.guide.everything_is_saved_automatically_press_i")], ["i:mdi:new-box", dfT("ed.guide.come_back_any_time"), dfT("ed.guide.new_devices_you_add_to_home")]] },
     ],
   },
-};
+}));
 
 /** SN-1 (John 15 Dec 17:26-18:39, DESIGN-DF-SOMETHING-NOT-RIGHT-V1): "Something not right?" at the very end of every
  *  Quick Guide. The user's thought as the title, a friendly answer under it (paragraphs). No links to actions: it
  *  explains and points to where things are. The three usual cases stay in their activities (r2b, r2c, "Not a real
  *  door or window?"), so they are not repeated here. */
-const QG_HELP = {
+const QG_HELP = dfLive(() => ({
   measure: [
-    ["My measurements don't look right", ["A single wrong end point or length changes the scale of your whole floorplan.", "Select the measurement's label to correct its length, or drag its ends to the right points. You can correct it at any time; DF updates room sizes, distances and light reach."]],
-    ["My floorplan looks stretched", ["Many floorplan images aren't drawn to the same scale horizontally and vertically.", "Measure the other direction too. When the two scales differ, select Adjust proportions under Scale difference in the Measurements panel to show your floorplan in its true shape. Your devices and rooms stay where they are, and your image file isn't changed.", "Select Reset proportions at any time to return to the original shape."]],
-    ["I don't know any real distance", ["Doors are a good reference: most interior doors are about 80 cm wide, and entrance doors about 90 cm.", "You can also continue without measuring. DF then estimates the size of your lights, but room sizes, indoor positioning and robot vacuum maps won't be available until you measure."]],
+    [dfT("ed.guide.my_measurements_don_t_look_right"), [dfT("ed.guide.a_single_wrong_end_point_or"), dfT("ed.guide.select_the_measurement_s_label_to")]],
+    [dfT("ed.guide.my_floorplan_looks_stretched"), [dfT("ed.guide.many_floorplan_images_aren_t_drawn"), dfT("ed.guide.measure_the_other_direction_too_when"), dfT("ed.guide.select_reset_proportions_at_any_time")]],
+    [dfT("ed.guide.i_don_t_know_any_real"), [dfT("ed.guide.doors_are_a_good_reference_most"), dfT("ed.guide.you_can_also_continue_without_measuring")]],
   ],
   rooms: [
-    ["Auto-Shape didn't get my room right", ["Move the room pin towards the centre of the room until the crosshair turns green, then try Auto-Shape again. A pin too close to a wall or doorway may prevent Auto-Shape from finding the correct shape.", "You can also use the room's shape button to adjust its shape manually. DF remembers your changes."]],
-    ["Some walls are missing or incorrectly detected", ["Open-plan spaces, gaps in walls and furniture drawn on your floorplan can sometimes make it difficult for DF to recognise room shapes.", "You can draw or adjust the affected room shape manually without changing any of your other rooms."]],
-    ["My room shapes overlap or leave gaps", ["Use Glue Rooms to bring overlapping room shapes together along a shared line. Existing gaps are preserved as walls.", "You can also fine-tune the shapes by dragging individual corners or edges."]],
-    ["I can't get my room shape right", ["Don't worry — room shapes are optional. Room pins are enough to continue placing your devices.", "Without a room shape, DF uses the detected walls for lighting, but room-based Comfort visualisation and occupancy highlighting won't be available for that room."]],
-    ["Lighting doesn't follow my room shapes", ["The walls detected from your floorplan image may not always match the room shapes you've defined.", "Open the floor's menu → General → Lighting boundaries to choose how DF uses detected walls and room shapes to control the spread of light. Select the information icon (ⓘ) to learn how each option works."]],
-    ["I can't find one of my rooms", ["DF uses the areas assigned to this floor in Home Assistant. If a room is missing, check that its area exists and is assigned to the correct floor.", "Previously hidden rooms appear at the bottom of the list. Select the eye icon to make them visible again."]],
+    [dfT("ed.guide.auto_shape_didn_t_get_my"), [dfT("ed.guide.move_the_room_pin_towards_the"), dfT("ed.guide.you_can_also_use_the_room")]],
+    [dfT("ed.guide.some_walls_are_missing_or_incorrectly"), [dfT("ed.guide.open_plan_spaces_gaps_in_walls"), dfT("ed.guide.you_can_draw_or_adjust_the")]],
+    [dfT("ed.guide.my_room_shapes_overlap_or_leave"), [dfT("ed.guide.use_glue_rooms_to_bring_overlapping"), dfT("ed.guide.you_can_also_fine_tune_the")]],
+    [dfT("ed.guide.i_can_t_get_my_room"), [dfT("ed.guide.don_t_worry_room_shapes_are"), dfT("ed.guide.without_a_room_shape_df_uses")]],
+    [dfT("ed.guide.lighting_doesn_t_follow_my_room"), [dfT("ed.guide.the_walls_detected_from_your_floorplan"), dfT("ed.guide.open_the_floor_s_menu_general")]],
+    [dfT("ed.guide.i_can_t_find_one_of"), [dfT("ed.guide.df_uses_the_areas_assigned_to"), dfT("ed.guide.previously_hidden_rooms_appear_at_the")]],
   ],
   doors: [
-    ["I can't find one of my doors or windows", ["DF automatically detects doors and windows from your floorplan image, but some may not be recognised.", "Select + Opening and click where the missing door or window is located. Alternatively, drag its device onto the floorplan. DF will suggest an opening for you to review before selecting Create &amp; assign."]],
-    ["My door or window is in the wrong place", ["Drag the round handles at either end of the opening to match its position and size on your floorplan.", "If you see Not on a wall, select Snap to wall to automatically position the opening in the centre of the nearest wall."]],
-    ["DF suggested the wrong device", ["Device suggestions are there to help you, but they may not always be correct.", "Open the suggested opening and select Dismiss. DF will remember your decision and won't suggest those devices for that opening again. You can still assign the correct devices manually."]],
-    ["My shutter appears on the wrong side", ["DF uses the detected walls to determine which side of an opening faces outside.", "If the shutter appears on the wrong side, check Joins in the opening's settings. Make sure the correct room or Outside is selected for each side."]],
-    ["My door opens the wrong way", ["DF tries to recognise the opening direction from your floorplan image.", "You can correct it in the door's settings by changing Opens into or Hinge side."]],
-    ["My device is assigned to the wrong part of an opening", ["An opening can have several connected devices, representing the door or window itself, an external shutter, an internal curtain or blind, and a lock.", "Drag the device to the correct part of the opening, or use its ↑ ↓ arrows to move it."]],
-    ["My door or window doesn't appear on my dashboard", ["DF shows an opening on your dashboards once you confirm what it is.", "Open its card and choose its kind, or add it yourself with + Opening. Openings DF found by itself stay as proposals until you confirm them. It doesn't need a device: without one, it can show the state of a nearby door or window (Shows the state of)."]],
-    ["Light passes through my closed door", ["DF needs a contact sensor to know whether a door is open or closed.", "A closed solid door blocks light, while open doors, glass doors and passages allow light to pass through. Without a contact sensor, DF cannot determine whether your door is closed."]],
+    [dfT("ed.guide.i_can_t_find_one_of_2"), [dfT("ed.guide.df_automatically_detects_doors_and_windows"), dfH("ed.guide.select_opening_and_click_where")]],
+    [dfT("ed.guide.my_door_or_window_is_in"), [dfT("ed.guide.drag_the_round_handles_at_either"), dfT("ed.guide.if_you_see_not_on_a")]],
+    [dfT("ed.guide.df_suggested_the_wrong_device"), [dfT("ed.guide.device_suggestions_are_there_to_help"), dfT("ed.guide.open_the_suggested_opening_and_select")]],
+    [dfT("ed.guide.my_shutter_appears_on_the_wrong"), [dfT("ed.guide.df_uses_the_detected_walls_to"), dfT("ed.guide.if_the_shutter_appears_on_the")]],
+    [dfT("ed.guide.my_door_opens_the_wrong_way"), [dfT("ed.guide.df_tries_to_recognise_the_opening"), dfT("ed.guide.you_can_correct_it_in_the")]],
+    [dfT("ed.guide.my_device_is_assigned_to_the"), [dfT("ed.guide.an_opening_can_have_several_connected"), dfT("ed.guide.drag_the_device_to_the_correct")]],
+    [dfT("ed.guide.my_door_or_window_doesn_t"), [dfT("ed.guide.df_shows_an_opening_on_your"), dfT("ed.guide.open_its_card_and_choose_its")]],
+    [dfT("ed.guide.light_passes_through_my_closed_door"), [dfT("ed.guide.df_needs_a_contact_sensor_to"), dfT("ed.guide.a_closed_solid_door_blocks_light")]],
   ],
   place: [
-    ["My device is in the wrong place", ["Drag the device to its actual location on your floorplan.", "Devices positioned using Auto-place appear near their room's pin with a dashed amber ring. This indicates an estimated position until you move or confirm the device.", "For wall-mounted devices, select the device and use Snap to wall under Position &amp; placement to position it on the nearest wall of its room."]],
-    ["I can't find one of my devices", ["Search the Device Explorer by device name, room, model or entity. Check the To place, Placed and More tabs, as your device may already be placed, skipped or assigned to another floor.", "DF normally shows devices belonging to areas on the current floor. Enable Devices from all floors to include devices from other floors.", "New devices added to Home Assistant are automatically highlighted as New."]],
-    ["DF hasn't identified my device correctly", ["DF uses information from Home Assistant to identify your devices, but it may not always get it right.", "Select the device and change What is it? in the Device Inspector. This determines its icon, category and how it appears on your dashboards."]],
-    ["I have several devices that represent the same thing", ["A lamp and its smart plug, or several Zigbee bulbs in the same light fixture, can be represented by a single marker on your floorplan.", "When DF identifies devices that may belong together, it displays Looks like one thing and suggests creating a Bond.", "You can also position the devices together and select Bond with… under Position &amp; placement.", "Your devices remain independent and continue to work as before in Home Assistant."]],
-    ["One of my devices controls several things", ["A two-gang switch or a multi-channel light controller may control lights in different locations.", "Open Device parts in the Device Inspector to represent each controlled item separately and place it where it physically belongs on your floorplan."]],
-    ["I don't want a particular device on my floorplan", ["Select Skip to exclude the device from your floorplan without changing anything in Home Assistant.", "You can bring it back at any time from More → Skipped in the Device Explorer."]],
+    [dfT("ed.guide.my_device_is_in_the_wrong"), [dfT("ed.guide.drag_the_device_to_its_actual"), dfT("ed.guide.devices_positioned_using_auto_place_appear"), dfH("ed.guide.for_wall_mounted_devices_select")]],
+    [dfT("ed.guide.i_can_t_find_one_of_3"), [dfT("ed.guide.search_the_device_explorer_by_device"), dfT("ed.guide.df_normally_shows_devices_belonging_to"), dfT("ed.guide.new_devices_added_to_home_assistant")]],
+    [dfT("ed.guide.df_hasn_t_identified_my_device"), [dfT("ed.guide.df_uses_information_from_home_assistant"), dfT("ed.guide.select_the_device_and_change_what")]],
+    [dfT("ed.guide.i_have_several_devices_that_represent"), [dfT("ed.guide.a_lamp_and_its_smart_plug"), dfT("ed.guide.when_df_identifies_devices_that_may"), dfH("ed.guide.you_can_also_position_the_devices"), dfT("ed.guide.your_devices_remain_independent_and_continue")]],
+    [dfT("ed.guide.one_of_my_devices_controls_several"), [dfT("ed.guide.a_two_gang_switch_or_a"), dfT("ed.guide.open_device_parts_in_the_device")]],
+    [dfT("ed.guide.i_don_t_want_a_particular"), [dfT("ed.guide.select_skip_to_exclude_the_device"), dfT("ed.guide.you_can_bring_it_back_at")]],
   ],
-};
+}));
 const QG_GH = "https://github.com/JohnKotrolos/ha-device-floorplan";
 
 /** The small pictures, drawn in code so they follow the theme (one style for all: see .qgp in the styles). */
@@ -158,7 +159,6 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const s = this.s, plan = this._plan(), tool = s.tool;
     const def = QG[tool];
     if (!def || !plan || !this.work || !plan.image_url) return null;
-    const n1 = (n) => (n === 1 ? "" : "s");
     const o = { tool, def, done: {}, cur: null, status: "", x: {} };
     if (tool === "measure") {
       if (plan.image_type === "angled") return null;
@@ -168,7 +168,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       o.x = { n, skipped: !n && this._stepsDone()[0], diff: Math.round(diff * 100), stretched: diff > 0.05 };
       o.done = { one: n > 0, two: n > 1 };
       o.cur = !n ? "one" : n < 2 ? "two" : null;
-      o.status = n > 1 ? "Your plan is measured." : n ? "1 of 2 measured" : "Ready to measure";
+      o.status = n > 1 ? dfT("ed.guide.your_plan_is_measured") : n ? dfT("ed.guide.1_of_2_measured") : dfT("ed.guide.ready_to_measure");
     } else if (tool === "rooms") {
       const st = this._rdStand(), rooms = this._roomsForPlan(true).filter((r) => r.count && !r.ignored);
       const left = rooms.filter((r) => !r.pos && !r.mate).length, floor = !!(plan.kind === "floor" && plan.floor_id);
@@ -177,15 +177,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const again = !!((st.read || st.none) && (st.pend || st.stale));
       // 0.15.8: "all placed" is the list having nothing left to place, on a floor and on a View alike; unsure =
       // shapes the reader itself marked as a guess and the user has not looked at yet
-      const unsure = this._rdUnsure().length, chk = unsure ? ` · ${unsure} to check` : "";
+      const unsure = this._rdUnsure().length, chk = unsure ? ` · ${dfT("ed.guide.to_check", { unsure })}` : "";
       o.x = { st, left, floor, shaped, just, again, unsure, norooms: !this._roomsForPlan().length };
       o.done = { place: st.pins > 0 && (!left || !st.pend), shape: st.pins > 0 && !st.pend && !st.stale };
       o.cur = s.shapeEdit ? "yours" : !st.pins ? "place" : just || again ? "shape" : st.pend ? (!left ? "shape" : "place") : null;
       o.status = s.shapeEdit
-        ? `Refining ${this._areaName(s.shapeEdit)}`
+        ? dfT("ed.guide.refining", { areaname: this._areaName(s.shapeEdit) })
         : !st.pend && st.pins && !st.stale
-          ? st.none ? `${shaped} room shape${n1(shaped)} generated · ${st.none} without a shape${chk}` : just || unsure ? `${shaped} room shape${n1(shaped)} generated${chk}` : "Your rooms are ready."
-          : floor ? `${st.pins} of ${st.pins + left} rooms placed` : `${st.pins} room${n1(st.pins)} placed`;
+          ? st.none ? dfT("ed.guide.room_shape_generated_without_a_shape", { n: shaped, none: st.none, chk }) : just || unsure ? dfT("ed.guide.room_shape_generated", { n: shaped, chk }) : dfT("ed.guide.your_rooms_are_ready")
+          : floor ? dfT("ed.guide.of_rooms_placed", { pins: st.pins, v: st.pins + left }) : dfT("ed.guide.room_placed", { n: st.pins });
     } else if (tool === "doors") {
       // 0.15.13: devices first; nothing is ticked before the user did it
       const rows = this._dwDevices().filter((x) => !x.skip), on = rows.filter((x) => x.on).length;
@@ -194,7 +194,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       o.x = { devs: rows.length, on, left: rows.length - on, shaped: this._dwShaped().length > 0, sug: this._dwSugg().length };
       o.done = { connect: rows.length > 0 && on === rows.length, check: false };
       o.cur = rows.length - on ? "connect" : null;
-      o.status = !rows.length ? "No door or window devices" : on === rows.length ? "Your doors and windows are ready." : `${on} of ${rows.length} devices assigned`;
+      o.status = !rows.length ? dfT("ed.guide.no_door_or_window_devices") : on === rows.length ? dfT("ed.guide.your_doors_and_windows_are_ready") : dfT("ed.guide.of_devices_assigned", { on, n: rows.length });
     } else {
       let left = 0, approx = 0, inScope = 0;
       for (const d of this.devices) {
@@ -207,7 +207,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       o.x = { left, approx, inScope };
       o.done = { place: inScope > 0 && !left, spots: inScope > 0 && !left && !approx };
       o.cur = left ? "place" : approx ? "spots" : "dash";
-      o.status = !inScope ? "No devices on this plan yet" : !left && !approx ? "All devices are on the plan." : `${left} to place · ${approx} approximate`;
+      o.status = !inScope ? dfT("ed.guide.no_devices_on_this_plan_yet") : !left && !approx ? dfT("ed.guide.all_devices_are_on_the_plan") : dfT("ed.guide.to_place_approximate", { left, approx });
     }
     return o;
   },
@@ -217,7 +217,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _guideLineHtml() {
     const s = this.s, q = this._qgInfo();
     if (!q) return "";
-    const n1 = (n) => (n === 1 ? "" : "s"), x = q.x;
+    const x = q.x;
     let ico = q.def.icon, b = "", sm = "", btn = "", cnt = "";
     const pd = s.placing && this.byId.get(s.placing);
     if (pd || s.placingRoom) {
@@ -225,68 +225,68 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       // next one always follows, for a device the user chooses.
       const room = !pd && !EPTS[s.placingRoom];
       ico = room ? "mdi:crosshairs" : "mdi:map-marker-outline";
-      b = `Placing ${esc(pd ? pd.name : room ? this._areaName(s.placingRoom) : EPTS[s.placingRoom][0])}.`;
-      sm = room ? "Click the middle of its room." : "Click its place on the plan.";
-      btn = `${pd ? `<label class="rgq"><input type="checkbox" data-act="queue" ${s.queue ? "checked" : ""}>then the next one</label>${s.sel !== pd.id ? `<button class="btn" data-act="placingdetails">Details</button>` : ""}` : ""}<button class="btn" data-act="stopplace" title="Stop placing (Esc)">Stop</button>`;
+      b = dfT("ed.guide.placing", { v: esc(pd ? pd.name : room ? this._areaName(s.placingRoom) : EPTS[s.placingRoom][0]) });
+      sm = room ? dfT("ed.guide.click_the_middle_of_its_room") : dfT("ed.guide.click_its_place_on_the_plan");
+      btn = `${pd ? `<label class="rgq"><input type="checkbox" data-act="queue" ${s.queue ? "checked" : ""}>${dfH("ed.guide.then_the_next_one")}</label>${s.sel !== pd.id ? `<button class="btn" data-act="placingdetails">${dfH("ed.guide.details")}</button>` : ""}` : ""}<button class="btn" data-act="stopplace" title="${dfH("ed.guide.stop_placing_esc")}">${dfH("ed.guide.stop")}</button>`;
     } else if (q.tool === "measure") {
-      const next = `<button class="btn ok" data-act="tool" data-tool="rooms">Next: mark rooms →</button>`;
-      if (!x.n) { b = "Measure something you know."; sm = "Click its start and its end, then type its real length."; btn = x.skipped ? "" : `<button class="btn" data-act="skip1">Skip this step</button>`; }
-      else if (x.n < 2) { b = "One measurement is set."; sm = "Add one in the other direction for greater accuracy."; btn = next; }
-      else { ico = "mdi:check-circle-outline"; b = "Your plan is measured."; btn = next; }
+      const next = `<button class="btn ok" data-act="tool" data-tool="rooms" title="${dfH("ed.guide.next_mark_rooms")}"><span class="aplong">${dfH("ed.guide.next_mark_rooms")}</span><span class="stshort">${dfH("ed.guide.next_rooms_short")}</span> →</button>`;
+      if (!x.n) { b = dfT("ed.guide.measure_something_you_know"); sm = dfT("ed.guide.click_its_start_and_its_end"); btn = x.skipped ? "" : `<button class="btn" data-act="skip1">${dfH("ed.guide.skip_this_step")}</button>`; }
+      else if (x.n < 2) { b = dfT("ed.guide.one_measurement_is_set"); sm = dfT("ed.guide.add_one_in_the_other_direction"); btn = next; }
+      else { ico = "mdi:check-circle-outline"; b = dfT("ed.guide.your_plan_is_measured"); btn = next; }
     } else if (q.tool === "rooms") {
       const st = x.st, gp = this._gluePending();
       // 0.15.9: the second sentence only once it applies (a shape changed by hand, or drawn before Auto-Shape)
       const own = this._ownShapes();
-      const shape = (quiet) => `<button class="btn ${quiet ? "" : "primary"} autobtn" data-act="autoshape" title="Auto-Shape: reads the room shapes from your plan's picture.${own ? " Shapes you changed by hand stay as they are." : ""}"><ha-icon icon="mdi:creation"></ha-icon>Auto-Shape</button>`;
-      ico = "mdi:crosshairs"; b = "Drag each room's pin to the centre of the room."; sm = "Use the crosshair to guide your placement.";
+      const shape = (quiet) => `<button class="btn ${quiet ? "" : "primary"} autobtn" data-act="autoshape" title="${own ? dfH("ed.guide.auto_shape_reads_the_room_shapes") : dfH("ed.guide.auto_shape_reads_the_room_shapes_2")}"><ha-icon icon="mdi:creation"></ha-icon>Auto-Shape</button>`;
+      ico = "mdi:crosshairs"; b = dfT("ed.guide.drag_each_room_s_pin_to_2"); sm = dfT("ed.guide.use_the_crosshair_to_guide_your");
       if (s.shapeEdit) {
         const m2 = this._roomM2(s.shapeEdit);
-        ico = "mdi:vector-polygon"; b = `Editing ${esc(this._areaName(s.shapeEdit))}${m2 ? ` · <span id="shm2">${m2}</span>` : ""}`; sm = "Drag corners and walls on the plan.";
-        btn = `<button class="btn" data-act="shapereset" title="Back to a rectangle around the room's pin"><ha-icon icon="mdi:restore"></ha-icon>Reset</button><button class="btn danger" data-act="shapedel" title="Remove this room's shape"><ha-icon icon="mdi:trash-can-outline"></ha-icon>Remove</button><button class="btn primary" data-act="shapedone">Done</button>`;
+        ico = "mdi:vector-polygon"; b = dfT("ed.guide.editing", { areaname: esc(this._areaName(s.shapeEdit)), v: m2 ? ` · <span id="shm2">${m2}</span>` : "" }); sm = dfT("ed.guide.drag_corners_and_walls_on_the");
+        btn = `<button class="btn" data-act="shapereset" title="${dfH("ed.guide.back_to_a_rectangle_around_the")}"><ha-icon icon="mdi:restore"></ha-icon>${dfH("ed.guide.reset")}</button><button class="btn danger" data-act="shapedel" title="${dfH("ed.guide.remove_this_room_s_shape")}"><ha-icon icon="mdi:trash-can-outline"></ha-icon>${dfH("ed.guide.remove")}</button><button class="btn primary" data-act="shapedone">${dfH("ed.guide.done")}</button>`;
       } else if (x.norooms && this._plan().site && this.property && !s.allFloors) {
         // changes 1–7: the site plan holds the rooms with no floor in Home Assistant; the house's are on its floors
-        ico = "mdi:information-outline"; b = "No rooms to place on the site plan.";
-        sm = "Your house's rooms are on its floors. A room with no floor in Home Assistant (a garden, a driveway) is placed here; All floors shows every room.";
-        btn = `<a class="btn" href="/config/areas/dashboard" target="_blank" rel="noopener" data-ha>Open areas</a>`;
+        ico = "mdi:information-outline"; b = dfT("ed.guide.no_rooms_to_place_on_the");
+        sm = dfT("ed.guide.your_house_s_rooms_are_on_its");
+        btn = `<a class="btn" href="/config/areas/dashboard" target="_blank" rel="noopener" data-ha>${dfH("ed.guide.open_areas")}</a>`;
       } else if (x.norooms) {
         const any = this._roomsForPlan(true).length > 0;
-        ico = "mdi:information-outline"; b = "No rooms to place yet.";
-        sm = any ? "No device is assigned to your rooms yet: open a device in HA and choose its area, then come back." : "None of your devices has an area yet. Assign each device to an area, then come back.";
-        btn = `<a class="btn" href="/config/areas/dashboard" target="_blank" rel="noopener" data-ha>${any ? "Open areas" : "Create areas"}</a><button class="btn ok" data-act="tool" data-tool="place">Place devices →</button>`;
+        ico = "mdi:information-outline"; b = dfT("ed.guide.no_rooms_to_place_yet");
+        sm = any ? dfT("ed.guide.no_device_is_assigned_to_your") : dfT("ed.guide.none_of_your_devices_has_an");
+        btn = `<a class="btn" href="/config/areas/dashboard" target="_blank" rel="noopener" data-ha>${any ? dfT("ed.guide.open_areas") : dfT("ed.guide.create_areas")}</a><button class="btn ok" data-act="tool" data-tool="place">${dfH("ed.g.place_devices")} →</button>`;
       } else if (x.just && s.shaped.n) {
-        ico = "mdi:check-circle-outline"; b = "Room shapes drawn."; sm = x.unsure ? `${x.unsure} to check, at the top of the list.` : "Review them and adjust where needed."; btn = `<button class="btn" data-act="autoundo">Undo</button>`;
+        ico = "mdi:check-circle-outline"; b = dfT("ed.guide.room_shapes_drawn"); sm = x.unsure ? dfT("ed.guide.to_check_at_the_top_of", { unsure: x.unsure }) : dfT("ed.guide.review_them_and_adjust_where_needed"); btn = `<button class="btn" data-act="autoundo">${dfH("ed.guide.undo")}</button>`;
       } else if (!st.pins) {
-        cnt = x.floor ? `0 of ${x.left}` : "";
+        cnt = x.floor ? dfT("ed.guide.0_of", { left: x.left }) : "";
       } else if (x.again) {
-        ico = "mdi:creation"; b = "Rooms changed."; sm = "Press Auto-Shape to update the shapes."; btn = shape(false);
+        ico = "mdi:creation"; b = dfT("ed.guide.rooms_changed"); sm = dfT("ed.guide.press_auto_shape_to_update_the"); btn = shape(false);
       } else if (!st.pend) {
-        if (st.none) { ico = "mdi:vector-polygon"; b = `No shape found for ${st.none} room${n1(st.none)}.`; sm = "Draw it by hand with Draw shape in the list."; }
-        else { ico = "mdi:check-circle-outline"; b = "Your rooms have shapes."; sm = x.unsure ? `${x.unsure} to check, at the top of the list.` : ""; }
-        btn = `<button class="btn ok" data-act="tool" data-tool="doors" ${gp ? 'disabled title="Glue the Rooms first"' : ""}>Next: doors &amp; windows →</button>`;
+        if (st.none) { ico = "mdi:vector-polygon"; b = dfT("ed.guide.no_shape_found_for_room", { n: st.none }); sm = dfT("ed.guide.draw_it_by_hand_with_draw"); }
+        else { ico = "mdi:check-circle-outline"; b = dfT("ed.guide.your_rooms_have_shapes"); sm = x.unsure ? dfT("ed.guide.to_check_at_the_top_of", { unsure: x.unsure }) : ""; }
+        btn = `<button class="btn ok" data-act="tool" data-tool="doors" ${gp ? `disabled title="${dfH("ed.guide.glue_the_rooms_first")}"` : ""}>${dfH("ed.guide.next_doors_and_windows")} →</button>`;
       } else if (!x.left) {
-        ico = "mdi:creation"; b = "All rooms placed."; sm = "Auto-Shape draws the room shapes from your picture."; btn = shape(false);
+        ico = "mdi:creation"; b = dfT("ed.guide.all_rooms_placed"); sm = dfT("ed.guide.auto_shape_draws_the_room_shapes"); btn = shape(false);
       } else {
-        btn = shape(true); cnt = x.floor ? `${st.pins} of ${st.pins + x.left}` : "";
+        btn = shape(true); cnt = x.floor ? dfT("ed.guide.of", { pins: st.pins, v: st.pins + x.left }) : "";
       }
     } else if (q.tool === "doors") {
       // 0.15.14 (H7, John 10 Dec): optional; "Skip this step" (quiet) until something is connected, then "Next" quiet;
       // green only when the step is finished (every device connected or "not on an opening")
-      const next = (ok) => `<button class="btn ${ok ? "ok" : ""}" data-act="tool" data-tool="place">Next: place devices${ok ? " ✓" : ""}</button>`;
-      const add = `<button class="btn" data-act="dwadd" title="Add a door or window DF didn't find"><ha-icon icon="mdi:plus"></ha-icon>Opening</button>`;
-      const skip = `<button class="btn" data-act="dwskipstep" title="Doors &amp; windows is optional: you can come back any time">Skip this step</button>`;
-      if (s.dwAdd) { ico = "mdi:plus"; b = "Click where the door or window is."; sm = "DF proposes the opening there; you check its ends."; btn = `<button class="btn" data-act="dwaddcancel">Cancel</button>`; }
-      else if (s.dwNew) { ico = "mdi:plus"; b = "Check the new opening."; sm = "Drag its round ends to fit, then Create in the panel."; }
-      else if (!x.devs) { ico = "mdi:information-outline"; b = "No door or window sensors, shutters or locks here."; sm = "This step is optional."; btn = add + next(true); }
-      else if (!x.on) { ico = "mdi:gesture-tap-hold"; b = "Drag a device onto its door or window."; sm = `DF finds the opening for you, or helps you add one. Optional.${x.shaped ? "" : ` Shape your rooms in ${dfGo("rooms", "Mark rooms")} and DF finds them.`}`; btn = add + skip; }
-      else if (x.left) { ico = "mdi:gesture-tap-hold"; b = `${x.on} of ${x.devs} assigned`; sm = "Drag the next one, or pick its door or window."; btn = add + next(false); }
-      else { ico = "mdi:check-circle-outline"; b = "Your doors and windows are ready."; btn = add + next(true); }
+      const next = (ok) => `<button class="btn ${ok ? "ok" : ""}" data-act="tool" data-tool="place" title="${dfH("ed.guide.next_place_devices", { v: "" })}"><span class="aplong">${dfH("ed.guide.next_place_devices", { v: ok ? " ✓" : "" })}</span><span class="stshort">${dfH("ed.guide.next_place_short", { v: ok ? " ✓" : "" })}</span></button>`;
+      const add = `<button class="btn" data-act="dwadd" title="${dfH("ed.guide.add_a_door_or_window_df")}"><ha-icon icon="mdi:plus"></ha-icon>${dfH("ed.guide.opening")}</button>`;
+      const skip = `<button class="btn" data-act="dwskipstep" title="${dfH("ed.guide.doors_and_windows_is_optional_you")}">${dfH("ed.guide.skip_this_step")}</button>`;
+      if (s.dwAdd) { ico = "mdi:plus"; b = dfT("ed.guide.click_where_the_door_or_window"); sm = dfT("ed.guide.df_proposes_the_opening_there_you"); btn = `<button class="btn" data-act="dwaddcancel">${dfH("ed.guide.cancel")}</button>`; }
+      else if (s.dwNew) { ico = "mdi:plus"; b = dfT("ed.guide.check_the_new_opening"); sm = dfT("ed.guide.drag_its_round_ends_to_fit"); }
+      else if (!x.devs) { ico = "mdi:information-outline"; b = dfT("ed.guide.no_door_or_window_sensors_shutters"); sm = dfT("ed.guide.this_step_is_optional"); btn = add + next(true); }
+      else if (!x.on) { ico = "mdi:gesture-tap-hold"; b = dfT("ed.guide.drag_a_device_onto_its_door"); sm = (x.shaped ? dfT("ed.guide.df_finds_the_opening_for_you") : dfT("ed.guide.df_finds_the_opening_for_you_2", { dfgo: dfGo("rooms", dfT("ed.g.mark_rooms")) })); btn = add + skip; }
+      else if (x.left) { ico = "mdi:gesture-tap-hold"; b = dfT("ed.guide.of_assigned", { on: x.on, devs: x.devs }); sm = dfT("ed.guide.drag_the_next_one_or_pick"); btn = add + next(false); }
+      else { ico = "mdi:check-circle-outline"; b = dfT("ed.guide.your_doors_and_windows_are_ready"); btn = add + next(true); }
     } else if (!x.inScope) {
       const fl = this.floors.find((f) => f.floor_id === this._plan().floor_id);
-      ico = "mdi:information-outline"; b = "No devices on this floor yet."; sm = `Devices show up here when their HA area is on ${esc(fl ? fl.name : "this floor")}. For other floors, tick “Devices from all floors” in the list.`;
+      ico = "mdi:information-outline"; b = dfT("ed.guide.no_devices_on_this_floor_yet"); sm = dfT("ed.guide.devices_show_up_here_when_their", { v: esc(fl ? fl.name : dfT("ed.guide.this_floor")) });
     } else if (!x.left && !x.approx) {
-      ico = "mdi:check-circle-outline"; b = "All devices are on the plan."; sm = "Press “I'm ready” at the top to put the plan on a dashboard.";
+      ico = "mdi:check-circle-outline"; b = dfT("ed.guide.all_devices_are_on_the_plan"); sm = dfT("ed.guide.press_i_m_ready_at_the");
     } else {
-      b = x.left ? "Click a device, then click on the plan." : "Drag the dashed rings to their exact spot."; sm = `${x.left} to place · ${x.approx} approximate`;
+      b = x.left ? dfT("ed.guide.click_a_device_then_click_on") : dfT("ed.guide.drag_the_dashed_rings_to_their"); sm = dfT("ed.guide.to_place_approximate", { left: x.left, approx: x.approx });
     }
     // H7: the line takes the room left and never wraps the top row; a long text ends in "…", the whole in the tooltip
     const tip = `${b}${sm ? ` · ${sm}` : ""}`.replace(/<[^>]*>/g, "").replace(/"/g, "&quot;");
@@ -361,27 +361,27 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const k = `${tool}:${i}`, open = !!on[k];
       return `<div class="qgsni ${open ? "open" : ""}"><button class="qgsnq" data-act="snri" data-id="${k}" aria-expanded="${open}"><span>${t}</span>${SVG.down}</button>${open ? `<div class="qgsna">${ps.map((x) => `<p>${dfTerms(x)}</p>`).join("")}</div>` : ""}</div>`;
     }).join("");
-    const box = `<div class="qgcom"><b><ha-icon icon="mdi:forum-outline"></ha-icon>Every home is different.</b>
-      <p>Something not working as expected, a question or an idea? Share it with screenshots in <a href="${QG_GH}/discussions" target="_blank" rel="noopener">Discussions</a>. Found a bug? Report it in <a href="${QG_GH}/issues" target="_blank" rel="noopener">Issues</a>.</p>
-      <small>Please leave private information out of your screenshots.</small></div>`;
-    return `<div class="qgsn ${st[tool] ? "open" : ""}"><button class="qgsnh" data-act="snr" data-id="${tool}" aria-expanded="${!!st[tool]}"><ha-icon icon="mdi:help-circle-outline"></ha-icon><span>Something not right?</span>${SVG.down}</button>${st[tool] ? `<div class="qgsnb">${items}${box}</div>` : ""}</div>`;
+    const box = `<div class="qgcom"><b><ha-icon icon="mdi:forum-outline"></ha-icon>${dfH("ed.guide.every_home_is_different")}</b>
+      <p>${dfH("ed.guide.something_not_working_as_expected_a", { discussions: `<a href="${QG_GH}/discussions" target="_blank" rel="noopener">${dfH("ed.guide.discussions")}</a>`, issues: `<a href="${QG_GH}/issues" target="_blank" rel="noopener">${dfH("ed.guide.issues")}</a>` })}</p>
+      <small>${dfH("ed.guide.please_leave_private_information_out_of")}</small></div>`;
+    return `<div class="qgsn ${st[tool] ? "open" : ""}"><button class="qgsnh" data-act="snr" data-id="${tool}" aria-expanded="${!!st[tool]}"><ha-icon icon="mdi:help-circle-outline"></ha-icon><span>${dfH("ed.guide.something_not_right")}</span>${SVG.down}</button>${st[tool] ? `<div class="qgsnb">${items}${box}</div>` : ""}</div>`;
   },
 
   _qgHtml() {
     const s = this.s;
-    const head = (icon, title, sub, more = "") => `<div class="shhd" data-shgrip="1" title="Drag to move this window"><span class="shgr" aria-hidden="true">⋮⋮</span><span class="asi"><ha-icon icon="${icon}"></ha-icon>${s.qgMin && s.qgDot && !s.wn ? `<i class="qgdot" aria-hidden="true"></i>` : ""}</span><span class="ast"><b>${title}</b><small>${sub}</small></span>${more}<button class="iconbtn qgx" data-act="qgclose" aria-label="Close" title="Close">${SVG.close}</button></div>`;
+    const head = (icon, title, sub, more = "") => `<div class="shhd" data-shgrip="1" title="${dfH("ed.guide.drag_to_move_this_window")}"><span class="shgr" aria-hidden="true">⋮⋮</span><span class="asi"><ha-icon icon="${icon}"></ha-icon>${s.qgMin && s.qgDot && !s.wn ? `<i class="qgdot" aria-hidden="true"></i>` : ""}</span><span class="ast"><b>${title}</b><small>${sub}</small></span>${more}<button class="iconbtn qgx" data-act="qgclose" aria-label="${dfH("ed.guide.close")}" title="${dfH("ed.guide.close")}">${SVG.close}</button></div>`;
     if (s.wn === "menu") return this._wnHtml(); // WN-1: What's New from the menu takes the guide's window
     if (!s.qgOpen) return "";
     const q = this._qgInfo();
     if (!q) return "";
-    const minBtn = `<button class="iconbtn qgx" data-act="qgmin" aria-label="${s.qgMin ? "Expand" : "Minimise"}" title="${s.qgMin ? "Expand" : "Minimise"}"><ha-icon icon="${s.qgMin ? "mdi:window-maximize" : "mdi:window-minimize"}"></ha-icon></button>`;
+    const minBtn = `<button class="iconbtn qgx" data-act="qgmin" aria-label="${s.qgMin ? dfT("ed.guide.expand") : dfT("ed.guide.minimise")}" title="${s.qgMin ? dfT("ed.guide.expand") : dfT("ed.guide.minimise")}"><ha-icon icon="${s.qgMin ? "mdi:window-maximize" : "mdi:window-minimize"}"></ha-icon></button>`;
     // minimised: the header only, with the live status; it never expands by itself
     if (s.qgMin) return `<div class="shbox qg min" id="qgbox">${head(q.def.icon, q.def.title, esc(q.status), minBtn)}</div>`;
     // a row the user opened stays open only until the current activity changes
     const curKey = `${q.tool}:${q.cur}`;
     if (this._qgCur !== curKey) { this._qgCur = curKey; s.qgShow = null; }
     const chip = (c) => `<span class="shchip" title="${esc(c[2])}"><ha-icon icon="${c[0]}"></ha-icon>${c[1]}</span>`;
-    const det = (a) => `<div class="qgdet">${a.chips.length ? `<div class="qgtip">Quick tips</div><div class="shgest">${a.chips.map(chip).join("")}</div>` : ""}${a.rows.map((r) => `<div class="qgrow2">${this._qgPic(r[0])}<span><b>${r[1]}</b><small>${dfTerms(r[2])}</small></span></div>`).join("")}${a.conn ? `<div class="qgconn"><b>Room connections</b></div>${this._connGuideHtml(true)}` : ""}</div>`;
+    const det = (a) => `<div class="qgdet">${a.chips.length ? `<div class="qgtip">${dfH("ed.guide.quick_tips")}</div><div class="shgest">${a.chips.map(chip).join("")}</div>` : ""}${a.rows.map((r) => `<div class="qgrow2">${this._qgPic(r[0])}<span><b>${r[1]}</b><small>${dfTerms(r[2])}</small></span></div>`).join("")}${a.conn ? `<div class="qgconn"><b>${dfH("ed.guide.room_connections")}</b></div>${this._connGuideHtml(true)}` : ""}</div>`;
     // Every activity is a card (0.15.8). Finished: one line. Current: always open, the light blue on its top part,
     // the details under it. Any other: opens on a click, one at a time, with an arrow to close it. The top picture
     // stands in for the details: it shows only while the activity is still to do and closed.
@@ -390,22 +390,22 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const row = (a, i) => {
       const done = !!q.done[a.id], cur = q.cur === a.id, open = cur || s.qgShow === a.id;
       const num = `<span class="qgnum ${done ? "done" : cur ? "cur" : ""}" aria-hidden="true">${done ? "✓" : i + 1}</span>`;
-      if (done && !open) return `<div class="qgact">${num}<button class="qgrow done" data-act="qgshow" data-id="${a.id}" aria-expanded="false"><b>${a.t}</b><span class="qgc">Completed</span>${SVG.down}</button></div>`;
-      const top = `<span class="qgl1"><span class="qgl0">${!done && !open ? this._qgPic(a.pic) : ""}<span class="qgh"><b>${a.t}</b><small>${dfTerms(a.how)}</small></span></span><span class="qgl">${a.lab.map((l) => `<i class="${l === "Optional" ? "opt" : ""}">${l}</i>`).join("")}</span></span><span class="qgw">${dfTerms(a.why)}</span>${open && !cur ? `<span class="qgup" aria-hidden="true">${SVG.down}</span>` : ""}`;
+      if (done && !open) return `<div class="qgact">${num}<button class="qgrow done" data-act="qgshow" data-id="${a.id}" aria-expanded="false"><b>${a.t}</b><span class="qgc">${dfH("ed.guide.completed")}</span>${SVG.down}</button></div>`;
+      const top = `<span class="qgl1"><span class="qgl0">${!done && !open ? this._qgPic(a.pic) : ""}<span class="qgh"><b>${a.t}</b><small>${dfTerms(a.how)}</small></span></span><span class="qgl">${a.lab.map((l) => `<i class="${l === dfT("ed.guide.optional") ? "opt" : ""}">${l}</i>`).join("")}</span></span><span class="qgw">${dfTerms(a.why)}</span>${open && !cur ? `<span class="qgup" aria-hidden="true">${SVG.down}</span>` : ""}`;
       return `<div class="qgact ${cur ? "cur" : ""} ${open ? "open" : ""}">${num}${cur ? `<div class="qgrow">${top}</div>` : `<button class="qgrow" data-act="qgshow" data-id="${a.id}" aria-expanded="${open}">${top}</button>`}${open ? det(a) : ""}</div>`;
     };
-    const fin = q.cur ? "" : `<div class="qgfin"><ha-icon icon="mdi:check-circle-outline"></ha-icon>${q.tool === "rooms" ? `Your rooms are ready. You can go on to ${dfGo("doors", "Doors &amp; windows")}.` : q.tool === "measure" ? `Your plan is measured. You can go on to ${dfGo("rooms", "Mark rooms")}.` : q.tool === "doors" ? `Your doors and windows are ready. You can go on to ${dfGo("place", "Place devices")}.` : "Everything is on the plan."}</div>`;
+    const fin = q.cur ? "" : `<div class="qgfin"><ha-icon icon="mdi:check-circle-outline"></ha-icon><span>${q.tool === "rooms" ? dfT("ed.guide.your_rooms_are_ready_you_can", { dfgo: dfGo("doors", dfH("ed.g.doors_and_windows")) }) : q.tool === "measure" ? dfT("ed.guide.your_plan_is_measured_you_can", { dfgo: dfGo("rooms", dfT("ed.g.mark_rooms")) }) : q.tool === "doors" ? dfT("ed.guide.your_doors_and_windows_are_ready_2", { dfgo: dfGo("place", dfT("ed.g.place_devices")) }) : dfT("ed.guide.everything_is_on_the_plan")}</span></div>`;
     // a refinement: optional, said after what has been achieved
     const ref = q.tool === "rooms" ? this._lbGuideHtml() : q.tool === "measure" && q.x.stretched
-      ? `<div class="qgref"><div class="qgrefh"><ha-icon icon="mdi:tune-variant"></ha-icon><span class="ast"><b>Adjust proportions</b><small>Optional refinement</small></span></div>
-          <p>Your horizontal and vertical scales differ by ${q.x.diff}%. DF already accounts for this in its calculations.</p>
-          <p>If your picture appears stretched, you can adjust its proportions. If you are unsure about a measurement, check it again.</p>
-          <div class="qgrefa"><button class="btn" data-act="fixprop">Adjust proportions</button></div></div>`
+      ? `<div class="qgref"><div class="qgrefh"><ha-icon icon="mdi:tune-variant"></ha-icon><span class="ast"><b>${dfH("ed.guide.adjust_proportions")}</b><small>${dfH("ed.guide.optional_refinement")}</small></span></div>
+          <p>${dfH("ed.guide.your_horizontal_and_vertical_scales_differ", { diff: q.x.diff })}</p>
+          <p>${dfH("ed.guide.if_your_picture_appears_stretched_you")}</p>
+          <div class="qgrefa"><button class="btn" data-act="fixprop">${dfH("ed.guide.adjust_proportions")}</button></div></div>`
       : "";
-    return `<div class="shbox qg" id="qgbox">${head(q.def.icon, q.def.title, `Step ${q.def.step}${q.def.opt ? " · Optional" : ""} · Quick Guide`, minBtn)}
-      <p class="qgintro">Keep this guide open as you work. It updates with your progress.</p>
+    return `<div class="shbox qg" id="qgbox">${head(q.def.icon, q.def.title, (q.def.opt ? dfT("ed.guide.step_optional_quick_guide", { step: q.def.step }) : dfT("ed.guide.step_quick_guide", { step: q.def.step })), minBtn)}
+      <p class="qgintro">${dfH("ed.guide.keep_this_guide_open_as_you")}</p>
       <div class="qgst"><ha-icon icon="mdi:progress-check"></ha-icon>${esc(q.status)}</div>
-      <div class="qghd"><span>How it works</span><span>Why it matters</span></div>
+      <div class="qghd"><span>${dfH("ed.guide.how_it_works")}</span><span>${dfH("ed.guide.why_it_matters")}</span></div>
       <div class="qgov">${q.def.acts.map(row).join("")}</div>
       ${fin}${ref}${q.def.foot ? `<div class="qgft">${q.def.foot}</div>` : ""}${this._qgHelpHtml(q.tool)}</div>`;
   },

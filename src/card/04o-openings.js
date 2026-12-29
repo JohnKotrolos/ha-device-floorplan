@@ -115,12 +115,20 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return ((d.per || {})[ov] || {}).as === "icon" ? "icon" : "drawn";
   },
 
+  /** Its name: the user's own, else the one DF makes from its rooms, in the viewer's language (what the Editor kept when a
+   *  room is not on this card). */
+  _opName(o) {
+    if (o.nm) return o.nm;
+    const ar = (this._a && this._a.areas) || {}, r = [o.a, o.b].filter((x) => x && x !== "out"), kept = (o.dr && o.dr.dn) || "";
+    return !("a" in o || "b" in o) || r.some((x) => !(ar[x] && ar[x].name)) ? kept : dfOpName(r.map((x) => ar[x].name), o.k, o.no);
+  },
+
   /** OM-1: an opening as an item of the marker settings: its name, its devices, the one that leads (a shutter, then a
    *  door or window sensor, then a lock, then the rest). */
   _opItem(o) {
     const rank = (e) => (e.startsWith("cover.") ? 0 : e.startsWith("binary_sensor.") ? 1 : e.startsWith("lock.") ? 2 : 3);
     const ents = o.c.map((c) => c[0]).sort((p, q) => rank(p) - rank(q));
-    return { id: `op:${o.id}`, op: o, opening: o, name: (o.dr && o.dr.dn) || o.id, main_entity: ents[0], entities: ents, area_id: o.a };
+    return { id: `op:${o.id}`, op: o, opening: o, name: this._opName(o) || o.id, main_entity: ents[0], entities: ents, area_id: o.a };
   },
 
   /** OM-1: the opening a device is drawn with in an overlay (drawn or hidden there; an "icon" one gives it back). */
@@ -312,7 +320,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (cv.length) parts.push(`${dfT(`op.cv_${o.cv && o.cv.t === "curtain" ? "curtain" : "roller"}${cv.length > 1 ? "s" : ""}`)} ${cv.map((c) => pos(c[0])).join(", ")}`); // OH-1
     const lk = o.c.find((c) => c[1] === "lock" && live(c[0]));
     if (lk) parts.push(this._fmt(lk[0]));
-    return [(o.dr && o.dr.dn) || "", ...parts].filter(Boolean).join(" · ");
+    return [this._opName(o), ...parts].filter(Boolean).join(" · ");
   },
 
   /** C-6: what the drawn doors and windows mean, under the plan as the other legends. LG-1 (John 12 Dec 02:49): in
@@ -348,7 +356,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
   _opPopHtml(p, close) {
     const a = this._a || {}, o = (a.openings || {})[p.op];
     if (!o) return "";
-    const hs = this._covEst(), sla = (o.dr && o.dr.sla) || {}, name = (o.dr && o.dr.dn) || "", live = (e) => hs[e] && !["unavailable", "unknown"].includes(hs[e].state);
+    const hs = this._covEst(), sla = (o.dr && o.dr.sla) || {}, name = this._opName(o), live = (e) => hs[e] && !["unavailable", "unknown"].includes(hs[e].state);
     const slot = (c) => sla[c[0]] || (c[1] === "lock" ? "l" : c[1] === "shutter" ? "s0" : "pw");
     const pos = (e) => { if (!e.startsWith("cover.")) return ["on", "open", "opening"].includes(hs[e].state) ? 100 : 0; const v = Number(hs[e].attributes.current_position); return Number.isFinite(v) ? v : ["closed", "closing"].includes(hs[e].state) ? 0 : 100; };
     // PP-2 (John 12 Dec 11:48): every device shows in the part it sits in, as the drawing does (S-1): a shutter's own
@@ -359,7 +367,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const shCov = there.filter((c) => isCov(c[0]) && slot(c)[0] === "s");
     const shSen = there.filter((c) => !isCov(c[0]) && !c[0].startsWith("lock.") && slot(c)[0] === "s" && !shCov.some((x) => slot(x) === slot(c)));
     const own = there.filter((c) => isCov(c[0]) && slot(c)[0] === "p").map((c) => c[0]);
-    const shs = [...shCov, ...shSen.filter((c, i, l) => l.findIndex((x) => slot(x) === slot(c)) === i)].sort((x, y) => slot(x).localeCompare(slot(y))).map((c) => c[0]);
+    const shs = [...shCov, ...shSen.filter((c, i, l) => l.findIndex((x) => slot(x) === slot(c)) === i)].sort((x, y) => slot(x).localeCompare(slot(y), dfLocale())).map((c) => c[0]);
     const locks = there.filter((c) => c[0].startsWith("lock.")).map((c) => c[0]);
     const sens = there.filter((c) => !isCov(c[0]) && !c[0].startsWith("lock.") && slot(c)[0] !== "s").map((c) => c[0]);
     // SM-1 (John 15 Dec 11:09-11:14): a shutter with a motor and its own sensor: both are reported. When the sensor
@@ -429,7 +437,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     // down from the top (light filtering: the window shows through; blackout: solid); a curtain gathers to its side (two:
     // each to its own side), its folds moving with it. Drag on it, or › / buttons as the shutters
     const cvt = (o.cv && o.cv.t) || "roller", dark = !!(o.cv && o.cv.lt === "dark");
-    const insS = there.filter((c) => isCov(c[0]) && slot(c)[0] === "c").sort((x, y) => slot(x).localeCompare(slot(y))).map((c) => c[0]);
+    const insS = there.filter((c) => isCov(c[0]) && slot(c)[0] === "c").sort((x, y) => slot(x).localeCompare(slot(y), dfLocale())).map((c) => c[0]);
     const curt = cvt === "curtain";
     const cvN = dfT(`op.cv_${curt ? "curtain" : "roller"}${insS.length > 1 ? "s" : ""}`); // OH-1: "Curtains", "Roller"…
     const inPart = (e, i) => {

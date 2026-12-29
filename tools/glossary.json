@@ -1,0 +1,170 @@
+{
+  "keep": [
+    "Device Floorplan",
+    "Floorplan Editor",
+    "Home Replay",
+    "Auto-Shape",
+    "Re-Shape",
+    "Sextant"
+  ],
+  "terms": {
+    "Glue Rooms": {
+      "el": "συνενωση\\S* δωματιων",
+      "de": "zusammenfüg",
+      "zh": "拼接房间",
+      "uk": "стикування кімнат"
+    },
+    "[Rr]oom pins?": {
+      "el": "δεικτ",
+      "de": "Pin",
+      "zh": "定位点",
+      "uk": "мітк|міток"
+    },
+    "Auto-place": {
+      "el": "αυτοματ\\S+ τοποθετηση",
+      "de": "automatisch.* platzier",
+      "zh": "自动放置",
+      "uk": "автоматичн\\S+ розміщ|автоматично розмі"
+    },
+    "Device Explorer": {
+      "el": "εξερευνηση",
+      "de": "Geräte-Explorer",
+      "zh": "设备浏览",
+      "uk": "огляд\\S* пристроїв"
+    },
+    "Device inclusion": {
+      "el": "επιλογη συσκευων",
+      "de": "Geräteauswahl",
+      "zh": "选择设备|设备选择",
+      "uk": "вибір пристроїв"
+    },
+    "[Bb]ond(s|ed)?": {
+      "el": "ενοποι",
+      "de": "verb[uü]nd",
+      "zh": "合并",
+      "uk": "об[’']єдн"
+    },
+    "[Pp]hantoms?( devices?)?": {
+      "el": "εικονικ",
+      "de": "virtuell",
+      "zh": "虚拟",
+      "uk": "віртуальн"
+    },
+    "[Vv]irtual lights?": {
+      "el": "δοκιμαστικ",
+      "de": "Testlicht",
+      "zh": "测试灯",
+      "uk": "пробн"
+    },
+    "[Tt]ouch areas?": {
+      "el": "περιοχ\\S+ αφης",
+      "de": "Tippbereich",
+      "zh": "触控区域",
+      "uk": "област\\S+ дотику"
+    },
+    "[Oo]verlay Bar": {
+      "el": "γραμμη\\S* προβολων",
+      "de": "Ansichtenleiste",
+      "zh": "叠加层栏",
+      "uk": "панел\\S+ режимів"
+    },
+    "[Oo]verlays?": {
+      "el": "προβολ",
+      "de": "Ansicht",
+      "zh": "叠加层",
+      "uk": "режим"
+    },
+    "Quick Guides?": {
+      "el": "συντομ\\S+ οδηγ",
+      "de": "Kurzanleitung",
+      "zh": "快速指南",
+      "uk": "коротк\\S+ посібник"
+    },
+    "[Ll]ight levels": {
+      "el": "επιπεδ\\S* φωτισμου",
+      "de": "Lichtniveau",
+      "zh": "光照水平",
+      "uk": "освітлен"
+    },
+    "[Oo]penings?": {
+      "el": "ανοιγμα",
+      "de": "Öffnung",
+      "zh": "开口",
+      "uk": "проріз|проріз|прорез"
+    },
+    "Property Builder": {
+      "el": "διαμορφωση\\S* ακινητου",
+      "de": "Grundstück einrichten",
+      "zh": "创建物业",
+      "uk": "створення об[’']єкта"
+    },
+    "[Pp]roperty": {
+      "el": "ακινητ",
+      "de": "Grundstück",
+      "zh": "物业",
+      "uk": "об[’']єкт"
+    },
+    "[Ff]loorplans?": {
+      "el": "κατοψ",
+      "de": "Grundriss",
+      "zh": "平面图",
+      "uk": "план"
+    },
+    "[Mm]arkers?": {
+      "el": "δεικτ",
+      "de": "Marker",
+      "zh": "标记",
+      "uk": "познач"
+    }
+  },
+  "norefs": {
+    "el": [
+      "ed.g.try_how_the_picture_looks_when",
+      "ed.dash.this_dashboard_changed_since_the_list"
+    ]
+  },
+  "free": {
+    "de": [
+      "ed.head.house_overlay_and_the_house_devices",
+      "ed.guide.open_plan_spaces_gaps_in_walls",
+      "ed.dev.bond_them_as_one_marker",
+      "ed.door.drag_where_one_shutter_s_part",
+      "ed.align.map_overlay_opacity",
+      "ed.sx.when_you_press_sync_a_new",
+      "ed.dash.your_overview_is_generated_automatically_by",
+      "ed.prop.if_you_need_to_resize_the",
+      "set.overlay_actions_and_light_scenes_shown",
+      "ed.dev.on_opening",
+      "ed.intro.step_2_text"
+    ],
+    "el": [
+      "ed.plan.on_this_spot_not_bonded",
+      "ed.dev.same_spot_as_not_bonded",
+      "ed.act.kept_separate_same_spot_not_bonded",
+      "ed.head.house_overlay_and_the_house_devices",
+      "ed.guide.open_plan_spaces_gaps_in_walls",
+      "ed.guide.the_walls_detected_from_your_floorplan",
+      "ed.guide.open_device_parts_in_the_device",
+      "ed.door.drag_where_one_shutter_s_part",
+      "ed.align.map_overlay_opacity",
+      "ed.dash.your_overview_is_generated_automatically_by"
+    ],
+    "uk": [
+      "ed.head.house_overlay_and_the_house_devices",
+      "ed.guide.df_tries_to_recognise_the_opening",
+      "ed.door.drag_where_one_shutter_s_part",
+      "ed.align.map_overlay_opacity",
+      "ed.dash.your_overview_is_generated_automatically_by"
+    ],
+    "zh": [
+      "mob.openings",
+      "ed.head.house_overlay_and_the_house_devices",
+      "ed.guide.open_plan_spaces_gaps_in_walls",
+      "ed.guide.df_tries_to_recognise_the_opening",
+      "ed.door.drag_where_one_shutter_s_part",
+      "ed.align.map_overlay_opacity",
+      "ed.dash.your_overview_is_generated_automatically_by",
+      "ed.dev.on_opening"
+    ]
+  }
+}

@@ -140,7 +140,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
     }, true);
     root.addEventListener("pointermove", (e) => {
-      if (!pts.has(e.pointerId) || !g) return;
+      if (!pts.has(e.pointerId) || !g || this._dm) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const z = this._zm;
       if (g.pinch && pts.size >= 2) {

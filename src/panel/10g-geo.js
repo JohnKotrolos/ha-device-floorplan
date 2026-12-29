@@ -27,8 +27,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _geoCardHtml(p, src, geo) {
     if (!this._geoCan(p)) return "";
     const measured = !!this._geoSize(p);
-    const sub = !measured ? `Needs ${esc(p.name)}'s measurements first` : geo ? "Aligned · adjust it on the map" : "Match your floorplan to its building on a map";
-    return `<button class="nmcard" data-act="geoopen" data-src="${src}"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon><span class="ast"><b>Align on map</b><small>${sub}</small></span><ha-icon icon="mdi:chevron-right"></ha-icon></button>`;
+    const sub = !measured ? dfT("ed.geo.needs_s_measurements_first", { name: esc(p.name) }) : geo ? dfT("ed.geo.aligned_adjust_it_on_the_map") : dfT("ed.geo.match_your_floorplan_to_its_building");
+    return `<button class="nmcard" data-act="geoopen" data-src="${src}"><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon><span class="ast"><b>${dfH("ed.geo.align_on_map")}</b><small>${sub}</small></span><ha-icon icon="mdi:chevron-right"></ha-icon></button>`;
   },
 
   /** Open the tool. src "form": the plan of Plan settings; "prop": the Builder's main floor (else its site plan). */
@@ -64,7 +64,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const loc = geo && Number.isFinite(geo.lat) ? "saved" : pr && pr.location && Number.isFinite(pr.location.lat) ? "prop" : "ha";
     s.geo = { src, pid: p.id, lat: here.lat, lon: here.lon, r, start: { lat: here.lat, lon: here.lon, r, bnd: bnd && bnd.map((q) => [...q]) }, mode: mode === "bnd" && bnd ? "bnd" : "move", pts: [], bnd,
       lay: { img: true, ext: true }, op: 75, pop: null, loc, view: null, tiles: null, msg: null };
-    this._geoToast(mode === "bnd" ? "" : "Drag the plan to move it and the round handle to turn it. Drag the map to pan.");
+    this._geoToast(mode === "bnd" ? "" : dfT("ed.geo.drag_the_plan_to_move_it"));
     this._render();
     this._geoTilesInit();
   },
@@ -170,64 +170,64 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!p) return "";
     const sz = this._geoSize(p);
     const pr = this.property;
-    const where = pr && pr.done ? `${esc(pr.name || "Property")} · ${esc(p.name)}` : esc(p.name);
-    const head = `<div class="geohd"><button class="iconbtn" data-act="geocancel" aria-label="Back" title="Back"><ha-icon icon="mdi:arrow-left"></ha-icon></button><b>Align on map</b><span class="geosub">${where}</span><span class="geosp"></span>
-      <button class="btn" data-act="geocancel">Cancel</button><button class="btn primary" data-act="geoapply" ${sz ? "" : "disabled"}><ha-icon icon="mdi:check"></ha-icon>Apply</button></div>`;
+    const where = pr && pr.done ? `${esc(pr.name || dfT("ed.geo.property"))} · ${esc(p.name)}` : esc(p.name);
+    const head = `<div class="geohd"><button class="iconbtn" data-act="geocancel" aria-label="${dfH("ed.geo.back")}" title="${dfH("ed.geo.back")}"><ha-icon icon="mdi:arrow-left"></ha-icon></button><b>${dfH("ed.geo.align_on_map")}</b><span class="geosub">${where}</span><span class="geosp"></span>
+      <button class="btn" data-act="geocancel">${dfH("ed.geo.cancel")}</button><button class="btn primary" data-act="geoapply" ${sz ? "" : "disabled"}><ha-icon icon="mdi:check"></ha-icon>${dfH("ed.geo.apply")}</button></div>`;
     if (!sz) {
-      return `<div class="geo" role="dialog" aria-modal="true" aria-label="Align on map">${head}<div class="geomap geoneed"><div class="geocard">
-        <ha-icon icon="mdi:ruler"></ha-icon><b>Align on map needs ${esc(p.name)}'s real size</b>
-        <p>Measure one wall or length you know in Measure. DF then shows the plan at its size on the map, and brings you back here.</p>
-        <div class="acts"><button class="btn" data-act="geocancel">Use the compass</button><button class="btn primary" data-act="geomeasure">Measure ${esc(p.name)}</button></div></div></div></div>`;
+      return `<div class="geo" role="dialog" aria-modal="true" aria-label="${dfH("ed.geo.align_on_map")}">${head}<div class="geomap geoneed"><div class="geocard">
+        <ha-icon icon="mdi:ruler"></ha-icon><b>${dfH("ed.geo.align_on_map_needs_s_real", { name: esc(p.name) })}</b>
+        <p>${dfH("ed.geo.measure_one_wall_or_length_you")}</p>
+        <div class="acts"><button class="btn" data-act="geocancel">${dfH("ed.geo.use_the_compass")}</button><button class="btn primary" data-act="geomeasure">${dfH("ed.geo.measure", { name: esc(p.name) })}</button></div></div></div></div>`;
     }
     const ext = this._geoExterior(p);
     const aspect = p.height / p.width;
     const north = Math.round(DF_GEO.north(g.r) * 10) / 10 % 360;
     const srcs = Object.entries(DF_TILE_SOURCES).filter(([, v]) => !v.off);
-    const locName = { saved: pr && pr.done ? pr.name || "Property" : "Saved place", prop: (pr && pr.name) || "Property", ha: "Home Assistant", custom: "Custom location" }[g.loc] || "Location";
+    const locName = { saved: pr && pr.done ? pr.name || dfT("ed.geo.property") : dfT("ed.geo.saved_place"), prop: (pr && pr.name) || dfT("ed.geo.property"), ha: "Home Assistant", custom: dfT("ed.geo.custom_location") }[g.loc] || dfT("ed.geo.location");
     const canHere = typeof navigator !== "undefined" && navigator.geolocation && window.isSecureContext;
     const locPop = g.pop === "loc" ? `<div class="geomenu geopop" role="menu">
-        <button role="menuitem" data-act="geoloc" data-v="ha"><ha-icon icon="mdi:home-assistant"></ha-icon>Home Assistant location</button>
-        ${pr && pr.location ? `<button role="menuitem" data-act="geoloc" data-v="prop"><ha-icon icon="dfp:property"></ha-icon>${esc(pr.name || "Property")} location</button>` : ""}
-        ${canHere ? `<button role="menuitem" data-act="geoloc" data-v="here"><ha-icon icon="mdi:crosshairs-gps"></ha-icon>Use my current location</button>` : ""}
-        <button role="menuitem" data-act="geoloc" data-v="centre"><ha-icon icon="mdi:arrow-collapse-all"></ha-icon>Move the plan here (the map's centre)</button>
-        <div class="geocoord"><label class="f">Enter coordinates<input id="geocoord" placeholder="37.9838, 23.7275" aria-label="Latitude, longitude"></label><button class="btn slim" data-act="geoloc" data-v="coord">Go</button></div>
-        <small class="fhelp">Home Assistant's own home location doesn't change.</small></div>` : "";
-    const layPop = g.pop === "lay" ? `<div class="geopop geolay" role="dialog" aria-label="Layers">
-        <label class="incsw"><span class="ist"><b>Floorplan image</b></span><input type="checkbox" role="switch" id="geolayimg" ${g.lay.img ? "checked" : ""}><span class="swt" aria-hidden="true"></span></label>
-        <label class="incsw"><span class="ist"><b>Exterior outline</b></span><input type="checkbox" role="switch" id="geolayext" ${g.lay.ext ? "checked" : ""}><span class="swt" aria-hidden="true"></span></label></div>` : "";
+        <button role="menuitem" data-act="geoloc" data-v="ha"><ha-icon icon="mdi:home-assistant"></ha-icon>${dfH("ed.geo.home_assistant_location")}</button>
+        ${pr && pr.location ? `<button role="menuitem" data-act="geoloc" data-v="prop"><ha-icon icon="dfp:property"></ha-icon>${dfH("ed.geo.location_2", { name: esc(pr.name || dfT("ed.geo.property")) })}</button>` : ""}
+        ${canHere ? `<button role="menuitem" data-act="geoloc" data-v="here"><ha-icon icon="mdi:crosshairs-gps"></ha-icon>${dfH("ed.geo.use_my_current_location")}</button>` : ""}
+        <button role="menuitem" data-act="geoloc" data-v="centre"><ha-icon icon="mdi:arrow-collapse-all"></ha-icon>${dfH("ed.geo.move_the_plan_here_the_map")}</button>
+        <div class="geocoord"><label class="f">${dfH("ed.geo.enter_coordinates")}<input id="geocoord" placeholder="37.9838, 23.7275" aria-label="${dfH("ed.geo.latitude_longitude")}"></label><button class="btn slim" data-act="geoloc" data-v="coord">${dfH("ed.geo.go")}</button></div>
+        <small class="fhelp">${dfH("ed.geo.home_assistant_s_own_home_location")}</small></div>` : "";
+    const layPop = g.pop === "lay" ? `<div class="geopop geolay" role="dialog" aria-label="${dfH("ed.geo.layers")}">
+        <label class="incsw"><span class="ist"><b>${dfH("ed.dlg.floorplan_image")}</b></span><input type="checkbox" role="switch" id="geolayimg" ${g.lay.img ? "checked" : ""}><span class="swt" aria-hidden="true"></span></label>
+        <label class="incsw"><span class="ist"><b>${dfH("ed.geo.exterior_outline")}</b></span><input type="checkbox" role="switch" id="geolayext" ${g.lay.ext ? "checked" : ""}><span class="swt" aria-hidden="true"></span></label></div>` : "";
     const nb = (v) => `<button class="btn slim" data-act="geonorth" data-v="${v}">${v > 0 ? "+" : "−"}${Math.abs(v)}°</button>`;
-    const northPop = g.pop === "north" ? `<div class="geopop geonpop" role="dialog" aria-label="Adjust True North">
-        <div class="geopoph"><b>Adjust True North</b><button class="iconbtn" data-act="geopop" data-v="north" aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button></div>
-        <div class="geonrow">${nb(-15)}${nb(-1)}<label class="geonin"><input type="number" id="geonorthin" min="0" max="359.9" step="0.1" value="${north}" aria-label="True North in degrees, clockwise from the top of the plan">°</label>${nb(1)}${nb(15)}</div>
-        <small class="fhelp">Clockwise from the top of the plan</small></div>` : "";
-    return `<div class="geo" role="dialog" aria-modal="true" aria-label="Align on map">${head}
+    const northPop = g.pop === "north" ? `<div class="geopop geonpop" role="dialog" aria-label="${dfH("ed.geo.adjust_true_north")}">
+        <div class="geopoph"><b>${dfH("ed.geo.adjust_true_north")}</b><button class="iconbtn" data-act="geopop" data-v="north" aria-label="${dfH("ed.geo.close")}"><ha-icon icon="mdi:close"></ha-icon></button></div>
+        <div class="geonrow">${nb(-15)}${nb(-1)}<label class="geonin"><input type="number" id="geonorthin" min="0" max="359.9" step="0.1" value="${north}" aria-label="${dfH("ed.geo.true_north_in_degrees_clockwise_from")}">°</label>${nb(1)}${nb(15)}</div>
+        <small class="fhelp">${dfH("ed.geo.clockwise_from_the_top_of_the")}</small></div>` : "";
+    return `<div class="geo" role="dialog" aria-modal="true" aria-label="${dfH("ed.geo.align_on_map")}">${head}
       <div class="geomap" id="geomap">
         <div class="geotiles" aria-hidden="true"></div>
-        <div class="geoplan" id="geoplan" tabindex="0" role="img" aria-label="${esc(p.name)} on the map. Drag to move it; arrow keys move it, [ and ] turn it." style="--ar:${aspect}">
+        <div class="geoplan" id="geoplan" tabindex="0" role="img" aria-label="${dfH("ed.geo.on_the_map_drag_to_move", { name: esc(p.name) })}" style="--ar:${aspect}">
           ${g.lay.img ? `<img class="geoimg" src="${esc(this._imgSrc(p) || "")}" alt="" draggable="false">` : ""}
           ${g.lay.ext ? (ext ? `<img class="geowalls" src="${ext}" alt="" draggable="false">` : `<div class="geoedge"></div>`) : ""}
         </div>
         <svg class="geomarks" id="geomarks" aria-hidden="true"></svg>
-        <button class="geoknob" id="geoknob" aria-label="Turn the plan" title="Drag to turn the plan"><ha-icon icon="mdi:rotate-right"></ha-icon></button>
+        <button class="geoknob" id="geoknob" aria-label="${dfH("ed.geo.turn_the_plan")}" title="${dfH("ed.geo.drag_to_turn_the_plan")}"><ha-icon icon="mdi:rotate-right"></ha-icon></button>
         <div class="geofl geotl"><button class="geolocbtn" data-act="geopop" data-v="loc" aria-haspopup="true" aria-expanded="${g.pop === "loc"}"><ha-icon icon="mdi:map-marker-outline"></ha-icon>${esc(locName)}<ha-icon icon="mdi:chevron-down"></ha-icon></button>${locPop}
-          ${srcs.length > 1 ? `<span class="seg geosrc" role="group" aria-label="Map">${srcs.map(([k, v]) => `<button class="${(g.source || "street") === k ? "on" : ""}" data-act="geosrc" data-v="${k}">${esc(v.name)}</button>`).join("")}</span>` : ""}</div>
-        <div class="geofl geotr"><span class="geon" title="North is up"><b>N</b><span>▲</span></span><button class="iconbtn" data-act="geozoom" data-v="in" aria-label="Zoom in">+</button><button class="iconbtn" data-act="geozoom" data-v="out" aria-label="Zoom out">−</button><button class="iconbtn" data-act="geofit" aria-label="Centre on floorplan" title="Centre on floorplan"><ha-icon icon="mdi:image-filter-center-focus"></ha-icon></button></div>
+          ${srcs.length > 1 ? `<span class="seg geosrc" role="group" aria-label="${dfH("ed.geo.map")}">${srcs.map(([k]) => `<button class="${(g.source || "street") === k ? "on" : ""}" data-act="geosrc" data-v="${k}">${dfH(`ed.geo.src_${k}`)}</button>`).join("")}</span>` : ""}</div>
+        <div class="geofl geotr"><span class="geon" title="${dfH("ed.geo.north_is_up")}"><b>${dfH("ed.north.n")}</b><span>▲</span></span><button class="iconbtn" data-act="geozoom" data-v="in" aria-label="${dfH("ed.head.zoom_in")}">+</button><button class="iconbtn" data-act="geozoom" data-v="out" aria-label="${dfH("ed.head.zoom_out")}">−</button><button class="iconbtn" data-act="geofit" aria-label="${dfH("ed.geo.centre_on_floorplan")}" title="${dfH("ed.geo.centre_on_floorplan")}"><ha-icon icon="mdi:image-filter-center-focus"></ha-icon></button></div>
         <div class="geoscale" id="geoscale"><span></span><i></i></div>
-        <div class="geoattr" id="geoattr" title="The street map comes from OpenStreetMap through Home Assistant: the map area you look at is asked from its servers."></div>
+        <div class="geoattr" id="geoattr" title="${dfH("ed.geo.the_street_map_comes_from_openstreetmap")}"></div>
         <div class="geomsg" id="geomsg" role="alert" hidden></div>
         <div class="geotoast" id="geotoast" role="status" hidden></div>
-        <div class="geonorth" id="geonorthwrap">${northPop}<button class="geopill" data-act="geopop" data-v="north" aria-expanded="${g.pop === "north"}" title="${g.pop === "north" ? "Hide the precision controls" : "Show the precision controls"}"><ha-icon class="geopilla" id="geopilla" icon="mdi:arrow-up-thin"></ha-icon>True North <b id="geopillv">${north}°</b><ha-icon icon="mdi:chevron-${g.pop === "north" ? "up" : "down"}"></ha-icon></button></div>
+        <div class="geonorth" id="geonorthwrap">${northPop}<button class="geopill" data-act="geopop" data-v="north" aria-expanded="${g.pop === "north"}" title="${g.pop === "north" ? dfT("ed.geo.hide_the_precision_controls") : dfT("ed.geo.show_the_precision_controls")}"><ha-icon class="geopilla" id="geopilla" icon="mdi:arrow-up-thin"></ha-icon>${dfH("ed.head.true_north")} <b id="geopillv">${north}°</b><ha-icon icon="mdi:chevron-${g.pop === "north" ? "up" : "down"}"></ha-icon></button></div>
         <div class="geobar">
-          <span class="seg" role="group" aria-label="How to align"><button class="${g.mode === "move" ? "on" : ""}" data-act="geomode" data-v="move" aria-pressed="${g.mode === "move"}">Move &amp; rotate</button><button class="${g.mode === "wall" ? "on" : ""}" data-act="geomode" data-v="wall" aria-pressed="${g.mode === "wall"}">Match a wall</button>${g.bnd ? `<button class="${g.mode === "bnd" ? "on" : ""}" data-act="geomode" data-v="bnd" aria-pressed="${g.mode === "bnd"}">Property boundary</button>` : ""}</span>
-          ${g.mode === "bnd" ? `<span class="geosep"></span><button class="btn slim" data-act="geobnd" data-v="undo" ${g.bnd.length ? "" : "disabled"}>Undo corner</button><button class="btn slim" data-act="geobnd" data-v="clear" ${g.bnd.length ? "" : "disabled"}>Clear</button>` : ""}
+          <span class="seg" role="group" aria-label="${dfH("ed.geo.how_to_align")}"><button class="${g.mode === "move" ? "on" : ""}" data-act="geomode" data-v="move" aria-pressed="${g.mode === "move"}">${dfH("ed.geo.move_and_rotate")}</button><button class="${g.mode === "wall" ? "on" : ""}" data-act="geomode" data-v="wall" aria-pressed="${g.mode === "wall"}">${dfH("ed.geo.match_a_wall")}</button>${g.bnd ? `<button class="${g.mode === "bnd" ? "on" : ""}" data-act="geomode" data-v="bnd" aria-pressed="${g.mode === "bnd"}">${dfH("ed.geo.property_boundary")}</button>` : ""}</span>
+          ${g.mode === "bnd" ? `<span class="geosep"></span><button class="btn slim" data-act="geobnd" data-v="undo" ${g.bnd.length ? "" : "disabled"}>${dfH("ed.geo.undo_corner")}</button><button class="btn slim" data-act="geobnd" data-v="clear" ${g.bnd.length ? "" : "disabled"}>${dfH("ed.geo.clear")}</button>` : ""}
           <span class="geosep"></span>
-          <span class="geolaywrap">${layPop}<button class="btn slim flat" data-act="geopop" data-v="lay" aria-expanded="${g.pop === "lay"}"><ha-icon icon="mdi:layers-outline"></ha-icon>Layers<ha-icon icon="mdi:chevron-${g.pop === "lay" ? "up" : "down"}"></ha-icon></button></span>
+          <span class="geolaywrap">${layPop}<button class="btn slim flat" data-act="geopop" data-v="lay" aria-expanded="${g.pop === "lay"}"><ha-icon icon="mdi:layers-outline"></ha-icon>${dfH("ed.geo.layers")}<ha-icon icon="mdi:chevron-${g.pop === "lay" ? "up" : "down"}"></ha-icon></button></span>
           <span class="geosep"></span>
-          <label class="geoop">Opacity <input type="range" id="geoop" min="10" max="100" step="5" value="${g.op}" aria-label="Opacity of the floorplan and its outline"></label>
+          <label class="geoop">${dfH("ed.geo.opacity")} <input type="range" id="geoop" min="10" max="100" step="5" value="${g.op}" aria-label="${dfH("ed.geo.opacity_of_the_floorplan_and_its")}"></label>
           <span class="geosep"></span>
-          <button class="btn slim flat" id="geopeek" aria-label="Hold to compare: hides the plan while pressed"><ha-icon icon="mdi:eye-outline"></ha-icon>Hold to compare</button>
+          <button class="btn slim flat" id="geopeek" aria-label="${dfH("ed.geo.hold_to_compare_hides_the_plan")}"><ha-icon icon="mdi:eye-outline"></ha-icon>${dfH("ed.geo.hold_to_compare")}</button>
           <span class="geosep"></span>
-          <button class="iconbtn" data-act="georeset" aria-label="Reset" title="Reset: back to where it was when you opened the map"><ha-icon icon="mdi:undo-variant"></ha-icon></button>
+          <button class="iconbtn" data-act="georeset" aria-label="${dfH("ed.geo.reset")}" title="${dfH("ed.geo.reset_back_to_where_it_was")}"><ha-icon icon="mdi:undo-variant"></ha-icon></button>
         </div>
       </div></div>`;
   },
@@ -304,8 +304,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         im.style.cssText = `left:${sx}px;top:${sy}px;width:${ts + 0.5}px;height:${ts + 0.5}px`;
       }
     }
-    if (T && T.none) msgs.push(`${T.why} You can still set north with the compass: press Cancel.`);
-    else if (T && (g.tileErr || 0) > 6 && !(g.tileOk > 0)) msgs.push("The map couldn't load. Check Home Assistant's internet connection, or press Cancel and use the compass. Your alignment so far is kept.");
+    if (T && T.none) msgs.push(dfT("ed.geo.you_can_still_set_north_with", { why: T.why }));
+    else if (T && (g.tileErr || 0) > 6 && !(g.tileOk > 0)) msgs.push(dfT("ed.geo.the_map_couldn_t_load_check"));
     const attr = root.getElementById("geoattr");
     if (attr) attr.textContent = T && T.attr ? T.attr : "";
     // The plan
@@ -360,12 +360,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const sb = root.getElementById("geoscale");
     if (sb) {
       const nice = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find((m) => m / mpp >= 60) || 5000;
-      sb.querySelector("span").textContent = nice >= 1000 ? `${nice / 1000} km` : `${nice} m`;
+      sb.querySelector("span").textContent = nice >= 1000 ? dfT("ed.geo.km", { v: nice / 1000 }) : `${nice} ${dfT("ed.g.m")}`;
       sb.querySelector("i").style.width = `${nice / mpp}px`;
     }
     // The steps of Match a wall and of the boundary stay while picking; other messages hide by themselves
-    const steps = ["Tap one end of a wall on the plan (A).", "Tap the other end of the same wall on the plan (B).", "Tap where A is on the map.", "Tap where B is on the map."];
-    const step = g.mode === "wall" ? steps[Math.min(3, g.pts.length)] : g.mode === "bnd" ? (g.bnd.length < 3 ? "Tap the corners of your property on the map, one after the other. Drag the map to pan." : "Drag a corner to move it, or tap to add the next one.") : "";
+    const steps = [dfT("ed.geo.tap_one_end_of_a_wall"), dfT("ed.geo.tap_the_other_end_of_the"), dfT("ed.geo.tap_where_a_is_on_the"), dfT("ed.geo.tap_where_b_is_on_the")];
+    const step = g.mode === "wall" ? steps[Math.min(3, g.pts.length)] : g.mode === "bnd" ? (g.bnd.length < 3 ? dfT("ed.geo.tap_the_corners_of_your_property") : dfT("ed.geo.drag_a_corner_to_move_it")) : "";
     const toast = root.getElementById("geotoast");
     if (toast) {
       const t = g.msg || step;
@@ -541,7 +541,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     g.msgOk = false;
     if (g.pts.length < 2) {
       let q = DF_GEO.uToPlan(vw.uOf(s), g.lat, g.lon, g.r);
-      if (Math.abs(q[0]) > sz.w / 2 + 1 || Math.abs(q[1]) > sz.h / 2 + 1) { g.msg = "Tap on the plan: the ends of a wall you can also see on the map."; this._geoDraw(); return; }
+      if (Math.abs(q[0]) > sz.w / 2 + 1 || Math.abs(q[1]) > sz.h / 2 + 1) { g.msg = dfT("ed.geo.tap_on_the_plan_the_ends"); this._geoDraw(); return; }
       let best = null, bd = 16;
       for (const c of this._geoCorners(p, sz)) {
         const cs = vw.scr(DF_GEO.planToU(c, g.lat, g.lon, g.r));
@@ -549,13 +549,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         if (d < bd) { bd = d; best = c; }
       }
       if (best) q = best;
-      if (g.pts.length === 1 && Math.hypot(q[0] - g.pts[0][0], q[1] - g.pts[0][1]) < 0.5) { g.msg = "That is the same point: tap the wall's other end."; this._geoDraw(); return; }
+      if (g.pts.length === 1 && Math.hypot(q[0] - g.pts[0][0], q[1] - g.pts[0][1]) < 0.5) { g.msg = dfT("ed.geo.that_is_the_same_point_tap"); this._geoDraw(); return; }
       g.pts.push(q);
     } else {
       const u = vw.uOf(s);
       if (g.pts.length === 3) {
         const k = DF_GEO.mPerU(g.lat);
-        if (Math.hypot((u[0] - g.pts[2][0]) * k, (u[1] - g.pts[2][1]) * k) < 0.5) { g.msg = "That is the same point: tap where B is on the map."; this._geoDraw(); return; }
+        if (Math.hypot((u[0] - g.pts[2][0]) * k, (u[1] - g.pts[2][1]) * k) < 0.5) { g.msg = dfT("ed.geo.that_is_the_same_point_tap_2"); this._geoDraw(); return; }
       }
       g.pts.push(u);
       if (g.pts.length === 4) {
@@ -563,12 +563,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const m = DF_GEO.matchWall(a, b, ua, ub);
         if (m.err) {
           g.pts = g.pts.slice(0, 2);
-          g.msg = "Those points are too close together. Pick the two ends of a longer wall, A then B.";
+          g.msg = dfT("ed.geo.those_points_are_too_close_together");
         } else {
           Object.assign(g, { lat: m.lat, lon: m.lon, r: m.r, mode: "move", pts: [] });
           const diff = Math.abs(m.lp - m.lm) > Math.max(0.3, 0.05 * m.lp);
           g.msgOk = true;
-          this._geoToast(`Wall matched successfully. Check the remaining corners and adjust if needed.${diff ? `\nThe wall is ${m.lm.toFixed(1)} m on the map and ${m.lp.toFixed(1)} m on your plan: your plan kept its measured size.` : ""}`, false, diff ? 9000 : 5000);
+          this._geoToast((diff ? dfT("ed.geo.wall_matched_successfully_check_the_remainin", { tofixed: dfNum(m.lm, 1), tofixed2: dfNum(m.lp, 1) }) : dfT("ed.geo.wall_matched_successfully_check_the_remainin_2")), false, diff ? 9000 : 5000);
         }
         this._render();
         return;
@@ -638,7 +638,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
             if (this.s.geo !== g) return;
             Object.assign(g, { lat: pos.coords.latitude, lon: pos.coords.longitude, loc: "custom", view: null, pop: null });
             this._render();
-          }, () => { this._geoToast("Your browser didn't share its location."); this._geoDraw(); }, { enableHighAccuracy: true, timeout: 10000 });
+          }, () => { this._geoToast(dfT("ed.geo.your_browser_didn_t_share_its")); this._geoDraw(); }, { enableHighAccuracy: true, timeout: 10000 });
           return true;
         }
         if (v === "ha") to = { lat: Number(cfg.latitude), lon: Number(cfg.longitude) };
@@ -647,7 +647,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         else if (v === "coord") {
           const m = String((this.shadowRoot.getElementById("geocoord") || {}).value || "").match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
           if (m && Math.abs(+m[1]) <= DF_GEO.LAT && Math.abs(+m[2]) <= 180) to = { lat: +m[1], lon: +m[2] };
-          else { this._geoToast("Coordinates as latitude, longitude, e.g. 37.9838, 23.7275."); this._geoDraw(); return true; }
+          else { this._geoToast(dfT("ed.geo.coordinates_as_latitude_longitude_e_g")); this._geoDraw(); return true; }
         }
         if (to && Number.isFinite(to.lat) && Number.isFinite(to.lon)) {
           g.lat = to.lat;
@@ -729,21 +729,21 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const geo = f.geo !== undefined ? f.geo : p.geo;
     const north = f.north !== undefined ? f.north : p.north;
     const ready = !!(geo && north != null && this._geoSize(p));
-    const tip = this._tip("basemap", ["Background", "Live map: the street map under your site plan, turned like your property lies, loaded only while the plan is shown. Your plan's own picture stays as the fallback when the map can't load. The map comes from OpenStreetMap through Home Assistant."]);
-    const head = `<div class="fsh"><ha-icon icon="mdi:map-outline"></ha-icon><b>Background</b>${tip}</div>`;
+    const tip = this._tip("basemap", [dfT("ed.geo.background"), dfT("ed.geo.live_map_the_street_map_under")]);
+    const head = `<div class="fsh"><ha-icon icon="mdi:map-outline"></ha-icon>${dfH("ed.geo.background_2", { tip })}</div>`;
     const choice = (v, label, sub, dis = false) => `<label class="pachoice ${dis ? "dis" : ""}"><input type="radio" name="fbm" value="${v}" ${(v === "map") === !!bm ? "checked" : ""} ${dis ? "disabled" : ""}><span><b>${label}</b><small>${sub}</small></span></label>`;
     let more = "";
     if (bm) {
       const n = (bm.boundary || []).length;
-      const srcs = Object.entries(DF_TILE_SOURCES).map(([k, s]) => `<option value="${k}" ${bm.source === k ? "selected" : ""} ${s.off ? "disabled" : ""}>${esc(s.name)}${s.off ? " · not available yet" : ""}</option>`).join("");
+      const srcs = Object.entries(DF_TILE_SOURCES).map(([k, s]) => `<option value="${k}" ${bm.source === k ? "selected" : ""} ${s.off ? "disabled" : ""}>${dfH(`ed.geo.src_${k}`)}${s.off ? ` · ${dfT("ed.geo.not_available_yet")}` : ""}</option>`).join("");
       more = `<div class="bmopts">
-        <label class="f">Map<select id="fbmsrc">${srcs}</select></label>
-        <label class="f">Outside your property <span class="bmdimv" id="fbmdimv">${Math.round((bm.dim ?? 0.65) * 100)}% darker</span><input type="range" id="fbmdim" min="0" max="90" step="5" value="${Math.round((bm.dim ?? 0.65) * 100)}" aria-label="How much darker the map is outside your property"></label>
-        <button class="nmcard" data-act="geoopen" data-src="form" data-mode="bnd"><ha-icon icon="mdi:vector-polygon"></ha-icon><span class="ast"><b>Property boundary</b><small>${n >= 3 ? `${n} corners · change it on the map` : "Not drawn yet: draw it on the map to focus on your property"}</small></span><ha-icon icon="mdi:chevron-right"></ha-icon></button></div>`;
+        <label class="f">${dfH("ed.geo.map")}<select id="fbmsrc">${srcs}</select></label>
+        <label class="f">${dfH("ed.geo.outside_your_property")} <span class="bmdimv" id="fbmdimv">${dfH("ed.geo.darker", { v: Math.round((bm.dim ?? 0.65) * 100) })}</span><input type="range" id="fbmdim" min="0" max="90" step="5" value="${Math.round((bm.dim ?? 0.65) * 100)}" aria-label="${dfH("ed.geo.how_much_darker_the_map_is")}"></label>
+        <button class="nmcard" data-act="geoopen" data-src="form" data-mode="bnd"><ha-icon icon="mdi:vector-polygon"></ha-icon><span class="ast"><b>${dfH("ed.geo.property_boundary")}</b><small>${n >= 3 ? dfT("ed.geo.corners_change_it_on_the_map", { n }) : dfT("ed.geo.not_drawn_yet_draw_it_on")}</small></span><ha-icon icon="mdi:chevron-right"></ha-icon></button></div>`;
     }
     return `<div class="fsec bmsec">${head}
-      ${choice("plain", "Site plan picture", "Your site plan's own picture")}
-      ${choice("map", "Live map", ready ? "The street map under your site plan, turned like your property lies" : "Align the site plan on the map first (Plan orientation)", !ready)}
+      ${choice("plain", dfT("ed.geo.site_plan_picture"), dfT("ed.geo.your_site_plan_s_own_picture"))}
+      ${choice("map", dfT("ed.geo.live_map"), ready ? dfT("ed.geo.the_street_map_under_your_site") : dfT("ed.geo.align_the_site_plan_on_the"), !ready)}
       ${more}</div>`;
   },
 

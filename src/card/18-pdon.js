@@ -267,6 +267,10 @@ const MP_CSS = `
 .mp .pics { display:flex; flex-direction:column; align-items:stretch; gap:2px; }
 .mp .pics .pis, .mp .pics .pv { font-size:12px; color: var(--secondary-text-color); }
 .mp .pics .pv input { display:inline-block; width:8em; }
+.mp .lvl { display:flex; flex-direction:column; gap:5px; margin:4px 0 8px; font-size:13px; } .mp .lvlt { color: var(--secondary-text-color); }
+.mp .lvlu { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; }
+.mp .lvl input { width:84px; box-sizing:border-box; font:inherit; padding:7px 10px; border-radius:8px; border:1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
+.mp .lvlr { margin-top:6px; } .mp .lvlr .lvl { margin:0; }
 .mp .mpx { display:flex; flex-direction:column; gap:6px; }
 .mp .mpxr { padding:6px 8px; border-radius:8px; background: color-mix(in srgb, var(--primary-color, #03a9f4) 8%, transparent); }
 .mp .mpxr.no { background: var(--secondary-background-color, rgba(0,0,0,.05)); opacity:.8; }

@@ -116,7 +116,7 @@ function dfTbChart(d) {
   for (let h = 0; h <= 24; h += 6) {
     const x = L + (h / 24) * (R - L);
     if (h && h < 24) ax += `<line class="g v" x1="${f(x)}" x2="${f(x)}" y1="${T}" y2="${y - 12}"/>`;
-    ax += `<text class="ax" x="${f(x)}" y="${y}" text-anchor="${h ? (h === 24 ? "end" : "middle") : "start"}">${String(h).padStart(2, "0")}:00</text>`;
+    ax += `<text class="ax" x="${f(x)}" y="${y}" text-anchor="${h ? (h === 24 ? "end" : "middle") : "start"}">${dfH12() ? dfClock(new Date(2026, 0, 1, h), { hour: "numeric", minute: undefined }) : `${String(h).padStart(2, "0")}:00`}</text>`;
   }
   return `<svg class="tbc" viewBox="0 0 364 ${y + 4}" role="img" aria-label="${dfT("tb.room")}"><defs><linearGradient id="tbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f58b3c" stop-opacity=".34"/><stop offset="1" stop-color="#f58b3c" stop-opacity="0"/></linearGradient></defs>${ax}${s}</svg>`;
 }

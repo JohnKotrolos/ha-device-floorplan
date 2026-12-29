@@ -79,9 +79,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     const ents = [...want].filter((e) => real.states[e]);
     const start = new Date(Date.now() - this._rpSpan()).toISOString();
-    // Sensors only need their state (their unit etc. come from now); everything else with attributes.
+    // Sensors only need their state (their unit etc. come from now); everything else, and a robot's map, with attributes.
+    const maps = new Set(Object.values((this._a || {}).robots || {}).map((r) => r && r.source).filter(Boolean));
+    const plain = (e) => domainOf(e) === "sensor" && !maps.has(e);
     const q = (ids, full) => (ids.length ? real.callWS({ type: "history/history_during_period", start_time: start, entity_ids: ids, minimal_response: !full, no_attributes: !full, significant_changes_only: false }) : Promise.resolve({}));
-    rp.loading = Promise.all([q(ents.filter((e) => domainOf(e) !== "sensor"), true), q(ents.filter((e) => domainOf(e) === "sensor"), false)])
+    rp.loading = Promise.all([q(ents.filter((e) => !plain(e)), true), q(ents.filter(plain), false)])
       .then(([x, y]) => {
         const data = {};
         for (const [e, rows] of Object.entries({ ...x, ...y })) data[e] = rows.map((r) => ({ t: (r.lu || r.lc) * 1000, s: r.s, a: r.a })).filter((r) => r.t).sort((m, n) => m.t - n.t);
@@ -137,6 +139,33 @@ Object.assign(DeviceFloorplanCard.prototype, {
     rp.snapT = rp.t;
     rp.snapBase = real;
     return rp.snap;
+  },
+
+  /** CD67: a robot's recorded places [{ t, x, y, a }], oldest first; the map entity's before the robot's own, one kind
+   *  of position only (the same order as rbRead). Empty when Home Assistant recorded none. */
+  _rpPlaces(eid, cfg) {
+    const data = (this._rp && this._rp.data) || {};
+    for (const k of ["vacuum_position", "robot_position", "position_mm", "position"]) for (const e of [cfg && cfg.source, eid]) {
+      const pts = (data[e] || []).map((r) => ({ t: r.t, p: rbPt((r.a || {})[k]) })).filter((r) => r.p).map((r) => ({ t: r.t, ...r.p }));
+      if (pts.length) return pts;
+    }
+    return [];
+  },
+
+  /** What a robot reported. In Replay: where it was then, and the way it had gone since that run began (the last run
+   *  before the replayed time), both from the recorded places; its dock stays. */
+  _rbData(eid, cfg) {
+    const d = rbRead(this._hass, eid, cfg, this._rbRedraw());
+    if (!this._rpIn()) return d;
+    const T = this._now(), pts = this._rpPlaces(eid, cfg).filter((p) => p.t <= T);
+    const rows = ((this._rp.data || {})[eid] || []).filter((r) => r.t <= T), act = (r) => RB_ACTIVE.includes(r.s);
+    let i = rows.length - 1;
+    while (i >= 0 && !act(rows[i])) i--;
+    const end = i < 0 ? 0 : i < rows.length - 1 ? rows[i + 1].t : T; // the place where it stopped is part of the run
+    while (i > 0 && act(rows[i - 1])) i--;
+    const run = i < 0 ? [] : pts.filter((p) => p.t >= rows[i].t && p.t <= end);
+    const now = rbRead(this._live || this._hass, eid, cfg); // the dock: reported, else where it is docked now
+    return { ...d, dock: d.dock || now.dock || (pts.length || now.state !== "docked" ? null : now.pos), pos: pts.length ? pts[pts.length - 1] : null, lines: run.length > 1 ? [run] : [], trail: this._rpPlaces(eid, cfg).length > 1 };
   },
 
   _rpSeek(t, light = false) {
@@ -692,7 +721,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         return `${E_COL[k]} ${from.toFixed(0)}% ${((acc / h.tot) * 100).toFixed(0)}%`;
       }).join(", ");
       const lab = hh === 0 ? d.toLocaleDateString(dfLocale(), { weekday: "short" }) : hh % 3 === 0 ? p2(hh) : "";
-      return `<i class="hr ${sel === h.ts ? "on" : ""} ${hh === 0 ? "day" : ""}" data-at="${h.ts}" title="${cesc(`${this._rpWhen(h.ts).day} ${p2(hh)}:00–${p2((hh + 1) % 24)}:00 · ${fmtKwh(h.tot)}`)}"><b style="height:${h.tot ? Math.round(3 + 27 * (h.tot / max)) : 2}px;background:${stops ? `linear-gradient(to top, ${stops})` : "var(--divider-color, rgba(0,0,0,.15))"}"></b>${lab ? `<small>${cesc(lab)}</small>` : ""}</i>`;
+      return `<i class="hr ${sel === h.ts ? "on" : ""} ${hh === 0 ? "day" : ""}" data-at="${h.ts}" title="${cesc(`${this._rpWhen(h.ts).day} ${rpClock(h.ts)}–${rpClock(h.ts + 3600000)} · ${fmtKwh(h.tot)}`)}"><b style="height:${h.tot ? Math.round(3 + 27 * (h.tot / max)) : 2}px;background:${stops ? `linear-gradient(to top, ${stops})` : "var(--divider-color, rgba(0,0,0,.15))"}"></b>${lab ? `<small>${cesc(lab)}</small>` : ""}</i>`;
     }).join("");
     const idx = sel === "day" ? 0 : sel === "now" ? 25 : 1 + hrs.findIndex((h) => h.ts === sel);
     return `<div class="escrub"><div class="etrack ${typeof sel === "number" ? "pick" : ""}" style="grid-template-columns:3fr repeat(24, minmax(0, 1fr)) 2.2fr"><i class="end ${sel === "day" ? "on" : ""}" data-at="day">${dfT("energy.last24")}</i>${cols}<i class="end ${sel === "now" ? "on" : ""}" data-at="now">${dfT("rp.now")}</i></div><input type="range" class="erange" min="0" max="25" step="1" value="${idx}" aria-label="${dfT("energy.scrub")}" aria-valuetext="${cesc(this._eWhen())}"></div>`;
@@ -701,9 +730,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
   /** What the scrubber points at, in words. */
   _eWhen() {
     const sel = this._eSel();
-    const p = (h) => String(h).padStart(2, "0");
     if (sel === "day" || sel === "now") return sel === "day" ? dfT("energy.last24") : dfT("energy.now_live");
-    const h = new Date(sel).getHours();
-    return `${this._rpWhen(sel).day} ${p(h)}:00–${p((h + 1) % 24)}:00`;
+    return `${this._rpWhen(sel).day} ${rpClock(sel)}–${rpClock(sel + 3600000)}`;
   },
 });

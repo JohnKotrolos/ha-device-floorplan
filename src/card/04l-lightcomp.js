@@ -61,7 +61,7 @@ const lcPolyPath = (P, kx, ky, ox = 0, oy = 0) => {
  *  cut out), minus what its shutters and curtains cover (John 17 Dec). One that comes down (a roller shutter or blind)
  *  keeps its piece's width and lowers its top: f = how much of the height is open (the beam gets shorter). One that
  *  moves sideways (a sliding shutter, a curtain) covers its piece from the side it parks on (the beam gets narrower).
- *  Two of one kind cover half each, the first from A. Returns [{ a, b, f }] with 0 < f <= 1. */
+ *  Two of one kind cover half each, the left one (seen from the room) first: from A, or from B when flipped. Returns [{ a, b, f }] with 0 < f <= 1. */
 function lcPieces(o, st, L, pn, frM, muM) {
   const fr = Math.min(frM, L * 0.1), mu = Math.min(muM, L * 0.1), seg = (L - 2 * fr - (pn - 1) * mu) / pn;
   if (seg <= 0) return [];
@@ -70,7 +70,8 @@ function lcPieces(o, st, L, pn, frM, muM) {
     const k = n === 2 ? 2 : 1;
     for (let i = 0; i < k; i++) {
       const p = Math.max(0, Math.min(100, Number((vals || [])[i] ?? 100))) / 100;
-      covers.push({ a: (L * i) / k, b: (L * (i + 1)) / k, p, side: side ? (k === 2 ? (i ? "b" : "a") : single) : null });
+      const j = k === 2 && (o.dr || {}).flip ? 1 - i : i; // the first is the left one seen from the room, as opDraw's left()
+      covers.push({ a: (L * j) / k, b: (L * (j + 1)) / k, p, side: side ? (k === 2 ? (j ? "b" : "a") : single) : null });
     }
   };
   if (o.sh) add(st.shut, o.sh.n, o.sh.t === "sliding", o.sd === 2 ? "b" : "a");
@@ -588,6 +589,11 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   /** The light layers' markup: canvases (kept across redraws, see setShadow) with their masks; painted after the render. */
   _lightHtml(a) {
+    if (this._llSimNow()) {
+      // John 28 Dec 16:48: the Night simulation lies on the plain plan, none of the real light of now under it
+      this._lcScene = {};
+      return "";
+    }
     const n = this._night(), ns = this._ns || { f: 0 }, ov = this._overlay;
     const inOv = (n.overlays || []).includes(ov), on = ns.f > 0 && inOv;
     const pools = ov === "lights" || on || this._glowOnly(ov) ? this._pools(a) : [];

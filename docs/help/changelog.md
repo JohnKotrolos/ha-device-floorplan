@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.17.0 · Device Floorplan learns new languages
+
+### New
+- **The Floorplan Editor in your language:** Greek, German, Ukrainian and Simplified Chinese, next to English. So are the card settings, the introduction, the sketch page and, new in Ukrainian, the setup window in Home Assistant. It follows your Home Assistant language, or the one you choose in **⚙ Settings & tools → Editor settings → Language**. Your dashboards still follow each person's own Home Assistant language. [How it works](/using/editor#language)
+- **Numbers in your language:** lengths, sizes and distances use the decimal comma where your language does.
+- **Dim a lamp on the plan** (Live and Lights): hold a dimmable lamp, then sweep right for brighter or left for dimmer. A tap and a long press do what they did. An idea by **jan-tdy** (Discussion #41).
+- **A lamp's brightness on its marker:** the border of a dimmable lamp is filled as far as its brightness; grey, at its last brightness, while it is off.
+- **Light sensors that report a level instead of lux** (such as SwitchBot's) can be added to Lights. In the marker's settings, a number without lux can also show as **Dark / Light**, with the limit you choose (an idea by **jan-tdy**, Discussion #43).
+- **A light sensor next to a lamp:** a light reading added under *Also shows* in Lights now has the same card as the other light sensors, with a sun or a moon, instead of a label or a badge. *Illuminance sensors* in Layers shows or hides it too.
+- **Sextant:** Bluetooth proxies you add or remove are now part of the sync, not only the ones you move. **Review changes** shows each change on a piece of your plan, in both directions; a removal always waits for your approval.
+
+### Improved
+- **The same words everywhere.** The cards, their settings and the Floorplan Editor now use one word for one thing in each language, so some words on your cards changed. In Greek, *Στρώσεις* is now *Επίπεδα* and *Επίπεδα φωτός* is now *Επίπεδα φωτισμού*, the overlay *Ζωντανά* is now *Live* and *Υγεία* is now *Συντήρηση*; in Ukrainian, *Рівні освітлення* is now *Освітленість*.
+- **Layers:** the eye shows or hides a whole layer and the arrow opens its parts, for *Heating & cooling*, *Light levels* and *Cameras*. Your choices stay when a layer is hidden. The menu no longer moves or closes when you switch between *Live* and *Night simulation*.
+- **Home Replay → Layers** lists only what Replay can show: no cameras, light levels, thermal behaviour or network links, which have no recorded past. They are back as you had them when you leave Replay.
+- **Cleaning in Home Replay** shows when a robot ran, where it was and the way it went, drawn from its recorded positions. *Last cleaned* and the buttons that start something are gone there: they were about today, not about the replayed time.
+- **Right click on the card** no longer opens the browser's menu; beside an open window of the card it closes it (an idea by **jan-tdy**, Discussion #44).
+- **Card editor → Lights:** *Show brightness of lights that are on* is now called **Show brightness % next to lights that are on**. Your choice stays.
+- **Mobile card settings:** *Settings from* shows the card it uses now, instead of *Automatic*.
+- **Clearer Quick Guide:** the Measure and Doors & windows steps say that they are optional and what happens if you skip them.
+
+### Fixed
+- **Night simulation** kept showing the real sun, daylight and lamps under its map. It now shows only the simulation.
+- **Sextant:** a proxy that was only in Device Floorplan, or only in Sextant, was never offered in a connected floor's sync.
+- The Energy hints named the wrong step for placing energy sensors.
+- **Sunlight and moonlight through two curtains, blinds or shutters:** on some walls the light came in through the closed half and not through the open one. It now follows them as they are drawn.
+- **12 or 24 hours:** Home Replay, the graphs, the Energy timeline and the Mobile card's Activity now follow the *Time format* of your Home Assistant profile. Before, they followed the language only, so English and Greek showed AM / PM even with 24 hours chosen.
+- **Device Explorer:** with *New only* or another filter on, **Skipped devices** showed a number but opened an empty list. It now shows exactly the devices it counts.
+- **Floorplan Editor on a narrow screen:** in the Doors & windows step the help button covered the end of the *Next* button.
+
+### Thank you
+- **@953077065** for the Simplified Chinese and **@vlavrynovych** for the Ukrainian texts this work started from. A few of your words changed so that the cards and the Floorplan Editor say the same thing, and *Floorplan Editor* and *Home Replay* keep their English names so people find them in the guide. Corrections are very welcome.
+- German, Ukrainian and Chinese have not been checked by a native speaker yet. If something reads wrong, please open an issue or a pull request.
+
+### After updating
+Restart Home Assistant. Your plans, cards and settings stay as they are.
+
 ## 0.16.3 · Understand your home
 
 ### New

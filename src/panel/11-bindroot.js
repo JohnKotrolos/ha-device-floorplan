@@ -38,6 +38,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._change(() => pts.splice(Number(c.dataset.shc), 1));
     });
     root.addEventListener("input", (e) => this._onInput(e));
+    // 3,60 is 3.60 in a number field too, where the browser's own language writes a point and would drop the comma
+    root.addEventListener("beforeinput", (e) => {
+      if (e.data !== "," || e.target.type !== "number" || (1.5).toLocaleString().includes(",")) return;
+      e.preventDefault();
+      document.execCommand("insertText", false, ".");
+    });
     root.addEventListener("pointerdown", (e) => this._northDrag(e)); // the compass dial: drag to turn
     // A row of "Rooms across the edge" highlights its room on the picture.
     const hxHi = (aid) => {
@@ -220,7 +226,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const t = e.target;
     if (t.dataset && t.dataset.act === "htreach") { // the reach shown while sliding; saved on change
       const out = this.shadowRoot.querySelector('[data-out="htreach"]');
-      if (out) out.textContent = `${Number(t.value).toFixed(1)} m`;
+      if (out) out.textContent = `${dfNum(Number(t.value), 1)} ${dfT("ed.g.m")}`;
       return;
     }
     if ((t.id === "fnorthdeg" || t.id === "pnorthdeg") && t.value !== "") return this._northTyped(t, t.id[0]); // live while typing
@@ -232,7 +238,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const cur = f.basemap !== undefined ? f.basemap : (p && p.basemap) || null;
       if (cur) f.basemap = { ...cur, dim: Number(t.value) / 100 };
       const lab = this.shadowRoot.getElementById("fbmdimv");
-      if (lab) lab.textContent = `${t.value}% darker`;
+      if (lab) lab.textContent = dfT("ed.act.darker", { value: t.value });
       return;
     }
     if (t.id === "geoop" && this.s.geo) { // Align on map: the plan's picture, see-through
@@ -292,7 +298,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     } else if (t.id === "phname") {
       const ph = (this.work.phantoms || {})[t.dataset.ph];
       if (ph) {
-        ph.name = t.value.trim() || "Phantom";
+        ph.name = t.value.trim() || dfT("ed.act.phantom");
         this._scheduleSave();
       }
     } else if (t.id === "rname") {
@@ -345,6 +351,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _onChange(e) {
     const t = e.target;
+    if (t.id === "aslang") return this._langSet(t.value);
     const act = t.dataset.act;
     if (this._heatOnChange(t)) return; // Heating on the plan (07h-heating.js)
     if (act === "dashsrc") {
@@ -654,7 +661,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const auto = d.type !== "adddash" || d.name === this._dashName();
       d.scope = t.value;
       if (d.type === "adddash" && auto) d.name = this._dashName();
-      else if (d.type === "newdash" && !d.mobile && d.name === d.autoName) d.name = d.autoName = d.scope === "prop" && this._dashProp() ? this._dashProp().name : "Floorplan";
+      else if (d.type === "newdash" && !d.mobile && d.name === d.autoName) d.name = d.autoName = d.scope === "prop" && this._dashProp() ? this._dashProp().name : dfT("ed.act.floorplan");
       return this._render();
     }
     if (act === "dashside") {

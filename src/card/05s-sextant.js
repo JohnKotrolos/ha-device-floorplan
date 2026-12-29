@@ -34,7 +34,7 @@ function dfSextantChoices(hass) {
   const out = [];
   for (const e of Object.keys(st)) {
     const m = e.match(/^sensor\.(.+)_sextant_person_location$/);
-    if (m && st[`person.${m[1]}`]) out.push({ value: `person.${m[1]}`, label: `${(st[`person.${m[1]}`].attributes || {}).friendly_name || m[1]} (Sextant person)` });
+    if (m && st[`person.${m[1]}`]) out.push({ value: `person.${m[1]}`, label: dfT("sx.person", { name: (st[`person.${m[1]}`].attributes || {}).friendly_name || m[1] }) });
   }
   for (const e of Object.keys(st)) {
     const m = e.match(/^sensor\.(.+)_sextant_location$/);

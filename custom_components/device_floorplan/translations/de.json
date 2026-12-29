@@ -3,13 +3,13 @@
     "step": {
       "user": {
         "title": "Device Floorplan",
-        "description": "Device Floorplan fügt deiner Seitenleiste einen **Floorplan Editor** hinzu. Dort erstellst du deinen ersten Plan aus einer Zeichnung, einem Foto oder einem Beispiel und platzierst deine Geräte darauf."
+        "description": "Device Floorplan fügt deiner Seitenleiste den **Floorplan Editor** hinzu. Dort erstellst du deinen ersten Grundriss aus einer Zeichnung, einem Foto oder einem Beispiel und platzierst deine Geräte darauf."
       },
       "existing": {
         "title": "Device Floorplan",
-        "description": "{count} Plan/Pläne aus einer früheren Installation gefunden: **{plans}**.\n\nBehalte sie: sie erscheinen im **Floorplan Editor** in deiner Seitenleiste, mit allen Positionen. Oder fang neu an:",
+        "description": "Grundrisse aus einer früheren Installation gefunden ({count}): **{plans}**.\n\nBehalte sie: Sie erscheinen im **Floorplan Editor** in deiner Seitenleiste, mit allen Positionen. Oder fang neu an:",
         "data": {
-          "start_fresh": "Neu anfangen: diese Pläne und ihre Bilder löschen"
+          "start_fresh": "Neu anfangen: diese Grundrisse und ihre Bilder löschen"
         }
       }
     },
@@ -18,18 +18,18 @@
       "already_configured": "Device Floorplan ist bereits eingerichtet."
     },
     "create_entry": {
-      "fresh": "✓ Fertig. Der **Floorplan Editor** ist jetzt in deiner Seitenleiste. Öffne ihn, um deinen ersten Plan zu erstellen.",
-      "kept": "✓ Fertig. Deine {count} Plan/Pläne sind wieder im **Floorplan Editor** in deiner Seitenleiste."
+      "fresh": "✓ Fertig. Der **Floorplan Editor** ist jetzt in deiner Seitenleiste. Öffne ihn, um deinen ersten Grundriss zu erstellen.",
+      "kept": "✓ Fertig. Deine Grundrisse ({count}) sind wieder im **Floorplan Editor** in deiner Seitenleiste."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Neue Geräte",
-        "description": "Was passiert, wenn du nach dem Einrichten deiner Pläne ein Gerät zu Home Assistant hinzufügst.",
+        "description": "Was passiert, wenn du nach dem Einrichten deiner Grundrisse ein Gerät zu Home Assistant hinzufügst.",
         "data": {
           "notify_new_devices": "Benachrichtigung bei neuen Geräten anzeigen",
-          "auto_place_new_devices": "Neue Geräte neben ihrem Raum auf den Plan setzen (ungefähr)"
+          "auto_place_new_devices": "Neue Geräte neben ihrem Raum auf dem Grundriss platzieren (ungefähr)"
         }
       }
     }
@@ -37,11 +37,11 @@
   "services": {
     "get_positions": {
       "name": "Positionen abrufen",
-      "description": "Gibt die Geräte, Raum-Pins und den Maßstab eines Plans zurück.",
+      "description": "Gibt die Geräte, Raum-Pins und den Maßstab eines Grundrisses zurück.",
       "fields": {
         "plan": {
-          "name": "Plan",
-          "description": "Plan-ID oder Name, z. B. ground_floor."
+          "name": "Grundriss",
+          "description": "ID oder Name des Grundrisses, z. B. ground_floor."
         }
       }
     },
@@ -59,17 +59,17 @@
         },
         "floor": {
           "name": "Etage",
-          "description": "Optional: die Plan-ID (oder HA-Etagen-ID) der Etage, die gezeigt werden soll, für Karten mit mehreren Etagen."
+          "description": "Optional: die ID des Grundrisses (oder die HA-Etagen-ID) der Etage, die gezeigt werden soll, für Karten mit mehreren Etagen."
         }
       }
     },
     "get_layout": {
       "name": "Grundriss abrufen",
-      "description": "Der Grundriss als Fakten: Etagen, Räume, welche Räume verbunden sind (offener Raum, Durchgang, Tür) oder nur eine Wand teilen, Außenwände, Himmelsrichtung, wenn der Plan einen Norden hat. Mit einem Raum: auch, was darin ist.",
+      "description": "Der Grundriss als Fakten: Etagen, Räume, welche Räume verbunden sind (offene Fläche, Durchgang, Tür) oder nur eine Wand teilen, Außenwände, Himmelsrichtung, wenn der Grundriss einen Norden hat. Mit einem Raum: auch, was darin ist.",
       "fields": {
         "floor": {
           "name": "Etage",
-          "description": "Optional: ein Plan- oder HA-Etagenname."
+          "description": "Optional: Name eines Grundrisses oder einer HA-Etage."
         },
         "room": {
           "name": "Raum",
@@ -89,7 +89,7 @@
     },
     "nearest": {
       "name": "Am nächsten",
-      "description": "Die Geräte, die einem Gerät oder Raum auf derselben Etage am nächsten sind, in Metern, wenn die Etage vermessen ist.",
+      "description": "Die Geräte, die einem Gerät oder Raum auf derselben Etage am nächsten sind, in Metern, wenn die Etage gemessen ist.",
       "fields": {
         "target": {
           "name": "Ziel",
