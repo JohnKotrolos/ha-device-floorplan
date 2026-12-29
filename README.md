@@ -31,7 +31,10 @@
 <p align="center">
   No YAML. No SVG editing. No programming required.
 </p>
-
+<p align="center">
+  <strong>Available in five languages</strong><br>
+  English · Ελληνικά · Deutsch · Українська · 简体中文
+</p>
 <p align="center">
 <!-- ha-marketplace:exclude-start -->
   <a href="#install"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/download.svg" width="20" align="middle"> Install</a>
@@ -46,7 +49,7 @@
 
 <p align="center">
   <a href="https://github.com/JohnKotrolos/ha-device-floorplan/releases/latest">
-    <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/release-16.webp" width="100%" alt="Device Floorplan latest release">
+    <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/release-17.webp" width="100%" alt="Device Floorplan latest release">
   </a>
 </p>
 
@@ -368,6 +371,14 @@ For lighting estimates, your floorplan needs to be measured. Open your Floorplan
 
 <img width="800" alt="Device Explorer and Device Inspector" src="https://github.com/user-attachments/assets/e8729286-9ae7-4216-b297-7e315b0ef0b0" />
 
+### 🌍 Multilingual support
+
+The Floorplan Editor, the dashboard cards and their settings are available in **English, Greek, German, Ukrainian and Simplified Chinese**.
+
+Device Floorplan automatically follows your Home Assistant language. For the Floorplan Editor, you can also choose another language in **Settings & tools → Editor settings → Language**.
+
+More languages are welcome through community contributions. Tell us in [Discussions](https://github.com/JohnKotrolos/ha-device-floorplan/discussions).
+
 <details>
 <summary><b>More editor tools and export options</b></summary>
 
@@ -521,6 +532,7 @@ Explore detailed instructions and configuration options in the [Device Floorplan
 - 💡 [Suggest a feature](https://github.com/JohnKotrolos/ha-device-floorplan/discussions/categories/ideas)
 - 💬 [Join the discussion](https://github.com/JohnKotrolos/ha-device-floorplan/discussions)
 - 🐛 [Report a bug](https://github.com/JohnKotrolos/ha-device-floorplan/issues/new/choose)
+- 🌐 [Help translate Device Floorplan](https://github.com/JohnKotrolos/ha-device-floorplan/discussions) — improve a translation or add a new language
 - 🗺️ [Explore the roadmap](https://johnkotrolos.github.io/ha-device-floorplan/help/roadmap)
 - 📖 [View the changelog](https://johnkotrolos.github.io/ha-device-floorplan/help/changelog)
 
