@@ -185,7 +185,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!(g.v > 0) || g.v < min) continue;
       const n = g.list.length;
       const fmt = g.unit === "W" ? fmtW(g.v) : fmtKwh(g.v);
-      const name = n > 1 ? `${g.ar.name || area} · ${n} devices` : g.list[0].name;
+      const name = n > 1 ? dfT("energy.room_devices", { room: g.ar.name || area, n }) : g.list[0].name;
       const item = { id: `energy:${area}`, name, main_entity: g.list[0].ent, entities: g.list.map((x) => x.ent), x: g.ar.x, y: g.ar.y, area_id: area };
       const sp = this._chipSpec(item, name, { lines: [n > 1 ? `${n} · ${fmt}` : fmt], icon: "mdi:flash", ents: item.entities.filter((e) => this._hass.states[e]), kind: "reading", cls: "en" });
       sp.color = E_COLORS[g.i % E_COLORS.length];
@@ -288,7 +288,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const t = Number(dur);
       const phase = ((Date.now() / 1000 + n++ * 0.37 * t) % t).toFixed(2);
       // begin is on this SVG's own clock: "now" there minus how far the dot should already be.
-      return `<path class="eln" d="${d}" style="stroke:${c}"/><circle r="4" style="fill:${c}"><animateMotion dur="${t}s" begin="${(t0 - phase).toFixed(2)}s" repeatCount="indefinite" path="${d}"${back ? ` keyPoints="1;0" keyTimes="0;1" calcMode="linear"` : ""}/></circle>`;
+      // John 25 Dec 20:38: the dot stays hidden until its movement has started (else it shows for a moment at the
+      // drawing's corner, top left of the plan, on every redraw).
+      const b = (t0 - phase).toFixed(2);
+      return `<path class="eln" d="${d}" style="stroke:${c}"/><circle r="4" opacity="0" style="fill:${c}"><animateMotion dur="${t}s" begin="${b}s" repeatCount="indefinite" path="${d}"${back ? ` keyPoints="1;0" keyTimes="0;1" calcMode="linear"` : ""}/><set attributeName="opacity" to="1" begin="${b}s"/></circle>`;
     };
     const specs = [...(this._specs ? this._specs.values() : [])].filter((sp) => sp.energy > 0);
     const max = Math.max(...specs.map((sp) => sp.energy), 1e-9);
@@ -337,5 +340,3 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `${this._eScrubHtml()}<div class="heatleg eleg">${sumTxt}${srcTxt}${top}${hint}</div>`;
   },
 });
-
-export {};

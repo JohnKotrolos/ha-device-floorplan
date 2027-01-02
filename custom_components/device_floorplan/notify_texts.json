@@ -1,0 +1,89 @@
+{
+ "de": {
+  "ready_title": "Device Floorplan ist bereit",
+  "ready": "Öffne den **[Floorplan Editor]({path})** in der Seitenleiste, um deinen ersten Grundriss anzulegen: Gib ihm einen Namen, füge ein Bild hinzu und setze deine Geräte darauf.",
+  "new_title": {
+   "one": "Device Floorplan: {n} neues Gerät",
+   "other": "Device Floorplan: {n} neue Geräte"
+  },
+  "new_placed": "- **{name}**: ungefähr platziert bei {room}",
+  "new_room": "- **{name}** ({room}): markiere den Raum auf einem Grundriss, um es zu platzieren",
+  "new_free": "- **{name}**: wähle, wohin es kommt",
+  "new_more": "- und {n} weitere",
+  "new_end": "[Öffne den Floorplan Editor]({path}), um sie genau zu platzieren oder zu überspringen.",
+  "sextant": {
+   "one": "{n} Bluetooth-Proxy wurde in Sextant auf **{plan}** geändert. [Im Floorplan Editor prüfen]({path}).",
+   "other": "{n} Bluetooth-Proxys wurden in Sextant auf **{plan}** geändert. [Im Floorplan Editor prüfen]({path})."
+  }
+ },
+ "el": {
+  "ready_title": "Το Device Floorplan είναι έτοιμο",
+  "ready": "Ανοίξτε το **[Floorplan Editor]({path})** από την πλαϊνή μπάρα για να δημιουργήσετε την πρώτη σας κάτοψη: δώστε της όνομα, προσθέστε εικόνα και τοποθετήστε τις συσκευές σας.",
+  "new_title": {
+   "one": "Device Floorplan: {n} νέα συσκευή",
+   "other": "Device Floorplan: {n} νέες συσκευές"
+  },
+  "new_placed": "- **{name}**: τοποθετήθηκε κατά προσέγγιση κοντά στο δωμάτιο {room}",
+  "new_room": "- **{name}** ({room}): σημάνετε το δωμάτιο σε μια κάτοψη για να τοποθετηθεί",
+  "new_free": "- **{name}**: επιλέξτε πού θα μπει",
+  "new_more": "- και {n} ακόμη",
+  "new_end": "[Ανοίξτε το Floorplan Editor]({path}) για να διορθώσετε τη θέση τους ή να τις παραλείψετε.",
+  "sextant": {
+   "one": "{n} Bluetooth proxy άλλαξε στο Sextant στην κάτοψη **{plan}**. [Έλεγχος στο Floorplan Editor]({path}).",
+   "other": "{n} Bluetooth proxy άλλαξαν στο Sextant στην κάτοψη **{plan}**. [Έλεγχος στο Floorplan Editor]({path})."
+  }
+ },
+ "en": {
+  "ready_title": "Device Floorplan is ready",
+  "ready": "Open the **[Floorplan Editor]({path})** in your sidebar to create your first plan: name it, add a floorplan image and put your devices on it.",
+  "new_title": {
+   "one": "Device Floorplan: {n} new device",
+   "other": "Device Floorplan: {n} new devices"
+  },
+  "new_placed": "- **{name}**: placed approximately near {room}",
+  "new_room": "- **{name}** ({room}): mark that room on a plan to place it",
+  "new_free": "- **{name}**: choose where it goes",
+  "new_more": "- and {n} more",
+  "new_end": "[Open the planner]({path}) to fine-tune or skip them.",
+  "sextant": {
+   "one": "{n} Bluetooth proxy changed in Sextant on **{plan}**. [Review it in the Floorplan Editor]({path}).",
+   "other": "{n} Bluetooth proxies changed in Sextant on **{plan}**. [Review them in the Floorplan Editor]({path})."
+  }
+ },
+ "uk": {
+  "ready_title": "Device Floorplan готовий до роботи",
+  "ready": "Відкрийте **[Floorplan Editor]({path})** на бічній панелі, щоб створити перший план: дайте йому назву, додайте зображення та розставте свої пристрої.",
+  "new_title": {
+   "one": "Device Floorplan: {n} новий пристрій",
+   "few": "Device Floorplan: {n} нові пристрої",
+   "many": "Device Floorplan: {n} нових пристроїв",
+   "other": "Device Floorplan: {n} нових пристроїв"
+  },
+  "new_placed": "- **{name}**: приблизно розміщено біля кімнати {room}",
+  "new_room": "- **{name}** ({room}): позначте цю кімнату на плані, щоб розмістити пристрій",
+  "new_free": "- **{name}**: виберіть місце",
+  "new_more": "- і ще {n}",
+  "new_end": "[Відкрийте Floorplan Editor]({path}), щоб уточнити їхні місця або пропустити їх.",
+  "sextant": {
+   "one": "{n} Bluetooth-проксі змінено в Sextant на плані **{plan}**. [Перевірити у Floorplan Editor]({path}).",
+   "few": "{n} Bluetooth-проксі змінено в Sextant на плані **{plan}**. [Перевірити у Floorplan Editor]({path}).",
+   "many": "{n} Bluetooth-проксі змінено в Sextant на плані **{plan}**. [Перевірити у Floorplan Editor]({path}).",
+   "other": "{n} Bluetooth-проксі змінено в Sextant на плані **{plan}**. [Перевірити у Floorplan Editor]({path})."
+  }
+ },
+ "zh": {
+  "ready_title": "Device Floorplan 已就绪",
+  "ready": "打开侧边栏中的 **[Floorplan Editor]({path})**，创建您的第一张平面图：为它命名，添加图片，然后放置设备。",
+  "new_title": {
+   "other": "Device Floorplan：{n} 台新设备"
+  },
+  "new_placed": "- **{name}**：已大致放置在{room}附近",
+  "new_room": "- **{name}**（{room}）：请在平面图上标记该房间以放置它",
+  "new_free": "- **{name}**：请选择放置位置",
+  "new_more": "- 以及另外 {n} 个",
+  "new_end": "[打开 Floorplan Editor]({path}) 以微调或跳过它们。",
+  "sextant": {
+   "other": "**{plan}** 上有 {n} 个蓝牙代理在 Sextant 中发生更改。[在 Floorplan Editor 中查看]({path})。"
+  }
+ }
+}

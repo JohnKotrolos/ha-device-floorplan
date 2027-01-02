@@ -17,10 +17,17 @@ Images you link from `config/www` are public at `/local/…`, like everything in
 | What | Where |
 |---|---|
 | Plans, positions, room pins, measurements, hidden rooms, skipped devices | `.storage/device_floorplan` |
+| Thermal behaviour: how much each room warmed or cooled (no temperatures). Shown for the last 30 days, kept for two years so periods can be compared | `.storage/device_floorplan.thermal` |
+| Light levels for AI assistants: an estimate per room and light | `.storage/device_floorplan.light_levels` |
+| The last Zigbee2MQTT map (after Refresh) | `.storage/device_floorplan.zigbee2mqtt` |
 | Uploaded images, sample-plan copies, backups of linked images | `config/device_floorplan/` |
 | Display preferences (layers, names, guide, zoom) | Your browser |
 
-Both are included in Home Assistant backups.
+Everything except your browser's preferences is included in Home Assistant backups.
+
+## AI assistants
+
+Nothing goes to an AI assistant unless you switch on **⚙ → AI assistants → Share floorplan with AI assistants**. Then it can ask for your layout, thermal behaviour and light levels, for the devices you expose to Assist. A cloud assistant sends what it asks for to its provider; a local one doesn't.
 
 ## Exports
 
@@ -28,4 +35,4 @@ CSV, JSON and PNG exports show your layout and device locations. Share them care
 
 ## Removing everything
 
-Delete each plan (⋮ → Delete…), then remove the integration in **Settings → Devices & services**. To remove all traces, also delete `config/device_floorplan/` and `.storage/device_floorplan`.
+Delete each plan (⋮ → Delete…), then remove the integration in **Settings → Devices & services**. To remove all traces, also delete `config/device_floorplan/` and the files in `.storage` whose names start with `device_floorplan`.

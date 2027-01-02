@@ -4,7 +4,7 @@ import { dfT } from "../i18n/i18n.js";
 
 const CARD_STATE = { EDIT_OV: null, dfcReg: null, _urlClean: null };
 
-const NIGHT_DEFAULT = { mode: "sun", start: "20:00", end: "07:00", strength: 70, style: "moon", overlays: ["live", "lights"], dim_quiet: true, shutters: true, warm_dusk: false };
+const NIGHT_DEFAULT = { mode: "sun", start: "20:00", end: "07:00", strength: 70, style: "moon", overlays: ["live", "lights"], dim_quiet: true, shutters: true, warm_dusk: false, daylight: true };
 
 /** 0 = day … 1 = night for fixed times, with a 30 minute fade around each time. */
 function timesFactor(start, end, now) {
@@ -166,6 +166,7 @@ function shapeGroup(areas, startAid, L) {
 const _wallMasks = new Map();
 const _wallReach = new Map();
 function wallMask(wl) {
+  if (wl && wl.M) return wl.M; // a mask made by the card itself (Lighting boundaries), not a packed one
   if (!wl || !wl.d || !(wl.w > 0) || !(wl.h > 0)) return null;
   let M = _wallMasks.get(wl.d);
   if (M) return M;
@@ -188,12 +189,13 @@ function wallSight(wl, cx, cy, ell, pass = null) {
   const M = wallMask(wl);
   if (!M || !ell || !ell.length) return null;
   const { w, h, m } = M, sx = 100 / w, sy = 100 / h;
-  const R = Math.min(w, Math.max(...ell.map((e) => (Math.hypot(e.x - cx, (e.y - cy) * (h / w)) + e.rx) / sx)) * 1.15 + 2);
+  // L16 (John 20 Dec 22:17): as far as the night's glow reaches (1.6 × its size), so it fades out before its edge
+  const R = Math.min(w, Math.max(...ell.map((e) => (Math.hypot(e.x - cx, (e.y - cy) * (h / w)) + e.rx) / sx)) * 1.7 + 2);
   let x0 = Math.min(w - 1, Math.max(0, cx / sx)), y0 = Math.min(h - 1, Math.max(0, cy / sy));
   const ck = `${wl.d.length}:${wl.d.slice(0, 24)}:${x0.toFixed(1)}:${y0.toFixed(1)}:${Math.round(R)}:${pass ? pass.key : ""}`;
   // LI-1 (John 12 Dec 03:41-03:44): light passes a glass door, a window or an open door (pass.ops, plan %), only into a
   // room defined on the other side (pass.rooms: shapes in plan %), and stays inside that room; no room there: it stops
-  const grid = (L) => (L || []).map((o) => ({ ax: o.x1 / sx, ay: o.y1 / sy, bx: o.x2 / sx, by: o.y2 / sy, t: Math.max(1.5, ((o.t || 1.2) / 100) * w * 0.75) }));
+  const grid = (L) => (L || []).map((o) => ({ ax: o.x1 / sx, ay: o.y1 / sy, bx: o.x2 / sx, by: o.y2 / sy, t: ((o.t || 1.2) / 100) * w * 1.25 + 1.5 })); // across the whole wall (John 21 Dec 09:29)
   const ops = pass ? grid(pass.ops) : [], blk = pass ? grid(pass.block) : [];
   const near = (L, x, y) => L.some((o) => { const dx = o.bx - o.ax, dy = o.by - o.ay, L2 = dx * dx + dy * dy || 1, u = ((x - o.ax) * dx + (y - o.ay) * dy) / L2; if (u < -0.02 || u > 1.02) return false; return Math.hypot(x - (o.ax + u * dx), y - (o.ay + u * dy)) <= o.t; });
   const inOp = (x, y) => ops.some((o) => { const dx = o.bx - o.ax, dy = o.by - o.ay, L2 = dx * dx + dy * dy || 1, u = ((x - o.ax) * dx + (y - o.ay) * dy) / L2; if (u < -0.02 || u > 1.02) return false; return Math.hypot(x - (o.ax + u * dx), y - (o.ay + u * dy)) <= o.t; });
@@ -263,6 +265,12 @@ function poolSvg(pools, mode) {
   return `url('data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, "%27")}')`;
 }
 
+/** F-7 (John 13 Dec 19:40), now drawn by LC-1's lamp painter: the night as a light map, multiplied over the plan. The room is dark (amb: the night's
+ *  colour, how dark the night gets) and every lamp adds its light (screen), bright at its centre with a soft long tail,
+ *  cut by the walls (p.reach) or its room's shapes like the glow, so two lamps add up where they meet. Multiplying keeps
+ *  the picture's own colours and textures in the dark: no film over the plan. */
+const LM_T = [0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+const lmFall = (t) => ((1 - t * t) ** 2) / (1 + (1.8 * t) ** 2);
 /** #119: white room shapes on transparent, as a CSS mask (single quotes: goes into style="…").
  *  0.9.1: a thin white stroke too, so rooms that meet on one line leave no hairline between them. */
 function shapesSvg(shapes) {
@@ -756,9 +764,16 @@ let _zhaCache = null;
 async function zhaDevices(hass, maxAge = 120000) {
   if (_zhaCache && (_zhaCache.loading || Date.now() - _zhaCache.at < maxAge)) return _zhaCache.loading || _zhaCache.data;
   const prev = _zhaCache && _zhaCache.data;
-  const loading = hass
-    .callWS({ type: "zha/devices" })
-    .then((devs) => {
+  // NW1: Zigbee2MQTT gives the same list through DF's backend; a home with both has one map.
+  let zhaBad = false;
+  let z2m = null;
+  const loading = Promise.all([
+    hass.callWS({ type: "zha/devices" }).catch(() => ((zhaBad = true), [])),
+    hass.callWS({ type: "device_floorplan/zigbee2mqtt" }).then((r) => ((z2m = r.z2m), r.devices)).catch(() => []),
+  ])
+    .then(([za, zb]) => {
+      if (zhaBad && !z2m) throw new Error("no Zigbee data");
+      const devs = [...(za || []), ...zb];
       const byIeee = {};
       const links = [];
       for (const d of devs || []) {
@@ -770,12 +785,13 @@ async function zhaDevices(hass, maxAge = 120000) {
           role: /green|gpd/.test(type) || d.source_id != null || d.gpd_id != null ? "gp" : type.startsWith("coord") ? "coordinator" : type.startsWith("router") ? "router" : type.startsWith("end") ? "end" : null,
           lqi: num(d.lqi) ? Number(d.lqi) : null,
           rssi: num(d.rssi) ? Number(d.rssi) : null,
-          available: d.available !== false,
+          available: d.available === null ? null : d.available !== false, // null: its own entities say it (Zigbee2MQTT)
+          parent: d.parent ? ieeeKey(d.parent) : null, // the router that has it as its child, when that is known
         };
         for (const n of d.neighbors || []) if (n.ieee && num(n.lqi)) links.push({ a: k, b: ieeeKey(n.ieee), lqi: Number(n.lqi) });
       }
       const gp = (k) => (byIeee[k] || {}).role === "gp";
-      _zhaCache = { at: Date.now(), data: { byIeee, links: links.filter((l) => !gp(l.a) && !gp(l.b)) } };
+      _zhaCache = { at: Date.now(), data: { byIeee, links: links.filter((l) => !gp(l.a) && !gp(l.b)), z2m, zha: !zhaBad } };
       return _zhaCache.data;
     })
     .catch(() => {
@@ -820,6 +836,34 @@ function kindOf(eid, st) {
   return "other";
 }
 
+/** CD3 / CD14 / CD15: what kind of light sensor an entity is: "num" (illuminance in lux, or a sensor without a device
+ *  class whose id or name says illumination / illuminance: the legacy Xiaomi gateway reports "lm"), "state" (only
+ *  Light / Dark: an enum with those two options, or a binary_sensor of class light), else null. A unit of lm alone
+ *  never makes a light sensor (lumens are a lamp's output). */
+function luxKind(eid, st) {
+  if (!st || !st.attributes) return null;
+  const d = domainOf(eid), at = st.attributes, dc = at.device_class;
+  if (d === "binary_sensor") return dc === "light" ? "state" : null;
+  if (d !== "sensor") return null;
+  if (dc === "illuminance") return "num";
+  if (dc === "enum" || Array.isArray(at.options)) {
+    const o = (at.options || []).map((x) => String(x).toLowerCase()).sort().join("|");
+    return o === "dark|light" ? "state" : null;
+  }
+  if (!dc && /illuminat/i.test(`${eid} ${at.friendly_name || ""}`) && (num(st.state) || !live(st))) return "num";
+  return null;
+}
+/** CD62: a number without a unit (a light level such as SwitchBot's 0-31, a count, an index), or a light reading that isn't
+ *  lux (the Xiaomi gateway's "lm"): "Dark / Light" can be chosen for it. Never a battery, a temperature, a power. */
+function plainNum(eid, st) {
+  if (domainOf(eid) !== "sensor" || !st || !st.attributes) return false;
+  const at = st.attributes, u = String(at.unit_of_measurement || "").toLowerCase();
+  if (luxKind(eid, st) === "num") return u !== "lx" && u !== "lux";
+  return !u && !at.device_class && !Array.isArray(at.options) && (live(st) ? num(st.state) : !!at.state_class);
+}
+/** CD14: is a Light / Dark sensor on "Light"? */
+const luxLit = (eid, st) => (domainOf(eid) === "binary_sensor" ? st.state === "on" : String(st.state).toLowerCase() === "light");
+
 /** 0.11 Electricity: the power of a sensor in W (W / kW / MW), or null. */
 function powerW(st) {
   if (!st || !st.attributes || st.attributes.device_class !== "power" || !live(st) || !num(st.state)) return null;
@@ -831,11 +875,11 @@ const isPower = (st) => !!(st && st.attributes && st.attributes.device_class ===
 /** "850 W", "1.24 kW". */
 function fmtW(w) {
   const a = Math.abs(w);
-  return a >= 1000 ? `${(w / 1000).toFixed(a >= 10000 ? 1 : 2)} kW` : `${Math.round(w)} W`;
+  return a >= 1000 ? `${(w / 1000).toFixed(a >= 10000 ? 1 : 2)}\u00a0kW` : `${Math.round(w)}\u00a0W`;
 }
 /** "0.42 kWh", "12.3 kWh". */
 function fmtKwh(v) {
-  return `${v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(2)} kWh`;
+  return `${v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(2)}\u00a0kWh`;
 }
 /** Device colours, in the order Home Assistant's Energy dashboard uses for its devices. */
 const E_COLORS = ["#4269d0", "#efb118", "#ff725c", "#6cc5b0", "#3ca951", "#ff8ab7", "#a463f2", "#97bbf5", "#9c6b4e", "#9498a0"];
@@ -914,8 +958,12 @@ ha-card.dock-right { flex-direction: row; }
 .fr.crop { overflow:hidden; border-radius: 4px; }
 .box { position:relative; width: 100%; aspect-ratio: var(--ratio); }
 .night, .ntint, .nglow, .nglow2 { position:absolute; inset:0; pointer-events:none; }
+.lcv { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; } .lcg { mix-blend-mode:multiply; } .lcs { mix-blend-mode:screen; } /* LC-1 */
+.lmap { position:absolute; inset:0; pointer-events:none; mix-blend-mode:multiply; }
 .obar { position:absolute; height:7px; padding:0; margin:0; border:0; border-radius:4px; transform-origin:0 50%; cursor:pointer; z-index:2; box-sizing:border-box; overflow:hidden; background:transparent; }
 .obar.door { background:#4fc3f7; box-shadow:0 0 8px rgba(79,195,247,.85); }
+/* SP-1: room names on top of the sun layer, like the markers (John 17 Dec 23:12) */
+.box .room:not(.olsel) { z-index:3; }
 .box svg.ops { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; z-index:2; }
 /* AG-1 (John 12 Dec 14:20): the red glow of an alert breathes slowly; still with reduced motion */
 .box svg.ops .opag { animation: dfAgBreath 2.4s ease-in-out infinite; }
@@ -944,6 +992,8 @@ ha-card.dock-right { flex-direction: row; }
 @media (prefers-reduced-motion: reduce) { .obar.alert { animation:none; } }
 .box svg.focus { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; fill: var(--dfc-focus-dim, var(--primary-background-color, #f2f2f2)); fill-opacity:.6; }
 .box .m, .box .chip, .box .applbl, .box .rdock, .box .epin, .box .gdev { scale: calc(var(--dfc-ui, 1) * var(--dfzg, 1) / var(--dfz, 1)); }
+/* F-6 (John 13 Dec 19:27): kept to size around the spot they belong to (their left / top), not their own centre, so zoomed in they stay on it */
+.box .m, .box .chip, .box .applbl, .box .rdock, .box .epin, .box .gdev, .box .room { transform-origin: 0 0; }
 .box .room { scale: calc(var(--dfc-ui-room, var(--dfc-ui, 1)) * var(--dfzg, 1) / var(--dfz, 1)); }
 /* 0.14.9.41 zoom: the plan grows inside its frame; markers keep their size (/ --dfz); Fit while zoomed. */
 .fr.zoomable { touch-action: pan-x pan-y; } .fr.zoomable.zd { overflow: hidden; touch-action: none; }
@@ -1067,7 +1117,12 @@ svg.lines path.elbow { fill:none; stroke:#26a69a; stroke-width:2; }
 .escrub .etrack i.end { justify-content:center; text-align:center; line-height:1.1; padding:0 4px; font-size:11px; font-weight:600; overflow:hidden; border-radius:8px; background: var(--secondary-background-color, rgba(0,0,0,.05)); }
 .escrub .etrack i.end.on { background: var(--energy-grid-consumption-color, #488fc2); color:#fff; }
 .escrub .erange { position:absolute; left:0; top:0; width:100%; height:100%; margin:0; opacity:0; pointer-events:none; }
-.rpbar { margin: 10px 12px 2px; }
+.rpbar { margin: 0 12px; }
+/* CD56 (John 25 Dec 20:51): every row under the plan sits in this one area; the area alone sets the space above the
+   first row and between rows, the same in every overlay; no row brings vertical spacing of its own. */
+.below { display:flex; flex-direction:column; gap:6px; padding: 8px 0 2px; }
+.below > * { margin-top:0 !important; margin-bottom:0 !important; }
+.below > .bar, .below > .heatleg, .below > .llleg, .below > .legend { padding-top:0; padding-bottom:0; }
 .rpbar .rprail { border-radius:22px; background: color-mix(in srgb, var(--secondary-background-color, #eee) 80%, transparent); }
 .ovbar { --rpb: 34px; }
 .ovbar.sz-s { --rpb: 28px; }
@@ -1217,9 +1272,29 @@ svg.lines line.hub { stroke: var(--dfc-accent); stroke-width:1.6; stroke-dasharr
 /* 0.11 (#9): every marker is easy to hit: at least 44 px, invisible, also when it shows text only; its value label is tappable too. */
 .m::before { content:""; position:absolute; inset: min(-8px, calc(50% - 22px)); border-radius:50%; } /* 35: centred, at least 44 px and 8 px around */
 .m .val { pointer-events:auto; }
+/* mobile review #9 (23 Dec): on a touch screen every button of the card reaches at least 44 x 44 px under the finger */
+@media (pointer: coarse) { :where(button) { position: relative; } button:not(.m)::after { content:""; position:absolute; inset: min(0px, calc(50% - 22px)); border-radius: inherit; } }
 .m.on .ic { border-color: var(--dfc-c, var(--dfc-accent)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dfc-c, var(--dfc-accent)) 25%, transparent), 0 1px 6px rgba(0,0,0,.35); }
 .m.light.on .ic { background: color-mix(in srgb, var(--dfc-lc, #ffc107) 22%, var(--card-background-color, #fff)); color: color-mix(in srgb, var(--dfc-lc, #ffc107) 80%, #000 12%); box-shadow: 0 0 16px 2px color-mix(in srgb, var(--dfc-lc, #ffc107) 55%, transparent); border-color: var(--dfc-lc, #ffc107); }
+/* CD59: the border of a dimmable lamp: a 240 degree scale, 4 px on a 34 px marker, inwards; its lit part = the brightness */
+.m .ic.br, .m.light.on .ic.br { border-color: transparent; }
+.m .bri { --bc: var(--dfc-lc, #ffc107); --bt: color-mix(in srgb, var(--bc) 34%, #fff); position:absolute; inset:-2px; border-radius:50%; pointer-events:none; background: conic-gradient(from 240deg, var(--bc) 0 calc(var(--p) * 2.4deg), var(--bt) calc(var(--p) * 2.4deg) 240deg, transparent 240deg); --bw: max(3px, calc(var(--dfc-size) * .1177)); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - var(--bw)), #000 calc(100% - var(--bw) + .6px)); mask: radial-gradient(closest-side, transparent calc(100% - var(--bw)), #000 calc(100% - var(--bw) + .6px)); }
+.m .bri.off { --bc: #5f6168; --bt: #b4b5b9; }
+.m .bri::before, .m .bri::after { content:""; position:absolute; inset:0; transform: rotate(240deg); background: radial-gradient(circle at 50% calc(var(--bw) / 2), var(--bc) calc(var(--bw) / 2), transparent calc(var(--bw) / 2 + .5px)); }
+.m .bri::after { transform: rotate(calc(240deg + var(--p) * 2.4deg)); }
+.m .bri.none { background:#b4b5b9; } .m .bri.none::before, .m .bri.none::after { display:none; }
+/* CD58: the arc while a lamp is held */
+.m { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+/* the marker itself is what a finger holds: its icon changes while it is dimmed, and a touch dies with its target */
+.m.light .ic, .m.light .ic * { pointer-events:none; }
+.m.dm { z-index:9; opacity:1; } .m.dm .tip, .m.dm .val { opacity:0 !important; } .dmf { opacity:.3 !important; }
+.m .darc { position:absolute; left:50%; top:50%; width: calc(var(--dfc-size) * 3.3); height: calc(var(--dfc-size) * 3.3); min-width:104px; min-height:104px; transform: translate(-50%,-50%); pointer-events:none; }
+.m .darc svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; filter: drop-shadow(0 0 2px rgba(10,13,22,.9)) drop-shadow(0 0 5px rgba(10,13,22,.6)); }
+.m .darc line { stroke:#fff; stroke-opacity:.75; stroke-width:5; stroke-linecap:round; } .m .darc line.on { stroke: var(--dfc-lc, #ffb648); stroke-opacity:1; }
+.m .darc > b { font-style:normal; position:absolute; left:50%; bottom: calc(100% + 6px); transform: translateX(-50%); font-size:16px; line-height:30px; font-weight:600; min-width:44px; text-align:center; padding:0 9px; border-radius:16px; background:#1f2430; color:#fff; font-variant-numeric: tabular-nums; }
+.m .darc.dn > b { bottom:auto; top: calc(100% - 4px); }
 .m.glow .ic, .m.glow .val { opacity:0; }
+.m.dm .ic, .m.dm.glow .ic { opacity:1; transform: scale(1.12); border-color: var(--dfc-lc, #ffb648); } .m.dm .bri { display:none; }
 .m.noi .ic { display:none; }
 .bdg { position:absolute; top:-7px; right:-9px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; background: var(--dfc-c, var(--primary-color, #03a9f4)); color:#fff; font-size:10px; font-weight:600; line-height:16px; text-align:center; white-space:nowrap; box-shadow:0 0 0 2px var(--card-background-color, #fff); pointer-events:none; }
 .chip .bdg { top:-8px; right:-8px; }
@@ -1227,6 +1302,9 @@ svg.lines line.hub { stroke: var(--dfc-accent); stroke-width:1.6; stroke-dasharr
 .m.noi .bdg.nb { position:static; display:inline-block; }
 .m .xs, .chip .xs { display:flex; flex-direction:column; align-items:flex-start; gap:0; font-size: calc(var(--dfc-chipsize, 34px) * .3); line-height:1.25; }
 .m .xs { position:absolute; top: calc(100% + 2px); left:50%; transform: translateX(-50%); background: var(--dfc-chipbg); color: var(--dfc-chipfg); border:1px solid var(--dfc-chipborder); border-radius:8px; padding:2px 7px; white-space:nowrap; pointer-events:none; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+.m .xsn { display:flex; flex-direction:column; align-items:flex-start; background: var(--dfc-chipbg); color: var(--dfc-chipfg); border:1px solid var(--dfc-chipborder); border-radius:8px; padding:2px 7px; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+.m .xs.lxw { align-items:center; gap:3px; margin:2px 0; padding:0; background:none; border:0; box-shadow:none; } .m.er .xs.lxw { align-items:flex-end; } .m.el .xs.lxw { align-items:flex-start; } .m.dm .xs.lxw { opacity:0; }
+.lxr { padding:5px 9px; border-radius:12px; background: var(--dfc-chipbg); color: var(--dfc-chipfg); border:1px solid var(--dfc-chipborder); box-shadow:0 2px 8px rgba(0,0,0,.28); backdrop-filter: blur(4px); line-height:1.15; }
 .chip .xs { margin-top:2px; opacity:.85; }
 .m.eb .xs { top:auto; bottom: calc(100% + 2px); }
 .m.eb.hasx .tip { bottom:auto; top: calc(100% + 6px); }
@@ -1239,7 +1317,7 @@ svg.lines line.hub { stroke: var(--dfc-accent); stroke-width:1.6; stroke-dasharr
 .chip.cl2.cmp { gap:5px; padding: 4px 9px 4px 6px; }
 .chip.cl2.cmp .t { font-size: calc(var(--dfc-chipsize, 34px) * .42); font-weight:500; white-space:nowrap; }
 .chip.cl2.cmp .mw { font-size: calc(var(--dfc-chipsize, 34px) * .32); opacity:.8; }
-.m.dim .ic { opacity:.55; transform: scale(.82); }
+.m.dim .ic { opacity:.55; transform: scale(.82); } .m.dim .ic.br { opacity:.85; }
 .m.unavail .ic { opacity:.45; border: 2px dashed var(--secondary-text-color); }
 ha-card.ov-security .m.unavail .ic { opacity:1; border-color: var(--error-color, #e53935); color: var(--error-color, #e53935); }
 .m.motion.on .ic::after { content:''; position:absolute; inset:-2px; border-radius:50%; border:2px solid var(--dfc-c); animation: dfcpulse 1.8s ease-out infinite; }
@@ -1437,6 +1515,7 @@ ha-card.srail .dockrow.rail-dark .lslot button.layers { box-shadow:none; }
 @keyframes dfcFlow { from { background-position: 200% 0; } to { background-position: 0 0; } }
 @keyframes dfcApPulse { 0%, 100% { opacity:1; } 50% { opacity:.45; } }
 .applbl { position:absolute; z-index:4; transform: translate(-50%, calc(-100% - 30px)); display:flex; flex-direction:column; gap:2px; padding:5px 10px; border-radius:12px; border:1px solid var(--dfc-chipborder); background: var(--dfc-chipbg); color: var(--dfc-chipfg); font: 500 12px/1.3 var(--primary-font-family, sans-serif); white-space:nowrap; box-shadow:0 2px 8px rgba(0,0,0,.2); cursor:pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.applbl.below { transform: translate(-50%, 30px); }
 .applbl .ar { display:flex; align-items:center; gap:6px; }
 .applbl .ar i { width:8px; height:8px; border-radius:50%; flex:none; }
 .alist .arow { display:flex; align-items:center; gap:6px; }
@@ -1445,6 +1524,64 @@ ha-card.srail .dockrow.rail-dark .lslot button.layers { box-shadow:none; }
 .alist .nm { flex:1; display:flex; flex-direction:column; } .alist .nm small { color: var(--secondary-text-color); }
 .alist .mini { border:1px solid var(--divider-color); background:transparent; color:inherit; border-radius:8px; padding:4px 8px; cursor:pointer; font:inherit; font-size:12px; }
 canvas.heat { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+/* CD9-CD13: Light levels (Lights) */
+canvas.llev { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.llroom { position:absolute; transform: translate(-50%, 70%); pointer-events:none; display:flex; align-items:center; gap:5px; padding:2px 8px; border-radius:999px; background: var(--dfc-chipbg); color: var(--dfc-chipfg, var(--primary-text-color)); font-size: calc(var(--dfc-chipsize, 34px) * .32); white-space:nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.llroom i { width:9px; height:9px; border-radius:50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+.llspot { position:absolute; transform: translate(-50%, -50%); width: calc(var(--dfc-chipsize, 34px) * .95); height: calc(var(--dfc-chipsize, 34px) * .95); border-radius:50%; border: 2px dashed #f2a93b; background: rgba(30,34,48,.55); color:#f2a93b; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .55); z-index:3; }
+.llbar { box-sizing:border-box; width: calc(100% - 24px); max-width: 700px; margin: 0 auto; padding: 8px 12px; border-radius: 12px; background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--primary-text-color); display:flex; flex-direction:column; gap:6px; font-size:13px; }
+.llbar.slim { flex-direction:row; align-items:center; justify-content:center; gap:10px; padding: 6px 12px; }
+.llbar ha-icon { --mdc-icon-size:18px; flex:none; } .llbar > ha-icon, .llbar .llbh > ha-icon:first-child { color:#f2a93b; }
+.llbar .llbh { display:flex; align-items:center; gap:8px; } .llbar .llbh b { font-size:14px; } .llbar .sp { flex:1; }
+.llbar .llcnt { color: var(--secondary-text-color); font-size:12px; white-space:nowrap; } .llbar.slim .llcnt { font-size:13px; color: var(--primary-text-color); }
+.llbar .llreset { border:0; background:transparent; color: var(--dfc-accent, var(--primary-color)); font: inherit; font-size:12px; cursor:pointer; padding:2px 4px; white-space:nowrap; }
+.llbar .llx, .llbar .llrm { border:0; background:transparent; color: var(--secondary-text-color); cursor:pointer; padding:2px; display:flex; }
+.llbar .llbc { display:flex; align-items:center; gap:10px; }
+.llbar .llmt { display:grid; grid-template-columns: repeat(4, 1fr); gap:6px; }
+.llbar.row { flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px 10px; padding: 6px 10px; }
+.llbar.row .llmt { display:flex; gap:2px; padding:2px; border-radius:9px; background: var(--card-background-color, #fff); flex:none; }
+.llbar.row .llmt button { border:0; background:transparent; padding:4px 7px; border-radius:7px; }
+.llbar.row .llmt button.on { background: rgba(242,169,59,.18); }
+.llbar.row .lllm { min-width:0; font-size:16px; }
+.llbar.row input[type=range] { flex:1 1 90px; }
+.llbar.row .llsep { width:1px; align-self:stretch; background: var(--divider-color, rgba(127,127,127,.3)); }
+.llbar .llmt button { display:flex; flex-direction:row; align-items:center; justify-content:center; gap:5px; padding:4px 6px; white-space:nowrap; border-radius:9px; border:1px solid var(--divider-color, rgba(127,127,127,.3)); background: var(--card-background-color, #fff); color: var(--secondary-text-color); font: inherit; font-size:11.5px; cursor:pointer; }
+.llbar .llmt button ha-icon { color: inherit; --mdc-icon-size:16px; } .llbar .llmt button.on { border-color:#f2a93b; background: rgba(242,169,59,.16); color:#c77d12; } .llbar .llmt button.on ha-icon { color:#f2a93b; } .llbar .lllm { color:#f2a93b; font-size:18px; font-weight:600; min-width:78px; white-space:nowrap; }
+.llbar input[type=range] { flex:1; min-width:80px; margin:0; accent-color:#f2a93b; }
+.llbar .llp { display:flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap; } .llbar .lls { font-size:11.5px; color: var(--secondary-text-color); }
+.llspot.vl { border-style: solid; background: rgba(242,169,59,.22); cursor: grab; touch-action:none; }
+.llspot.vl.off { opacity:.5; background: rgba(30,34,48,.55); }
+.llspot.vl.sel { background:#f2a93b; color:#fff; box-shadow: 0 0 0 3px rgba(242,169,59,.35), 0 0 16px rgba(242,169,59,.7); }
+.lmenu .llpanel { margin: 0 4px 4px 30px; padding: 6px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.12)); display:flex; flex-direction:column; gap:2px; }
+/* CD60: a closed group (and "Back to the card's defaults" while nothing was changed) keeps the menu's width, no height */
+.lmenu .llpanel.shut, .lmenu .lrst.shut, .lmenu .lnight.shut { height:0; padding-top:0; padding-bottom:0; margin-top:0; margin-bottom:0; overflow:hidden; visibility:hidden; }
+.lmenu .llpanel.faint { opacity:.45; }
+.lmenu .lgr { display:flex; align-items:stretch; }
+.lmenu .lgr .leye { flex:none; width:auto; padding-right:5px; }
+.lmenu .lgr .lnm { flex:1 1 auto; padding-left:5px; white-space:nowrap; }
+.lmenu .lgr .lnm > span { flex:1 1 auto; }
+.lmenu .lgr .lct { font-style:normal; font-size:12px; line-height:1.35; padding:2px 7px; border-radius:9px; background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+.lmenu .lgr .lct.no { visibility:hidden; }
+.lmenu .lgr .lar { color: var(--secondary-text-color); }
+.lmenu .lgr button:hover { background:transparent; }
+@media (pointer: coarse) {
+  .lmenu > button, .lmenu .lgr button, .lmenu .llpanel button.chk, .lmenu .llseg button { min-height:48px; }
+  .lmenu .lgr .leye { width:44px; } .lmenu .lgr .lnm { margin-left:-4px; padding-left:0; }
+}
+.lmenu .llseg { display:flex; gap:2px; padding:2px; border-radius:9px; background: var(--card-background-color, #fff); margin-bottom:4px; }
+.lmenu .llseg button { flex: 1 1 auto; width:auto; justify-content:center; padding:5px 10px; border-radius:7px; font-size:13px; white-space:nowrap; color: var(--secondary-text-color); }
+.lmenu .llseg button.on { background: var(--dfc-accent, var(--primary-color)); color:#fff; }
+.lmenu .llpanel button.chk { padding: 4px 6px; }
+.lmenu .llpanel p { box-sizing:border-box; width:0; min-width: calc(100% - 12px); margin: 2px 6px 0; font-size:11.5px; line-height:1.35; color: var(--secondary-text-color); white-space:normal; }
+.llleg { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px 14px; padding: 6px 12px 2px; font-size:12.5px; color: var(--secondary-text-color); }
+.llleg .llt { display:flex; flex-direction:column; line-height:1.25; } .llleg .llt b { color: var(--primary-text-color); font-weight:600; } .llleg .llt i { font-style:normal; font-size:11.5px; }
+.llleg .llb { display:flex; flex-direction:column; gap:3px; width: min(260px, 60vw); } .llleg .bar { height:8px; border-radius:5px; }
+.llleg .tk { display:flex; justify-content:space-between; font-size:11.5px; }
+.llsimp { position:absolute; left:12px; top:12px; z-index:6; display:flex; align-items:center; gap:8px; padding:6px 6px 6px 10px; border-radius:12px; background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 2px 10px rgba(0,0,0,.25); --mdc-icon-size:20px; }
+.llsimp.rt, ha-card.narrow .llsimp.rt { left:auto; right:12px; }
+.llsimp .llx { border:0; background:transparent; color: var(--secondary-text-color); cursor:pointer; padding:4px; --mdc-icon-size:18px; }
+ha-card.narrow .llsimp { left:6px; top:6px; padding:3px 4px 3px 8px; gap:6px; --mdc-icon-size:16px; } ha-card.narrow .llsimp i { display:none; } ha-card.narrow .llsimp b { font-size:12px; }
+.llsimp ha-icon { color:#8fa3e8; } .llsimp span { display:flex; flex-direction:column; line-height:1.25; } .llsimp b { font-size:13px; } .llsimp i { font-style:normal; font-size:11px; color: var(--secondary-text-color); }
 .heatleg { display:flex; align-items:center; gap:16px; padding: 8px 12px 2px; font-size:12px; color: var(--secondary-text-color); }
 .cleanleg .cl { display:flex; align-items:center; gap:5px; white-space:nowrap; } .cleanleg .cl i { width:12px; height:12px; border-radius:3px; display:inline-block; }
 .heatleg .ht { text-transform:uppercase; letter-spacing:1.2px; font-weight:600; color: var(--primary-text-color); white-space:nowrap; }
@@ -1456,6 +1593,46 @@ canvas.heat { position:absolute; inset:0; width:100%; height:100%; pointer-event
 .heatleg .hop ha-icon { --mdc-icon-size:18px; }
 .heatleg .hop input { width:90px; accent-color: var(--dfc-accent); }
 .lcorner { position:absolute; z-index:5; }
+/* SP-1: the Sun path layer (gold #f4b43c, dark cards with white text, as in John's picture) */
+.sunp { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; z-index:2; }
+.sunp polyline { fill:none; stroke:#f4b43c; stroke-width:2.5px; vector-effect:non-scaling-stroke; stroke-dasharray:13 6 0.01 6; stroke-linecap:round; stroke-linejoin:round; filter: drop-shadow(0 0 1px rgba(0,0,0,.35)); }
+.sunh { position:absolute; transform:translate(-50%,-50%); pointer-events:none; z-index:2; display:flex; flex-direction:column; align-items:center; }
+.sunh i { width:9px; height:9px; border-radius:50%; background:#f4b43c; box-shadow:0 0 0 2px rgba(255,255,255,.9); }
+.sunh span { position:absolute; top:12px; white-space:nowrap; font-size:11px; font-weight:500; color:#fff; background:rgba(20,24,30,.72); padding:1px 6px; border-radius:7px; }
+.sunnow { position:absolute; width:40px; height:40px; transform:translate(-50%,-50%); pointer-events:none; z-index:3; }
+.sunnow svg { width:40px; height:40px; overflow:visible; filter: drop-shadow(0 0 8px rgba(255,190,60,.85)); }
+.sunnow line { stroke:#ffd66e; stroke-width:2.2; stroke-linecap:round; }
+.sunnow circle { fill:#ffc846; stroke:#fff0c8; stroke-width:1.5; }
+.sunchip { position:absolute; left:44px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:1px; padding:5px 9px; border-radius:9px; background:rgba(20,24,30,.78); border:1px solid rgba(244,180,60,.85); color:#fff; font-size:11px; line-height:1.25; white-space:nowrap; }
+.sunchip b { color:#f4b43c; font-size:13px; }
+.sunnow.l .sunchip { left:auto; right:44px; }
+.sunbox { position:absolute; left: calc(8px + var(--dfc-fl-l, 0px)); bottom: calc(8px + var(--dfc-fl-b, 0px)); z-index:5; display:flex; align-items:center; gap:12px; padding:6px 12px; border-radius:12px; background:rgba(20,24,30,.8); color:#fff; pointer-events:none; }
+.sunbox .sunit { display:flex; align-items:center; gap:6px; }
+.sunbox .sunit ha-icon { --mdc-icon-size:20px; color:#f4b43c; }
+.sunbox .sunit div { display:flex; flex-direction:column; line-height:1.15; }
+.sunbox .sunit span { font-size:10px; opacity:.75; }
+.sunbox .sunit b { font-size:12px; font-weight:500; white-space:nowrap; }
+.suncmp { position:absolute; right: calc(14px + var(--dfc-fl-r, 0px)); bottom: calc(14px + var(--dfc-fl-b, 0px)); z-index:5; width:46px; height:46px; border-radius:50%; background:rgba(20,24,30,.7); border:1.5px solid rgba(255,255,255,.8); pointer-events:none; }
+.suncmp svg { width:100%; height:100%; }
+/* SM-1: the moon (silver-blue, John's picture) */
+.moonp polyline { stroke:#a9c1e8; stroke-dasharray:10 7; }
+.sunh.moon i { background:#a9c1e8; }
+.moonnow svg, .mph svg { width:26px; height:26px; overflow:visible; filter: drop-shadow(0 0 7px rgba(170,200,255,.75)); }
+.moonnow { width:26px; height:26px; }
+.moonnow.wait { opacity:.45; }
+.moonnow .sunchip { left:34px; border-color: rgba(169,193,232,.85); } .moonnow.l .sunchip { left:auto; right:34px; }
+.moonnow .sunchip b { color:#a9c1e8; }
+svg circle.md { fill:#263040; stroke:none; } svg .ml { fill:#e8eefa; stroke:none; } svg circle.mo { fill:none; stroke:#dce4f5; stroke-width:1.2; }
+.moonbox .sunit ha-icon { color:#a9c1e8; }
+.mph svg { width:20px; height:20px; filter:none; display:block; }
+/* zoomed in, the sun layer has no purpose (John 17 Dec 23:04): it hides, the daylight in the rooms stays */
+.fr.zd .sunp, .fr.zd .sunh, .fr.zd .sunnow, ha-card:has(.fr.zd) .sunbox, ha-card:has(.fr.zd) .suncmp { display:none; }
+/* option B: in a corner group (Layers, the floor picker) they sit just above it, at their own side */
+.lcorner .sunbox { position:static; } .lcorner .suncmp, .fcorner .suncmp { position:relative; right:auto; bottom:auto; }
+.lcorner .sunbox { align-self:flex-start; } .lcorner .suncmp, .fcorner .suncmp { align-self:flex-end; margin-right:6px; }
+.fcorner:has(.suncmp) { display:flex; flex-direction:column-reverse; align-items:flex-end; gap:8px; }
+.suncmp polygon:first-child { fill:#fff; } .suncmp polygon:last-child { fill:#c8cdd7; }
+.suncmp span { position:absolute; left:50%; top:50%; font-size:12px; font-weight:700; line-height:1; color:#fff; text-shadow:0 0 3px rgba(20,24,30,.9); }
 .lcorner.top-right { top:8px; right:8px; } .lcorner.top-left { top:8px; left:8px; }
 .lcorner.bottom-right { bottom:8px; right:8px; } .lcorner.bottom-left { bottom:8px; left:8px; }
 .lcorner button.layers { width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; padding:0; cursor:pointer; border:1px solid var(--dfc-chipborder, rgba(0,0,0,.12)); background: var(--dfc-chipbg, rgba(255,255,255,.85)); color: var(--dfc-chipfg, var(--primary-text-color)); box-shadow:0 2px 8px rgba(0,0,0,.18); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
@@ -1464,9 +1641,11 @@ canvas.heat { position:absolute; inset:0; width:100%; height:100%; pointer-event
 .lmenu { position:absolute; left:0; top:0; z-index:6; min-width: 230px; box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain; background: var(--card-background-color, #fff); color: var(--primary-text-color); border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.35); padding: 10px 6px; font-size:14px; }
 .lmenu h4 { margin: 2px 10px 6px; font-size:13px; font-weight:500; color: var(--secondary-text-color); }
 .lmenu button { display:flex; align-items:center; gap:10px; width:100%; border:0; background:transparent; color:inherit; font: inherit; padding: 7px 10px; border-radius: 8px; cursor:pointer; text-align:left; --mdc-icon-size: 20px; }
-.lmenu button:hover { background: var(--secondary-background-color); }
-.lmenu button.dis { opacity:.45; cursor:default; }
-.lmenu button.dis:hover { background:transparent; }
+@media (hover: hover) and (pointer: fine) { .lmenu button:hover { background: var(--secondary-background-color); } }
+/* the Night row comes and goes with Light levels: it keeps its place in the width */
+.lmenu .lnight { display:flex; align-items:center; gap:10px; padding: 7px 10px; }
+.lmenu .lnight ha-icon { flex:none; } .lmenu .lnight span { white-space:nowrap; }
+.lmenu .lnight input { flex:1 1 90px; width:90px; min-width:90px; accent-color: var(--primary-color); }
 .lmenu button ha-icon.eye { color: var(--secondary-text-color); }
 .lmenu button.on ha-icon.eye { color: var(--dfc-accent); }
 .lmenu .sl { padding: 6px 10px 2px; display:flex; flex-direction:column; gap:4px; font-size:13px; }
@@ -1529,6 +1708,17 @@ canvas.heat { position:absolute; inset:0; width:100%; height:100%; pointer-event
 .kv { display:grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size:14px; }
 .kv span:nth-child(odd) { color: var(--secondary-text-color); }
 .kv span:nth-child(even) { text-align:right; }
+.kv .stk { color:#b8730a; font-weight:600; display:flex; flex-direction:column; } .kv .stk small { font-weight:500; font-size:12px; color: var(--secondary-text-color); }
+/* Thermal behaviour: the rooms' colours and labels, and the bar under the plan */
+svg.tbf { position:absolute; inset:0; width:100%; height:100%; } svg.tbf polygon { cursor:pointer; pointer-events:all; }
+.tbl { position:absolute; transform:translate(-50%,-50%); z-index:3; border:0; border-radius:9px; padding:4px 11px 5px; background:rgba(38,40,45,.86); color:#fff; font:inherit; display:flex; flex-direction:column; align-items:center; line-height:1.25; cursor:pointer; white-space:nowrap; box-shadow:0 1px 5px rgba(0,0,0,.25); } .tbl small { font-size:11px; opacity:.75; } .tbl b { font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; }
+.narrow .tbl { padding:2px 7px 3px; border-radius:7px; } .narrow .tbl small { font-size:9px; } .narrow .tbl b { font-size:12.5px; }
+.tbbar { box-sizing:border-box; display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:0 12px; padding:7px 12px 7px 9px; border-radius:10px; background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--primary-text-color); font-size:13.5px; }
+.tbbar .sg { display:flex; gap:2px; padding:2px; border-radius:9px; background: var(--card-background-color, #fff); } .tbbar button { font:inherit; color:inherit; border:0; background:transparent; cursor:pointer; } .tbbar .sg button { padding:5px 10px; border-radius:7px; white-space:nowrap; color: var(--secondary-text-color); display:flex; } .tbbar .sg button.on { background: var(--dfc-accent, var(--primary-color)); color:#fff; } .tbbar .sg ha-icon { --mdc-icon-size:18px; }
+.tbbar .rw { position:relative; } .tbbar .rg { border:1px solid var(--divider-color, rgba(127,127,127,.4)); border-radius:16px; padding:5px 12px; white-space:nowrap; } .tbbar .rg i { font-style:normal; font-size:11px; opacity:.7; }
+.tbbar .rm { position:absolute; left:0; bottom:calc(100% + 8px); z-index:9; min-width:210px; display:flex; flex-direction:column; gap:2px; padding:5px; border-radius:12px; background: var(--card-background-color, #fff); box-shadow:0 6px 24px rgba(0,0,0,.3); } .tbbar .rm button { display:flex; justify-content:space-between; gap:18px; padding:8px 10px; border-radius:8px; text-align:left; white-space:nowrap; } .tbbar .rm button.on { background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); } .tbbar .rm small { color: var(--secondary-text-color); font-size:12px; }
+.tbbar .sp { flex:1; } .tbbar .sc { display:flex; align-items:center; gap:7px; font-size:12px; color: var(--secondary-text-color); white-space:nowrap; } .tbbar .sc i { width:82px; height:7px; border-radius:4px; } .tbbar .dy { font-size:12px; color: var(--secondary-text-color); white-space:nowrap; }
+.popin.tbpop { width: min(400px, 100%); }
 .list button { display:flex; justify-content:space-between; gap:12px; width:100%; border:0; background:transparent; color:inherit; font: inherit; font-size:14px; padding: 10px 4px; border-bottom: 1px solid var(--divider-color); cursor:pointer; text-align:left; }
 .list button small { color: var(--secondary-text-color); }
 
@@ -1574,7 +1764,9 @@ canvas.heat { position:absolute; inset:0; width:100%; height:100%; pointer-event
 .chip.rd { padding: 5px 9px; }
 .chip.rd .tc, .chip.cl2 .tc { display:flex; flex-direction:column; align-items:flex-end; line-height:1.15; }
 .chip.rd .tc { align-items:center; }
-.chip.rd .t { font-size: calc(var(--dfc-chipsize, 34px) * .44); font-weight:500; white-space:nowrap; display:flex; align-items:center; gap:1px; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .38); }
+.chip.rd .lxs, .lxr .lxs { color:#f2a93b; margin-right:3px; } .chip.rd .lxs.dk, .lxr .lxs.dk { color:#8fa3e8; } /* CD3 / CD14: light readings in Lights */
+.chip.rd .lxu, .lxr .lxu { font-size:.62em; font-weight:400; opacity:.75; margin-left:2px; align-self:flex-end; padding-bottom:.12em; }
+.chip.rd .t, .lxr .t { font-size: calc(var(--dfc-chipsize, 34px) * .44); font-weight:500; white-space:nowrap; display:flex; align-items:center; gap:1px; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .38); }
 .chip.rd .h { font-size: calc(var(--dfc-chipsize, 34px) * .31); opacity:.8; white-space:nowrap; display:flex; align-items:center; gap:1px; --mdc-icon-size: calc(var(--dfc-chipsize, 34px) * .32); }
 .narrow .chip.cl2 .mw { display:none; }
 /* highlight from a popup list */
@@ -1597,12 +1789,14 @@ svg.lines line.hl { stroke-width: 4 !important; opacity: 1 !important; }
 .cov button, .covall button { width:34px; height:34px; border-radius:50%; border:1px solid var(--divider-color); background: var(--card-background-color,#fff); color: var(--primary-text-color); cursor:pointer; display:flex; align-items:center; justify-content:center; --mdc-icon-size: 20px; padding:0; }
 .cov input[type=range] { width: 90px; accent-color: var(--dfc-accent); }
 /* PP-1: the door / window popup (mockup opening-popup-v2) */
-.popin.oppop { width: min(460px, 100%); gap: 12px; }
+.popin.oppop { width: min(460px, 100%); gap: 10px; padding: 14px 18px 16px; align-self: flex-start; margin-top: clamp(0px, 2vh, 16px); } /* PH-1: starts higher, tighter */
 .oppop .ophead { display:flex; align-items:flex-start; gap:8px; } .oppop .ophead > span { flex:1; min-width:0; display:flex; flex-direction:column; } .oppop .ophead small { font-size:12px; color: var(--secondary-text-color); } .oppop .ophead b { font-size:18px; font-weight:500; }
+.oppop .ophead .opttl { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 10px; } .oppop .ophead .opst { font-style:normal; font-size:15px; font-weight:500; color: var(--secondary-text-color); } .oppop .ophead .opst.on { color: var(--dfc-accent, #03a9f4); } /* OH-1: the door or window itself, by its title */
 .oppop .ophead button { border:0; background:transparent; color: var(--secondary-text-color); font-size:22px; cursor:pointer; line-height:1; padding:2px 6px; }
-.oppop .opheadl { text-align:center; display:flex; flex-direction:column; gap:2px; } .oppop .opheadl b { font-size:21px; font-weight:500; } .oppop .opheadl small { font-size:12.5px; color: var(--secondary-text-color); display:flex; align-items:center; justify-content:center; gap:3px; --mdc-icon-size:15px; }
+/* PH-2 (John 21:06): the state in one line under the name */
+.oppop .opheadl { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; margin-top:-8px; } .oppop .opheadl b { font-size:14.5px; font-weight:600; } .oppop .opheadl + .oplbl, .oppop .opheadl + .optabs { margin-top:-2px; } .oppop .opheadl small { font-size:13.5px; color: var(--secondary-text-color); display:flex; align-items:center; justify-content:center; gap:3px; --mdc-icon-size:15px; }
 /* FT-1 (John 12 Dec 18:58): the popup fits the card without scrolling: the frame gives way first (186 px, at least 96) */
-.popin.oppop > * { flex-shrink:0; } .popin.oppop > .opfr { flex: 0 1 186px; min-height: 96px; }
+.popin.oppop > * { flex-shrink:0; } .popin.oppop > .opfr { flex: 0 1 214px; min-height: 110px; }
 .oppop .opfr { display:flex; gap:6px; padding:8px; border-radius:18px; background: var(--secondary-background-color, rgba(127,127,127,.12)); }
 .oppop .ophalf { position:relative; flex:1; height:auto; border-radius:12px; overflow:hidden; background: linear-gradient(135deg, #dcefff, #a9d3f5); }
 .oppop.nt .ophalf { background: linear-gradient(135deg, #3d5689, #26355b); } /* SH-2: as the plan, light blue by day, dark blue in the evening look */
@@ -1620,6 +1814,7 @@ svg.lines line.hl { stroke-width: 4 !important; opacity: 1 !important; }
 .oppop .opsens { border-top: 1px solid var(--divider-color); padding-top:8px; } .oppop .opsens summary { list-style:none; display:flex; align-items:center; gap:10px; cursor:pointer; font-size:14px; } .oppop .opsens summary::-webkit-details-marker { display:none; } .oppop .opsens summary > span:nth-child(2) { flex:1; display:flex; flex-direction:column; } .oppop .opsens summary small { font-size:12.5px; color: var(--secondary-text-color); }
 .oppop .opsi { width:28px; height:28px; border-radius:8px; background: var(--secondary-background-color, rgba(127,127,127,.12)); display:flex; align-items:center; justify-content:center; --mdc-icon-size:16px; } .oppop .opsens[open] .ch { transform: rotate(180deg); }
 .oppop .opsr { display:flex; align-items:center; gap:8px; width:100%; border:0; border-top:1px solid var(--divider-color); background:transparent; color: var(--primary-text-color); font: inherit; font-size:14px; padding:8px 2px; cursor:pointer; text-align:left; --mdc-icon-size:16px; } .oppop .opsr span { flex:1; } .oppop .opsr small { font-size:12.5px; color: var(--secondary-text-color); } .oppop .opsr small.on, .oppop .opsr ha-icon.on { color: var(--dfc-accent, #03a9f4); } .oppop .opsr ha-icon.ok { color: var(--success-color, #43a047); }
+.oppop .mis, .oppop .opsr ha-icon.mis { color: #e0453a; } .oppop .opheadl small .mis { display:inline-flex; align-items:center; gap:3px; font-weight:600; } /* SM-1: the alert red of the plan */
 .oppop .opsens > .opsr:first-child { border-top:0; }
 /* FM-1: Shutter · Inside, one frame at a time */
 .oppop .optabs { display:flex; gap:4px; padding:3px; border-radius:12px; background: var(--secondary-background-color, rgba(127,127,127,.12)); align-self:center; }
@@ -1631,13 +1826,18 @@ svg.lines line.hl { stroke-width: 4 !important; opacity: 1 !important; }
 .oppop .opin.dark .cvr .opsl { background: #ddd4c4; }
 .oppop .opin .cvr .opedge { background:#b7ab98; }
 .oppop .opin .oprod { position:absolute; left:0; right:0; top:0; height:7px; background:#9a9da2; z-index:1; }
-.oppop .opin .cvc .opsl { top:7px; bottom:0; height:auto; transition: width .35s; background: repeating-linear-gradient(90deg, #a99c86 0 3px, #dcd0ba 3px 9px, #b8ab95 9px 12px) left top; opacity:.95; }
+.oppop .opin .cvc .opsl { top:7px; background: repeating-linear-gradient(90deg, #a99c86 0 3px, #dcd0ba 3px 9px, #b8ab95 9px 12px) left top; opacity:.95; }
 .oppop .opin.dark .cvc .opsl { background: repeating-linear-gradient(90deg, #5f584c 0 3px, #8a8172 3px 9px, #6d665a 9px 12px) left top; opacity:1; }
 .oppop .opin .cvc.l .opsl { background-position: right top; } /* the folds hang from the moving edge, so the whole curtain moves */
 .oppop .opin .cvc.r .opsl { left:auto; right:0; background-position: left top; }
-.oppop .opin .cvc .ophd { top:50%; margin-top:-17px; margin-left:0; transform: translateX(-50%); transition: left .35s, right .35s; }
-.oppop .opin .cvc.r .ophd { left:auto; transform: translateX(50%); }
 .oppop .shrng.h { writing-mode: horizontal-tb; cursor: ew-resize; }
+/* SL-1: what moves sideways (a curtain, a sliding shutter): its width from its own side, the handle on its moving edge */
+.oppop .hz .opsl { bottom:0; height:auto; transition: width .35s; }
+.oppop .hz.r .opsl { left:auto; right:0; }
+.oppop .hz .ophd { top:50%; margin-top:-17px; margin-left:0; transform: translateX(-50%); transition: left .35s, right .35s; }
+.oppop .hz.r .ophd { left:auto; transform: translateX(50%); }
+.oppop .hz .opedge { top:0; bottom:0; width:5px; height:auto; margin-left:-5px; transition: left .35s, right .35s; }
+.oppop .hz.r .opedge { left:auto; margin:0 -5px 0 0; }
 @media (prefers-reduced-motion: reduce) { .oppop .opsl, .oppop .opedge, .oppop .ophd { transition:none; } }
 .covall { display:flex; align-items:center; gap:8px; justify-content:flex-end; font-size:13px; color: var(--secondary-text-color); }
 .conn-list button { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; border:0; background:transparent; color:inherit; font: inherit; font-size:14px; padding: 8px 4px; border-bottom: 1px solid var(--divider-color); cursor:pointer; text-align:left; }
@@ -1647,3 +1847,5 @@ svg.lines line.hl { stroke-width: 4 !important; opacity: 1 !important; }
 
 
 export { APPL_COL, APPL_ICON, APPL_KINDS, APPL_TYPES, CARD_CSS, CARD_STATE, E_COLORS, HEAT_STOPS, LIVE_KEY, NIGHT_DEFAULT, PIC_CSS, PIC_LOOK, PIC_OFF, STATIC_BASE, XMAS_CSS, XMAS_DUR, XMAS_MULTI, XMAS_OLD, _cardSigned, _zhaCache, airGeom, ambientTemp, applGuess, applPhase, areaSensor, bulbRgb, cardSign, colourRgb, defaultShape, dfcCat, dfcHidden, fmtKwh, fmtW, guessOpenAs, heatRgb, impossibleReading, inPoly, isPower, kindOf, lightRgb, openKind, phUnits, phantomSummary, picMarkup, picSizeFlow, planSensors, polysOverlap, polysTouch, poolSvg, powerW, screenPoly, segsCross, shapeEllipses, shapeGroup, shapesSvg, signalTone, tapKind, timesFactor, xmasBulbs, xmasCm, xmasDims, xmasGlowCm, xmasHaloRgb, xmasRgb, xmasRooms, xmasSvg, zhaDevices, roomLinks, wallSight };
+
+export { LM_T, lmFall, luxKind, luxLit, plainNum, wallMask };

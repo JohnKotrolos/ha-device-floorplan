@@ -1,3 +1,4 @@
+import { dfT } from "./../i18n/i18n.js";
 import { dfInApp } from "./00-head.js";
 import { clamp } from "./00-head.js";
 import { dfFlatShape } from "./00b-shape-arc.js";
@@ -136,7 +137,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
    * remembers how it opened; leaving it changed asks first. Its fields (text, choices) And its draft count. */
   _dlgSig(d) {
     const skip = new Set(["step", "max", "stMenu", "stForm", "scaleOpen", "scaleSnap", "chk", "chkFor", "err", "ret", "back", "_snap", "_leave", "saved", "moved", "busy", "w0", "measured", "hl", "hsel"]);
-    return JSON.stringify(Object.keys(d).filter((k) => !skip.has(k) && typeof d[k] !== "function").sort().map((k) => [k, d[k]]));
+    // Keys starting with "_" are the window's own working state (its zoom and pan, the snapshot): never a change
+    return JSON.stringify(Object.keys(d).filter((k) => !skip.has(k) && k[0] !== "_" && typeof d[k] !== "function").sort().map((k) => [k, d[k]]));
   },
 
   _dlgDirty(d) {
@@ -150,12 +152,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _closeDialog() {
     const dlg = this.s.dialog;
-    if (dlg && !dlg._leave && (dlg.type === "prop" || dlg.type === "sitedisp") && this._dlgDirty(dlg)) {
+    if (dlg && !dlg._leave && ["prop", "sitedisp", "outside"].includes(dlg.type) && this._dlgDirty(dlg)) {
       const wiz = dlg.type === "prop" && !dlg.single && !(this.property && this.property.done);
-      const title = { name: "Property settings", floors: "Buildings & floors", align: "Building alignment" }[dlg.single] || (dlg.type === "sitedisp" ? "Site plan display" : "Build your property");
+      const title = { name: dfT("ed.head.property_settings"), floors: dfT("ed.act.buildings_and_floors"), align: dfT("ed.head.building_alignment"), north: dfT("ed.head.property_orientation") }[dlg.single] || ({ sitedisp: dfT("ed.head.site_plan_display"), outside: dfT("ed.act.outside_temperature") }[dlg.type] || dfT("ed.head.build_your_property"));
       this.s.dialog = wiz
-        ? { type: "confirm", act: "dlgleave", ok: "Leave", no: "Keep editing", title: "Leave without finishing?", text: `Your property isn't set up until you press Finish.${dlg.cut ? ` ${dlg.hname || "House"} stays as its own floorplan.` : ""}`, ret: dlg }
-        : { type: "confirm", act: "dlgleave", ok: "Discard", no: "Keep editing", title: "Discard changes?", text: `Your changes in ${title} aren't saved.`, ret: dlg };
+        ? { type: "confirm", act: "dlgleave", ok: dfT("ed.act.leave"), no: dfT("ed.act.keep_editing"), title: dfT("ed.act.leave_without_finishing"), text: (dlg.cut ? dfT("ed.act.your_property_isn_t_set_up", { hname: dlg.hname || dfT("ed.act.house") }) : dfT("ed.act.your_property_isn_t_set_up_2")), ret: dlg }
+        : { type: "confirm", act: "dlgleave", ok: dfT("ed.act.discard"), no: dfT("ed.act.keep_editing"), title: dfT("ed.act.discard_changes"), text: dfT("ed.act.your_changes_in_aren_t_saved", { title }), ret: dlg };
       return this._render();
     }
     // 0.14.9.12: back to the menu the dialog came from (Save and done close everything: they set dialog = null).
@@ -168,9 +170,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     const back = this.s.dialog && this.s.dialog.back;
     const ret = this.s.dialog && this.s.dialog.ret; // 0.15: a step opened from the Property wizard goes back to it
+    const rf = this.s.dialog && this.s.dialog._retForm; // …or Floor settings, with what was typed there
     this.s.dialog = ret || null;
     if (back) this.s.menu = back;
-    this.s.form = null;
+    this.s.form = rf || null;
     this._render();
   },
 
@@ -318,9 +321,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
     });
     const placed = targets.length - left;
-    const msgs = [`${placed} devices placed in their rooms (approximate).`];
-    if (left) msgs.push(`${left} couldn't be placed: their room pin is inside another room. Move the pin or place them by hand.`);
-    if (noShape.size) msgs.push(`${noShape.size === 1 ? "1 room has" : `${noShape.size} rooms have`} no shape: placed near the pin. Draw a shape for an exact fit.`);
+    const msgs = [dfT("ed.act.devices_placed_in_their_rooms_approximate", { n: placed })];
+    if (left) msgs.push(dfT("ed.act.couldn_t_be_placed_their_room", { left }));
+    if (noShape.size) msgs.push((dfT("ed.act.rooms_have_no_shape_placed_near", { n: noShape.size })));
     this._toast(msgs.join(" "));
   },
 
@@ -408,7 +411,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     await this._setSkipped(ids, true);
     this.s.sel = null;
     this._render();
-    this._toast(`${ids.length} devices skipped. Devices already on the plan were kept.`);
+    this._toast(dfT("ed.act.devices_skipped_devices_already_on_the", { n: ids.length }));
   },
 
   async _unskip(id) {
@@ -453,7 +456,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     });
     Object.assign(s, { ask: false, skipAuto: false, m1: null, m2: null, mh: null, lenInput: "", refSel: null });
     this._render();
-    if (replaced) this._toast(`${dir === "h" ? "Horizontal" : "Vertical"} reference replaced`);
+    if (replaced) this._toast((dir === "h" ? dfT("ed.act.horizontal_reference_replaced") : dfT("ed.act.vertical_reference_replaced")));
     // 0.8.2: a later floor just got its scale: offer to align it with the house floor (once per visit).
     const p = this._plan();
     const ref = this._laterFloor(p);
@@ -470,5 +473,3 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
   },
 });
-
-export {};

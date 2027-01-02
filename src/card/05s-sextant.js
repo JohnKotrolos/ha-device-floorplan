@@ -1,3 +1,4 @@
+import { dfT } from "./../i18n/i18n.js";
 // 0.14.9.43: a person's position from Sextant, chosen per person in
 // People ("Position from Sextant") as their first source. The integration asks Sextant and maps its metres onto
 // our plans (device_floorplan/sextant); one fetch for every card on the page, every few seconds while needed.
@@ -36,7 +37,7 @@ function dfSextantChoices(hass) {
   const out = [];
   for (const e of Object.keys(st)) {
     const m = e.match(/^sensor\.(.+)_sextant_person_location$/);
-    if (m && st[`person.${m[1]}`]) out.push({ value: `person.${m[1]}`, label: `${(st[`person.${m[1]}`].attributes || {}).friendly_name || m[1]} (Sextant person)` });
+    if (m && st[`person.${m[1]}`]) out.push({ value: `person.${m[1]}`, label: dfT("sx.person", { name: (st[`person.${m[1]}`].attributes || {}).friendly_name || m[1] }) });
   }
   for (const e of Object.keys(st)) {
     const m = e.match(/^sensor\.(.+)_sextant_location$/);

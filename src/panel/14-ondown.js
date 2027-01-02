@@ -1,3 +1,4 @@
+import { dfNum, dfT } from "./../i18n/i18n.js";
 import { EPTS, SVG, airGeom, clamp, clone, esc, ptInPoly } from "./00-head.js";
 import { dfPtRest, dfSideMid } from "./00b-shape-arc.js";
 import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
@@ -53,6 +54,21 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (dwv) {
       e.preventDefault();
       this._gesture = { kind: "dwdiv", i: Number(dwv.dataset.dwdiv), id: String(s.sel || "").slice(3), start, moved: false, snap: this._snap() };
+      try { this._vp.setPointerCapture(e.pointerId); } catch (_e) { /* fine */ }
+      return;
+    }
+    const hte = e.target.closest("[data-htend]");
+    if (hte) {
+      e.preventDefault();
+      this._gesture = { kind: "htend", which: hte.dataset.htend, start, moved: false, snap: this._snap() };
+      try { this._vp.setPointerCapture(e.pointerId); } catch (_e) { /* fine */ }
+      return;
+    }
+    const htl = e.target.closest("[data-htline]");
+    if (htl) {
+      e.preventDefault();
+      const r = ((this._heatRec(s.sel) || {}).rads || []).find((x) => s.heatSel && x.id === s.heatSel.r);
+      if (r) this._gesture = { kind: "htend", which: "line", start, moved: false, snap: this._snap(), p0: this._pt(e), geo: { x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2 } };
       try { this._vp.setPointerCapture(e.pointerId); } catch (_e) { /* fine */ }
       return;
     }
@@ -246,6 +262,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         keep.r = Math.max(1, Math.abs(side));
       }
       pos.air = keep;
+      this._renderOverlay();
+      return;
+    }
+    if (g.kind === "htend") {
+      if (g.which === "line" && !g.moved && Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) < 4) return;
+      g.alt = e.altKey;
+      this._heatEndMove(g, this._pt(e));
       this._renderOverlay();
       return;
     }
@@ -466,7 +489,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._render();
       } else if (g.kind === "rl") {
         s.refSel = s.refSel === g.i ? null : g.i;
-        s.refLen = this.work.refs[g.i].length.toFixed(2);
+        s.refLen = dfNum(this.work.refs[g.i].length, 2);
         this._render();
         setTimeout(() => {
           const i = this.shadowRoot.getElementById("reflen");
@@ -487,6 +510,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._render();
       return;
     }
+    if (g.kind === "htend") return this._heatEndDone(g);
     if (g.kind === "dwend" || g.kind === "dwmove") {
       // a new opening is not on the plan yet (no undo step); a stored one is, and the bars it made follow it
       if (g.id === "__draft") {
@@ -509,7 +533,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       // 0.15.10: the light's centre dropped onto its marker: glued again (they move together)
       if (g.kind === "lh" && g.which === "c" && g.moved) {
         const pos = this.work.positions[g.id], l = pos && pos.light;
-        if (l && Number.isFinite(l.cx) && this._lightAway(pos) < 18) { delete l.cx; delete l.cy; this._toast("The light is on its marker again: they move together"); }
+        if (l && Number.isFinite(l.cx) && this._lightAway(pos) < 18) { delete l.cx; delete l.cy; this._toast(dfT("ed.act.the_light_is_on_its_marker")); }
       }
       if (g.moved) {
         this._pushUndo(g.snap);
@@ -541,7 +565,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         this._scheduleSave();
         s.sel = `ph:${g.dropTo.id}`;
         this._render();
-        this._toast(`${d ? d.name : "Device"} added to ${ph.name || "the phantom"} · it stays where it is`);
+        this._toast((d ? dfT("ed.act.added_to_it_stays_where_it", { name: d.name, name2: ph.name || dfT("ed.act.the_phantom") }) : dfT("ed.act.device_added_to_it_stays_where", { name: ph.name || dfT("ed.act.the_phantom") })));
         return;
       }
       const target = this._bondLeader(g.dropTo.id);
@@ -577,7 +601,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           const d = this.byId.get(g.id);
           this._scheduleSave();
           this._render();
-          this._toast(`${d ? d.name : "Device"} removed from the plan`);
+          this._toast((d ? dfT("ed.act.removed_from_the_plan", { name: d.name }) : dfT("ed.act.device_removed_from_the_plan")));
         } else {
           // 0.15.8: a room leaves the plan with its shape (as with the × and the list's menu)
           delete this.work.anchors[g.id];
@@ -587,7 +611,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
           const a = this.areaById.get(g.id);
           this._scheduleSave();
           this._render();
-          this._toast(EPTS[g.id] ? `${EPTS[g.id][0]} removed from the plan` : `${a ? a.name : "Room"} removed from the plan`);
+          this._toast(EPTS[g.id] ? dfT("ed.rooms.removed_from_the_plan", { v: EPTS[g.id][0] }) : (a ? dfT("ed.act.removed_from_the_plan", { name: a.name }) : dfT("ed.act.room_removed_from_the_plan")));
         }
       } else this._render(); // anywhere else outside the plan: snaps back
       return;
@@ -711,7 +735,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const t = mk.querySelector(".tip");
       if (t) {
         mk._tip0 = t.innerHTML;
-        t.textContent = to.kind === "ph" ? "Drop to add it to this phantom" : "Drop here: same spot";
+        t.textContent = to.kind === "ph" ? dfT("ed.act.drop_to_add_it_to_this") : dfT("ed.act.drop_here_same_spot");
       }
     }
   },
@@ -756,6 +780,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._render();
       return;
     }
+    if (s.placingBox && s.placingBox.startsWith("heat:")) return this._heatPlanClick(p); // a radiator's two ends
     if (s.placingBox) {
       const [id, eid] = s.placingBox.split("|");
       const pt = { x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 };
@@ -785,7 +810,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         Object.assign(s, { m2: this._snapPoint(s.m1, p, e.altKey), mh: null });
         // With one direction measured, offer its estimate for this line (#38): overwrite or keep.
         const est = this._scale().x ? this._distM(s.m1, s.m2) : null;
-        s.lenInput = est ? est.toFixed(2) : "";
+        s.lenInput = est ? dfNum(est, 2) : "";
       }
       this._render();
       if (s.m2) setTimeout(() => {
@@ -812,7 +837,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const d = this.byId.get(id);
     this._flash(id);
     this._render();
-    this._toast(`✓ ${d ? d.name : "Device"} placed`);
+    this._toast((d ? dfT("ed.act.placed", { name: d.name }) : dfT("ed.act.device_placed")));
   },
 
   _renderOverlay(withControls = false) {
@@ -920,7 +945,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (st === "elsewhere") {
       this.s.sel = d.id;
       this._render();
-      this._toast(`${d.name} is on another floor. Use “Move to this floor” first.`, false);
+      this._toast(dfT("ed.act.is_on_another_floor_use_move", { name: d.name }), false);
       return;
     }
     this._change(() => this._placeAt(d.id, p));
@@ -929,5 +954,3 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     this._placedFeedback(d.id);
   },
 });
-
-export {};

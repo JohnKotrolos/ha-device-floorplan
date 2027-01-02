@@ -2,7 +2,10 @@
   "domain": "device_floorplan",
   "name": "Device Floorplan",
   "after_dependencies": [
-    "camera"
+    "camera",
+    "mqtt",
+    "recorder",
+    "weather"
   ],
   "codeowners": [
     "@JohnKotrolos"
@@ -23,5 +26,5 @@
   "issue_tracker": "https://github.com/JohnKotrolos/ha-device-floorplan/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.16.0"
+  "version": "0.17.0"
 }

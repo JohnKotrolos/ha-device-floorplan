@@ -1,366 +1,587 @@
-<p align="center"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/icon.png" width="96" alt="Device Floorplan icon"></p>
-
-# <b>D</b>evice <b>F</b>loorplan
-
-[![Release](https://img.shields.io/github/manifest-json/v/JohnKotrolos/ha-device-floorplan?filename=custom_components%2Fdevice_floorplan%2Fmanifest.json&label=release&color=4CAF50)](https://github.com/JohnKotrolos/ha-device-floorplan/releases)
-[![Marketplace: default](https://img.shields.io/badge/Marketplace-default-41BDF5)](#install)
-[![Docs](https://img.shields.io/badge/docs-guide-blue)](https://johnkotrolos.github.io/ha-device-floorplan/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/JohnKotrolos/ha-device-floorplan/blob/main/LICENSE)
+<!-- ha-marketplace:exclude-start -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/icon.png" width="96" alt="Device Floorplan icon">
+</p>
+<!-- ha-marketplace:exclude-end -->
+<h1 align="center"><b>D</b>evice <b>F</b>loorplan</h1>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/hero.webp" width="100%" alt="Device Floorplan with Home Replay: Live, Cleaning, Comfort, Energy and Network on one floorplan, replayed at Yesterday 20:30">
+  <a href="https://github.com/JohnKotrolos/ha-device-floorplan/releases">
+    <img src="https://img.shields.io/github/manifest-json/v/JohnKotrolos/ha-device-floorplan?filename=custom_components%2Fdevice_floorplan%2Fmanifest.json&label=release&color=4CAF50" alt="Release">
+  </a>
+  <a href="#install">
+    <img src="https://img.shields.io/badge/Marketplace-default-41BDF5" alt="Marketplace">
+  </a>
+  <a href="https://johnkotrolos.github.io/ha-device-floorplan/">
+    <img src="https://img.shields.io/badge/docs-guide-blue" alt="Documentation">
+  </a>
+  <a href="https://github.com/JohnKotrolos/ha-device-floorplan/blob/main/LICENSE">
+    <img src="https://img.shields.io/badge/license-MIT-green" alt="License">
+  </a>
 </p>
-<p align="center"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/release-15.webp" width="100%" alt="Device Floorplan Release 15"></p>
 
-With Device Floorplan (DF), put your Home Assistant devices on **your own floorplan** and see your home alive:
-lights glowing in their real colour and staying inside their room, the AC blowing,
-the TV glowing, the washer telling you it's done, **your robot vacuum cleaning room
-by room**, people in their rooms, the Zigbee mesh drawn over your walls. No custom cards to combine, no templates, no YAML:
-upload your picture (or start from a sample plan), drag your rooms onto it, press
-**Auto-place** and fine-tune by dragging.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/hero.webp" width="100%" alt="Device Floorplan with Home Replay: Live, Cleaning, Comfort, Energy and Network on one floorplan">
+</p>
 
-📖 **Full guide:** https://johnkotrolos.github.io/ha-device-floorplan/
+<h3 align="center">
+  Put your real devices on your floorplan and bring your smart home to life.
+</h3>
 
-🎮 **Live demo:** https://johnkotrolos.github.io/ha-device-floorplan/demo/
+<p align="center">
+  No YAML. No SVG editing. No programming required.
+</p>
+<p align="center">
+  <strong>Available in five languages</strong><br>
+  English · Ελληνικά · Deutsch · Українська · 简体中文
+</p>
+<p align="center">
+<!-- ha-marketplace:exclude-start -->
+  <a href="#install"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/download.svg" width="20" align="middle"> Install</a>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+<!-- ha-marketplace:exclude-end -->
+  <a href="https://johnkotrolos.github.io/ha-device-floorplan/demo/"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/circle-play.svg" width="20" align="middle"> Live demo</a>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://johnkotrolos.github.io/ha-device-floorplan/"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/book-open.svg" width="20" align="middle"> Documentation</a>
+</p>
 
-## What makes it different
+<br>
 
-### Your home, alive on the plan
+<p align="center">
+  <a href="https://github.com/JohnKotrolos/ha-device-floorplan/releases/latest">
+    <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/release-17.webp" width="100%" alt="Device Floorplan latest release">
+  </a>
+</p>
 
-- **Light that behaves like light**: every lamp glows in its real colour and brightness,
-  shaped like the fixture (bulb, spot, strip, panel, wall lamp) and **stopped by walls**:
-  it fills its room and spills only where rooms are open to each other.
-- **Devices that show they are working**: the AC blows an animated air flow in its real
-  direction (cooling, heating, drying), TVs glow while they play, washers, dryers and
-  dishwashers show their progress and say **"Done · tap to unload"**.
-- **Day & night**: at night the plan darkens and only what's on glows; by day daylight
-  comes in through windows and shutters, and a room gets darker the more its shutters close.
-- **Doors, windows and shutters as bars** on the walls: open, closed, how far a shutter is down.
-- **Your robot vacuum, live**: it moves on your plan while it cleans and draws its path;
-  every room shows when it was last cleaned, turns amber when it's due again, and
-  **Clean now** sends the robot to just that room.
-- **Motion** makes a room pulse, **people** appear in the room they are in.
+**D**evice **F**loorplan (DF) transforms your own floorplan into an interactive Home Assistant dashboard for **desktop, wall panel and mobile**.
 
-### Overlays: one plan, many views
+Watch your lights glow in their real colours, doors swing, shutters roll, curtains move, air conditioners blow and TVs glow.
 
-- **Live** (what's happening now), **Lights**, **Comfort** (a temperature and humidity
-  **heatmap** that flows between open rooms), **Security**, **Network** and **Health**
-  (batteries, offline devices), plus **your own overlays** with the device types you choose.
-- **Cleaning**: works with Valetudo out of the box and with Xiaomi, Dreame, Roborock, Ecovacs,
-  TapoVac-ADV (Tapo robot vacuums) and other map integrations; a room counts as cleaned only when the robot really did it, and a
-  `due` list on the plan sensor lets an automation clean what is due.
-- **Network map**: the Zigbee mesh (ZHA) with roles, links and link quality, Wi-Fi and LAN
-  from your router, and the devices on other floors as faint markers.
-- **One marker per device per overlay**, and you decide what it shows: the leading value,
-  extra readings, a badge, the icon, what a tap does.
+Follow **your robot vacuum as it cleans**, see when your washing machine finishes, find your family members in their rooms and explore your Zigbee mesh drawn over your floorplan.
 
-### Home Replay: your home, now, replayed
+See what's running, control your devices, discover what needs your attention and watch how your home changes throughout the **day and night**.
 
-- Go back up to **48 hours** and watch the plan play it back: lights, doors, motion,
-  temperatures, the robot and people, where they happened. Play, pause, change speed,
-  or drag to any moment; tap the time to pick an exact day and minute.
-- **Every overlay has its own timeline**: events in Live, lights on, the average room
-  temperature with heating and cooling in Comfort, openings and motion in Security,
-  offline devices and low batteries in Health, robot runs in Cleaning, drops in Network.
-- Nothing is switched in the past: one tap on **← Now** brings you back.
+**Your home. Your devices. Your floorplan.**
 
-### Made for dashboards and wall panels
+## More than a floorplan
 
-- **The Overlay Bar**: next to the plan (above, below, left, right) or as a **Side Rail**
-  over the full height of the card. Pill, tile or circle buttons, contrast that follows
-  light and dark mode, and a status on each button (a dot, a count, a value, an icon that
-  turns green while the printer prints).
-- **Shortcuts** in the same bar: open a dashboard page, a popup on this browser only,
-  run any action, reload the page. Overlay buttons can do something else on hold.
-  The bar can be the **menu of your whole wall panel**.
-- **Several floors** in one card, with a floor switcher; one frame for the whole house so
-  floors line up and switching doesn't jump.
-- The plan **fits the card exactly**: top-aligned in fixed-height cards, never stretched,
-  with a live preview at your panel's real size in the card editor.
-- A **chip card** for your top bar, and an action to switch overlays from other cards.
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/DF-mobile-dark.png">
+  <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/DF-mobile-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/DF-dark.png">
+  <img width="100%" src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/DF-light.png" alt="Upload a floorplan, mark rooms and place devices. Re-Shape detects walls without pins, finds doors and windows, and traces rooms from Room Pins. Home Assistant supplies live data and receives commands for spatial intelligence, energy monitoring, interactive dashboards, Home Replay and AI and automations.">
+</picture>
+
+**What makes Device Floorplan different?**
+
+<table width="100%">
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/overlay-live.svg" width="32" height="32" align="middle" alt="">
+      <strong>A floorplan that understands your home</strong>
+      <p>Automatically recognises walls and room boundaries, bringing realistic lighting, shadows and day/night effects to your floorplan.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/feature-doors-windows.svg" width="32" height="32" align="middle" alt="">
+      <strong>A home that moves</strong>
+      <p>Doors swing, windows slide, shutters roll and curtains move in real time. Interact with them directly on your floorplan.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/feature-lightbulb.svg" width="32" height="32" align="middle" alt="">
+      <strong>Devices that come to life</strong>
+      <p>Real light colours and brightness, animated AC airflow, glowing radiators, underfloor heating, TV glow, appliance progress and live cameras.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/overlay-cleaning.svg" width="32" height="32" align="middle" alt="">
+      <strong>Your robot vacuum, live</strong>
+      <p>Follow your robot's path, explore cleaning history and send it to individual rooms with a tap.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/feature-security.svg" width="32" height="32" align="middle" alt="">
+      <strong>Know when something needs attention</strong>
+      <p>Spot open windows, unlocked doors, motion and security alerts directly on your floorplan.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/feature-people.svg" width="32" height="32" align="middle" alt="">
+      <strong>Your family, at a glance</strong>
+      <p>See who's home, which rooms are occupied and where family members are, using your existing presence sensors.</p>
+    </td>
+  </tr>
+
+  <tr>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/feature-property.svg" width="32" height="32" align="middle" alt="">
+      <strong>Your whole property, connected</strong>
+      <p>Connect multiple floors, buildings, garages and outdoor spaces into one interactive property.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/feature-ai.svg" width="32" height="32" align="middle" alt="">
+      <strong>Give your AI spatial awareness</strong>
+      <p>Help your AI assistant understand device locations, distances, room connections and how to navigate your home.</p>
+    </td>
+  </tr>
+
+</table>
+
+
+
+## Spatial intelligence for your home
+
+### Which room loses heat the fastest?
+
+<table width="100%"><tr><td width="65%" valign="top"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/thermal.webp" width="100%" alt="Two hours without heating · 5–10°C outside"><br><sub>Two hours without heating · 5–10°C outside</sub></td><td width="35%" valign="top"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/room.webp" width="100%" alt="Living Room · 26 December"><br><sub>Living Room · 26 December</sub></td></tr></table>
+
+The living room cooled by **3.3°C** while the master bedroom cooled by **0.4°C**. Tap a room to compare indoor and outdoor temperatures with heating, AC and door or window activity.
+
+**Comfort → Layers → Thermal behaviour** builds a rolling 30-day view automatically after installation or update.
+
+### Where would another light make a difference?
+
+<img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/lights.webp" width="100%" alt="Night simulation with a virtual 1,000 lm ceiling light">
+
+Open **Lights → Layers → Light levels** and choose **Night simulation** to preview all lights without switching them on. Tap a suggestion, choose a lamp type and drag it around. Adjust the lumens to see how the estimate changes. Only lux sensors provide measured readings.
+
+### Where could your network improve?
+
+Use **Network** to see where Zigbee links are weak and where a repeater might help. Explore Wi-Fi, LAN and Bluetooth devices in their physical locations.
+
+<details>
+<summary>Explore the Zigbee mesh and link quality</summary>
+
+<img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/network.webp" width="100%" alt="Zigbee mesh with device roles and colour-coded link quality">
+
+</details>
+
+### Which devices need your attention?
+
+**Health** shows low batteries, offline devices and thermometers with stuck readings. Find the device on the plan before heading to the room.
+
+## Where does your energy go?
+
+<table width="100%"><tr><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/now.webp" width="100%" alt="Now · Live power in watts (W)"><br><sub>Now · Live power in watts (W)</sub></td><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/day.webp" width="100%" alt="Last 24 h · Energy in kilowatt-hours (kWh)"><br><sub>Last 24 h · Energy in kilowatt-hours (kWh)</sub></td></tr></table>
+
+Follow power flows between the grid, solar panels, batteries and devices. Darker rooms indicate higher consumption. Use the **24-hour timeline** to explore how usage changes.
+
+[Set up the Energy overlay →](https://johnkotrolos.github.io/ha-device-floorplan/using/energy)
+
+## Is your home secure?
+
+<img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/security.webp" width="100%" alt="Entrance and balcony camera feeds connected to their markers, with open windows highlighted">
+
+Check open windows, unlocked doors, motion and alarm status in **Security**. View several cameras alongside their locations and see where smoke, gas or leak sensors report an alert. Use **Home Replay** to revisit events.
+
+## One floorplan. Many perspectives.
+
+Switch between dedicated overlays to focus on what matters to you.
+
+<table width="100%">
+  <tr>
+    <td width="25%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/overlay-live.svg" width="32" height="32" alt="">
+      <br>
+      <strong>Live</strong>
+      <br>
+      Your home right now
+    </td>
+    <td width="25%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/overlay-lights.svg" width="32" height="32" alt="">
+      <br>
+      <strong>Lights</strong>
+      <br>
+      Lighting, scenes and light levels
+    </td>
+    <td width="25%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/overlay-comfort.svg" width="32" height="32" alt="">
+      <br>
+      <strong>Comfort</strong>
+      <br>
+      Climate, heating and thermal behaviour
+    </td>
+    <td width="25%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/overlay-security.svg" width="32" height="32" alt="">
+      <br>
+      <strong>Security</strong>
+      <br>
+      Openings, cameras and alerts
+    </td>
+  </tr>
+  <tr>
+    <td width="25%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/overlay-network.svg" width="32" height="32" alt="">
+      <br>
+      <strong>Network</strong>
+      <br>
+      Zigbee, Wi-Fi, Bluetooth and LAN
+    </td>
+    <td width="25%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/overlay-health.svg" width="32" height="32" alt="">
+      <br>
+      <strong>Health</strong>
+      <br>
+      Batteries, offline devices and stuck sensors
+    </td>
+    <td width="25%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/overlay-cleaning.svg" width="32" height="32" alt="">
+      <br>
+      <strong>Cleaning</strong>
+      <br>
+      Robot activity and cleaning history
+    </td>
+    <td width="25%" align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/icons/overlay-energy.svg" width="32" height="32" alt="">
+      <br>
+      <strong>Energy</strong>
+      <br>
+      Consumption and power flows
+    </td>
+  </tr>
+</table>
+
+**Make it your own.** Create custom overlays, choose which devices appear and personalise their icons, readings, badges and tap actions. Show or hide individual layers to suit each screen.
+
+## Home Replay — Travel back in time
+
+**What happened while you were away?**
+
+<img width="800" alt="Home Replay showing floorplan activity over time" src="https://github.com/user-attachments/assets/08fc050c-f7ed-4b78-93fa-4c3fdc285c80" />
+
+Replay up to **48 hours** of your home's activity directly on your floorplan.
+
+- **Watch your home in motion.** Follow lights, doors, movement, temperatures, people and robot vacuum activity.
+- **Explore each overlay's timeline.** From room temperatures and heating cycles to security events, cleaning sessions and network interruptions.
+- **Control time.** Play, pause, change speed or jump to an exact moment.
+
+Replay never controls your devices. Tap **← Now** to return to live view.
+
+## See who's home and where they are
+
+See who's home and follow personalised avatars from room to room. When your positioning integration reports coordinates, DF can place each avatar within the room. Accuracy depends on the location data available.
+
+## Made for mobile
+
+Use the same floorplan on your phone. Choose **Compact**, **Balanced** or **Detailed**. Warnings stay visible at every density.
+
+<img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/portrait.webp" width="100%" alt="Portrait dashboard with room activity, alerts and home controls">
+
+![Tap a room in landscape, then rotate to open its controls in portrait.](https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/mobile-landscape.png)
+
+**Tap. Rotate. Control.** Select a room or air conditioner in landscape, then turn your phone upright to open its controls.
+
+## Built for wall panels and desktops
+
+**Make your floorplan the centre of your smart home.**
+
+- **Flexible navigation.** Position the Overlay Bar on any side or use a full-height Side Rail, with live indicators, counts and dynamic icons.
+- **Custom shortcuts.** Open dashboards, launch popups, run Home Assistant actions and switch overlays from other cards.
+- **Multiple floors.** Switch seamlessly between aligned floorplans.
+- **Designed to fit.** Preview your dashboard at its actual screen size, with automatic light and dark mode support.
+- **Manage dashboards.** Find, open, edit or remove your floorplan dashboards and cards from one place.
 
 <table>
   <tr>
     <td align="center" width="33%">
-      <a href="docs/public/readme/bar-bottom.webp"><img src="docs/public/readme/bar-bottom.webp" alt="Overlay Bar below the plan, circle buttons, Comfort heatmap"></a>
+      <a href="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/bar-bottom.webp"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/bar-bottom.webp" alt="Overlay Bar below the plan, circle buttons, Comfort heatmap"></a>
       <br><sub><b>Below the plan</b> · circles (Comfort heatmap)</sub>
     </td>
     <td align="center" width="33%">
-      <a href="docs/public/readme/bar-top.webp"><img src="docs/public/readme/bar-top.webp" alt="Overlay Bar above the plan, pill buttons, Live"></a>
+      <a href="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/bar-top.webp"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/bar-top.webp" alt="Overlay Bar above the plan, pill buttons, Live"></a>
       <br><sub><b>Above the plan</b> · pill (Live)</sub>
     </td>
     <td align="center" width="33%">
-      <a href="docs/public/readme/side-rail.webp"><img src="docs/public/readme/side-rail.webp" alt="Side Rail on the left, full card height"></a>
+      <a href="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/side-rail.webp"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/side-rail.webp" alt="Side Rail on the left, full card height"></a>
       <br><sub><b>Side Rail</b> · the wall panel's menu</sub>
     </td>
   </tr>
 </table>
 
-### Real homes are messy, so it handles them
+## Your devices, your way
 
-- <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/legend/bond-badge-dark.webp"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/legend/bond-badge.webp" height="22" alt="Bond" align="top"></picture> **Bond**: three bulbs in one lamp are one device (one marker, switched together).
-- <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/legend/phantom-dark.webp"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/legend/phantom.webp" height="22" alt="Phantom" align="top"></picture> **Phantom**: one value from devices anywhere (room temperature from two thermometers,
-  "any window open"), shown like a device.
-- **Split device**: a wall panel sits where it hangs, each relay where it acts.
-- **ZHA groups** become bonds, **child devices** and main entities are understood.
-- **Nothing is created or changed in Home Assistant**: no helpers, groups or template
-  sensors; your devices stay exactly as they are.
+<img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/device-relationships.png" width="100%" alt="Bonded devices share a marker. Stacked devices fan out. Split devices show each part where it acts. Phantom devices combine readings.">
 
-### Your whole property, one plan (new in 0.15)
+Device Floorplan also recognises ZHA groups, child devices and primary entities automatically.
+
+**No additional helpers, groups or template sensors required.**
+
+<details>
+<summary><b>Property Builder · Multiple floors, buildings and site plans</b></summary>
+
+## Beyond the walls of your home
+
+**One property. Multiple buildings. Connected floorplans.**
 
 <img width="800" alt="The Property Builder" src="https://github.com/user-attachments/assets/2ba44a25-fee6-4012-9902-ebbf5676e87d" />
 
-Bring the site plan (garden, driveway, pool), the house and its floors, other buildings
-and side views together as one **property**. The **Property Builder** works from the
-floorplans you already have; the cards then move through all of it, and the site plan
-shows the house with its devices in place.
-[More about Property](https://johnkotrolos.github.io/ha-device-floorplan/using/property).
+Connect existing floorplans with **Property Builder**. Switch between floors and buildings, or open **Site view** to see your devices in context alongside the garden, driveway and garage.
+
+[Explore Property Builder →](https://johnkotrolos.github.io/ha-device-floorplan/using/property)
+
+</details>
+
+## Your home, from sunlight to moonlight
+
+<table width="100%"><tr><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/sun.webp" width="100%" alt="Sun path · 10:50 AM"><br><sub>Sun path · 10:50 AM</sub></td><td width="50%" valign="top"><img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/moon.webp" width="100%" alt="Moon path · 1:48 AM"><br><sub>Moon path · 1:48 AM</sub></td></tr></table>
+
+Set **True North** to see directional sunlight and moonlight. Shutters, blinds and curtains change the light entering your rooms. Moonlight follows the moon’s position and phase.
+
+In **Live** or **Comfort**, open **Layers → Sun & Moon** to see both paths, sunrise, sunset and daylight hours.
+
+## Give your AI a deeper understanding of your home
+
+**From answering questions to helping you improve your home.**
+
+Device Floorplan gives compatible AI assistants spatial context. Combined with your Home Assistant data, this opens up new possibilities for understanding your home and making better decisions.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/ai-spatial-conversation.webp" width="960" alt="A real AI conversation using Device Floorplan spatial information to locate a temperature sensor near a window and retrieve live temperature readings.">
+</p>
+
+*A real conversation using spatial information from Device Floorplan and live Home Assistant data.*
+
+**Try asking your assistant**
+
+- Which temperature sensor is nearest to the window?
+- Which room loses heat fastest?
+- How many additional lumens would improve the hallway?
+
+<details>
+<summary><b>What can my AI assistant understand?</b></summary>
+
+<img src="https://raw.githubusercontent.com/JohnKotrolos/ha-device-floorplan/main/docs/public/readme/ai.webp" width="100%" alt="AI assistants settings with six capabilities and optional sharing">
+
+DF can share device locations, distances, room connections, navigation, thermal behaviour and estimated light levels. With appropriate sensor data, you can also ask about energy use, unreliable sensors, natural light and possible repeater locations.
+
+For lighting estimates, your floorplan needs to be measured. Open your Floorplan card once as an administrator and wait about 10 seconds; this covers every floor in that card. Estimates exclude daylight.
+
+</details>
+
+**You control what you share.** Enable **Share floorplan with AI assistants** to share spatial information. Only devices exposed to Assist are visible. A cloud provider may receive your layout, thermal results and estimated light levels when requested.
 
 ## The Floorplan Editor
 
-A sidebar panel that takes you from a picture to a live plan in three steps:
+**From a picture to an interactive home in four guided steps**, with an interactive **Quick Guide** for each.
 
-1. **Measure** (optional): one horizontal and one vertical line give the plan a real
-   scale; it warns you when the picture looks stretched.
-2. **Mark rooms**: drag your HA areas onto the plan and draw their shapes: drag corners
-   or whole walls, let open rooms overlap, leave a gap for a wall. **Glue Rooms** then
-   makes neighbouring rooms meet on one line.
-3. **Place devices**: the **Device Explorer** shows what's to place, placed and new, room
-   by room; **Auto-place** (all, or one room), click-to-place or drag. The **Device
-   Inspector** sets each device up in folding sections with a summary each.
+1. **Measure** *(optional)* — Draw one horizontal and one vertical line to establish the real-world scale. If your floorplan looks stretched, **Adjust proportions** restores its correct shape.
+2. **Mark rooms** — Drag your Home Assistant areas onto the floorplan as **Room Pins**. Position each pin as close to the **centre of its room** as possible for better recognition. Let **Auto-Shape** draw the room boundaries, fine-tune them by dragging corners or walls and use **Glue Rooms** to align neighbouring rooms.
+3. **Doors & windows** *(optional)* — DF detects doors, windows and passages on your floorplan. Confirm each opening's type and connect its sensors, shutters, curtains and locks.
+4. **Place devices** — The **Device Explorer** shows devices to place, already placed and newly discovered, room by room. Use **Auto-place** for all devices or individual rooms, click to place or drag them into position. Customise each device through the **Device Inspector**.
 
 <img width="800" alt="Device Explorer and Device Inspector" src="https://github.com/user-attachments/assets/e8729286-9ae7-4216-b297-7e315b0ef0b0" />
 
-Plus: a floorplan from a file, from `config/www` or from seven **sample plans**; a frame
-around the plan; search across names, rooms, models and entities; undo/redo and
-auto-save; export as CSV, JSON backup or PNG. **New devices** are placed next to their
-room automatically and announced (event + blueprint included).
+### 🌍 Multilingual support
 
-No floorplan yet? See
-[Turn your sketch into a floorplan in 10 minutes](https://johnkotrolos.github.io/ha-device-floorplan/images/sketch).
+The Floorplan Editor, the dashboard cards and their settings are available in **English, Greek, German, Ukrainian and Simplified Chinese**.
+
+Device Floorplan automatically follows your Home Assistant language. For the Floorplan Editor, you can also choose another language in **Settings & tools → Editor settings → Language**.
+
+More languages are welcome through community contributions. Tell us in [Discussions](https://github.com/JohnKotrolos/ha-device-floorplan/discussions).
+
+<details>
+<summary><b>More editor tools and export options</b></summary>
+
+**Additional editor tools**
+
+- Import a floorplan from a file, `config/www` or seven **sample plans**.
+- Adjust the floorplan frame and search by name, room, model or entity.
+- Undo, redo and auto-save.
+- Export as CSV, JSON backup or PNG.
+- **New devices** are automatically placed next to their room and announced through an event and included blueprint.
+
+</details>
+
+No floorplan yet? [Turn your sketch into a floorplan in 15 minutes →](https://johnkotrolos.github.io/ha-device-floorplan/images/sketch)
+
+<details>
+<summary><b>Good to know · Compatibility and prerequisites</b></summary>
 
 ## Good to know
 
-- The interactive Zigbee map (roles, links, link quality) needs **ZHA**; Wi-Fi and LAN
-  come from your router (FRITZ!Box and others).
-- Room shapes are optional: without one, a room is a name pin and its light glow
-  isn't stopped by walls.
-- Made for PC (Editor) and tablets / wall panels (card); phones work too.
-- People need a room sensor per person (Bermuda, ESPresense, a template…).
+- **Network.** Explore your Zigbee mesh with **ZHA** or **Zigbee2MQTT**, including device roles, network links and link quality. Wi-Fi and LAN connectivity come from supported router integrations, including FRITZ!Box. Bluetooth devices appear using available Home Assistant data.
+- **Room shapes.** Optional. DF recognises walls even without room shapes. Shapes enable room-level visualisations such as Comfort colours and occupancy highlights.
+- **Platforms.** The Floorplan Editor is designed for desktops. Dedicated dashboard experiences are available for desktops, wall panels and phones.
+- **People.** Room-level positioning requires a room sensor per person, such as Bermuda, Sextant, ESPresense or a template sensor. Precise positioning requires compatible location data.
+- **Cleaning.** Supports Valetudo, Xiaomi, Dreame, Roborock, Ecovacs, TapoVac-ADV and other compatible map integrations.
 
-It runs every day in a real home with ~90 devices. Something not working, confusing or
-missing in yours? Ask in [Discussions](https://github.com/JohnKotrolos/ha-device-floorplan/discussions)
-or [report a bug](https://github.com/JohnKotrolos/ha-device-floorplan/issues/new/choose); screenshots help a lot.
+</details>
 
 ## Install
 
-Add it in one click:
-
 [![Open your Home Assistant instance and open a repository inside the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=JohnKotrolos&repository=ha-device-floorplan&category=integration)
 
-**From the Marketplace (Home Assistant 2026.11 and later, recommended)**
+### Marketplace — Recommended
 
-Device Floorplan is in the Marketplace's own catalog (the HACS default list):
+*Home Assistant 2026.11 and later*
 
-1. Settings → **Marketplace** → search **Device Floorplan**.
-2. Install it, accept the community notice.
-3. Restart Home Assistant.
+1. Go to **Settings → Marketplace**.
+2. Search for **Device Floorplan**.
+3. Select **Install** and accept the community notice.
+4. Restart Home Assistant.
 
-No custom repository and no GitHub sign-in needed. An install made with HACS,
-or added earlier as a custom repository, moves over and keeps updating by itself.
+No custom repository or GitHub sign-in required. Existing HACS installations migrate automatically.
 
-**With HACS (Home Assistant before 2026.11):** HACS → search **Device Floorplan**
-→ **Download** → restart Home Assistant.
+### HACS
 
-**Manually:** copy `custom_components/device_floorplan` from the
-[latest release](https://github.com/JohnKotrolos/ha-device-floorplan/releases)
-into your `config/custom_components/` folder and restart Home Assistant.
+*Home Assistant versions before 2026.11*
+
+Search for **Device Floorplan** in HACS → **Download** → Restart Home Assistant.
+
+### Manual installation
+
+Copy `custom_components/device_floorplan` from the [latest release](https://github.com/JohnKotrolos/ha-device-floorplan/releases/latest) into `config/custom_components/` and restart Home Assistant.
 
 ## Quick start
 
-From a picture to a live plan on your dashboard, in about 15 minutes:
+**From a floorplan image to an interactive dashboard in about 15 minutes.**
 
-1. **Add the integration**:
-   [![Open your Home Assistant instance and start setting up Device Floorplan.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=device_floorplan)
-   or Settings → Devices & services → Add integration → **Device Floorplan**.
-2. **Create a plan**: open **Floorplan Editor** in the sidebar, create a plan for a floor
-   and add its picture (a file, an image in `config/www`, or a sample plan). Frame it if
-   it needs space around it.
-3. **Measure** (optional): draw one horizontal and one vertical line of a known length.
-4. **Mark rooms**: drag your areas onto the plan, press **Auto-Shape** and pull the corners or
-   walls onto each room. Overlap where rooms are open to each other, leave a gap for a wall,
-   then **Glue Rooms**.
-5. **Place devices**: press **Auto-place**, then drag what needs to move. Dashed markers
-   are guesses until you touch them.
-6. **Add it to a dashboard**: **I'm ready → Add to dashboard**. Then open the card editor
-   to choose the overlays, the Overlay Bar or Side Rail, shortcuts and floors.
+### 1. Add Device Floorplan
 
-More floors? Repeat steps 2–5 per floor; the card shows them all. Step by step with
-pictures: [Your first plan](https://johnkotrolos.github.io/ha-device-floorplan/guide/first-plan).
+[![Open your Home Assistant instance and start setting up Device Floorplan.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=device_floorplan)
 
-## Dashboard card
+Or go to **Settings → Devices & services → Add integration → Device Floorplan**.
+
+### 2. Create your floorplan
+
+Open the **Floorplan Editor** from the sidebar. Upload your floorplan image or choose one of the sample plans.
+
+### 3. Follow four simple steps
+
+The interactive **Quick Guide** walks you through each step.
+
+| Step | What you do |
+|---|---|
+| **① Measure** *(optional)* | Draw two lines to set your home's dimensions. |
+| **② Mark rooms** | Drop your Room Pins in the centre of each room and let **Auto-Shape** draw the boundaries. |
+| **③ Doors & windows** *(optional)* | DF detects openings automatically. Connect your sensors, shutters, curtains and locks. |
+| **④ Place devices** | Click **Auto-place** to position your devices by room. Drag to fine-tune. |
+
+### 4. Enjoy your dashboard
+
+Select **✓ I'm ready** and choose:
+
+- **Floorplan Dashboard** — Desktop and wall panels.
+- **Mobile Dashboard** — Smartphones.
+- **Add to dashboard** — Your existing dashboard.
+
+**That's it. Your floorplan is live.** Every change you make in the editor is automatically reflected on your dashboard.
+
+[Your first plan — Illustrated guide →](https://johnkotrolos.github.io/ha-device-floorplan/guide/first-plan)
+
+<details>
+<summary><b>Prefer YAML? Configure the dashboard card manually</b></summary>
 
 ```yaml
 type: custom:device-floorplan-card
 plans: [ground_floor, first_floor]
 ```
 
-Everything else (floors, overlays, the Overlay Bar and its shortcuts, what each overlay
-shows, light scenes, rooms, people, day & night, look, frame and per-device settings) is
-set in the card editor. See [the card reference](https://johnkotrolos.github.io/ha-device-floorplan/reference/card).
+Replace the example plan IDs with your own.
 
-## What you get in Home Assistant
+All additional settings, including overlays, shortcuts, scenes, people, day and night, appearance and individual device settings, are available through the visual card editor.
 
-Each plan is a **device** (“Ground floor plan”) with:
-
-- `image.device_floorplan_<plan>`: the plan picture, usable in any card.
-- `sensor.device_floorplan_<plan>`: the number of devices on the plan; its attributes
-  carry every position (in % of the image), rooms, bonds, phantoms and the scale, and
-  `zigbee_devices` in the format of the Zigbee Floorplan Card.
-- `sensor.device_floorplan_new_devices`: devices added since setup that are not placed yet.
-- The action `device_floorplan.get_positions` returns a plan's positions for your own
-  automations.
-
-### Privacy
-
-A floorplan with device positions is a map of your home, so plan images are
-**only served to logged-in users** (signed URLs). They are stored in
-`config/device_floorplan/`. Images you link from `config/www` stay public at
-`/local/…`, as everything in that folder. Planner data lives in `.storage/device_floorplan`.
-
-## Reference
-
-### Floorplan Editor
-
-| Step / tool | What it does | Where |
-|---|---|---|
-| **Plans** | One plan per floor (linked to a Home Assistant floor) or a view (garden, one room…); floors listed highest first | Tabs at the top, ⋮ per plan |
-| **Picture & frame** | A file, an image in `config/www` or a sample plan; space around it or a trimmed margin | Plan ⋮ → Floor settings |
-| **Measure** | One horizontal and one vertical line of a known length give the scale | Step 1 |
-| **Fix / Reset proportions** | Stretches a squeezed picture to its true shape (and back); nothing placed moves | Step 1, when the two lines disagree |
-| **Mark rooms** | Drag your Home Assistant areas onto the plan; with a linked floor only its rooms (and unassigned ones) are listed | Step 2 |
-| **Shape & Glue Rooms** | Pull corners and walls onto each room; overlapping rooms meet on one line | Step 2 |
-| **Energy points** | Electrical panel and solar / battery: where the Energy overlay's flow lines start | Step 3, top of *Devices to place* |
-| **Place devices** | **Auto-place**, then drag; dashed markers are guesses until you touch them | Step 3 |
-| **Bonds** | Drag one device onto another: one marker for both (bulbs in one lamp, shutter + contact) | Step 3 |
-| **Split** | A device that acts somewhere else (a relay in the box, the lamp it switches) | Device details |
-| **Phantoms** | A marker for something without its own device, made of entities | Step 3 |
-| **Light on the plan** | Bulb, spot, strip, panel or wall lamp, with its glow and colour (Auto = the bulb's own) | Device details |
-| **Snap to wall, sizes** | Bars for shutters, doors and TVs; end handles to size them | Device details |
-| **Undo / Redo, saving** | Every change saves by itself; *Not saved · Retry* when the connection dropped | Top bar |
-
-### The card
-
-| Part | What it is | How to use it |
-|---|---|---|
-| **Overlays** | Separate views of the same plan, each showing only what matters for one topic | Buttons on the Overlay Bar or Side Rail; choose and order them in the card editor |
-| ↳ **Live** | What is happening now: lights on, open doors, motion, running appliances, people; a camera while it sees something; any device you add, while it's active | Tap to switch; something you turn off stays a few seconds to undo; Layers → Cameras |
-| ↳ **Lights** | Every light with its glow, colour and brightness; light scenes | Tap to switch, hold for details |
-| ↳ **Comfort** | Room temperatures as a heatmap, humidity, air conditioners with their air flow | Layers: heatmap, labels, climate devices |
-| ↳ **Security** | Cameras, and only what needs attention (open, motion, unlocked, alarm, unavailable in red); *All secure* otherwise | Layers → All sensors; tap a camera for its live view |
-| ↳ **Network** | Zigbee (ZHA), Wi-Fi and LAN devices, their roles, links and signal | Layers: connections, links, legend |
-| ↳ **Health** | Batteries and devices that are offline | Low battery threshold in the card editor |
-| ↳ **Energy** | Today's use per device and room from Home Assistant's Energy settings; a day scrubber from 00:00 to Now; flow lines from the electrical panel | Drag the scrubber; Layers: room shading, flow lines |
-| ↳ **Cleaning** | Robot vacuums with their path, rooms by when they were last cleaned | Start, pause, dock; tap a room to clean it |
-| **Layers** | Extra details per overlay, remembered per screen | The layers button |
-| **Floors** | One card for all floors, stacked like the building | Floor buttons |
-| **People** | Where household members are, by room | Card editor → People |
-| **Edit markers** | Per floor: which devices show where, icons, names, tap actions, extra readings as label or badge | Card editor → floor tabs at the top |
-| **General settings** | Whole card: look and chips, tap behaviour, night look, overlay buttons, frame | Card editor, lower sections |
-
-<details>
-<summary><b>Card configuration (YAML)</b></summary>
-
-Everything below is set in the card editor; the YAML is only for reference.
-
-| Option | Type | Default | Description |
-|---|---|---|---|
-| `type` | string | **required** | `custom:device-floorplan-card` |
-| `plans` | list | — | Plan ids, one per floor (or `plan` for one) |
-| `overlays` | list | all available | Which overlay buttons, in this order |
-| `default_overlay` | string | first | Overlay when the card opens |
-| `remember_floor` | boolean | `true` | Each screen remembers its last floor |
-| `look.size` | number | `34` | Marker size (px) |
-| `look.markers` | string | `icon_text` | `icon_text` or `icon` |
-| `look.chips` | string | `dark` | Info chips: `dark`, `light`, `auto` (theme) or `custom` |
-| `look.chip_color` | [r, g, b] | — | With `chips: custom` |
-| `look.chip_bg` | string | `normal` | `solid`, `normal`, `light`, `clear` |
-| `look.chip_size` | string | `m` | `s`, `m`, `l`, `xl` (separate from the marker size) |
-| `look.names` | string | `hover` | Device names: `hover`, `always`, `off` |
-| `security.show_quiet` | boolean | `false` | All sensors by default, not only what needs attention |
-| `energy.min_w` | number | `0` | In *Now*: devices from this many watts (a device at 0 W never shows) |
-| `energy.flow` | boolean | `true` | Flow lines shown by default (viewers switch them under Layers) |
-| `cleaning.opacity` | number | `60` | Strength of the "last cleaned" colours (%) |
+[Explore the card reference →](https://johnkotrolos.github.io/ha-device-floorplan/reference/card)
 
 </details>
 
-### How the plan is built
+<details>
+<summary><b>Home Assistant entities and actions</b></summary>
 
-Everything on the plan sits in one of five layers, each with its own rules:
+## What you get in Home Assistant
 
-| Layer (bottom → top) | What's in it | How it behaves |
-|---|---|---|
-| 1. **Plan** | The picture of your floor | Doesn't react to taps |
-| 2. **Rooms** | Room shading (heatmap, energy, last cleaned), motion and presence glow, day/night effects, room names | Tap a room for its details |
-| 3. **Markers** | Device icons, info chips (temperatures, energy…), camera dots | Spread out automatically so none overlap |
-| 4. **Windows** | Camera pictures, appliance status ("Drying · 2 min", "Ready to unload") | Attached to their marker with a connecting line, placed after the markers; never pushed around by markers, they only avoid each other and the plan's edges |
-| 5. **Popups and menus** | Info cards, device lists, the Layers menu | Above everything; tap outside or ✕ to close |
+Each floorplan appears as a **Home Assistant device**, with its own image and sensor entities.
 
-### Styling names (card-mod)
+| Entity / Action | Purpose |
+|---|---|
+| `image.device_floorplan_<plan>` | Floorplan image, available for use in other cards. |
+| `sensor.device_floorplan_<plan>` | Device count and attributes including positions, rooms, bonds, phantoms and scale. |
+| `sensor.device_floorplan_new_devices` | Newly discovered devices awaiting placement. |
+| `device_floorplan.get_positions` | Retrieve device positions for your own automations. |
 
-With [card-mod](https://github.com/thomasloven/lovelace-card-mod) you can style beyond the card editor.
+**For developers and advanced users:** The plan sensor also exposes `zigbee_devices` in the format used by the Zigbee Floorplan Card.
 
-| Name | Type | What it is |
-|---|---|---|
-| `ov-live`, `ov-lights`, `ov-comfort`, `ov-security`, `ov-network`, `ov-health`, `ov-energy`, `ov-cleaning` | class on `ha-card` | The overlay being shown (style one overlay only) |
-| `.m` | class | A marker (icon) |
-| `.chip` | class | An info chip (temperature, AC, battery, energy…) |
-| `.room` | class | A room name |
-| `.ovbar` | class | The Overlay Bar / Side Rail |
-| `--dfc-size` | variable | Marker size |
-| `--dfc-accent` | variable | Accent colour |
-| `--dfc-chipbg`, `--dfc-chipfg`, `--dfc-chipborder` | variables | Chip background, text and border |
-| `--dfc-chipsize` | variable | Chip text size |
-| `--dfc-roomfg`, `--dfc-roomhalo` | variables | Room name colour and its halo |
+</details>
 
-```yaml
-card_mod:
-  style: |
-    ha-card.ov-comfort .chip { --dfc-chipbg: rgba(0,0,0,.35); }
-```
+## Privacy
 
-## Related projects
+**Your home. Your data. Your control.**
 
-- [Zigbee Floorplan Card](https://github.com/TheLarsinator/zigbee-floorplan-card):
-  Zigbee mesh on a floorplan; `zigbee_devices` above can feed it.
-- [Spatial Context](https://github.com/Greminn/ha-spatial-context): a full
-  building model with traced walls and signal attenuation.
-- [ha-floorplan](https://github.com/ExperienceLovelace/ha-floorplan): SVG-based
-  interactive floorplans.
+- **Local storage.** Floorplan images and configuration are stored within your Home Assistant installation.
+- **Protected access.** Uploaded floorplan images are served through authenticated access using signed URLs.
+- **Optional AI sharing.** Cloud assistants may receive your home layout, thermal behaviour and estimated light levels when you enable sharing.
 
-## Roadmap and changes
+> **Important:** Images linked from `config/www` remain publicly accessible through `/local/…`.
 
-Ideas welcome in [Discussions → Ideas](https://github.com/JohnKotrolos/ha-device-floorplan/discussions/categories/ideas). See the
-[roadmap](https://johnkotrolos.github.io/ha-device-floorplan/help/roadmap) and the
-[changelog](https://johnkotrolos.github.io/ha-device-floorplan/help/changelog).
+Uploaded images are stored in `config/device_floorplan/` and planner data in `.storage/device_floorplan`.
 
-## Developer documentation
+## Documentation & reference
 
 - [Frontend source and build](src/README.md)
 - [Frontend unit tests](test/README.md)
 
-## AI-assisted development
+Explore detailed instructions and configuration options in the [Device Floorplan documentation](https://johnkotrolos.github.io/ha-device-floorplan/).
 
-Device Floorplan is built with [Claude](https://claude.ai) as a pair programmer. Claude writes most of the code and these docs; Claude is credited as co-author on the commits. I set the direction and the design rules, test every build in my own home before it ships, and decide what goes out.
+- [Getting started](https://johnkotrolos.github.io/ha-device-floorplan/guide/first-plan) — Create your first floorplan.
+- [Floorplan Editor](https://johnkotrolos.github.io/ha-device-floorplan/using/rooms) — Place Room Pins and adjust room boundaries.
+- [Dashboard cards](https://johnkotrolos.github.io/ha-device-floorplan/reference/card) — Configure overlays, layers, shortcuts and appearance.
+- [Property Builder](https://johnkotrolos.github.io/ha-device-floorplan/using/property) — Connect multiple floors, buildings and site plans.
+- [Entities and attributes](https://johnkotrolos.github.io/ha-device-floorplan/reference/entities) — Use your floorplan data in Home Assistant.
 
-The test bed is a real apartment: 12 rooms on one floor, mapped in Home Assistant with hundreds of devices and about 2,500 sensors over Zigbee (ZHA), Wi-Fi, Shelly and Tuya Local: 12 lights, shutters, four AC units, presence and motion sensors, an alarm panel, cameras, appliances on smart plugs, a 3D printer, and an Android tablet as the wall panel. A second Home Assistant instance is used for clean installs, and robot vacuum support was tested against a Valetudo test robot and with [TapoVac-ADV](https://github.com/jan-tdy/TapoVac-ADV), whose author jan-tdy helped a lot with testing. Thank you!
+## Help shape Device Floorplan
 
-Every change also passes automatic checks on GitHub: Home Assistant's own validation (hassfest), the HACS check, and the Ruff and ESLint code linters. The code was reviewed independently by a second AI, and its findings were checked and fixed in 0.11.
+**Every home is different. Your ideas help Device Floorplan evolve.**
 
-Bugs are still bugs, whoever typed them. [Issues](https://github.com/JohnKotrolos/ha-device-floorplan/issues), [ideas](https://github.com/JohnKotrolos/ha-device-floorplan/discussions/categories/ideas) and pull requests are welcome.
+- 💡 [Suggest a feature](https://github.com/JohnKotrolos/ha-device-floorplan/discussions/categories/ideas)
+- 💬 [Join the discussion](https://github.com/JohnKotrolos/ha-device-floorplan/discussions)
+- 🐛 [Report a bug](https://github.com/JohnKotrolos/ha-device-floorplan/issues/new/choose)
+- 🌐 [Help translate Device Floorplan](https://github.com/JohnKotrolos/ha-device-floorplan/discussions) — improve a translation or add a new language
+- 🗺️ [Explore the roadmap](https://johnkotrolos.github.io/ha-device-floorplan/help/roadmap)
+- 📖 [View the changelog](https://johnkotrolos.github.io/ha-device-floorplan/help/changelog)
+
+**Enjoying Device Floorplan?** Give the project a ⭐ on GitHub and help others discover it.
+
+<details>
+<summary><b>Built in a real home · Development and testing</b></summary>
+
+## Built in a real home. Tested every day.
+
+Device Floorplan started with a simple ambition: to create the smart home experience I wanted for my own family.
+
+I design the functionality, define the user experience, test every build in my own home and decide what gets released.
+
+Development is AI-assisted, with [Claude](https://claude.ai) and [OpenAI Codex](https://openai.com/codex/) supporting coding, design exploration, technical reviews and documentation.
+
+**My home is also my testing environment.**
+
+- 12 rooms, hundreds of devices and approximately 2,500 sensors.
+- Zigbee, Wi-Fi, Shelly and Tuya Local.
+- Lighting, shutters, climate control, presence detection, security, cameras and appliances.
+- Dedicated wall panels and mobile dashboards.
+- A separate Home Assistant installation for clean-install testing.
+
+Automated GitHub checks include **hassfest, HACS, Ruff and ESLint**.
+
+Every release combines AI-assisted development, automated validation, real-world testing and community feedback.
+
+</details>
+
+## Acknowledgements
+
+Device Floorplan has grown through the ideas, feedback and contributions of the Home Assistant community.
+
+Special thanks to [Zigbee Floorplan Card](https://github.com/TheLarsinator/zigbee-floorplan-card) and [Spatial Context](https://github.com/Greminn/ha-spatial-context) for inspiring some of the original concepts behind Device Floorplan.
+
+**Thank you to everyone who has contributed**, whether through code, integration development, testing, bug reports, feature suggestions, documentation or sharing your own floorplans. 💙
+
+[![Device Floorplan code contributors](https://contrib.rocks/image?repo=JohnKotrolos/ha-device-floorplan)](https://github.com/JohnKotrolos/ha-device-floorplan/graphs/contributors)
+
+[Meet our contributors →](https://github.com/JohnKotrolos/ha-device-floorplan/graphs/contributors)
 
 ## Licence
 
-Device Floorplan is MIT licensed (see `LICENSE`), except the folder `src/reshape/`: **Re-Shape**, the floorplan geometry
-engine behind Auto-Shape, by John Kotrolos, is under the Apache License 2.0 (its own `LICENSE` and `NOTICE` there, and
-`LICENSE-ReShape` and `NOTICE` in the installed integration folder).
+Device Floorplan is released under the [MIT Licence](https://github.com/JohnKotrolos/ha-device-floorplan/blob/main/LICENSE).
+
+**Re-Shape**, the floorplan geometry engine behind Auto-Shape, developed by John Kotrolos, is licensed separately under the Apache License 2.0.
+
+See the Re-Shape [LICENSE](https://github.com/JohnKotrolos/ha-device-floorplan/blob/main/src/reshape/LICENSE) and [NOTICE](https://github.com/JohnKotrolos/ha-device-floorplan/blob/main/src/reshape/NOTICE) files for details.

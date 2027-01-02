@@ -1,3 +1,5 @@
+import { dfNum, dfT } from "./../i18n/i18n.js";
+import { DF_GEO } from "./../shared/20-basemap.js";
 import { EPTS } from "./00-head.js";
 import { APPL_KINDS, CAT_AS, PIC_DEF, clamp, lsSet } from "./00-head.js";
 import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
@@ -12,7 +14,28 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (this._bound) return;
     this._bound = true;
     root.addEventListener("click", (e) => this._onClick(e));
-    root.addEventListener("change", (e) => this._onChange(e));
+    // A card's ⋮ menu in the Dashboards window (a <details>) closes on a tap anywhere outside it, and when another
+    // one opens (John 24 Dec 23:28).
+    root.addEventListener("pointerdown", (e) => {
+      const path = e.composedPath ? e.composedPath() : [];
+      for (const d of root.querySelectorAll("details.rdmore[open]")) if (!path.includes(d)) d.open = false;
+      // HT12: the rooms dropdown of Underfloor heating closes the same way (hidden here; the next render drops it)
+      if (this.s.htddOpen) for (const w of root.querySelectorAll(".htddw")) if (!path.includes(w)) {
+        this.s.htddOpen = null;
+        const m = w.querySelector(".htddm");
+        if (m) m.hidden = true;
+      }
+    }, true);
+    root.addEventListener("change", (e) => {
+      // FIELD RULE: a typed field's changes are told apart by its ID (one undo step per field while it is edited)
+      const t = e.target, typed = t && t.id && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !/^(checkbox|radio|range|file|color)$/.test(t.type)));
+      this._chgKey = typed ? t.id : null;
+      try {
+        return this._onChange(e);
+      } finally {
+        this._chgKey = null;
+      }
+    });
     root.addEventListener("dblclick", (e) => {
       const c = e.target.closest && e.target.closest("[data-shc]");
       const pts = c && this.s.shapeEdit && (this.work.shapes || {})[this.s.shapeEdit];
@@ -21,6 +44,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._change(() => pts.splice(Number(c.dataset.shc), 1));
     });
     root.addEventListener("input", (e) => this._onInput(e));
+    // 3,60 is 3.60 in a number field too, where the browser's own language writes a point and would drop the comma
+    root.addEventListener("beforeinput", (e) => {
+      if (e.data !== "," || e.target.type !== "number" || (1.5).toLocaleString().includes(",")) return;
+      e.preventDefault();
+      document.execCommand("insertText", false, ".");
+    });
+    root.addEventListener("pointerdown", (e) => this._northDrag(e)); // the compass dial: drag to turn
     // A row of "Rooms across the edge" highlights its room on the picture.
     const hxHi = (aid) => {
       for (const el of root.querySelectorAll("[data-hroom]")) el.classList.toggle("hi", el.dataset.hroom === aid);
@@ -200,8 +230,34 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _onInput(e) {
     const t = e.target;
+    if (t.dataset && t.dataset.act === "htreach") { // the reach shown while sliding; saved on change
+      const out = this.shadowRoot.querySelector('[data-out="htreach"]');
+      if (out) out.textContent = `${dfNum(Number(t.value), 1)} ${dfT("ed.g.m")}`;
+      return;
+    }
+    if ((t.id === "fnorthdeg" || t.id === "pnorthdeg") && t.value !== "") return this._northTyped(t, t.id[0]); // live while typing
     if (t.id === "scalek") return this._propScaleLive(Number(t.value) / 100, false);
     if (t.id === "rbpicop") return this._onChange(e);
+    if (t.id === "fbmdim") { // Background: how much darker outside the property (no redraw while sliding)
+      const f = this.s.form || (this.s.form = {});
+      const p = this._plan();
+      const cur = f.basemap !== undefined ? f.basemap : (p && p.basemap) || null;
+      if (cur) f.basemap = { ...cur, dim: Number(t.value) / 100 };
+      const lab = this.shadowRoot.getElementById("fbmdimv");
+      if (lab) lab.textContent = dfT("ed.act.darker", { value: t.value });
+      return;
+    }
+    if (t.id === "geoop" && this.s.geo) { // Align on map: the plan's picture, see-through
+      this.s.geo.op = Number(t.value);
+      this._geoDraw();
+      return;
+    }
+    if (t.id === "bldop") { // Orientation: the building's picture over the site plan, see-through
+      if (this.s.dialog) this.s.dialog.bop = Number(t.value);
+      const im = this.shadowRoot.querySelector("[data-bldimg] img");
+      if (im) im.style.opacity = String(Number(t.value) / 100);
+      return;
+    }
     if (t.dataset && t.dataset.hfor && t.type === "number") return this._setHeight(t, false); // live, one delayed save
     if (t.id === "q") {
       this.s.q = t.value;
@@ -248,7 +304,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     } else if (t.id === "phname") {
       const ph = (this.work.phantoms || {})[t.dataset.ph];
       if (ph) {
-        ph.name = t.value.trim() || "Phantom";
+        ph.name = t.value.trim() || dfT("ed.act.phantom");
         this._scheduleSave();
       }
     } else if (t.id === "rname") {
@@ -301,7 +357,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   _onChange(e) {
     const t = e.target;
+    if (t.id === "aslang") return this._langSet(t.value);
     const act = t.dataset.act;
+    if (this._heatOnChange(t)) return; // Heating on the plan (07h-heating.js)
     if (act === "dashsrc") {
       if (this.s.dialog) this.s.dialog.src = t.value || "";
       return;
@@ -318,9 +376,50 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       if (t.type !== "number") this._setHeight(t, true);
       return;
     }
+    if (t.name === "flb" && this.s.dialog && this.s.dialog.type === "lightb") { // Lighting boundaries: the choice, and its drawing
+      this.s.dialog.v = t.value;
+      this._render();
+      return;
+    }
+    if (t.id === "outsel") return this._outPick(t.value);
     if (t.id === "fnorth") {
-      this.s.form = { ...(this.s.form || {}), north: t.value === "" ? null : Number(t.value) }; // kept across redraws
+      if (t.value !== "") this._northCompassTouch("f"); // aligned on the map: the compass replaces it
+      const fn = this.shadowRoot.getElementById("fname");
+      this.s.form = { ...(this.s.form || {}), name: fn ? fn.value : (this.s.form || {}).name, north: t.value === "" ? null : Number(t.value) }; // kept across redraws
       this._render(); // 0.14.9.10: the compass follows
+      return;
+    }
+    if (t.id === "pnorth") {
+      if (t.value !== "") this._northCompassTouch("p");
+      this._northPut("p", t.value === "" ? null : Number(t.value));
+      this._render();
+      return;
+    }
+    if (t.name === "fbm" || t.id === "fbmsrc") { // Plan settings → Background
+      const f = this.s.form || (this.s.form = {});
+      const p = this._plan();
+      const cur = f.basemap !== undefined ? f.basemap : (p && p.basemap) || null;
+      const fn = this.shadowRoot.getElementById("fname");
+      if (fn) f.name = fn.value;
+      if (t.name === "fbm") f.basemap = t.value === "map" ? { source: "street", dim: 0.65, boundary: [], ...(cur || {}) } : null;
+      else if (cur) f.basemap = { ...cur, source: t.value };
+      this._render();
+      return;
+    }
+    if (t.id === "geonorthin" && this.s.geo) { // Adjust True North: the value typed (decimals too)
+      const v = Number(t.value);
+      if (Number.isFinite(v)) this.s.geo.r = DF_GEO.turnOf(Math.round(DF_GEO.wrap(v) * 10) / 10);
+      this._geoDraw();
+      return;
+    }
+    if ((t.id === "geolayimg" || t.id === "geolayext") && this.s.geo) { // Layers
+      const g = this.s.geo;
+      g.lay = { ...g.lay, [t.id === "geolayimg" ? "img" : "ext"]: t.checked };
+      this._render();
+      return;
+    }
+    if (t.id === "fnorthdeg" || t.id === "pnorthdeg") {
+      this._northTyped(t, t.id[0]); // the compass and the list follow in place
       return;
     }
     if (t.id === "fwhere") {
@@ -487,6 +586,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       });
       return;
     }
+    if (t.id === "lightlm") {
+      const v = parseFloat(String(t.value).replace(/[\s,.]/g, ""));
+      return this._setLightLm(this._lightLead(this.s.sel), v);
+    }
     if (t.id === "lightr" || t.id === "lightw" || t.id === "lighth") {
       const lead = this._lightLead(this.s.sel);
       const pos = this.work.positions[lead];
@@ -543,6 +646,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     if (t.id === "pickfile") return this._formPickFile(t.files && t.files[0]);
     if (t.id === "importfile") return this._importPlan(t.files && t.files[0]);
+    if (act && act.startsWith("sx") && this.s.dialog && this.s.dialog.type === "sxsync") return void this._sxOnInput(act, t);
     if (act === "dashkey") return this._loadDashCfg(t.value);
     if (act === "dashplan") {
       const d = this.s.dialog;
@@ -563,7 +667,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const auto = d.type !== "adddash" || d.name === this._dashName();
       d.scope = t.value;
       if (d.type === "adddash" && auto) d.name = this._dashName();
-      else if (d.type === "newdash" && !d.mobile && d.name === d.autoName) d.name = d.autoName = d.scope === "prop" && this._dashProp() ? this._dashProp().name : "Floorplan";
+      else if (d.type === "newdash" && !d.mobile && d.name === d.autoName) d.name = d.autoName = d.scope === "prop" && this._dashProp() ? this._dashProp().name : dfT("ed.act.floorplan");
       return this._render();
     }
     if (act === "dashside") {
@@ -631,6 +735,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       this._render();
     } else if (act === "dwfo") {
       this._dwEdit("fo", t.value, null, null); // FO-1
+    } else if (act === "dwns") {
+      this._dwEdit("ns", t.value, null, t.closest("[data-dwsug]") ? this._dwOpEl(t) : null); // DW4, DW10
     } else if (act === "dwinto") {
       this._dwEdit("into", t.value, null, t.closest("[data-dwsug]") ? this._dwOpEl(t) : null); // 0.15.17; S-1
     } else if (act === "dwroom") {
@@ -640,10 +746,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const id = this._dwKeep(id0), o = id && this._dwStore()[id];
         if (!o) return;
         o[t.dataset.side === "b" ? "b" : "a"] = t.value;
+        o.jn = 1; // OS-1: chosen here: DF never fills its sides again
         this.s.sel = `op:${id}`;
       });
     }
   },
 });
-
-export {};

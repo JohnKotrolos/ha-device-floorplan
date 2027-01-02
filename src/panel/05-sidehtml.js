@@ -1,9 +1,18 @@
+import { dfH, dfLocale, dfNum, dfT } from "./../i18n/i18n.js";
+import { dfLow } from "./00-head.js";
 import { dfTerms } from "./00-head.js";
 import { CONN, CONN_ORDER, EPTS, EPT_ICON, STATUSES, SVG, TIP_TEXT, WHAT, WHAT_HEAD_ICON, airGeom, clamp, esc } from "./00-head.js";
 import { dfRoomIcon } from "../shared/room-icon.js";
 import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
 
 Object.assign(DeviceFloorplanPanel.prototype, {
+  /** PR-1: Adjust proportions (the two scales differ: an optional refinement, DF already allows for it) and Reset
+   *  proportions (the picture was adjusted), as quiet buttons. */
+  _propBtns(plan, stretched) {
+    return (stretched ? `<button class="btn" data-act="fixprop" title="${dfH("ed.side.reshape_the_picture_using_both_measurements")}">${dfH("ed.guide.adjust_proportions")}</button>` : "")
+      + (plan.orig_size ? `<button class="btn" data-act="resetprop" title="${dfH("ed.side.back_to_the_picture_s_own")}">${dfH("ed.side.reset_proportions")}</button>` : "");
+  },
+
 
   // ---------------------------------------------------------------- side
   /** 0.8.2: the right column: the selected device in its own card on top, the step's card below. */
@@ -26,7 +35,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (this.s.sideHidden) return "";
     const w = clamp(Number(this.s.sideW) || 360, 320, 560);
     // 0.15 step 1: the inspector takes the whole column; "Back to list" returns.
-    return `<div class="sidecol" style="flex-basis:${w}px;width:${w}px"><div class="sgrip" data-grip="1" title="Drag to make the side panel wider or narrower" aria-hidden="true"></div>${det ? `<section class="selcard" aria-label="Selected device">${det}</section>` : inner}</div>`;
+    return `<div class="sidecol" style="flex-basis:${w}px;width:${w}px"><div class="sgrip" data-grip="1" title="${dfH("ed.side.drag_to_make_the_side_panel")}" aria-hidden="true"></div>${det ? `<section class="selcard" aria-label="${dfH("ed.plan.selected_device")}">${det}</section>` : inner}</div>`;
   },
 
   /** 0.14.9.8 (sidebar handover p. 11, the user's image 5): Measurements with small drawings, and the image's
@@ -39,27 +48,48 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       : '<svg viewBox="0 0 44 32" class="mmini"><rect x="8" y="5" width="28" height="22" rx="3"/><path d="M22 1v30"/><circle cx="22" cy="2.6" r="2.4"/><circle cx="22" cy="29.4" r="2.4"/></svg>';
     const row = (dir, label) => {
       const i = refs.findIndex((r) => r.dir === dir);
-      if (i < 0) return `<div class="mcard unset"><span class="mic">${mini(dir)}</span><span class="mtx"><small>${label}</small><span class="mnot">Not set</span></span></div>`;
-      return `<div class="mcard" data-refrow="${i}"><span class="mic">${mini(dir)}</span><span class="mtx"><small>${label}</small><b>${refs[i].length.toFixed(2)} m</b></span>
-        <button class="small" data-act="refedit" data-i="${i}" title="Change length" aria-label="Change ${label.toLowerCase()} length">${SVG.edit}</button>
-        <button class="small" data-act="refdel" data-i="${i}" title="Delete" aria-label="Delete ${label.toLowerCase()} measurement">${SVG.trash}</button></div>`;
+      if (i < 0) return `<div class="mcard unset"><span class="mic">${mini(dir)}</span><span class="mtx"><small>${label}</small><span class="mnot">${dfH("ed.side.not_set")}</span></span></div>`;
+      return `<div class="mcard" data-refrow="${i}"><span class="mic">${mini(dir)}</span><span class="mtx"><small>${label}</small><b>${dfNum(refs[i].length, 2)} ${dfT("ed.g.m")}</b></span>
+        <button class="small" data-act="refedit" data-i="${i}" title="${dfH("ed.side.change_length")}" aria-label="${dfH("ed.side.change_length_2", { dflow: dfLow(label) })}">${SVG.edit}</button>
+        <button class="small" data-act="refdel" data-i="${i}" title="${dfH("ed.side.delete")}" aria-label="${dfH("ed.side.delete_measurement", { dflow: dfLow(label) })}">${SVG.trash}</button></div>`;
     };
     // 0.15.7: how far the two scales are apart is data, shown whenever both directions are measured
     let diffRow = "";
     if (sc.h && sc.v) {
       const pc = Math.round((Math.abs(sc.h - sc.v) / ((sc.h + sc.v) / 2)) * 100);
-      diffRow = `<div class="mdiff ${pc > 5 ? "over" : ""}"><span>Scale difference</span><b>${pc}%</b>${this._tip("scalediff", ["Scale difference", pc ? `Your horizontal and vertical scales differ by ${pc}%. DF already accounts for this in its calculations.` : "Your horizontal and vertical scales agree."])}</div>`;
+      diffRow = `<div class="mdiff ${pc > 5 ? "over" : ""}"><span>${dfH("ed.side.scale_difference")}</span><b>${pc}%</b>${this._tip("scalediff", [dfT("ed.side.scale_difference"), pc ? dfT("ed.side.your_horizontal_and_vertical_scales_differ", { pc }) : dfT("ed.side.your_horizontal_and_vertical_scales_agree")])}</div>`;
     }
     const plan = this._plan();
+    // PR-1 (John 15 Dec 17:47): the picture's proportions, next to the row they are about
+    const pb = plan && plan.image_type !== "angled" ? this._propBtns(plan, !!(sc.h && sc.v && Math.abs(sc.h - sc.v) / ((sc.h + sc.v) / 2) > 0.05)) : "";
+    if (pb) diffRow += `<div class="mprop">${pb}</div>`;
     const src = this._imgSrc(plan);
-    const dims = sc.x && plan.width ? `<div class="mdims"><small>Calculated image dimensions</small>
-      <div class="mdgrid"><span></span><span class="mdh"><i></i><b>${(plan.width * sc.x).toFixed(1)} m</b><i></i></span>
-      <span class="mdv"><i></i><b>${(plan.height * sc.y).toFixed(1)} m</b><i></i></span><span class="mthumb" style="aspect-ratio:${plan.width} / ${plan.height}">${src ? `<img src="${esc(src)}" alt="">` : ""}</span></div></div>` : "";
+    // 0.16.1 (John 14 Dec 11:23): the home's own size, from its outer walls, drawn as an architect's dimensions over
+    // the picture; measured, in metres, else what measuring will give. No walls found: the picture's size, as before.
+    const hb = plan.width ? this._houseBox(plan) : null;
+    let dims = "";
+    if (hb && src) {
+      const hs = this._houseSize(plan), mw = hs ? hs.w : null, mh = hs ? hs.h : null;
+      // the dimension lines sit in a margin left of and above the picture, like an architect's drawing
+      const L = `left:${hb.x0}%;width:${hb.x1 - hb.x0}%`, T = `top:${hb.y0}%;height:${hb.y1 - hb.y0}%`;
+      dims = `<div class="mdims"><small>${sc.x ? dfT("ed.side.your_home_s_size_from_its") : dfT("ed.side.measure_something_you_know_to_see")}</small>
+        <div class="mdwrap"><div class="mdpic" style="aspect-ratio:${plan.width} / ${plan.height}"><img src="${esc(src)}" alt="">
+          <span class="mdx" style="${L}"></span><span class="mdy" style="${T}"></span>
+          <span class="mdline h" style="${L}"><b>${mw != null ? `${dfNum(mw, 1)} ${dfT("ed.g.m")}` : `? m`}</b></span>
+          <span class="mdline v" style="${T}"><b>${mh != null ? `${dfNum(mh, 1)} ${dfT("ed.g.m")}` : `? m`}</b></span></div></div></div>`;
+    } else if (sc.x && plan.width) {
+      dims = `<div class="mdims"><small>${dfH("ed.side.calculated_image_dimensions")}</small>
+      <div class="mdgrid"><span></span><span class="mdh"><i></i><b>${dfNum(plan.width * sc.x, 1)} ${dfT("ed.g.m")}</b><i></i></span>
+      <span class="mdv"><i></i><b>${dfNum(plan.height * sc.y, 1)} ${dfT("ed.g.m")}</b><i></i></span><span class="mthumb" style="aspect-ratio:${plan.width} / ${plan.height}">${src ? `<img src="${esc(src)}" alt="">` : ""}</span></div></div>`;
+    }
     const done = refs.length === 2;
-    return `<aside class="side" aria-label="Measurements"><div class="sidehead">
-        <div class="shrow"><span class="shico"><ha-icon icon="mdi:ruler"></ha-icon></span><h2>Measurements</h2>${this._tip("measure")}<span style="flex:1"></span><span class="mcount ${done ? "ok" : ""}">${refs.length}/2</span></div>
+    // Align on map sent the user here to measure first: the way back, once the plan has its size
+    const gr = this.s.geoReturn;
+    if (gr && gr.pid === this.s.planId) dims += `<div class="geoback"><small>${sc.x ? dfT("ed.side.measured_the_plan_can_now_be") : dfT("ed.side.measure_one_length_you_know_then")}</small><button class="btn primary" data-act="geoback" ${sc.x ? "" : "disabled"}><ha-icon icon="mdi:map-marker-radius-outline"></ha-icon>${dfH("ed.side.back_to_align_on_map")}</button></div>`;
+    return `<aside class="side" aria-label="${dfH("ed.side.measurements")}"><div class="sidehead">
+        <div class="shrow"><span class="shico"><ha-icon icon="mdi:ruler"></ha-icon></span><h2>${dfH("ed.side.measurements")}</h2>${this._tip("measure")}<span style="flex:1"></span><span class="mcount ${done ? "ok" : ""}">${refs.length}/2</span></div>
         ${this._scaleStat() ? `<div class="shstat">${this._scaleStat()}</div>` : ""}</div>
-      <div class="mlist">${row("h", "Horizontal")}${row("v", "Vertical")}${diffRow}${dims}</div></aside>`;
+      <div class="mlist">${row("h", dfT("ed.side.horizontal"))}${row("v", dfT("ed.side.vertical"))}${diffRow}${dims}</div></aside>`;
   },
 
   /** 0.14.9.8 (sidebar handover p. 10, the user's image 4): rooms on this floor as two-line rows in the room's own
@@ -72,7 +102,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const rooms = allRooms.filter((r) => r.count && !(r.ignored && !r.pos));
     const hidden = allRooms.filter((r) => r.ignored && !r.pos);
     const empty = allRooms.filter((r) => !r.count && !(r.ignored && !r.pos));
-    const left = rooms.filter((r) => !r.pos && !r.mate).length;
+    const view = this._isView(); // changes 1–7: nothing on a view has to be placed
+    const left = view ? 0 : rooms.filter((r) => !r.pos && !r.mate).length;
     const shapes = this.work.shapes || {};
     const tile = (r) => {
       const c = this._roomCol(r.area_id);
@@ -106,59 +137,61 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const none = isNone(r);
       // 0.15.8: a shape the reader itself marked as a guess: "Check the shape", with the reason under it
       const uns = isUnsure(r) ? unsure[r.area_id] : null;
-      const why = !uns ? "" : uns[0] === "outside" ? "Mostly outside the walls, so its border is a guess." : `One open space with ${esc(uns.slice(1).map((k) => this._areaName(k)).join(", "))}: the border between them is a guess.`;
-      const state = on ? (shp ? `${uns ? "Check the shape" : "On plan"}${m2 ? ` · ${m2}` : ""}${!uns && this._rdAsRead(r.area_id) ? " · Auto-Shape" : ""}` : none ? "No shape found" : "✓ Pin placed") : active ? "Click on the plan" : r.mate ? `On ${esc(r.mate)}` : "Not placed";
+      const why = !uns ? "" : uns[0] === "outside" ? dfT("ed.side.mostly_outside_the_walls_so_its") : dfT("ed.side.one_open_space_with_the_border", { join: esc(uns.slice(1).map((k) => this._areaName(k)).join(", ")) });
+      const state = on ? (shp ? `${uns ? dfT("ed.side.check_the_shape") : dfT("ed.side.on_plan")}${m2 ? ` · ${m2}` : ""}${!uns && this._rdAsRead(r.area_id) ? ` · ${dfT("ed.side.auto_shape")}` : ""}` : none ? dfT("ed.guide.no_shape_found") : dfT("ed.side.pin_placed")) : active ? dfT("ed.side.click_on_the_plan") : r.mate ? dfT("ed.side.on", { mate: esc(r.mate) }) : view ? "" : dfT("ed.side.not_placed");
       const c = rc.get(r.area_id);
       // The device counts only with "Show devices" on. Each part after the first carries its own dot, which is cut
       // off when the part wraps to a new line (no dot left hanging at a line's end).
-      const cnt = !devOn ? "" : c && (c.left || c.placed || c.skipped) ? `<span class="rdot">${this._cntHtml(c.left, c.placed, c.skipped, true)}</span>` : r.count ? "" : `<span class="rdot">no devices yet</span>`;
+      const cnt = !devOn ? "" : c && (c.left || c.placed || c.skipped) ? `<span class="rdot">${this._cntHtml(c.left, c.placed, c.skipped, true)}</span>` : r.count ? "" : `<span class="rdot">${dfH("ed.side.no_devices_yet")}</span>`;
       const hl = s.roomHl === r.area_id;
       const menu = s.rmenu === r.area_id ? `<div class="lmenu" role="menu">
-          ${on ? `<button role="menuitem" data-act="unpin" data-id="${esc(r.area_id)}"><ha-icon icon="mdi:map-marker-remove-outline"></ha-icon>Remove ${esc(r.name)} from the plan</button>` : ""}
-          ${shp ? `<button role="menuitem" data-act="rshapedel" data-id="${esc(r.area_id)}"><ha-icon icon="mdi:vector-polygon"></ha-icon>Remove the shape</button>` : ""}</div>` : "";
+          ${on ? `<button role="menuitem" data-act="unpin" data-id="${esc(r.area_id)}"><ha-icon icon="mdi:map-marker-remove-outline"></ha-icon>${dfH("ed.side.remove_from_the_plan", { name: esc(r.name) })}</button>` : ""}
+          ${shp ? `<button role="menuitem" data-act="rshapedel" data-id="${esc(r.area_id)}"><ha-icon icon="mdi:vector-polygon"></ha-icon>${dfH("ed.side.remove_the_shape")}</button>` : ""}</div>` : "";
       return `<div class="row rroom ${on ? "done" : "todo"} ${active || hl ? "sel" : ""}" draggable="true" data-room="${esc(r.area_id)}">
         <span class="grip" aria-hidden="true"><ha-icon icon="mdi:drag-vertical"></ha-icon></span>
-        <button class="main" data-act="${on ? "roomhl" : "pickroom"}" data-id="${esc(r.area_id)}" title="${esc(on ? `${r.name}: show it on the plan` : r.name)}" ${on ? `aria-pressed="${hl}"` : ""}>${tile(r)}
-          <span class="rtxt"><span class="rname wrap">${esc(r.name)}</span><span class="rmeta rmw">${r.away ? `<span>On ${esc(r.away)} in Home Assistant</span>` : ""}<span class="${r.away ? "rdot " : ""}${on ? (shp ? (uns ? "chkt" : "okt") : none ? "nonet" : "okt") : ""}">${state}</span>${cnt}</span>${why ? `<span class="rwhy">${why}</span>` : ""}</span></button>
-        ${on && (shp || none) ? `<button class="shchip ${shp ? "done" : "todo"} ${s.shapeEdit === r.area_id ? "act" : ""}" data-act="shapeedit" data-id="${esc(r.area_id)}" title="${shp ? "Edit the room's shape" : "Draw the room's shape: its lights stay inside"}" aria-label="${shp ? "Edit" : "Draw"} the shape of ${esc(r.name)}"><ha-icon icon="mdi:vector-polygon"></ha-icon>${shp ? "✓" : "Draw shape"}</button>` : ""}
-        <button class="small eyeon" data-act="ignore" data-id="${esc(r.area_id)}" title="Hide: not on this plan" aria-label="Hide ${esc(r.name)}: not on this plan">${SVG.eye}</button>
-        ${on || shp ? `<span class="lmwrap"><button class="small" data-act="rmenu" data-id="${esc(r.area_id)}" aria-label="More for ${esc(r.name)}" aria-expanded="${s.rmenu === r.area_id}">⋮</button>${menu}</span>` : `<span class="lmwrap nomenu" aria-hidden="true"></span>`}</div>`;
+        <button class="main" data-act="${on ? "roomhl" : "pickroom"}" data-id="${esc(r.area_id)}" title="${esc(on ? dfT("ed.side.show_it_on_the_plan", { name: r.name }) : r.name)}" ${on ? `aria-pressed="${hl}"` : ""}>${tile(r)}
+          <span class="rtxt"><span class="rname wrap">${esc(r.name)}</span><span class="rmeta rmw">${r.away ? `<span>${dfH("ed.side.on_in_home_assistant", { away: esc(r.away) })}</span>` : ""}<span class="${r.away ? "rdot " : ""}${on ? (shp ? (uns ? "chkt" : "okt") : none ? "nonet" : "okt") : ""}">${state}</span>${cnt}</span>${why ? `<span class="rwhy">${why}</span>` : ""}</span></button>
+        ${on && (shp || none) ? `<button class="shchip ${shp ? "done" : "todo"} ${s.shapeEdit === r.area_id ? "act" : ""}" data-act="shapeedit" data-id="${esc(r.area_id)}" title="${shp ? dfT("ed.side.edit_the_room_s_shape") : dfT("ed.side.draw_the_room_s_shape_its")}" aria-label="${shp ? dfH("ed.side.edit_the_shape_of", { name: esc(r.name) }) : dfH("ed.side.draw_the_shape_of", { name: esc(r.name) })}"><ha-icon icon="mdi:vector-polygon"></ha-icon>${shp ? "✓" : dfT("ed.side.draw_shape")}</button>` : ""}
+        <button class="small eyeon" data-act="ignore" data-id="${esc(r.area_id)}" title="${dfH("ed.side.hide_not_on_this_plan")}" aria-label="${dfH("ed.side.hide_not_on_this_plan_2", { name: esc(r.name) })}">${SVG.eye}</button>
+        ${on || shp ? `<span class="lmwrap"><button class="small" data-act="rmenu" data-id="${esc(r.area_id)}" aria-label="${dfH("ed.side.more_for", { name: esc(r.name) })}" aria-expanded="${s.rmenu === r.area_id}">⋮</button>${menu}</span>` : `<span class="lmwrap nomenu" aria-hidden="true"></span>`}</div>`;
     };
-    const hiddenRow = (r) => `<div class="row rroom done faded"><span class="grip"></span><span class="main" style="cursor:default">${tile(r)}<span class="rtxt"><span class="rname wrap">${esc(r.name)}</span><span class="rmeta">hidden · its ${r.count} device${r.count === 1 ? "" : "s"} are out of the list</span></span></span>
-        <button class="small rtxtbtn" data-act="unignore" data-id="${esc(r.area_id)}" title="Show it on this plan again">Show</button></div>`;
+    const hiddenRow = (r) => `<div class="row rroom done faded"><span class="grip"></span><span class="main" style="cursor:default">${tile(r)}<span class="rtxt"><span class="rname wrap">${esc(r.name)}</span><span class="rmeta">${dfH("ed.side.hidden_its_devices_are_out_of", { n: r.count })}</span></span></span>
+        <button class="small rtxtbtn" data-act="unignore" data-id="${esc(r.area_id)}" title="${dfH("ed.side.show_it_on_this_plan_again")}">${dfH("ed.side.show")}</button></div>`;
     // still to place first; then, after Auto-Shape, what needs a look (no shape, then a guessed shape); then the rest
     // 0.15.10 (agreed 9 Dec): what to check first: Check the shape, No shape found, Not placed, then the rest
     const rank = (r) => (!(r.pos || r.mate) ? 2 : isNone(r) ? 1 : isUnsure(r) ? 0 : 3);
-    const sorted = rooms.slice().sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    const sorted = rooms.slice().sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, dfLocale()));
     const grp = (key, icon, name, sub, rowsHtml) => {
       const open = s.collapsed[key] === false;
       return `<div class="grp sec">${this._gheadHtml(key, open, { icon: `<span class="gico"><ha-icon icon="${icon}"></ha-icon></span>`, name, sub })}${open ? rowsHtml() : ""}</div>`;
     };
-    const scope = this._plan().floor_id && this._plan().kind === "floor" ? "on this floor" : "with devices";
+    const byFloor = !!(this._plan().floor_id && this._plan().kind === "floor"), scope = byFloor ? dfT("ed.side.on_this_floor") : dfT("ed.side.with_devices");
     // Glue status: a warning while Rooms overlap and aren't glued; a quiet ✓ when they are.
     const gs = this._glueState();
     const nShapes = Object.values(shapes).filter((sh) => Array.isArray(sh) && sh.length >= 3).length;
     const pairTxt = (x) => `${esc(this._areaName(x.a))} / ${esc(this._areaName(x.b))}`;
-    const howTxt = (x) => (x.how === "meet" ? `${pairTxt(x)}: meet in the middle` : `${esc(this._areaName(x.how === "a" ? x.a : x.b))} moves onto ${esc(this._areaName(x.how === "a" ? x.b : x.a))}'s edge`);
+    const howTxt = (x) => (x.how === "meet" ? dfT("ed.side.meet_in_the_middle", { pairtxt: pairTxt(x) }) : dfT("ed.side.moves_onto_s_edge", { areaname: esc(this._areaName(x.how === "a" ? x.a : x.b)), areaname2: esc(this._areaName(x.how === "a" ? x.b : x.a)) }));
     let glue = "";
-    if (s.glued && s.glueLog) glue = `<div class="gluebox"><b>Glued</b>${s.glueLog.map((x) => `<span>· ${howTxt(x)}</span>`).join("")}<span>Gaps (walls) stayed as they were. Check the plan, then Looks good or Undo (top).</span></div>`;
-    else if (gs.moved) glue = `<div class="gluebox"><b>Glue Rooms ${this._tip("glue")}</b>${gs.pairs.map((x) => `<button class="link gluepair" data-act="gluefocus" data-k="${esc(`${x.a}|${x.b}`)}">· ${howTxt(x)}</button>`).join("")}</div>`;
-    else if (nShapes > 1 && this._ownShapes()) glue = `<div class="shstat">${this._stat("ok", "All overlapping rooms are glued")}</div>`;
+    if (s.glued && s.glueLog) glue = `<div class="gluebox">${dfH("ed.side.glued", { join: s.glueLog.map((x) => `<span>· ${howTxt(x)}</span>`).join("") })}<span>${dfH("ed.side.gaps_walls_stayed_as_they_were")}</span></div>`;
+    else if (gs.moved) glue = `<div class="gluebox"><b>${dfH("ed.side.glue_rooms")} ${this._tip("glue")}</b>${gs.pairs.map((x) => `<button class="link gluepair" data-act="gluefocus" data-k="${esc(`${x.a}|${x.b}`)}">· ${howTxt(x)}</button>`).join("")}</div>`;
+    else if (nShapes > 1 && this._ownShapes()) glue = `<div class="shstat">${this._stat("ok", dfT("ed.head.all_overlapping_rooms_are_glued"))}</div>`;
     const mates = this._levelMates(this._plan());
-    const lvl = scope === "with devices" && (this.floors || []).length && this._plan().kind === "floor" ? `<p class="lvlhint">Showing all rooms. Link this plan to a Home Assistant floor (⋮ → Floor) to see only its rooms.</p>` : "";
+    const lvl = !byFloor && (this.floors || []).length && this._plan().kind === "floor" ? `<p class="lvlhint">${dfH("ed.side.showing_all_rooms_link_this_plan")}</p>` : "";
     // 0.15.5: one bar like the Device Explorer's: shaped rooms solid, rooms with only their pin lighter
     const placedN = allRooms.filter((r) => r.pos).length, shapedN = allRooms.filter((r) => r.pos && shapes[r.area_id]).length;
     const pcR = (v) => (placedN + left ? (v / (placedN + left)) * 100 : 0);
     const head = `<div class="sidehead">
-        <div class="shrow"><span class="shico"><ha-icon icon="mdi:view-grid-outline"></ha-icon></span><h2>Rooms ${scope}</h2>${this._tip("rooms", mates.length ? ["Rooms", `${TIP_TEXT.rooms[1]} Rooms already on ${mates.map((p) => p.name).join(", ")} are marked; drag one here too if it is on both.`] : null)}</div>
-        <div class="prog" title="Rooms on the plan, and how many of them have a shape"><span><span class="ok">${placedN} placed</span><span class="cnt2"> · ${shapedN} shaped</span></span><span class="${left ? "rem" : "ok"}">${left ? `${left} to place` : "✓ All placed"}</span></div>
+        <div class="shrow"><span class="shico"><ha-icon icon="mdi:view-grid-outline"></ha-icon></span><h2>${dfH("ed.side.rooms", { scope })}</h2>${this._tip("rooms", mates.length ? [dfT("ed.side.rooms_2"), dfT("ed.side.rooms_already_on_are_marked_drag", { v: TIP_TEXT.rooms[1], join: mates.map((p) => p.name).join(", ") })] : null)}</div>
+        <div class="prog" title="${dfH("ed.side.rooms_on_the_plan_and_how")}"><span><span class="ok">${dfH("ed.side.placed", { placedN })}</span><span class="cnt2"> · ${dfH("ed.side.shaped", { shapedN })}</span></span>${view ? "" : `<span class="${left ? "rem" : "ok"}">${left ? dfT("ed.side.to_place", { left }) : dfT("ed.side.all_placed")}</span>`}</div>
         <div class="pbar" role="progressbar" aria-valuenow="${Math.round(pcR(placedN))}" aria-valuemin="0" aria-valuemax="100"><i class="pok" style="width:${pcR(shapedN)}%"></i><i class="ppin" style="width:${pcR(placedN - shapedN)}%"></i></div>${glue}${lvl}
-        <label class="incsw roomdevsw" title="Devices show faded here, so the rooms stay in front and markers can't be moved by mistake. Place them in Place devices."><ha-icon icon="mdi:map-marker-outline"></ha-icon><span class="ist"><b>Show devices</b><small>Markers and placement counts</small></span><input type="checkbox" role="switch" data-act="roomdev" ${devOn ? "checked" : ""}><span class="swt" aria-hidden="true"></span></label></div>`;
-    const list = sorted.map(roomRow).join("")
-      + (hidden.length ? grp("rooms:hidden", "mdi:eye-off-outline", "Hidden rooms", `${hidden.length} · not on this plan`, () => hidden.map(hiddenRow).join("")) : "")
-      + (empty.length ? grp("rooms:empty", "mdi:view-grid-outline", "Empty rooms", `${empty.length} · no devices assigned yet`, () => empty.slice().sort((a, b) => a.name.localeCompare(b.name)).map(roomRow).join("")) : "");
-    return `<aside class="side" aria-label="Rooms" data-droptext="Drop to remove from the plan"><div class="stick">${head}</div>
-      <div class="list">${list || `<p style="padding:14px;margin:0;font-size:13px;color:var(--df-sec)">No rooms yet${this._scopeFloor() ? " on this floor" : ""}. Rooms come from HA areas. <a href="/config/areas/dashboard" target="_blank" rel="noopener" data-ha>Create areas ↗</a> · <a href="https://www.home-assistant.io/docs/organizing/areas/" target="_blank" rel="noopener">How areas work ↗</a></p>`}</div></aside>`;
+        <label class="incsw roomdevsw" title="${dfH("ed.side.devices_show_faded_here_so_the")}"><ha-icon icon="mdi:map-marker-outline"></ha-icon><span class="ist"><b>${dfH("ed.side.show_devices")}</b><small>${dfH("ed.side.markers_and_placement_counts")}</small></span><input type="checkbox" role="switch" data-act="roomdev" ${devOn ? "checked" : ""}><span class="swt" aria-hidden="true"></span></label></div>`;
+    // changes 1–7: the Device Explorer's own All floors switch, here too (rule 27): every room of the home again
+    const pl = this._plan(), afl = (pl.kind === "floor" && pl.floor_id) || (pl.site && this.property) ? `<div class="roomafl"><label class="afl"><input type="checkbox" data-act="allfloors" ${s.allFloors ? "checked" : ""}> ${dfH("ed.side.all_floors")}</label></div>` : "";
+    const list = sorted.map(roomRow).join("") + afl
+      + (hidden.length ? grp("rooms:hidden", "mdi:eye-off-outline", dfT("ed.side.hidden_rooms"), dfT("ed.side.not_on_this_plan", { n: hidden.length }), () => hidden.map(hiddenRow).join("")) : "")
+      + (empty.length ? grp("rooms:empty", "mdi:view-grid-outline", dfT("ed.side.empty_rooms"), dfT("ed.side.no_devices_assigned_yet", { n: empty.length }), () => empty.slice().sort((a, b) => a.name.localeCompare(b.name, dfLocale())).map(roomRow).join("")) : "");
+    return `<aside class="side" aria-label="${dfH("ed.side.rooms_2")}" data-droptext="${dfH("ed.side.drop_to_remove_from_the_plan")}"><div class="stick">${head}</div>
+      <div class="list">${list || `<p style="padding:14px;margin:0;font-size:13px;color:var(--df-sec)">${this._scopeFloor() ? dfH("ed.side.no_rooms_yet_on_this_floor") : dfH("ed.side.no_rooms_yet_rooms_come_from")} <a href="/config/areas/dashboard" target="_blank" rel="noopener" data-ha>${dfH("ed.guide.create_areas")} ↗</a> · <a href="https://www.home-assistant.io/docs/organizing/areas/" target="_blank" rel="noopener">${dfH("ed.side.how_areas_work")} ↗</a></p>`}</div></aside>`;
   },
 
   /** 0.14.9.6 (sidebar handover, the user's images): Devices to place. A sticky top (title, progress, new devices,
@@ -205,51 +238,51 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // Active filters as removable chips (more than three of one kind: one chip for the kind).
     const chips = [];
     // 0.15 #11: a chip only for a filter no button shows (Type / Connection have their badge).
-    if (s.newOnly) chips.push(`<button class="achip" data-act="newx">New only ×</button>`);
-    if (s.goneOnly) chips.push(`<button class="achip" data-act="gonex">No longer in Home Assistant ×</button>`);
-    if (s.roomOnly) chips.push(`<button class="achip" data-act="gonlyx">Only ${esc((this.areaById.get(s.roomOnly) || {}).name || "this room")} ×</button>`);
+    if (s.newOnly) chips.push(`<button class="achip" data-act="newx">${dfH("ed.side.new_only")}</button>`);
+    if (s.goneOnly) chips.push(`<button class="achip" data-act="gonex">${dfH("ed.side.no_longer_in_home_assistant")}</button>`);
+    if (s.roomOnly) chips.push(`<button class="achip" data-act="gonlyx">${dfH("ed.side.only", { name: esc((this.areaById.get(s.roomOnly) || {}).name || dfT("ed.side.this_room")) })}</button>`);
     const filtering = chips.length > 0 || s.type.length > 0 || s.conn.length > 0;
-    const achips = filtering && !searching ? `<div class="achips">${chips.join("")}<span class="fres">${shown.length} device${shown.length === 1 ? "" : "s"}</span><button class="link" data-act="clearf">Clear all</button></div>` : "";
+    const achips = filtering && !searching ? `<div class="achips">${chips.join("")}<span class="fres">${dfH("ed.side.devices", { n: shown.length })}</span><button class="link" data-act="clearf">${dfH("ed.side.clear_all")}</button></div>` : "";
 
     const unplacedShown = shown.filter((d) => (!d.loose || d.physical) && statuses.get(d.id) === "unplaced");
     const menu = s.listMenu ? `<div class="lmenu" role="menu">
-        ${filtering && unplacedShown.length ? `<button role="menuitem" data-act="skipall">${SVG.skip}Skip the ${unplacedShown.length} shown not on the plan</button>` : ""}
-        <button role="menuitem" data-act="whatplan"><ha-icon icon="mdi:filter-outline"></ha-icon>Device inclusion…<span class="vn">${this._inclCounts().inc} of ${this._inclCounts().all}</span></button>
-        ${this._identAll().length ? `<button role="menuitem" data-act="idreview"><ha-icon icon="mdi:line-scan"></ha-icon>Device suggestions<span class="vn">${this._identAll().length}</span></button>` : ""}
-        ${s.optsHidden ? `<button role="menuitem" data-act="optsshow"><ha-icon icon="mdi:flash"></ha-icon>Show overlay points</button>` : ""}</div>` : "";
+        ${filtering && unplacedShown.length ? `<button role="menuitem" data-act="skipall">${dfH("ed.side.skip_the_shown_not_on_the", { skip: SVG.skip, n: unplacedShown.length })}</button>` : ""}
+        <button role="menuitem" data-act="whatplan"><ha-icon icon="mdi:filter-outline"></ha-icon>${dfH("ed.side.device_inclusion")}<span class="vn">${dfH("ed.side.of", { inc: this._inclCounts().inc, all: this._inclCounts().all })}</span></button>
+        ${this._identAll().length ? `<button role="menuitem" data-act="idreview"><ha-icon icon="mdi:line-scan"></ha-icon>${dfH("ed.g.device_suggestions")}<span class="vn">${this._identAll().length}</span></button>` : ""}
+        ${s.optsHidden ? `<button role="menuitem" data-act="optsshow"><ha-icon icon="mdi:flash"></ha-icon>${dfH("ed.side.show_overlay_points")}</button>` : ""}</div>` : "";
     // 0.15.8: a notice can be closed for this visit (×); it is back the next time the Editor opens while it
     // still applies. A device is new until it is placed, opened or skipped.
-    const newBar = newCount && !s.newOnly && !s.nbOff.new ? this._noticeHtml({ act: "shownew", lead: `<span class="newdot" aria-hidden="true"></span>`, title: `${newCount} new device${newCount > 1 ? "s" : ""}`, sub: "Not placed or opened yet", go: "Review ›", xv: "new", xt: "Close for now. It is back the next time you open the Editor." }) : "";
+    const newBar = newCount && !s.newOnly && !s.nbOff.new ? this._noticeHtml({ act: "shownew", lead: `<span class="newdot" aria-hidden="true"></span>`, title: dfT("ed.side.new_devices", { n: newCount }), sub: dfT("ed.side.not_placed_or_opened_yet"), go: `${dfT("ed.side.review")} ›`, xv: "new", xt: dfT("ed.side.close_for_now_it_is_back") }) : "";
     // GN-1 (John 12 Dec 14:38): devices on the plan that Home Assistant no longer provides (an integration removed)
     const goneN = s.goneOnly || s.nbOff.gone ? 0 : this.devices.filter((d) => this.work.positions[d.id] && this._inScope(d) && this._isGone(d)).length;
-    const goneBar = goneN ? this._noticeHtml({ act: "showgone", lead: `<span class="nbi"><ha-icon icon="mdi:alert-circle-outline"></ha-icon></span>`, title: `${goneN} device${goneN > 1 ? "s" : ""} no longer in Home Assistant`, sub: "Their integration was removed or isn't loading. If they are gone, remove them from the plan.", go: "Review ›", xv: "gone", xt: "Close for now. It is back the next time you open the Editor." }) : "";
+    const goneBar = goneN ? this._noticeHtml({ act: "showgone", lead: `<span class="nbi"><ha-icon icon="mdi:alert-circle-outline"></ha-icon></span>`, title: dfT("ed.side.devices_no_longer_in_home_assistant", { n: goneN }), sub: dfT("ed.side.their_integration_was_removed_or_isn"), go: `${dfT("ed.side.review")} ›`, xv: "gone", xt: dfT("ed.side.close_for_now_it_is_back") }) : "";
     // UI-1 (John 12 Dec 17:04): What's New comes first; after it, a user with bars to upgrade is invited here (Explore
     // opens the upgrade dialog). It never opens by itself; × closes it for this visit, like the other notices
-    const upgBar = !s.wn && !s.nbOff.upg && this._dwBarGroups().length ? this._noticeHtml({ act: "dwupghelp", lead: `<span class="nbi"><ha-icon icon="mdi:door"></ha-icon></span>`, title: "Your doors and windows are ready for an upgrade", sub: "Discover the new opening experience while keeping your existing dashboard style.", go: "Explore ›", xv: "upg", xt: "Close for now. It is back the next time you open the Editor." }) : "";
-    const grp = `<label class="gby">Group by <select data-act="groupby"><option value="room" ${s.groupBy === "room" ? "selected" : ""}>Room</option><option value="type" ${s.groupBy === "type" ? "selected" : ""}>Type</option><option value="conn" ${s.groupBy === "conn" ? "selected" : ""}>Connection</option></select></label>${plan.kind === "floor" && plan.floor_id ? `<label class="afl"><input type="checkbox" data-act="allfloors" ${s.allFloors ? "checked" : ""}> All floors</label>` : ""}`;
+    const upgBar = !s.wn && !s.nbOff.upg && this._dwBarGroups().length ? this._noticeHtml({ act: "dwupghelp", lead: `<span class="nbi"><ha-icon icon="mdi:door"></ha-icon></span>`, title: dfT("ed.side.your_doors_and_windows_are_ready"), sub: dfT("ed.side.discover_the_new_opening_experience_while"), go: `${dfT("ed.side.explore")} ›`, xv: "upg", xt: dfT("ed.side.close_for_now_it_is_back") }) : "";
+    const grp = `<label class="gby">${dfH("ed.side.group_by")} <select data-act="groupby"><option value="room" ${s.groupBy === "room" ? "selected" : ""}>${dfH("ed.side.room")}</option><option value="type" ${s.groupBy === "type" ? "selected" : ""}>${dfH("ed.side.type")}</option><option value="conn" ${s.groupBy === "conn" ? "selected" : ""}>${dfH("ed.side.connection")}</option></select></label>${(plan.kind === "floor" && plan.floor_id) || (plan.site && this.property) ? `<label class="afl"><input type="checkbox" data-act="allfloors" ${s.allFloors ? "checked" : ""}> ${dfH("ed.side.all_floors")}</label>` : ""}`;
     // With search & filters hidden, what is still active shows as removable chips.
     const hidChips = s.toolsOpen ? "" : this._hiddenChipsHtml(plan);
     const controls = s.toolsOpen ? `<div class="controls">
-        <label class="sbox"><ha-icon icon="mdi:magnify"></ha-icon><input class="search" id="q" type="search" placeholder="Name, room, model or entity…" value="${esc(s.q)}" aria-label="Search devices and entities"></label>
-        ${searching ? `<div class="sscope">Searching all floors</div>` : ""}${`<div class="frow3 two">${fbtn("type", "Type", "mdi:shape-outline")}${fbtn("conn", "Connection", "mdi:wifi")}</div>${pop}${achips}<div class="grow">${grp}</div>`}</div>` : "";
+        <label class="sbox"><ha-icon icon="mdi:magnify"></ha-icon><input class="search" id="q" type="search" placeholder="${dfH("ed.side.name_room_model_or_entity")}" value="${esc(s.q)}" aria-label="${dfH("ed.side.search_devices_and_entities")}"></label>
+        ${searching ? `<div class="sscope">${dfH("ed.side.searching_all_floors")}</div>` : ""}${`<div class="frow3 two">${fbtn("type", dfT("ed.side.type"), "mdi:shape-outline")}${fbtn("conn", dfT("ed.side.connection"), "mdi:wifi")}</div>${pop}${achips}<div class="grow">${grp}</div>`}</div>` : "";
     const total = done + left;
     // 0.15 #8: confirmed · approximate · to place, in the status colours; the amber part only when there is one.
     const pc = (n) => (total ? (n / total) * 100 : 0);
     const lk = (v, cls, txt) => `<button class="plk ${cls}" data-act="view" data-v="${v}">${txt}</button>`;
     const progTxt = apx
-      ? `<span>${lk("placed", "ok", `${done - apx} confirmed`)} · ${lk("approx", "ap", `${apx} approximate`)}</span>`
-      : `<span>${lk("placed", "ok", `${done} placed`)}</span>`;
+      ? `<span>${lk("placed", "ok", dfT("ed.side.confirmed", { v: done - apx }))} · ${lk("approx", "ap", dfT("ed.side.approximate", { apx }))}</span>`
+      : `<span>${lk("placed", "ok", dfT("ed.side.placed_2", { done }))}</span>`;
     const head = `<div class="sidehead">
-        <div class="shrow"><span class="shico"><ha-icon icon="mdi:map-marker-outline"></ha-icon></span><h2>Device Explorer</h2>${this._tip("place")}<span style="flex:1"></span>
-          <span class="lmwrap"><button class="small" data-act="listmenu" aria-label="Device Explorer menu" aria-expanded="${!!s.listMenu}" title="Device Explorer menu">⋯</button>${menu}</span>
-          <button class="small" data-act="sidehide" title="Hide the side panel" aria-label="Hide the side panel">${SVG.panel}</button>
-          <button class="small tgl ${s.toolsOpen ? "on" : ""}" data-act="tools" title="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-label="${s.toolsOpen ? "Hide search and filters" : "Show search and filters"}" aria-pressed="${s.toolsOpen}"><ha-icon icon="mdi:tune-variant"></ha-icon></button></div>
-        ${total ? `<div class="prog" title="${total} included devices${s.allFloors ? "" : " on this floor"} · skipped devices and other floors are not counted">${progTxt}<span class="rem">${left ? lk("unplaced", "rem", `${left} to place`) : "all placed"}</span></div><div class="pbar" role="progressbar" aria-valuenow="${Math.round(pc(done))}" aria-valuemin="0" aria-valuemax="100"><i class="pok" style="width:${pc(done - apx)}%"></i>${apx ? `<i class="pap" style="width:${pc(apx)}%"></i>` : ""}</div>` : ""}
+        <div class="shrow"><span class="shico"><ha-icon icon="mdi:map-marker-outline"></ha-icon></span><h2>${dfH("ed.g.device_explorer")}</h2>${this._tip("place")}<span style="flex:1"></span>
+          <span class="lmwrap"><button class="small" data-act="listmenu" aria-label="${dfH("ed.side.device_explorer_menu")}" aria-expanded="${!!s.listMenu}" title="${dfH("ed.side.device_explorer_menu")}">⋯</button>${menu}</span>
+          <button class="small" data-act="sidehide" title="${dfH("ed.side.hide_the_side_panel")}" aria-label="${dfH("ed.side.hide_the_side_panel")}">${SVG.panel}</button>
+          <button class="small tgl ${s.toolsOpen ? "on" : ""}" data-act="tools" title="${s.toolsOpen ? dfT("ed.side.hide_search_and_filters") : dfT("ed.side.show_search_and_filters")}" aria-label="${s.toolsOpen ? dfT("ed.side.hide_search_and_filters") : dfT("ed.side.show_search_and_filters")}" aria-pressed="${s.toolsOpen}"><ha-icon icon="mdi:tune-variant"></ha-icon></button></div>
+        ${total ? `<div class="prog" title="${s.allFloors ? dfH("ed.side.included_devices_skipped_devices_and_other", { total }) : dfH("ed.side.included_devices_on_this_floor_skipped", { total })}">${progTxt}${this._isView() ? "" : `<span class="rem">${left ? lk("unplaced", "rem", dfT("ed.side.to_place", { left })) : dfT("ed.side.all_placed_2")}</span>`}</div><div class="pbar" role="progressbar" aria-valuenow="${Math.round(pc(done))}" aria-valuemin="0" aria-valuemax="100"><i class="pok" style="width:${pc(done - apx)}%"></i>${apx ? `<i class="pap" style="width:${pc(apx)}%"></i>` : ""}</div>` : ""}
         ${searching ? this._viewNavHtml(sCands, statuses, sCount) : this._viewNavHtml(scoped, statuses, { left, done, apx })}</div>`;
     const ov = this._overlayPts(searching);
     // 0.15 #7: Skipped (with the devices of hidden rooms) is a shortcut to its view, shown in the All view.
     const skippedDevs = searching || s.status.length || s.roomOnly ? [] : scoped.filter((d) => ["skipped", "hiddenroom"].includes(statuses.get(d.id)) && (!d.loose || d.physical));
-    return `<aside class="side" aria-label="Device Explorer" data-droptext="Drop to remove from the plan">
+    return `<aside class="side" aria-label="${dfH("ed.g.device_explorer")}" data-droptext="${dfH("ed.side.drop_to_remove_from_the_plan")}">
       <div class="stick">${head}${hidChips}${upgBar}${goneBar}${newBar}${this._identBarHtml()}${ov.need}${controls}</div>
       <div class="list">${this._listHtml(shown, statuses)}${this._doneCard || skippedDevs.length || ov.group ? `<div class="scuts">${this._doneCard || ""}${this._skippedGroupHtml(skippedDevs)}${ov.group}</div>` : ""}</div></aside>`;
   },
@@ -263,13 +296,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** A notice. One that opens in place (exp given): closed "<action> ›", open a chevron that minimises it here; the ×
    *  puts it away (its tooltip says where it is found again). John 10 Dec: a chevron minimises, Hide / × put away. */
   _noticeHtml(o) {
-    const go = o.exp ? `<ha-icon class="nbchev" icon="mdi:chevron-up" title="Minimise" aria-label="Minimise"></ha-icon>` : o.go;
+    const go = o.exp ? `<ha-icon class="nbchev" icon="mdi:chevron-up" title="${dfH("ed.side.minimise")}" aria-label="${dfH("ed.side.minimise")}"></ha-icon>` : o.go;
     return `<div class="newbar"><button class="nbmain" data-act="${o.act}"${o.exp == null ? "" : ` aria-expanded="${o.exp}"`}>${o.lead}<span class="nb"><b>${o.title}</b><small>${dfTerms(o.sub)}</small></span><span class="nbgo">${go}</span></button><button class="small nbx" data-act="${o.xact || "nboff"}"${o.xv ? ` data-v="${o.xv}"` : ""} title="${o.xt}" aria-label="${o.xt}">✕</button></div>`;
   },
 
   /** 0.15.9: the count and the bulk links of a list (rule 3). Only above one row: a single row is ticked on the row. */
   _selTools(on, total, all, none, attrs = "") {
-    return total > 1 ? `<span class="incn">${on} of ${total} selected</span><button class="link" data-act="${all}" ${attrs}>Select all</button><button class="link" data-act="${none}" ${attrs}>Clear</button>` : "";
+    return total > 1 ? `<span class="incn">${dfH("ed.side.of_selected", { on, total })}</span><button class="link" data-act="${all}" ${attrs}>${dfH("ed.side.select_all")}</button><button class="link" data-act="${none}" ${attrs}>${dfH("ed.side.clear")}</button>` : "";
   },
 
   _roomIco(areaId, name) {
@@ -291,13 +324,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const n = (test) => scoped.filter((d) => (!d.loose || d.physical) && test(statuses.get(d.id))).length;
     const nElse = n((x) => x === "elsewhere");
     const nSkip = n((x) => x === "skipped" || x === "hiddenroom");
-    const more = [["elsewhere", this._elseName(), nElse, "mdi:layers-outline"], ["skipped", "Skipped", nSkip, "mdi:eye-off-outline"]].filter((m) => m[2] || v === m[0]);
+    const more = [["elsewhere", this._elseName(), nElse, "mdi:layers-outline"], ["skipped", dfT("ed.side.skipped"), nSkip, "mdi:eye-off-outline"]].filter((m) => m[2] || v === m[0]);
     const inMore = more.find((m) => m[0] === v);
     const tab = (key, label, cnt, on) => `<button class="vtab ${on ? "on" : ""}" role="tab" aria-selected="${on}" data-act="view" data-v="${key}">${label}${cnt != null ? `<span class="vn">${cnt}</span>` : ""}</button>`;
     const menu = s.vmore ? `<div class="lmenu vmenu" role="menu">${more.map(([k, l, c, ic]) => `<button role="menuitem" data-act="view" data-v="${k}"><ha-icon icon="${ic}"></ha-icon>${l}<span class="vn">${c}</span></button>`).join("")}</div>` : "";
-    const moreBtn = more.length ? `<span class="lmwrap vmwrap"><button class="vtab ${inMore ? "on" : ""}" data-act="vmore" aria-haspopup="true" aria-expanded="${!!s.vmore}">${inMore ? `${inMore[1]}<span class="vn">${inMore[2]}</span>` : "More"}${SVG.down}</button>${menu}</span>` : "";
-    const sub = (v === "placed" || v === "approx") && apx ? `<div class="vsub"><button class="vchip ${v === "placed" ? "on" : ""}" data-act="view" data-v="placed">All placed · ${done}</button><button class="vchip ap ${v === "approx" ? "on" : ""}" data-act="view" data-v="approx"><span class="dsh" aria-hidden="true"></span>Approximate · ${apx}</button></div>` : "";
-    return `<div class="vnav" role="tablist" aria-label="Device Explorer views">${tab("all", "All", null, v === "all")}${tab("unplaced", "To place", left, v === "unplaced")}${tab("placed", "Placed", done, v === "placed" || v === "approx")}${moreBtn}</div>${sub}`;
+    const moreBtn = more.length ? `<span class="lmwrap vmwrap"><button class="vtab ${inMore ? "on" : ""}" data-act="vmore"${inMore ? "" : ` aria-label="${dfT("ed.side.more")}" title="${dfT("ed.side.more")}"`} aria-haspopup="true" aria-expanded="${!!s.vmore}">${inMore ? `${inMore[1]}<span class="vn">${inMore[2]}</span>` : `<span class="vmword">${dfT("ed.side.more")}</span><span class="vmdots" aria-hidden="true">⋯</span>`}${SVG.down}</button>${menu}</span>` : "";
+    const sub = (v === "placed" || v === "approx") && apx ? `<div class="vsub"><button class="vchip ${v === "placed" ? "on" : ""}" data-act="view" data-v="placed">${dfH("ed.side.all_placed_3", { done })}</button><button class="vchip ap ${v === "approx" ? "on" : ""}" data-act="view" data-v="approx"><span class="dsh" aria-hidden="true"></span>${dfH("ed.side.approximate_2", { apx })}</button></div>` : "";
+    return `<div class="vnav" role="tablist" aria-label="${dfH("ed.side.device_explorer_views")}">${tab("all", dfT("ed.side.all"), null, v === "all")}${tab("unplaced", dfT("ed.g.to_place"), left, v === "unplaced")}${tab("placed", dfT("ed.side.placed_3"), done, v === "placed" || v === "approx")}${moreBtn}</div>${sub}`;
   },
 
   /** 0.14.9.6: the "What is it?" heading of a device (Type filter, Group by Type): one classification everywhere. */
@@ -323,16 +356,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       return v.length > 2 ? `${v.slice(0, 2).join(", ")} +${v.length - 2}` : v.join(", ");
     };
     const c = [];
-    const chip = (act, txt) => c.push(`<button class="achip" data-act="${act}" title="Remove this condition">${esc(txt)} ×</button>`);
+    const chip = (act, txt) => c.push(`<button class="achip" data-act="${act}" title="${dfH("ed.side.remove_this_condition")}">${esc(txt)} ×</button>`);
     if ((s.q || "").trim()) chip("qx", `\u201c${s.q.trim()}\u201d`);
-    if (s.type.length) chip("typex", `Type: ${few(s.type, (x) => x) || "none"}`);
-    if (s.conn.length) chip("connx", `Connection: ${few(s.conn, (x) => (CONN[x] || {}).label || x) || "none"}`);
-    if (s.allFloors && plan && plan.kind === "floor" && plan.floor_id) chip("allflx", "All floors");
-    if (s.newOnly) chip("newx", "New only");
-    if (s.goneOnly) chip("gonex", "No longer in Home Assistant");
-    if (s.roomOnly) chip("gonlyx", `Only ${(this.areaById.get(s.roomOnly) || {}).name || "this room"}`);
+    if (s.type.length) chip("typex", dfT("ed.side.type_2", { few: few(s.type, (x) => x) || dfT("ed.side.none_low") }));
+    if (s.conn.length) chip("connx", dfT("ed.side.connection_2", { few: few(s.conn, (x) => (CONN[x] || {}).label || x) || "none" }));
+    if (s.allFloors && plan && ((plan.kind === "floor" && plan.floor_id) || (plan.site && this.property))) chip("allflx", dfT("ed.side.all_floors"));
+    if (s.newOnly) chip("newx", dfT("ed.side.new_only_2"));
+    if (s.goneOnly) chip("gonex", dfT("ed.side.no_longer_in_home_assistant_2"));
+    if (s.roomOnly) chip("gonlyx", dfT("ed.side.only_2", { name: (this.areaById.get(s.roomOnly) || {}).name || dfT("ed.side.this_room") }));
     if (!c.length) return "";
-    return `<div class="achips hidchips">${c.join("")}${c.length > 1 ? `<button class="link" data-act="clearall">Clear all</button>` : ""}</div>`;
+    return `<div class="achips hidchips">${c.join("")}${c.length > 1 ? `<button class="link" data-act="clearall">${dfH("ed.side.clear_all")}</button>` : ""}</div>`;
   },
 
   _fmenuHtml(key, scoped, statuses) {
@@ -348,17 +381,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     let title = "";
     let icon = "";
     if (key === "type") {
-      title = "Device type";
+      title = dfT("ed.side.device_type");
       icon = "mdi:shape-outline";
       opts = WHAT.map(([h]) => [h, h, `<ha-icon icon="${WHAT_HEAD_ICON[h] || "mdi:shape-outline"}"></ha-icon>`, prog((d) => this._whatHead(d) === h)]).filter((o) => o[3].n || s.type.includes(o[0]));
       const q = (s.ftq || "").trim().toLowerCase();
       if (q) opts = opts.filter((o) => o[1].toLowerCase().includes(q));
     } else if (key === "conn") {
-      title = "Connection";
+      title = dfT("ed.side.connection");
       icon = "mdi:wifi";
       opts = CONN_ORDER.map((c) => [c, CONN[c].label, `<span class="dot" style="background:${CONN[c].color}"></span>`, prog((d) => d.conns.includes(c))]).filter((o) => o[3].n || s.conn.includes(o[0]));
     } else {
-      title = "Status";
+      title = dfT("ed.side.status");
       icon = "mdi:filter-outline";
       opts = STATUSES.map(([k, l]) => [k, l, "", { n: scoped.filter((d) => (k === "new" ? this._isNew(d) && statuses.get(d.id) !== "skipped" : statuses.get(d.id) === k)).length, left: -1 }]).filter((o) => o[3].n || s.status.includes(o[0]));
     }
@@ -366,15 +399,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const isOn = (v) => !list.length || list.includes(v);
     const rows = opts.map(([v, label, ico, p]) => {
       const on = isOn(v);
-      const cnt = p.left === -1 || p.left ? `${p.n}` : `${p.n}<span class="okc" title="All placed">✓</span>`;
+      const cnt = p.left === -1 || p.left ? `${p.n}` : `${p.n}<span class="okc" title="${dfH("ed.side.all_placed_4")}">✓</span>`;
       return `<button class="fopt" role="menuitemcheckbox" aria-checked="${on}" data-act="fchk" data-key="${key}" data-val="${esc(v)}"><span class="fck ${on ? "on" : ""}">${on ? SVG.check : ""}</span>${ico}<span class="fl2">${esc(label)}</span><span class="fcnt">${cnt}</span></button>`;
     }).join("");
     const all = opts.map((o) => o[0]).join("|");
     return `<div class="pop fmenu" role="menu" data-all="${esc(all)}"><div class="fmh"><ha-icon icon="${icon}"></ha-icon><b>${title}</b></div>
-      ${key === "type" ? `<input class="search" id="ftq" type="search" placeholder="Find type…" value="${esc(s.ftq || "")}" aria-label="Find type">` : ""}
+      ${key === "type" ? `<input class="search" id="ftq" type="search" placeholder="${dfH("ed.side.find_type")}" value="${esc(s.ftq || "")}" aria-label="${dfH("ed.side.find_type_2")}">` : ""}
       ${opts.length > 1 ? `<div class="fsel">${this._selTools(opts.filter((o) => isOn(o[0])).length, opts.length, "popall", "popnone")}</div>` : ""}
-      <div class="fopts">${rows || `<p class="fnone">Nothing to choose.</p>`}</div>
-      <button class="btn primary fdone" data-act="closepop">Done</button></div>`;
+      <div class="fopts">${rows || `<p class="fnone">${dfH("ed.side.nothing_to_choose")}</p>`}</div>
+      <button class="btn primary fdone" data-act="closepop">${dfH("ed.side.done")}</button></div>`;
   },
 
   /** 0.11: "Energy points" at the top of Devices to place: the electrical panel (always) and the solar / battery
@@ -404,7 +437,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!this.work) return [];
     const need = [];
     const tag = (k) => `<span class="ico av eptag ${k === "__energy_panel" ? "" : k === "__energy_battery" ? "bat" : "src"} dummy"><ha-icon icon="${EPT_ICON[k]}"></ha-icon></span>`;
-    const ok = this._stat("ok", "on plan");
+    const ok = this._stat("ok", dfT("ed.side.on_plan_2"));
     const rows = [];
     for (const k of Object.keys(EPTS)) {
       const reals = this._eReals(k);
@@ -420,9 +453,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       } else {
         // A point you set: when there's no real one in HA, or it was set before the real one came.
         const rname = lead ? lead.name : "";
-        const rep = lead && dummyOn ? `<button class="rep" data-act="ereplace" data-id="${k}" title="Put ${esc(rname)} where this point is, and remove the point">Replace with ${esc(rname)}</button>` : "";
+        const rep = lead && dummyOn ? `<button class="rep" data-act="ereplace" data-id="${k}" title="${dfH("ed.side.put_where_this_point_is_and", { rname: esc(rname) })}">${dfH("ed.side.replace_with", { rname: esc(rname) })}</button>` : "";
         if (!dummyOn) need.push(role);
-        if (dummyOn === placed) rows.push(`<div class="row ${dummyOn ? "done" : "todo"} ${this.s.placingRoom === k ? "sel" : ""}"><button class="main" data-act="pickroom" data-id="${k}" title="${esc(EPTS[k][1])}">${tag(k)}<span class="rtxt"><span class="rname">${esc(role)}</span><span class="rmeta"><span>${dummyOn ? "a point you set · drag to move" : "click, then click its spot"}</span></span></span>${dummyOn ? ok : ""}</button>${rep}</div>`);
+        if (dummyOn === placed) rows.push(`<div class="row ${dummyOn ? "done" : "todo"} ${this.s.placingRoom === k ? "sel" : ""}"><button class="main" data-act="pickroom" data-id="${k}" title="${esc(EPTS[k][1])}">${tag(k)}<span class="rtxt"><span class="rname">${esc(role)}</span><span class="rmeta"><span>${dummyOn ? dfT("ed.side.a_point_you_set_drag_to") : dfT("ed.side.click_then_click_its_spot")}</span></span></span>${dummyOn ? ok : ""}</button>${rep}</div>`);
       }
       // More grid meters in the same board: bonded onto the panel (they stay full devices).
       const panelAt = lead && this.work.positions[lead.id] ? lead : null;
@@ -430,8 +463,8 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const st = this._status(m);
         const bonded = !!(panelAt && this._bondOf(m.id) && this._bondOf(m.id) === this._bondOf(panelAt.id));
         if (bonded !== placed) continue;
-        const btn = bonded ? "" : panelAt ? `<button class="rep" data-act="ebond" data-id="${esc(m.id)}" title="Seat it at the panel: one marker, it stays a full device">Bond to the panel</button>` : `<span class="rep note">Bond to the panel once the panel is placed</span>`;
-        rows.push(this._rowHtml(m, bonded ? "placed" : st === "placed" ? "unplaced" : st, { role: `${role} · grid meter`, title: EPTS[k][1], after: btn }));
+        const btn = bonded ? "" : panelAt ? `<button class="rep" data-act="ebond" data-id="${esc(m.id)}" title="${dfH("ed.side.seat_it_at_the_panel_one")}">${dfH("ed.side.bond_to_the_panel")}</button>` : `<span class="rep note">${dfH("ed.side.bond_to_the_panel_once_the")}</span>`;
+        rows.push(this._rowHtml(m, bonded ? "placed" : st === "placed" ? "unplaced" : st, { role: dfT("ed.side.grid_meter", { role }), title: EPTS[k][1], after: btn }));
       }
     }
     this._eNeed = need;
@@ -453,13 +486,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const hidden = s.optsHidden && !todo.length && !(searching && /energy|panel|solar|battery|meter|overlay/.test(q));
     // 0.15.8: a switch: the first tap opens Overlay points and brings it into view, the second closes it
     const shownO = !this.s.optsHidden && this.s.collapsed["opts:all"] === false;
-    const needHtml = need.length && !searching && !this.s.nbOff.need ? this._noticeHtml({ act: "optsopen", exp: shownO, lead: `<ha-icon icon="mdi:flash"></ha-icon>`, title: `Energy overlay needs: ${esc(need.join(" · "))}`, sub: "Where its flow lines start", go: "Place ›", xv: "need", xt: "Close for now. You find Overlay points at the bottom of the Device Explorer." }) : "";
+    const needHtml = need.length && !searching && !this.s.nbOff.need ? this._noticeHtml({ act: "optsopen", exp: shownO, lead: `<ha-icon icon="mdi:flash"></ha-icon>`, title: dfT("ed.side.energy_overlay_needs", { join: esc(need.join(" · ")) }), sub: dfT("ed.side.where_its_flow_lines_start"), go: `${dfT("ed.side.place")} ›`, xv: "need", xt: dfT("ed.side.close_for_now_you_find_overlay") }) : "";
     if (hidden) return { need: needHtml, group: "" };
     const key = "opts:all";
     const open = searching || s.collapsed[key] === false;
-    const x = !todo.length ? `<button class="small" data-act="optshide" title="Hide from the list (⋯ → Show overlay points brings them back)" aria-label="Hide overlay points from the list">✕</button>` : "";
+    const x = !todo.length ? `<button class="small" data-act="optshide" title="${dfH("ed.side.hide_from_the_list_show_overlay")}" aria-label="${dfH("ed.side.hide_overlay_points_from_the_list")}">✕</button>` : "";
     // 0.15 #7: a shortcut card like the others; it opens its points in place.
-    const group = this._scutHtml("group", key, "mdi:flash", "Overlay points", `Energy · ${done.length} on the plan${todo.length ? ` · <span class="tp">${todo.length} to place</span>` : ""}`, { cls: `opts ${open ? "open" : ""}`, extra: x, expanded: open }) + (open ? `<div class="scrows">${all.join("")}</div>` : "");
+    const group = this._scutHtml("group", key, "mdi:flash", dfT("ed.side.overlay_points"), `${dfT("ed.side.energy_on_the_plan", { n: done.length })}${todo.length ? ` · <span class="tp">${dfH("ed.side.to_place_2", { n: todo.length })}</span>` : ""}`, { cls: `opts ${open ? "open" : ""}`, extra: x, expanded: open }) + (open ? `<div class="scrows">${all.join("")}</div>` : "");
     return { need: needHtml, group };
   },
 
@@ -478,11 +511,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const add = (n, html, word) => {
       if (!n) return;
       parts.push(html);
-      tip.push(`${n} ${word}`);
+      tip.push(word);
     };
-    add(left, `<span class="cl">${left} to place</span>`, "to place");
-    add(placed, `<span class="cp">✓ ${placed}</span>`, "placed");
-    add(skipped, `<span class="cs"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${skipped}</span>`, "skipped");
+    add(left, `<span class="cl">${dfH("ed.side.to_place", { left })}</span>`, dfT("ed.side.to_place", { left }));
+    add(placed, `<span class="cp">✓ ${placed}</span>`, dfT("ed.side.placed_2", { done: placed }));
+    add(skipped, `<span class="cs"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${skipped}</span>`, dfT("ed.side.n_skipped", { n: skipped }));
     if (!parts.length) return "";
     return `<span class="${inline ? "cnt3 in" : "gcnt cnt3"}" title="${tip.join(" · ")}">${parts.join('<i aria-hidden="true">·</i>')}</span>`;
   },
@@ -495,7 +528,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   _gheadHtml(key, open, { icon = "", name, count = "", sub = "", extra = "", cls = "", room = "", gk = "" }) {
-    return `<div class="ghead ${open ? "open" : ""} ${cls}"${room ? ` data-room="${esc(room)}"` : ""}${gk ? ` data-gk="${esc(gk)}"` : ""}><button class="gtog" data-act="group" data-key="${esc(key)}" data-open="${open ? 1 : 0}" aria-expanded="${open}">${icon}<span class="gname"><b>${esc(name)}</b>${sub ? `<small>${sub}</small>` : ""}</span>${count}</button>${extra}<button class="gchev" data-act="group" data-key="${esc(key)}" data-open="${open ? 1 : 0}" aria-expanded="${open}" aria-label="${open ? "Close" : "Open"} ${esc(name)}">${SVG.chev}</button></div>`;
+    return `<div class="ghead ${open ? "open" : ""} ${cls}"${room ? ` data-room="${esc(room)}"` : ""}${gk ? ` data-gk="${esc(gk)}"` : ""}><button class="gtog" data-act="group" data-key="${esc(key)}" data-open="${open ? 1 : 0}" aria-expanded="${open}">${icon}<span class="gname"><b>${esc(name)}</b>${sub ? `<small>${sub}</small>` : ""}</span>${count}</button>${extra}<button class="gchev" data-act="group" data-key="${esc(key)}" data-open="${open ? 1 : 0}" aria-expanded="${open}" aria-label="${open ? dfT("ed.side.close") : dfT("ed.side.open")} ${esc(name)}">${SVG.chev}</button></div>`;
   },
 
   /** 0.15 #7: a shortcut card under the rooms (soft grey, plain icon, title + a line, ›). */
@@ -506,17 +539,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** 0.15 #7: all skipped devices (and those of hidden rooms) in one place: a shortcut to the Skipped view. */
   _skippedGroupHtml(devs) {
     if (!devs.length) return "";
-    return this._scutHtml("view", "skipped", "mdi:eye-off-outline", "Skipped devices", `${devs.length} skipped · nothing changes in Home Assistant`);
+    return this._scutHtml("skipview", "skipped", "mdi:eye-off-outline", dfT("ed.side.skipped_devices"), dfT("ed.side.skipped_nothing_changes_in_home_assistant", { n: devs.length }));
   },
 
   _listHtml(shown, statuses) {
     const s = this.s;
     // 0.15.8: a search with matches in another tab says where they are
-    if (!shown.length && s.q.trim() && s.status.length && this._sAll) return `<p style="padding:20px 14px;margin:0;font-size:14px;color:var(--df-sec)">Nothing in this view · <button class="link" data-act="view" data-v="all">${this._sAll} in All</button></p>`;
-    if (!shown.length) return `<p style="padding:20px 14px;margin:0;font-size:14px;color:var(--df-sec)">${s.q.trim() ? `Nothing found for “${esc(s.q.trim())}”. Try part of the name or the entity id (e.g. <i>dryer</i> or <i>binary_sensor.</i>).` : "No devices match."} ${this._filtering() || s.roomOnly ? '<button class="link" data-act="clearall">Clear search and filters</button>' : ""}</p>`;
+    if (!shown.length && s.q.trim() && s.status.length && this._sAll) return `<p style="padding:20px 14px;margin:0;font-size:14px;color:var(--df-sec)">${dfH("ed.side.nothing_in_this_view")} · <button class="link" data-act="view" data-v="all">${dfH("ed.side.in_all", { sAll: this._sAll })}</button></p>`;
+    if (!shown.length) return `<p style="padding:20px 14px;margin:0;font-size:14px;color:var(--df-sec)">${s.q.trim() ? dfH("ed.side.nothing_found_for_try_part_of", { trim: esc(s.q.trim()) }) : dfT("ed.side.no_devices_match")} ${this._filtering() || s.roomOnly ? `<button class="link" data-act="clearall">${dfH("ed.side.clear_search_and_filters")}</button>` : ""}</p>`;
     const groups = new Map();
     const keyOf = (d) => this._gkey(d);
-    const nameOf = (k) => (k === "__loose" ? "Entities without a device" : s.groupBy === "conn" ? (CONN[k] || CONN.other).label : s.groupBy === "type" ? k : k === "__none" ? "No area assigned" : (this.areaById.get(k) || {}).name || k);
+    const nameOf = (k) => (k === "__loose" ? dfT("ed.side.entities_without_a_device") : s.groupBy === "conn" ? (CONN[k] || CONN.other).label : s.groupBy === "type" ? k : k === "__none" ? dfT("ed.side.no_area_assigned") : (this.areaById.get(k) || {}).name || k);
     for (const d of shown) {
       const k = keyOf(d);
       if (!groups.has(k)) groups.set(k, []);
@@ -527,11 +560,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const skipN = new Map();
     if (!s.status.length) for (const d of this.devices) if (this.skipped.has(d.id) && this._inScope(d) && this._counted(d) && (!d.loose || d.physical)) skipN.set(keyOf(d), (skipN.get(keyOf(d)) || 0) + 1);
     const arr = [...groups.entries()].map(([k, items]) => {
-      items.sort((a, b) => rank[statuses.get(a.id)] - rank[statuses.get(b.id)] || a.name.localeCompare(b.name));
+      items.sort((a, b) => rank[statuses.get(a.id)] - rank[statuses.get(b.id)] || a.name.localeCompare(b.name, dfLocale()));
       const todo = items.filter((d) => statuses.get(d.id) === "unplaced").length;
       return { k, name: nameOf(k), items, todo };
     });
-    arr.sort((a, b) => (a.k === "__loose") - (b.k === "__loose") || (a.k === "__none") - (b.k === "__none") || b.todo - a.todo || a.name.localeCompare(b.name));
+    arr.sort((a, b) => (a.k === "__loose") - (b.k === "__loose") || (a.k === "__none") - (b.k === "__none") || b.todo - a.todo || a.name.localeCompare(b.name, dfLocale()));
     const searching = !!s.q.trim();
     const one = arr.length === 1;
     const sections = !searching && !s.status.length;
@@ -552,16 +585,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const nHid = cnt("hiddenroom");
       const nNew = g.items.filter(newOf).length;
       const nSk = Math.max(skipN.get(g.k) || 0, cnt("skipped"));
-      const elsN = this._plan() && this._plan().site ? "in the house" : "on another floor";
+      const elsN = this._plan() && this._plan().site ? dfT("ed.side.in_the_house") : dfT("ed.side.on_another_floor");
       const line = [
         nOk ? `<span class="cp">✓ ${nOk}</span>` : "",
-        nAp ? `<span class="ca" title="${nAp} approximate"><i class="dsh" aria-hidden="true"></i>${nAp}</span>` : "",
-        nNew ? `<span class="cn">${nNew} new</span>` : "",
+        nAp ? `<span class="ca" title="${dfH("ed.side.approximate_3", { nAp })}"><i class="dsh" aria-hidden="true"></i>${nAp}</span>` : "",
+        nNew ? `<span class="cn">${dfH("ed.side.new", { nNew })}</span>` : "",
         nEl ? `<span class="ce" title="${nEl} ${elsN}"><ha-icon icon="mdi:layers-outline"></ha-icon>${nEl}</span>` : "",
-        nSk ? `<span class="cs lk" role="link" tabindex="0" data-act="skipview" data-id="${esc(g.k)}" title="${nSk} skipped · show them"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${nSk}</span>` : "",
-        nHid ? `<span class="cs" title="${nHid} in a hidden room">${nHid} in a hidden room</span>` : "",
+        nSk ? `<span class="cs lk" role="link" tabindex="0" data-act="skipview" data-id="${esc(g.k)}" title="${dfH("ed.side.skipped_show_them", { nSk })}"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${nSk}</span>` : "",
+        nHid ? `<span class="cs" title="${dfH("ed.side.in_a_hidden_room", { nHid })}">${dfH("ed.side.in_a_hidden_room", { nHid })}</span>` : "",
       ].filter(Boolean).join("");
-      const right = g.todo ? `<span class="lpill">${g.todo} to place</span>` : g.items.some((d) => ["placed", "approx"].includes(stOf(d))) ? `<span class="allok">All placed</span>` : "";
+      const right = g.todo ? `<span class="lpill">${dfH("ed.side.to_place_3", { todo: g.todo })}</span>` : g.items.some((d) => ["placed", "approx"].includes(stOf(d))) ? `<span class="allok">${dfH("ed.side.all_placed_4")}</span>` : "";
       let icon = "";
       if (room) icon = this._roomTile(g.k, g.name); else if (s.groupBy === "type" && !g.k.startsWith("__")) icon = `<span class="gico"><ha-icon icon="${WHAT_HEAD_ICON[g.k] || "mdi:shape-outline"}"></ha-icon></span>`;
       else if (s.groupBy === "conn" && !g.k.startsWith("__")) icon = `<span class="gico"><span class="dot" style="background:${(CONN[g.k] || CONN.other).color}"></span></span>`;
@@ -569,12 +602,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       let extra = "";
       if (open && room) {
         const m = s.gmenu === g.k ? `<div class="lmenu" role="menu">
-            <button role="menuitem" data-act="gonly" data-id="${esc(g.k)}"><ha-icon icon="mdi:filter-outline"></ha-icon>Show only this room</button>
-            <button role="menuitem" data-act="gshape" data-id="${esc(g.k)}"><ha-icon icon="mdi:vector-polygon"></ha-icon>${(this.work && (this.work.shapes || {})[g.k]) ? "Edit the room shape" : "Draw the room shape"}</button></div>` : "";
+            <button role="menuitem" data-act="gonly" data-id="${esc(g.k)}"><ha-icon icon="mdi:filter-outline"></ha-icon>${dfH("ed.side.show_only_this_room")}</button>
+            <button role="menuitem" data-act="gshape" data-id="${esc(g.k)}"><ha-icon icon="mdi:vector-polygon"></ha-icon>${(this.work && (this.work.shapes || {})[g.k]) ? dfT("ed.side.edit_the_room_shape") : dfT("ed.side.draw_the_room_shape")}</button></div>` : "";
         // 0.15 #10: the room's Auto-place and skip-the-rest on its header, in every view.
         const pinned = this.work && this.work.anchors[g.k];
-        const tools = g.todo ? `${pinned ? `<button class="small gauto" data-act="gauto" data-id="${esc(g.k)}" title="Auto-place the ${g.todo} not on the plan inside ${esc(g.name)}" aria-label="Auto-place in ${esc(g.name)}"><ha-icon icon="mdi:auto-fix"></ha-icon></button>` : ""}<button class="small" data-act="gskip" data-id="${esc(g.k)}" title="Skip the ${g.todo} not on the plan in ${esc(g.name)} (nothing changes in Home Assistant)" aria-label="Skip the ${g.todo} not on the plan in ${esc(g.name)}">${SVG.skip}</button>` : "";
-        extra = `<span class="gacts">${tools}<span class="lmwrap"><button class="small" data-act="gmenu" data-id="${esc(g.k)}" aria-label="More for ${esc(g.name)}" aria-expanded="${s.gmenu === g.k}">⋯</button>${m}</span></span>`;
+        const tools = g.todo ? `${pinned ? `<button class="small gauto" data-act="gauto" data-id="${esc(g.k)}" title="${dfH("ed.side.auto_place_the_not_on_the", { todo: g.todo, name: esc(g.name) })}" aria-label="${dfH("ed.side.auto_place_in", { name: esc(g.name) })}"><ha-icon icon="mdi:auto-fix"></ha-icon></button>` : ""}<button class="small" data-act="gskip" data-id="${esc(g.k)}" title="${dfH("ed.side.skip_the_not_on_the_plan", { todo: g.todo, name: esc(g.name) })}" aria-label="${dfH("ed.side.skip_the_not_on_the_plan_2", { todo: g.todo, name: esc(g.name) })}">${SVG.skip}</button>` : "";
+        extra = `<span class="gacts">${tools}<span class="lmwrap"><button class="small" data-act="gmenu" data-id="${esc(g.k)}" aria-label="${dfH("ed.side.more_for", { name: esc(g.name) })}" aria-expanded="${s.gmenu === g.k}">⋯</button>${m}</span></span>`;
       }
       let rows = "";
       if (open) {
@@ -592,7 +625,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
             const so = s.collapsed[sk] !== true;
             return `<div class="gsec ${k}"><div class="gsh"><button class="gstog" data-act="group" data-key="${esc(sk)}" data-open="${so ? 0 : 1}" aria-expanded="${so}"><ha-icon icon="${ic}"></ha-icon><b>${label}</b><span class="vn">${list.length}</span>${SVG.chev}</button></div>${so ? rowsOf(list) : ""}</div>`;
           };
-          rows = sec("todo", "mdi:map-marker-outline", "To place", todoL) + sec("done", "mdi:check-circle-outline", "Placed", doneL);
+          rows = sec("todo", "mdi:map-marker-outline", dfT("ed.g.to_place"), todoL) + sec("done", "mdi:check-circle-outline", dfT("ed.side.placed_3"), doneL);
         } else rows = rowsOf(g.items);
       }
       return `<div class="grp ${room ? "room" : ""}">${this._gheadHtml(key, open, { icon, name: g.name, sub: line ? `<span class="cline">${line}</span>` : "", count: right, extra, room: room ? g.k : "", gk: g.k })}${rows}</div>`;
@@ -608,7 +641,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       // 0.15 #7: a shortcut card; it opens the finished groups under it.
       const key = "done:groups";
       const open = s.collapsed[key] === false;
-      this._doneCard = this._scutHtml("group", key, "mdi:check-circle-outline", "Completed groups", `${doneG.length} group${doneG.length > 1 ? "s" : ""} · all placed`, { cls: `done ${open ? "open" : ""}`, expanded: open }) + (open ? `<div class="scrows">${doneG.map(groupHtml).join("")}</div>` : "");
+      this._doneCard = this._scutHtml("group", key, "mdi:check-circle-outline", dfT("ed.side.completed_groups"), dfT("ed.side.groups_all_placed", { n: doneG.length }), { cls: `done ${open ? "open" : ""}`, expanded: open }) + (open ? `<div class="scrows">${doneG.map(groupHtml).join("")}</div>` : "");
     }
     return out;
   },
@@ -624,45 +657,45 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const other = st === "elsewhere" ? this._otherFloorPlan(d) : null;
     // 0.15 #4 / #6: the status on the right, in its colour (to place: blue pin; placed: green ✓; approximate: amber dashed).
     const stat = {
-      unplaced: this.s.placing === d.id ? "" : `<span class="rst tp" title="To place: click it, then click on the plan"><ha-icon icon="mdi:map-marker-outline"></ha-icon></span>`,
-      placed: `<span class="rst ok" title="On the plan · confirmed">✓</span>`,
-      approx: `<span class="rst ap" title="Approximate: drag it to the exact spot"><i class="dsh"></i></span>`,
-      skipped: `<span class="rst sk" title="Skipped · nothing changes in Home Assistant"><ha-icon icon="mdi:eye-off-outline"></ha-icon></span>`,
-      hiddenroom: `<span class="rst sk" title="Its room is hidden on this plan"><ha-icon icon="mdi:eye-off-outline"></ha-icon></span>`,
-      elsewhere: `<span class="rst el" title="${esc(this._plan() && this._plan().site ? `In ${this._houseName()} · ${(other || {}).name || ""}` : `On ${(other || {}).name || "another floor"}`)}"><ha-icon icon="mdi:layers-outline"></ha-icon></span>`,
+      unplaced: this.s.placing === d.id ? "" : `<span class="rst tp" title="${dfH("ed.side.to_place_click_it_then_click")}"><ha-icon icon="mdi:map-marker-outline"></ha-icon></span>`,
+      placed: `<span class="rst ok" title="${dfH("ed.side.on_the_plan_confirmed")}">✓</span>`,
+      approx: `<span class="rst ap" title="${dfH("ed.side.approximate_drag_it_to_the_exact")}"><i class="dsh"></i></span>`,
+      skipped: `<span class="rst sk" title="${dfH("ed.side.skipped_nothing_changes_in_home_assistant_2")}"><ha-icon icon="mdi:eye-off-outline"></ha-icon></span>`,
+      hiddenroom: `<span class="rst sk" title="${dfH("ed.side.its_room_is_hidden_on_this")}"><ha-icon icon="mdi:eye-off-outline"></ha-icon></span>`,
+      elsewhere: `<span class="rst el" title="${esc(this._plan() && this._plan().site ? dfT("ed.side.in", { housename: this._houseName(), name: (other || {}).name || "" }) : dfT("ed.side.on_2", { name: (other || {}).name || dfT("ed.g.another_floor") }))}"><ha-icon icon="mdi:layers-outline"></ha-icon></span>`,
     }[st] || "";
-    const isNew = this._isNew(d) && st !== "skipped" ? `<span class="badge newtag"><i class="newdot"></i>New</span>` : "";
+    const isNew = this._isNew(d) && st !== "skipped" ? `<span class="badge newtag"><i class="newdot"></i>${dfH("ed.side.new_2")}</span>` : "";
     const done = ["placed", "approx", "elsewhere", "skipped", "hiddenroom"].includes(st);
     const area = (s.groupBy !== "room" || s.q.trim()) && d.area_name ? `<span>${esc(d.area_name)}</span>` : "";
     const hitName = this._matchedEntity(d);
     // #91: an entity of a device matched: say it's part of the device (and where it acts).
     const hitEnt = hitName && (d.entities || []).find((x) => x.name === hitName || x.entity_id === hitName);
     const hitSpot = hitEnt && this.work && this.work.positions[`entity:${hitEnt.entity_id}`];
-    const hit = hitName ? `<span class="hit">${esc(hitName)} · ${hitSpot ? "placed where it acts" : hitEnt && this._switchables(d).includes(hitEnt) && this.work && this.work.positions[d.id] ? "part of this device · can sit where it acts" : "part of this device"}</span>` : "";
+    const hit = hitName ? `<span class="hit">${esc(hitName)} · ${hitSpot ? dfT("ed.side.placed_where_it_acts") : hitEnt && this._switchables(d).includes(hitEnt) && this.work && this.work.positions[d.id] ? dfT("ed.side.part_of_this_device_can_sit") : dfT("ed.side.part_of_this_device")}</span>` : "";
     const ent = d.loose ? `<span>${esc(d.entity_id)}</span>` : "";
     const rb = this.work && this.work.positions[d.id] && this._bondOf(d.id);
-    const parts = d.parts && d.parts.length ? `<span style="color:var(--df-ok)">🔗 Bonded ×${d.parts.length + 1}</span>` : rb ? `<span style="color:var(--df-ok)" title="${esc(this._bondName(rb))}">🔗 Bonded</span>` : "";
+    const parts = d.parts && d.parts.length ? `<span style="color:var(--df-ok)">${dfH("ed.side.bonded", { v: d.parts.length + 1 })}</span>` : rb ? `<span style="color:var(--df-ok)" title="${esc(this._bondName(rb))}">${dfH("ed.side.bonded_2")}</span>` : "";
     const kind = d.loose ? "" : [(CONN[(d.conns || [])[0]] || {}).label, this._whatHead(d)].filter(Boolean).join(" · ");
     // 0.15.2 Device parts: "⑂ 2 controllable parts" / "⑂ 8 parts · 5 placed" under a controller (placed only).
     const prt = !d.loose && this.work && this.work.positions[d.id] ? this._partsOf(d) : null;
     const nP = prt ? this._splitSpots(d.id).length : 0;
     const ofDev = d.split ? this.byId.get(d.of) : null;
-    const partsLn = prt ? `<span style="color:var(--df-parts)">⑂ ${nP ? `${prt.length} parts · ${nP} placed` : `${prt.length} controllable parts`}</span>`
-      : ofDev ? `<span style="color:var(--df-parts)">⑂ part of ${esc(ofDev.name)}</span>` : "";
+    const partsLn = prt ? `<span style="color:var(--df-parts)">⑂ ${nP ? dfT("ed.side.parts_placed", { n: prt.length, nP }) : dfT("ed.side.controllable_parts", { n: prt.length })}</span>`
+      : ofDev ? `<span style="color:var(--df-parts)">${dfH("ed.side.part_of", { name: esc(ofDev.name) })}</span>` : "";
     const meta = (ep ? `<span>${esc(ep.role)}</span>` : kind ? `<span>${esc(kind)}</span>` : "") + isNew + bat + area + parts + partsLn + ent + hit;
     const drag = st !== "skipped";
     let act = "";
     if (!ep) {
-      if (st === "skipped") act = `<button class="small rtxtbtn" data-act="rowunskip" data-id="${esc(d.id)}" title="Put it back on the list">Restore</button>`;
-      else if (st === "hiddenroom" && d.area_id) act = `<button class="small rtxtbtn" data-act="unignore" data-id="${esc(d.area_id)}" title="Show its room on this plan again">Show room</button>`;
-      else if (st === "elsewhere" && other) act = `<button class="small rtxtbtn" data-act="plan" data-id="${esc(other.id)}" title="Open ${esc(other.name)}">Open ${esc(other.name)}</button>`;
+      if (st === "skipped") act = `<button class="small rtxtbtn" data-act="rowunskip" data-id="${esc(d.id)}" title="${dfH("ed.side.put_it_back_on_the_list")}">${dfH("ed.side.restore")}</button>`;
+      else if (st === "hiddenroom" && d.area_id) act = `<button class="small rtxtbtn" data-act="unignore" data-id="${esc(d.area_id)}" title="${dfH("ed.side.show_its_room_on_this_plan")}">${dfH("ed.side.show_room")}</button>`;
+      else if (st === "elsewhere" && other) act = `<button class="small rtxtbtn" data-act="plan" data-id="${esc(other.id)}" title="${dfH("ed.side.open_2", { name: esc(other.name) })}">${dfH("ed.side.open_2", { name: esc(other.name) })}</button>`;
     }
     const faded = st === "skipped" || st === "hiddenroom";
     return `<div class="row ${done ? "done" : "todo"} ${faded ? "faded" : ""} ${s.sel === d.id || s.placing === d.id ? "sel" : ""}" draggable="${drag ? "true" : "false"}" data-dev="${esc(d.id)}">
       ${drag ? `<span class="grip" aria-hidden="true"><ha-icon icon="mdi:drag-vertical"></ha-icon></span>` : `<span class="grip"></span>`}
       <button class="main" data-act="pick" data-id="${esc(d.id)}" title="${esc(ep ? ep.title : this._pl(d))}">${ep ? `<span class="ico av">${this._iconHtml(d)}</span>` : this._avatarHtml(d)}
         <span class="rtxt"><span class="rname">${esc(this._pl(d))}</span>${meta ? `<span class="rmeta">${meta}</span>` : ""}</span>${stat}</button>
-      ${act}<button class="small rgo" data-act="selid" data-id="${esc(d.id)}" title="Open its settings" aria-label="Open ${esc(d.name)}">›</button>${(ep && ep.after) || ""}</div>`;
+      ${act}<button class="small rgo" data-act="selid" data-id="${esc(d.id)}" title="${dfH("ed.side.open_its_settings")}" aria-label="${dfH("ed.side.open_2", { name: esc(d.name) })}">›</button>${(ep && ep.after) || ""}</div>`;
   },
 
   // ------------------------------------------------------- light shapes (#74)
@@ -746,5 +779,3 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return `<polygon points="${f(g.e1)} ${f(g.f1)} ${f(g.f2)} ${f(g.e2)}" fill="rgba(79,163,255,${sel ? ".16" : ".07"})" stroke="#4fa3ff" stroke-width="${sel ? 2 : 1.2}" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/><line x1="${(g.e1[0] * 10).toFixed(1)}" y1="${(g.e1[1] * 10).toFixed(1)}" x2="${(g.e2[0] * 10).toFixed(1)}" y2="${(g.e2[1] * 10).toFixed(1)}" stroke="#4fa3ff" stroke-width="${sel ? 4 : 2.5}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
   },
 });
-
-export {};

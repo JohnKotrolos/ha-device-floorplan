@@ -52,3 +52,4 @@ jobs:
           name: frontend-unit-test-reports
           path: reports/
           if-no-files-found: warn
+      - run: node tools/geo-test.mjs

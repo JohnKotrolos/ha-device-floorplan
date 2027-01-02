@@ -1,3 +1,4 @@
+import { dfH, dfNum, dfT } from "./../i18n/i18n.js";
 import { dfGo } from "./00-head.js";
 import { PIC_DEF, PIC_LIB, PIC_LOOKS, STATIC, WS, clamp, esc, guessOpenAs, picName, ptInPoly, signUrl, tracePic } from "./00-head.js";
 import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
@@ -32,15 +33,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const ico = d && !String(d.id).startsWith("ph:") && this.byId.get(d.id) ? this._iconHtml(this.byId.get(d.id)) : `<ha-icon icon="${esc((pos.icon) || "dfp:phantom")}"></ha-icon>`;
     const tile = (v, label, inner) => `<button class="itile ${cur === v ? "on" : ""}" data-act="mobpic" data-v="${v}" aria-pressed="${cur === v}"><span class="itpv">${inner}</span>${label}</button>`;
     const tiles = [
-      pos.pic ? tile("plan", "Plan picture", this._picThumb(pos.pic.src, pos.pic.tint)) : "",
-      tile("icon", "Icon", ico),
-      tile("photo", "Own picture", ph ? this._picThumb(ph) : `<span class="itplus">＋</span>`),
+      pos.pic ? tile("plan", dfT("ed.dev.plan_picture"), this._picThumb(pos.pic.src, pos.pic.tint)) : "",
+      tile("icon", dfT("ed.dev.icon"), ico),
+      tile("photo", dfT("ed.dev.own_picture"), ph ? this._picThumb(ph) : `<span class="itplus">＋</span>`),
     ].join("");
-    const row = ph && cur === "photo" ? `<span class="picprev"><span class="pict">${this._picThumb(ph)}</span><span style="flex:1">${esc(ph.startsWith("lib:") ? picName(ph.slice(4)) : "Your own picture")}</span><button class="btn" data-act="photogrid">${open ? "Close" : "Change"}</button><button class="btn" data-act="photooff">Remove</button></span>` : "";
-    const help = bond ? "Used for this bonded group's tile on the Mobile dashboard/card. Your floorplan always shows the plan picture or the icon." : "Used on the device tiles of the Mobile dashboard/card. Your floorplan always shows the plan picture or the icon.";
-    const noMob = this._hasMobile === false ? `<div class="ihint">You don't have a Mobile dashboard yet: <button class="link" style="padding:0" data-act="newmob">Create one</button></div>` : "";
+    const row = ph && cur === "photo" ? `<span class="picprev"><span class="pict">${this._picThumb(ph)}</span><span style="flex:1">${esc(ph.startsWith("lib:") ? picName(ph.slice(4)) : dfT("ed.dev.your_own_picture"))}</span><button class="btn" data-act="photogrid">${open ? dfT("ed.dev.close") : dfT("ed.dev.change")}</button><button class="btn" data-act="photooff">${dfH("ed.dev.remove")}</button></span>` : "";
+    const help = bond ? dfT("ed.dev.used_for_this_bonded_group_s") : dfT("ed.g.used_on_the_device_tiles_of");
+    const noMob = this._hasMobile === false ? `<div class="ihint">${dfH("ed.dev.you_don_t_have_a_mobile")} <button class="link" style="padding:0" data-act="newmob">${dfH("ed.dev.create_one")}</button></div>` : "";
     if (this._hasMobile === undefined) this._checkMobile();
-    return `<div class="irow"><span class="rowl">Shows ${this._tip("mobile")}</span></div><div class="itiles">${tiles}</div>${row}${open ? this._picGridHtml(ph ? { src: ph } : null) : ""}<div class="ihint">${help}</div>${noMob}`;
+    return `<div class="irow"><span class="rowl">${dfH("ed.dev.shows")} ${this._tip("mobile")}</span></div><div class="itiles">${tiles}</div>${row}${open ? this._picGridHtml(ph ? { src: ph } : null) : ""}<div class="ihint">${help}</div>${noMob}`;
   },
 
   /** Is there a Mobile dashboard (the strategy) on any dashboard? Checked once per Editor session. */
@@ -70,14 +71,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // 0.15 7b: an opening (door / window contact, cover) is tapped on its bar: no touch area offered (one it
     // already has stays).
     const opening = !String(d.id).startsWith("ph:") && this.work.positions[d.id] && this._openingEnt(d.id);
-    const touchTile = !opening || rec.touch ? tile("touch", "showtouch", "Touch area", `<span class="ittouch"></span>`) : "";
-    const tiles = `<div class="itiles">${tile("icon", "showicon", "Icon", ico)}${tile("pic", "showpic", "Picture", rec.pic ? this._picThumb(rec.pic.src, rec.pic.tint) : `<span class="itplus">＋</span>`)}${touchTile}</div>`;
-    const openNote = opening ? `<div class="ihint">${this._openGeo(d.id) ? "In Live: the bar you drew (Opening on the plan)." : "In Live it only shows while open; draw it in Opening on the plan to see it open or closed."} In Security, Health and the other overlays: what you pick here.</div>` : "";
+    const touchTile = !opening || rec.touch ? tile("touch", "showtouch", dfT("ed.dev.touch_area"), `<span class="ittouch"></span>`) : "";
+    const tiles = `<div class="itiles">${tile("icon", "showicon", dfT("ed.dev.icon"), ico)}${tile("pic", "showpic", dfT("ed.dev.picture_2"), rec.pic ? this._picThumb(rec.pic.src, rec.pic.tint) : `<span class="itplus">＋</span>`)}${touchTile}</div>`;
+    const openNote = opening ? `<div class="ihint">${this._openGeo(d.id) ? dfH("ed.dev.in_live_the_bar_you_drew") : dfH("ed.dev.in_live_it_only_shows_while")}</div>` : "";
     let body = "";
     if (mode === "pic") body = this._picMainHtml(d, rec, bond, "pic");
     else if (this.s.picGrid === true) body = this._picGridHtml(null);
-    if (mode === "touch") body += `<div class="note amber">Drag the orange corner on the plan so the box covers the device drawn in your plan.</div>`;
-    return `<div class="irow"><span class="rowl">Shows ${this._tip("show")}</span></div>${tiles}${openNote}${body}`;
+    if (mode === "touch") body += `<div class="note amber">${dfH("ed.dev.drag_the_orange_corner_on_the")}</div>`;
+    return `<div class="irow"><span class="rowl">${dfH("ed.dev.shows")} ${this._tip("show")}</span></div>${tiles}${openNote}${body}`;
   },
 
   _picMainHtml(d, pos, _bond = false, part = "") {
@@ -88,32 +89,32 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!pos) return ""; // every kind of spot (0.13.2: phantoms too)
     const p = pos.pic;
     const cur = p
-      ? `<span class="picprev"><span class="pict">${this._picThumb(p.src, p.tint)}</span><span style="flex:1">${esc(p.src.startsWith("lib:") ? picName(p.src.slice(4)) : "Your own picture")}</span><button class="btn" data-act="picgrid">${this.s.picGrid === true ? "Close" : "Change"}</button></span>`
+      ? `<span class="picprev"><span class="pict">${this._picThumb(p.src, p.tint)}</span><span style="flex:1">${esc(p.src.startsWith("lib:") ? picName(p.src.slice(4)) : dfT("ed.dev.your_own_picture"))}</span><button class="btn" data-act="picgrid">${this.s.picGrid === true ? dfT("ed.dev.close") : dfT("ed.dev.change")}</button></span>`
       : "";
     const grid = this.s.picGrid === true ? this._picGridHtml(p) : "";
     if (!p) return part === "looks" ? "" : grid;
     const lk = p.looks || {};
-    const sel = (k, label) => `<label class="fl" style="flex:1">${label}<select data-act="piclook" data-k="${k}">${PIC_LOOKS.map(([v, l]) => `<option value="${v}" ${(lk[k] || PIC_DEF[k]) === v ? "selected" : ""}>${l}${PIC_DEF[k] === v ? " (default)" : ""}</option>`).join("")}</select></label>`;
+    const sel = (k, label) => `<label class="fl" style="flex:1">${label}<select data-act="piclook" data-k="${k}">${PIC_LOOKS.map(([v, l]) => `<option value="${v}" ${(lk[k] || PIC_DEF[k]) === v ? "selected" : ""}>${l}${PIC_DEF[k] === v ? ` (${dfT("ed.dev.default")})` : ""}</option>`).join("")}</select></label>`;
     // 0.13.2: a Christmas tree on a light or plug: one tap puts Christmas lights in rings on it.
     const lead = !String(d.id).startsWith("ph:") && this.work.positions[d.id] && this._isLight(d.id) ? this._lightLead(d.id) : null;
-    const tree = lead && p.src.startsWith("lib:tree-") ? `<button class="btn" data-act="xtree">🎄 Add lights on the tree</button>` : "";
+    const tree = lead && p.src.startsWith("lib:tree-") ? `<button class="btn" data-act="xtree">${dfH("ed.dev.add_lights_on_the_tree")}</button>` : "";
     // 0.15 step 1: the picture itself ("On the plan it shows") and its looks ("State & visibility") are two sections.
     // 0.15 step 2: size and turn are set on the plan (corners resize, the round handle turns); shown here as values.
     const picPart = `<div class="fl" style="display:flex;flex-direction:column;gap:8px">${cur}${grid}${tree}
-      <div class="irow"><span>Size ${this._tip("size")} <b>${p.w} %</b> · Turn <b>${p.r || 0}°</b></span><button class="link" data-act="picreset">Reset size &amp; turn</button></div>
-      <div class="ihint">Drag a corner of the picture on the plan to resize it, the round handle above it to turn it (Shift: 15° steps).</div>
-      <div class="irow"><label class="iswitch"><input type="checkbox" data-act="pictinton" ${p.tint ? "checked" : ""}><span>Tint ${this._tip("tint")}</span></label><input type="color" data-act="pictint" value="${esc(p.tint || "#9aa4ae")}" ${p.tint ? "" : "disabled"}></div>
-      <span><button class="link sreset" data-act="picoff" title="Picture, size, turn and tint go back to none (its icon) · Undo brings them back"><ha-icon icon="mdi:restore"></ha-icon>Reset to default</button></span></div>`;
+      <div class="irow"><span>${dfH("ed.dev.size")} ${this._tip("size")} ${dfH("ed.dev.turn", { w: p.w, r: p.r || 0 })}</span><button class="link" data-act="picreset">${dfH("ed.dev.reset_size_and_turn")}</button></div>
+      <div class="ihint">${dfH("ed.dev.drag_a_corner_of_the_picture")}</div>
+      <div class="irow"><label class="iswitch"><input type="checkbox" data-act="pictinton" ${p.tint ? "checked" : ""}><span>${dfH("ed.dev.tint")} ${this._tip("tint")}</span></label><input type="color" data-act="pictint" value="${esc(p.tint || "#9aa4ae")}" ${p.tint ? "" : "disabled"}></div>
+      <span><button class="link sreset" data-act="picoff" title="${dfH("ed.dev.picture_size_turn_and_tint_go")}"><ha-icon icon="mdi:restore"></ha-icon>${dfH("ed.dev.reset_to_default")}</button></span></div>`;
     if (part === "pic") return picPart;
     const looksPart = `<div class="fl" style="display:flex;flex-direction:column;gap:6px">
-      <span class="rowl">Preview on the plan ${this._tip("looks")}</span>
-      <div class="pvsw iseg">${[["on", "On"], ["off", "Off"], ["un", "Unavailable"], ...(p.hl ? [["hl", "Highlight"]] : [])].map(([v, l]) => `<button data-act="picprev" data-v="${v}" class="${(this.s.picPrev || "on") === v ? "on" : ""}">${l}</button>`).join("")}</div>
-      <span class="rowl">How it looks on the card</span>
-      <div class="ithree">${sel("on", "On")}${sel("off", "Off")}${sel("un", "Unavailable")}</div>
-      <label class="fl"><span class="irow"><span class="rowl">Outline inset ${this._tip("inset")}</span><span style="color:var(--df-sec)">${p.inset ?? 4} % of the picture</span></span><input type="range" data-act="picnum" data-k="inset" min="0" max="20" step="1" value="${p.inset ?? 4}"></label>
-      <label class="fl"><span>Highlight ${this._tip("hlcard")}</span><span style="display:flex;gap:8px;align-items:center"><select data-act="pichl">${[["", "None"], ["glow", "Glow (still)"], ["breathing", "Breathing glow (animated)"], ["flow", "Flow: a light runs around (animated)"], ["tint", "Tint (a second colour)"], ["sparkle", "Sparkle: twinkling dots (animated)"], ["spin", "Spin: the picture turns (a fan; animated)"]].map(([v, l]) => `<option value="${v}" ${(((p.hl || {}).look === "pulse" ? "breathing" : (p.hl || {}).look) || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select>${p.hl ? `<input type="color" data-act="pichlcol" value="${esc(p.hl.color || "#2196f3")}">` : ""}</span></label>
-      ${p.hl && p.hl.look === "spin" ? `<div class="fl" style="display:flex;flex-direction:column;gap:4px"><span>Spin centre <span style="color:var(--df-sec)">tap or drag onto the point it turns around (a fan's hub)</span></span><span class="spinbox" data-spinbox="1" style="aspect-ratio:${p.ar || 1}">${this._picThumb(p.src, p.tint)}<i class="spinpt" style="left:${p.hl.ox ?? 50}%;top:${p.hl.oy ?? 50}%"></i></span>${p.hl.ox != null || p.hl.oy != null ? `<button class="link" data-act="spinreset" style="align-self:flex-start">Back to the centre</button>` : ""}</div>` : ""}
-      ${p.looks ? `<span style="display:flex;gap:6px"><button class="link sreset" data-act="piclookreset" title="On / Off / Unavailable looks, outline inset and highlight go back to their defaults · Undo brings them back"><ha-icon icon="mdi:restore"></ha-icon>Reset to default</button></span>` : ""}</div>`;
+      <span class="rowl">${dfH("ed.g.preview_on_the_plan")} ${this._tip("looks")}</span>
+      <div class="pvsw iseg">${[["on", dfT("ed.dev.on")], ["off", dfT("ed.dev.off")], ["un", dfT("ed.dev.unavailable")], ...(p.hl ? [["hl", dfT("ed.dev.highlight")]] : [])].map(([v, l]) => `<button data-act="picprev" data-v="${v}" class="${(this.s.picPrev || "on") === v ? "on" : ""}">${l}</button>`).join("")}</div>
+      <span class="rowl">${dfH("ed.dev.how_it_looks_on_the_card")}</span>
+      <div class="ithree">${sel("on", dfT("ed.dev.on"))}${sel("off", dfT("ed.dev.off"))}${sel("un", dfT("ed.dev.unavailable"))}</div>
+      <label class="fl"><span class="irow"><span class="rowl">${dfH("ed.g.outline_inset")} ${this._tip("inset")}</span><span style="color:var(--df-sec)">${dfH("ed.dev.of_the_picture", { inset: p.inset ?? 4 })}</span></span><input type="range" data-act="picnum" data-k="inset" min="0" max="20" step="1" value="${p.inset ?? 4}"></label>
+      <label class="fl"><span>${dfH("ed.dev.highlight")} ${this._tip("hlcard")}</span><span style="display:flex;gap:8px;align-items:center"><select data-act="pichl">${[["", dfT("ed.dev.none")], ["glow", dfT("ed.dev.glow_still")], ["breathing", dfT("ed.dev.breathing_glow_animated")], ["flow", dfT("ed.dev.flow_a_light_runs_around_animated")], ["tint", dfT("ed.dev.tint_a_second_colour")], ["sparkle", dfT("ed.dev.sparkle_twinkling_dots_animated")], ["spin", dfT("ed.dev.spin_the_picture_turns_a_fan")]].map(([v, l]) => `<option value="${v}" ${(((p.hl || {}).look === "pulse" ? "breathing" : (p.hl || {}).look) || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select>${p.hl ? `<input type="color" data-act="pichlcol" value="${esc(p.hl.color || "#2196f3")}">` : ""}</span></label>
+      ${p.hl && p.hl.look === "spin" ? `<div class="fl" style="display:flex;flex-direction:column;gap:4px"><span>${dfH("ed.dev.spin_centre")} <span style="color:var(--df-sec)">${dfH("ed.dev.tap_or_drag_onto_the_point")}</span></span><span class="spinbox" data-spinbox="1" style="aspect-ratio:${p.ar || 1}">${this._picThumb(p.src, p.tint)}<i class="spinpt" style="left:${p.hl.ox ?? 50}%;top:${p.hl.oy ?? 50}%"></i></span>${p.hl.ox != null || p.hl.oy != null ? `<button class="link" data-act="spinreset" style="align-self:flex-start">${dfH("ed.dev.back_to_the_centre")}</button>` : ""}</div>` : ""}
+      ${p.looks ? `<span style="display:flex;gap:6px"><button class="link sreset" data-act="piclookreset" title="${dfH("ed.dev.on_off_unavailable_looks_outline_inset")}"><ha-icon icon="mdi:restore"></ha-icon>${dfH("ed.dev.reset_to_default")}</button></span>` : ""}</div>`;
     if (part === "looks") return looksPart;
     return picPart + looksPart;
   },
@@ -128,7 +129,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** 0.12.3: the picture picker: thumbnails grouped, your own pictures (delete the unused ones) and upload. */
   _picGridHtml(p) {
     const cur = p ? p.src : "";
-    const tile = (src, label, del) => `<button class="ptile ${cur === src ? "on" : ""}" data-act="picpick" data-src="${esc(src)}" title="${esc(label)}"><span class="pict">${src ? this._picThumb(src) : `<ha-icon icon="mdi:cancel"></ha-icon>`}</span><span class="pl">${esc(label)}</span>${del ? `<span class="pdel" data-act="picdel" data-src="${esc(src)}" title="Delete this picture (no device uses it)">×</span>` : ""}</button>`;
+    const tile = (src, label, del) => `<button class="ptile ${cur === src ? "on" : ""}" data-act="picpick" data-src="${esc(src)}" title="${esc(label)}"><span class="pict">${src ? this._picThumb(src) : `<ha-icon icon="mdi:cancel"></ha-icon>`}</span><span class="pl">${esc(label)}</span>${del ? `<span class="pdel" data-act="picdel" data-src="${esc(src)}" title="${dfH("ed.dev.delete_this_picture_no_device_uses")}">×</span>` : ""}</button>`;
     if (!this._ownPics) {
       this._ownPics = [];
       this._ws("pictures/list")
@@ -138,9 +139,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         })
         .catch(() => {});
     }
-    const own = (this._ownPics || []).map((x) => tile(x.url, "Your picture", !x.used && x.url !== cur)).join("");
+    const own = (this._ownPics || []).map((x) => tile(x.url, dfT("ed.dev.your_picture"), !x.used && x.url !== cur)).join("");
     const groups = Object.entries(PIC_LIB).map(([g, list]) => `<div class="pgh">${esc(g)}</div><div class="pgrid">${list.map((n) => tile(`lib:${n}`, picName(n))).join("")}</div>`).join("");
-    return `<div class="pgwrap"><div class="pgrid">${tile("", "None (its icon)")}<button class="ptile" data-act="picup" title="A transparent PNG or WebP, max 2 MB"><span class="pict"><ha-icon icon="mdi:upload"></ha-icon></span><span class="pl">Upload your own</span></button></div>${own ? `<div class="pgh">Your pictures</div><div class="pgrid">${own}</div>` : ""}${groups}<input type="file" id="picfile" accept="image/png,image/webp" hidden></div>`;
+    return `<div class="pgwrap"><div class="pgrid">${tile("", dfT("ed.dev.none_its_icon"))}<button class="ptile" data-act="picup" title="${dfH("ed.dev.a_transparent_png_or_webp_max")}"><span class="pict"><ha-icon icon="mdi:upload"></ha-icon></span><span class="pl">${dfH("ed.dev.upload_your_own")}</span></button></div>${own ? `<div class="pgh">${dfH("ed.dev.your_pictures")}</div><div class="pgrid">${own}</div>` : ""}${groups}<input type="file" id="picfile" accept="image/png,image/webp" hidden></div>`;
   },
 
   /** The picture's address: the library is a static file, an own picture is signed (async, then redrawn). */
@@ -184,12 +185,12 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   async _uploadPic(id, file) {
     if (!file) return;
-    if (!["image/png", "image/webp"].includes(file.type)) return this._toast("Use a transparent PNG or WebP picture", false);
+    if (!["image/png", "image/webp"].includes(file.type)) return this._toast(dfT("ed.dev.use_a_transparent_png_or_webp"), false);
     try {
       const url = `/api/${WS}/upload?pic=1`;
       const init = { method: "POST", body: file, headers: { "Content-Type": file.type } };
       const resp = this._hass.fetchWithAuth ? await this._hass.fetchWithAuth(url, init) : await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${this._hass.auth.data.access_token}` } });
-      if (!resp.ok) throw new Error(`Upload failed (${resp.status})`);
+      if (!resp.ok) throw new Error(dfT("ed.dev.upload_failed", { status: resp.status }));
       const r = await resp.json();
       this._ownPics = null; // listed again
       const forPhoto = this.s.picGrid === "photo";
@@ -210,7 +211,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** 0.15.8: mounting heights by the kind's mount (Device Knowledge Base); "Ceiling" = this floor's ceiling height. */
   _mountTable() {
     const ceil = String((this._plan() || {}).ceiling || 2.6);
-    return { floor: ["0", "Floor"], desk: ["0.8", "Desk"], wall: ["1.5", "Wall"], high: ["2.2", "High on the wall"], ceiling: [ceil, "Ceiling"] };
+    return { floor: ["0", dfT("ed.dev.floor")], desk: ["0.8", dfT("ed.dev.desk")], wall: ["1.5", dfT("ed.dev.wall")], high: ["2.2", dfT("ed.dev.high_on_the_wall")], ceiling: [ceil, dfT("ed.dev.ceiling")] };
   },
 
   /** A placed device's height in metres: the one set, else the automatic one (not for bonds or after "Not set"); null if none. */
@@ -225,17 +226,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!pos || String(d.id).startsWith("ph:")) return "";
     // 0.14.9.14: "Ceiling" is this floor's ceiling height (Floor settings).
     const ceil = String((this._plan() || {}).ceiling || 2.6);
-    const presets = [["0", "Floor"], ["0.8", "Desk"], ["1.5", "Wall"], ["2.2", "High on the wall"], [ceil, "Ceiling"]];
+    const presets = [["0", dfT("ed.dev.floor")], ["0.8", dfT("ed.dev.desk")], ["1.5", dfT("ed.dev.wall")], ["2.2", dfT("ed.dev.high_on_the_wall")], [ceil, dfT("ed.dev.ceiling")]];
     // 0.15.8: the kind's usual height (Device Knowledge Base) while none is set: shown as "automatic"
     const MOUNT = this._mountTable();
     const am = !this._bondOf(d.id) && d.mount && MOUNT[d.mount];
     const row = (which, v, label, tip) => {
       const known = v != null && presets.some(([pv]) => Number(pv) === v);
       const auto = which === "pos" && am && v == null && !pos.h_off;
-      return `<label class="fl"><span>${label} ${this._tip(tip)}</span><span style="display:flex;gap:6px;align-items:center"><select data-hfor="${which}" style="flex:1">${which === "pos" && am ? `<option value="auto" ${auto ? "selected" : ""}>${am[1]} (${am[0]} m) · automatic</option>` : ""}<option value="" ${v == null && !auto ? "selected" : ""}>Not set</option>${presets.map(([pv, pl]) => `<option value="${pv}" ${known && Number(pv) === v ? "selected" : ""}>${pl} (${pv} m)</option>`).join("")}${v != null && !known ? `<option value="${v}" selected>Other (${v} m)</option>` : ""}</select><input type="number" data-hfor="${which}" min="0" max="10" step="0.1" value="${v == null ? "" : v}" placeholder="${which === "pos" && am && !pos.h_off ? am[0] : ""}" style="width:70px" aria-label="${esc(label)} in metres"> m</span></label>`;
+      return `<label class="fl"><span>${label} ${this._tip(tip)}</span><span style="display:flex;gap:6px;align-items:center"><select data-hfor="${which}" style="flex:1">${which === "pos" && am ? `<option value="auto" ${auto ? "selected" : ""}>${dfH("ed.dev.m_automatic_2", { v: am[1], v2: am[0] })}</option>` : ""}<option value="" ${v == null && !auto ? "selected" : ""}>${dfH("ed.side.not_set")}</option>${presets.map(([pv, pl]) => `<option value="${pv}" ${known && Number(pv) === v ? "selected" : ""}>${pl} (${pv} m)</option>`).join("")}${v != null && !known ? `<option value="${v}" selected>${dfH("ed.dev.other_m", { v })}</option>` : ""}</select><input type="number" id="hin_${which}" data-hfor="${which}" min="0" max="10" step="0.1" value="${v == null ? "" : v}" placeholder="${which === "pos" && am && !pos.h_off ? am[0] : ""}" style="width:70px" aria-label="${dfH("ed.dev.in_metres", { label: esc(label) })}"> m</span></label>`;
     };
     const bond = this._bondOf(d.id);
-    return `<div class="fl" style="display:flex;flex-direction:column;gap:4px">${row("pos", pos.h, bond ? "Mounting height of the bond" : "Mounting height", "height")}${pos.box ? row("box", pos.box.h, "Height of its box", "box") : ""}</div>`;
+    return `<div class="fl" style="display:flex;flex-direction:column;gap:4px">${row("pos", pos.h, bond ? dfT("ed.dev.mounting_height_of_the_bond") : dfT("ed.g.mounting_height"), "height")}${pos.box ? row("box", pos.box.h, dfT("ed.g.height_of_its_box"), "box") : ""}</div>`;
   },
 
 
@@ -243,15 +244,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _airSectionHtml(d) {
     const eid = this.work.positions[d.id] && this._climateEnt(d.id);
     if (!eid) return "";
-    if (!this._canCool(eid)) return `<div class="lsec air"><div class="lh">🔥 Heating on the plan</div><div style="font-size:12px;color:var(--df-sec)">Heat only (radiator, underfloor): the card shows a soft warm glow here while it heats.</div></div>`;
+    if (!this._canCool(eid)) return ""; // a heat-only climate: Heating on the plan (07h-heating.js)
     const c = this._air(d.id);
     const W = this._realW();
-    const v = (pct) => (W ? ((pct * W) / 100).toFixed(1) : pct.toFixed(1));
+    const v = (pct) => (W ? dfNum((pct * W) / 100, 1) : dfNum(pct, 1));
     const sp = c.s <= 40 ? "35" : c.s >= 80 ? "90" : "60";
-    return `<div class="lsec air"><div class="lh">🌬 Air flow on the plan<small>${c.auto ? "automatic" : "set by you"}</small></div>
-      <div class="lchips"><button class="${c.type === "cone" ? "on" : ""}" data-act="airtype" data-type="cone">Air flow</button><button class="${c.type === "none" ? "on" : ""}" data-act="airtype" data-type="none">None</button></div>
-      ${c.type === "cone" ? `<div class="lsz"><label>Reach <input id="airr" inputmode="decimal" value="${v(c.r)}"></label>${W ? "m" : "% of the plan"}<label>Spread <select id="airs"><option value="35" ${sp === "35" ? "selected" : ""}>Narrow</option><option value="60" ${sp === "60" ? "selected" : ""}>Normal</option><option value="90" ${sp === "90" ? "selected" : ""}>Wide</option></select></label></div>` : ""}
-      <div class="ihint">${c.type === "none" ? "No air flow on the card." : `Drag the end handles onto the AC unit, the third one for the reach. ${this._tip("air", ["Air flow on the plan", "Drag the two end handles onto the AC unit on the wall, and the third one to set how far the air reaches into the room. While cooling or heating, the card shows the air flowing (blue cool, orange heat), kept inside the room's shape."])}`}</div></div>`;
+    return `<div class="lsec air"><div class="lh">${dfH("ed.dev.air_flow_on_the_plan_2")}<small>${c.auto ? dfT("ed.dev.automatic_low") : dfT("ed.dev.set_by_you")}</small></div>
+      <div class="lchips"><button class="${c.type === "cone" ? "on" : ""}" data-act="airtype" data-type="cone">${dfH("ed.dev.air_flow")}</button><button class="${c.type === "none" ? "on" : ""}" data-act="airtype" data-type="none">${dfH("ed.dev.none")}</button></div>
+      ${c.type === "cone" ? `<div class="lsz"><label>${dfH("ed.dev.reach")} <input id="airr" inputmode="decimal" value="${v(c.r)}"></label>${W ? "m" : dfT("ed.dev.of_the_plan")}<label>${dfH("ed.dev.spread")} <select id="airs"><option value="35" ${sp === "35" ? "selected" : ""}>${dfH("ed.dev.narrow")}</option><option value="60" ${sp === "60" ? "selected" : ""}>${dfH("ed.dev.normal")}</option><option value="90" ${sp === "90" ? "selected" : ""}>${dfH("ed.dev.wide")}</option></select></label></div>` : ""}
+      <div class="ihint">${c.type === "none" ? dfT("ed.dev.no_air_flow_on_the_card") : `${dfT("ed.dev.drag_the_end_handles_onto_the")} ${this._tip("air", [dfT("ed.dev.air_flow_on_the_plan"), dfT("ed.dev.drag_the_two_end_handles_onto")])}`}</div></div>`;
   },
 
   /** 0.7.0: the door / window / shutter of this spot: a cover, or a door/window contact. */
@@ -306,7 +307,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!eid) return "";
     // C-2 (rule 27): doors and windows are set up in one place, Doors & windows; here only where this device is
     const op = this._dwOf(eid), o = op && this._dwGet(op);
-    return `<div class="lsec opn"><div class="ihint">${o ? `On <button class="link dfgo" data-act="dwgoop" data-id="${esc(op)}">${esc(this._dwName(o))}</button>. Change its door or window there.` : `Assign it to its door or window in ${dfGo("doors", "Doors &amp; windows")}.`}</div></div>`;
+    return `<div class="lsec opn"><div class="ihint">${o ? dfH("ed.dev.on_opening", { opening: `<button class="link dfgo" data-act="dwgoop" data-id="${esc(op)}">${esc(this._dwName(o))}</button>` }) : dfT("ed.dev.assign_it_to_its_door_or", { dfgo: dfGo("doors", dfH("ed.g.doors_and_windows")) })}</div></div>`;
   },
 
   /** Has this device (or its bond) a light? Light shapes live on the bond's leader (#84). */
@@ -524,5 +525,3 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return (p.refs || []).length > 0;
   },
 });
-
-export {};

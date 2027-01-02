@@ -1,3 +1,5 @@
+import { wlKeepWalls } from "./../reshape/normalize.js";
+import { dfT } from "./../i18n/i18n.js";
 import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
 import { EPTS, clamp, clone } from "./00-head.js";
 import { wlBlock, wlClean, wlFind, wlLinks, wlMeet, wlOpenings, wlPack, wlReadPicture, wlRoomsShut, wlShapes, wlUnpack } from "../reshape/reader.js";
@@ -29,10 +31,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!this.work || this._rdT) return;
     // 0.15.9: a plan with room pins keeps its walls for the light, also when Shape was never pressed; so the
     // picture is read outside Mark rooms too while such a plan has no walls yet (once per picture).
-    const need = () => !!this.work && this._rdIds().length > 0 && !this._rdWallsOk();
-    const walls = () => { if (need() && this._rd && this._rd.read && !this._rd.wallsTried) { this._rd.wallsTried = true; if (this._rdWalls()) this._scheduleSave(); } };
+    // L12: also once while the plan has no found openings kept yet (plans from before 0.16.9)
+    const wneed = () => !!this.work && this._rdIds().length > 0 && !this._rdWallsOk();
+    const need = () => wneed() || (!!this.work && this._rdIds().length > 0 && !Array.isArray((this.work.reader || {}).ops));
+    const walls = () => {
+      if (this._dwOuterFix()) this._scheduleSave(); // OS-1: old bars on an outer wall get "Outside", once
+      if (wneed() && this._rd && this._rd.read && !this._rd.wallsTried) { this._rd.wallsTried = true; if (this._rdWalls()) this._scheduleSave(); }
+      else if (this._rdWallsSync()) this._scheduleSave(); // kept walls made with older room shapes: cleaned with today's
+      // L12: the openings found in the picture are kept with the plan for the light (saved when they changed)
+      const fo = this._dwFoundOps(), R = this.work && this.work.reader;
+      if (fo && R && (!Array.isArray(R.ops) || JSON.stringify(fo) !== JSON.stringify(R.ops))) this._scheduleSave();
+    };
     // 0.15.16 (D-29): also in Doors & windows, where a new opening looks for its gap in the walls
-    if (!["rooms", "doors"].includes(this.s.tool) && !need()) return;
+    // 0.16.1: also in Measure, where the home's outside size is shown from its walls (_houseBox)
+    if (!["rooms", "doors", "measure"].includes(this.s.tool) && !need()) return;
     const img = this.shadowRoot && this.shadowRoot.getElementById("planimg");
     if (!img) return;
     if (!img.complete) { img.addEventListener("load", () => this._rdWarm(), { once: true }); return; }
@@ -40,6 +52,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     this._rdT = setTimeout(() => {
       this._rdT = null;
       if (this._rdNow()) walls();
+      if (this.s.tool === "measure") this._render(); // the home's size, now that the walls are known
     }, 400);
   },
 
@@ -202,7 +215,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const R = this._rdState(), A = this.work.anchors || {};
     const ids = this._rdIds();
     if (!ids.length) return 0;
-    const names = ids.map((k) => this.areaById.get(k).name || k), mid = ids.map((k) => R.mid.includes(k));
+    // MP-1 (John 15 Dec 14:53): every room name counts as the middle of its room (John's rule, 0.15.0), not only the
+    // ones placed with the target mark: a plan whose names were placed before the mark existed shaped differently
+    const names = ids.map((k) => this.areaById.get(k).name || k), mid = ids.map(() => true);
     let polys = null, found = null;
     try {
       const pts = ids.map((k) => [(A[k].x / 100) * r.W, (A[k].y / 100) * r.H]), f = wlRoomsShut(r, pts, names, mid);
@@ -275,8 +290,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // the reading (also when changed by hand since)
     const from = (R.from || []).filter((k) => A[k] && sh[k]);
     const links = (R.links || []).filter((l) => A[l[0]] && A[l[1]] && sh[l[0]] && sh[l[1]] && (from.includes(l[0]) || from.includes(l[1]))), walls = R.walls ? { walls: R.walls } : {};
-    this.work.reader = { mid, read, none, unsure, from, links, ...walls, ...(R.sig ? { sig: R.sig } : {}) };
-    return { mid, read, none, unsure, from, links, ...walls };
+    // L12 (John 19 Dec 23:48): the openings found in the picture that the user did not set up, kept for the light on
+    // the cards; found again while the picture is read, else the last ones kept
+    const fo = this._dwFoundOps(), ops = fo ? { ops: fo } : Array.isArray(R.ops) ? { ops: R.ops } : {};
+    this.work.reader = { mid, read, none, unsure, from, links, ...walls, ...ops, ...(R.sig ? { sig: R.sig } : {}) };
+    return { mid, read, none, unsure, from, links, ...walls, ...ops };
   },
 
   /** 0.15.9: the walls as the light uses them, kept with the plan as a short text: the picture's walls, cleaned by the
@@ -289,12 +307,53 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     try {
       const sh = this.work.shapes || {}, ids = this._rdIds();
       const P = ids.map((k, i) => (sh[k] && sh[k].length >= 3 ? sh[k].map((q) => [(q[0] / 100) * r.W, (q[1] / 100) * r.H]) : (polys && polys[i]) || null));
-      const c = wlClean(r, P), N = r.W * r.H, m = new Uint8Array(N), env = r.env;
-      for (let i = 0; i < N; i++) m[i] = c.wall[i] | (env ? env[i] : 0);
-      this._rdState().walls = { ...wlPack(m, r.W, r.H, 400), of: this._rdPicId() };
+      // 0.16.1 (John 15 Dec): with the clean pieces (Re-Shape 1.3 wall normalization), which the light stops at
+      this._rdState().walls = { ...wlKeepWalls(r, P), of: this._rdPicId() };
       this._wallsPic = null;
       return true;
     } catch (_e) { return false; }
+  },
+
+  /** 0.16.1: the home's outside box on a plan, from its walls: the largest connected part of the walls (stray dark
+   *  marks around the house, a legend or a title are left out), in % of the picture {x0, y0, x1, y1}. From the walls
+   *  kept with the plan, else (the open plan) from the picture read now. null when no walls are known, or the part
+   *  found is too small to be the house (under a fifth of the picture across). */
+  _houseBox(p) {
+    if (!p) return null;
+    const open = !!this.work && p.id === this.s.planId;
+    const wl = open ? (this.work.reader || {}).walls : (p.reader || {}).walls;
+    let W = 0, H = 0, m = null, key = "";
+    if (wl && wl.d && wl.w && wl.h) {
+      key = wl.d;
+      if (this._hbox && this._hbox.key === key) return this._hbox.box;
+      try { m = wlUnpack(wl); W = wl.w; H = wl.h; } catch (_e) { m = null; }
+    }
+    if (!m && open) {
+      const r = this._rdRead();
+      if (r && r.wall) { key = `${this._rd.src}#read`; if (this._hbox && this._hbox.key === key) return this._hbox.box; m = r.wall; W = r.W; H = r.H; }
+    }
+    if (!m || !W || !H) return null;
+    const seen = new Uint8Array(W * H), st = new Int32Array(W * H);
+    let best = null, bestN = 0;
+    for (let i0 = 0; i0 < W * H; i0++) {
+      if (!m[i0] || seen[i0]) continue;
+      let n = 0, sp = 0, x0 = W, y0 = H, x1 = 0, y1 = 0;
+      st[sp++] = i0;
+      seen[i0] = 1;
+      while (sp) {
+        const i = st[--sp], x = i % W, y = (i / W) | 0;
+        n++;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+        for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1]) if (j >= 0 && m[j] && !seen[j]) { seen[j] = 1; st[sp++] = j; }
+      }
+      if (n > bestN) { bestN = n; best = [x0, y0, x1 + 1, y1 + 1]; }
+    }
+    const box = best && (best[2] - best[0]) / W >= 0.2 && (best[3] - best[1]) / H >= 0.2 ? { x0: (best[0] / W) * 100, y0: (best[1] / H) * 100, x1: (best[2] / W) * 100, y1: (best[3] / H) * 100 } : null;
+    this._hbox = { key, box };
+    return box;
   },
 
   /** The picture the reading was made from, as a short name (its file and version). */
@@ -305,12 +364,15 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   /** Are walls kept for the picture this plan shows now? */
   _rdWallsOk() {
     const w = this.work && this.work.reader && this.work.reader.walls, img = this.shadowRoot && this.shadowRoot.getElementById("planimg");
-    return !!w && !!img && w.of === String(img.getAttribute("src") || "").split("/").pop().slice(-80);
+    // 0.16.1: walls kept before the clean walls (v 2) are made again (once, when the plan is opened in the Editor)
+    return !!w && !!img && !!w.n && w.n.v === 2 && w.of === String(img.getAttribute("src") || "").split("/").pop().slice(-80);
   },
 
   /** The kept walls as a picture over the plan (the layer "Walls" in Mark rooms), made once per reading. */
   _rdWallsPic() {
-    const w = this.work && this.work.reader && this.work.reader.walls;
+    const W0 = this.work && this.work.reader && this.work.reader.walls;
+    // 0.16.1 (John 15 Dec 14:57): the clean walls when kept, so the layer shows what the light stops at
+    const w = W0 && W0.n && W0.n.v === 2 && W0.n.b && W0.n.b.d ? W0.n.b : W0;
     if (!w || !w.d) return "";
     if (this._wallsPic && this._wallsPic.d === w.d) return this._wallsPic.url;
     let url = "";
@@ -344,7 +406,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       delete this.work.anchors[id];
       if (this.work.shapes) delete this.work.shapes[id];
     });
-    this._toast(`${pt ? pt[0] : this._areaName(id)} removed from the plan`);
+    this._toast(dfT("ed.rooms.removed_from_the_plan", { v: pt ? pt[0] : this._areaName(id) }));
   },
 
   /** Done with the shape being adjusted (the Done button, or a tap on the plan outside every room). A shape the
@@ -354,7 +416,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!id || !(this.work.shapes || {})[id]) return;
     if (this.s.shapeEdit === id) this.s.shapeEdit = null;
     this._change(() => delete this.work.shapes[id]);
-    this._toast(`${this._areaName(id)}'s shape removed`);
+    this._toast(dfT("ed.rooms.s_shape_removed", { areaname: this._areaName(id) }));
   },
 
   _shapeDone() {

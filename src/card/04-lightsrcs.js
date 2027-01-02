@@ -1,9 +1,14 @@
+import { wallMask } from "./02-night-look.js";
+import { opLiveState } from "./../shared/10-opdraw.js";
+import { dfEntState } from "./../shared/05-entstate.js";
+import { dfHeatNow, dfRadOutline, dfRadSide } from "./../shared/40-heat.js";
+import { dfHeatLoops } from "./04h-heatloops.js";
 import { LIVE_DEFAULT } from "./00-head.js";
 import { roomLinks, wallSight } from "./02-night-look.js";
 import { cesc, domainOf, entName, live, num } from "./00-head.js";
 import { dfT } from "../i18n/i18n.js";
 import { dfApplDur, dfInRestart, dfRunStart } from "./00r-restarts.js";
-import { APPL_COL, APPL_KINDS, APPL_TYPES, XMAS_CSS, airGeom, applGuess, applPhase, bulbRgb, defaultShape, guessOpenAs, inPoly, kindOf, openKind, polysOverlap, poolSvg, screenPoly, shapeEllipses, shapeGroup, shapesSvg, xmasRooms, xmasSvg } from "./02-night-look.js";
+import { APPL_COL, APPL_KINDS, APPL_TYPES, XMAS_CSS, airGeom, applGuess, applPhase, bulbRgb, defaultShape, guessOpenAs, inPoly, kindOf, openKind, polysOverlap, screenPoly, shapeEllipses, shapeGroup, xmasRooms, xmasSvg } from "./02-night-look.js";
 import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
 
 Object.assign(DeviceFloorplanCard.prototype, {
@@ -96,32 +101,147 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const ell = shapeEllipses(cx, cy, shape, ratio);
       // 0.15.10: one light for every lamp: once the plan has walls (kept by the Editor), the walls stop it, with or
       // without room shapes. A plan without walls yet keeps the light it had (cut to its room's shape, or free).
-      const reach = a.walls ? wallSight(a.walls, cx, cy, ell, this._lightPass(a)) : null;
+      const lw = this._lightWalls(a).light;
+      const reach = lw ? wallSight(lw, cx, cy, ell, this._lightPass(a)) : null;
       out.push({ rgb: bulbRgb(on[0].attributes || {}, src.light && src.light.color), b, ell, ratio, shapes: !reach && start ? this._groups.by[start] : null, reach });
       }
     }
     return out;
   },
 
+  /** Lighting boundaries (John 15 Dec): the walls the light meets, and the walls the night leaves out.
+   *  walls (and every plan without the setting): the detected walls, as before. With room shapes:
+   *  auto: inside a room shape its outline is the wall (a detected wall in the middle of the room is furniture), the
+   *        detected walls everywhere else; both: the detected walls and the outlines.
+   *  Outlines stop where they lie inside another room (overlapping rooms are one space) and at the open joints
+   *  between connected rooms; doors, windows and passages let the light through as before (_lightPass).
+   *  No room shapes: the detected walls. One mask per walls, shapes and choice, kept. */
+  _lightWalls(a) {
+    // 0.16.1: the clean walls (Re-Shape 1.3) when the plan has them; look = where the night shows the walls
+    // LB-2 (John 15 Dec 15:52): Automatic or Walls and room shapes; no setting, or "walls" (0.16.1 test builds): Automatic
+    const lb = a.light_bounds === "both" ? "both" : "auto", cw = this._cleanWalls(a), wl = cw.wl, look = cw.look;
+    const areas = a.areas || {}, ids = Object.keys(areas).filter((k) => Array.isArray(areas[k].shape) && areas[k].shape.length >= 3);
+    if (!ids.length) return { light: wl, night: wl, look }; // no room shapes: the detected walls
+    const key = `${lb}|${wl ? wl.d.length + wl.d.slice(0, 32) : "-"}|${ids.map((k) => `${k}:${areas[k].shape.join(";")}`).join("|")}|${JSON.stringify(a.links || [])}`;
+    if (this._lwC && this._lwC.key === key) return this._lwC.v;
+    const base = wl ? wallMask(wl) : null;
+    const w = base ? base.w : 400, h = base ? base.h : Math.max(40, Math.round((400 * (a.image_height || 250)) / (a.image_width || 400)));
+    const P = ids.map((k) => areas[k].shape.map((q) => [(q[0] / 100) * w, (q[1] / 100) * h]));
+    const inside = (x, y, skip) => P.some((Q, i) => i !== skip && inPoly((x / w) * 100, (y / h) * 100, ids[i] && areas[ids[i]].shape));
+    const edgeNear = (Q, x, y, r) => Q.some(([ax, ay], e) => { const [bx, by] = Q[(e + 1) % Q.length], dx = bx - ax, dy = by - ay, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - ax - u * dx, y - ay - u * dy) <= r; });
+    const fill = (Q, m, v) => { // a polygon's cells to v (scanlines, by cell centres)
+      const ys = Q.map((q) => q[1]);
+      for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(h - 1, Math.ceil(Math.max(...ys))); y++) {
+        const cy = y + 0.5, xs = [];
+        for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { const [xi, yi] = Q[i], [xj, yj] = Q[j]; if ((yi > cy) !== (yj > cy)) xs.push(xi + ((cy - yi) * (xj - xi)) / (yj - yi)); }
+        xs.sort((p, q) => p - q);
+        for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.max(0, Math.ceil(xs[k] - 0.5)); x <= Math.min(w - 1, Math.floor(xs[k + 1] - 0.5)); x++) m[y * w + x] = v;
+      }
+    };
+    // a shared edge (glued rooms meet on one line): open floor unless the picture has a wall along it there (two rooms
+    // both drawn into the middle of the wall between them stay apart)
+    const wallNear = (x, y, r) => { if (!base) return false; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const X = Math.floor(x + dx), Y = Math.floor(y + dy); if (X >= 0 && Y >= 0 && X < w && Y < h && base.m[Y * w + X]) return true; } return false; };
+    const shared = (x, y, me) => P.some((Q, j) => j !== me && edgeNear(Q, x, y, 1)) && !wallNear(x, y, 2);
+    const night = base ? base.m.slice() : new Uint8Array(w * h);
+    // inside a room shape no detected wall: furniture stays dark at night too, right up to the shape's edge (John 15 Dec)
+    if (lb === "auto") for (const Q of P) fill(Q, night, 0);
+    const light = night.slice();
+    const lightNear = (x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const X = Math.floor(x + dx), Y = Math.floor(y + dy); if (X >= 0 && Y >= 0 && X < w && Y < h && night[Y * w + X]) return true; } return false; };
+    // OF-4 (John 15 Dec 14:53-14:57): a room's edge stops the light where a wall runs along it, as the detected walls
+    // do. Doorways and open floor let it through (a closed door with a sensor stops it: _lightPass). One addition: a
+    // stretch with no wall read, longer than a doorway, with another room's shape just across it (the wall between two
+    // rooms the reading missed) stops it too.
+    const mpc = Number(a.metres_per_px_x) > 0 ? (Number(a.metres_per_px_x) * (a.image_width || w)) / w : 0; // metres per cell
+    const gap = mpc ? 1.3 / mpc : Math.max(4, 6 * (cw.t || 2)); // the widest doorway, in cells
+    const reach = Math.max(3, Math.round(2.5 * (cw.t || 2)));
+    // nx, ny: the edge's normal; the side away from the room is probed for another room's shape
+    const facing = (i, x, y, nx, ny) => {
+      const out = inPoly(((x + nx) / w) * 100, ((y + ny) / h) * 100, ids[i] && areas[ids[i]].shape) ? -1 : 1;
+      for (let k = 1; k <= reach; k++) if (inside(x + out * nx * k, y + out * ny * k, i)) return true;
+      return false;
+    };
+    // the outlines, two cells wide so no ray slips through a corner
+    P.forEach((Q, i) => {
+      for (let e = 0; e < Q.length; e++) {
+        const [ax, ay] = Q[e], [bx, by] = Q[(e + 1) % Q.length], L = Math.hypot(bx - ax, by - ay) || 1, nx = (by - ay) / L, ny = -(bx - ax) / L, S = [];
+        for (let t = 0; t <= L; t += 0.5) {
+          const x = ax + ((bx - ax) * t) / L, y = ay + ((by - ay) * t) / L;
+          S.push(inside(x, y, i) || shared(x, y, i) ? null : [x, y, wallNear(x, y, 2)]);
+        }
+        // a stretch with no wall along it: a doorway or open floor (open); longer than a doorway and facing another
+        // room's shape: a wall the reading missed (closed where it faces it)
+        for (let k = 0; k < S.length; ) {
+          if (!S[k] || S[k][2]) { k++; continue; }
+          let j = k;
+          while (j < S.length && S[j] && !S[j][2]) j++;
+          const long = (j - k) * 0.5 > gap;
+          for (let q = k; q < j; q++) S[q][3] = long && facing(i, S[q][0], S[q][1], nx, ny);
+          k = j;
+        }
+        // OF-5 (John 15 Dec 14:53): where a wall runs along the edge, the wall itself stops the light: the edge is drawn
+        // only where that wall was left out (it lies inside a room shape: Automatic), so doorways keep their full width
+        // and no line runs inside the rooms along their walls
+        for (const v of S) if (v && v[2]) v[3] = !lightNear(v[0], v[1], 2);
+        for (const v of S) {
+          if (!v || !v[3]) continue;
+          const [x, y] = v;
+          for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const X = Math.floor(x - 0.5) + dx, Y = Math.floor(y - 0.5) + dy; if (X >= 0 && Y >= 0 && X < w && Y < h) light[Y * w + X] = 1; }
+        }
+      }
+    });
+    // the open joints between connected rooms (the read links: an opening through the wall)
+    const RL = roomLinks(a);
+    for (const [i, j, js] of RL.all()) if (RL.w(i, j) === 1) for (const B of js) fill(B.map((q) => [(q[0] / 100) * w, (q[1] / 100) * h]), light, 0);
+    const v = { light: { w, h, d: `lb:${key.length}:${this._lwN = (this._lwN || 0) + 1}`, M: { w, h, m: light } }, night: wl ? { w, h, d: `lbn:${key.length}:${this._lwN}`, M: { w, h, m: night } } : null, look };
+    this._lwC = { key, v };
+    return v;
+  },
+
   /** LI-1 (John 12 Dec 03:41-03:44): the openings light passes through: windows and glass doors, and any door, gate or
    *  garage door while open (its sensors, as the card draws it); with the rooms' shapes, so it only goes into a room
    *  defined on the other side. A closed solid door, gate or garage door stops it, also where the picture draws its
    *  doorway open. Null when there is none (the light stops at the picture's walls, as before). */
-  _lightPass(a) {
-    const pass = [], block = [];
+  /** L12 (John 19 Dec 23:48): every opening DF knows, as one list for every kind of light: the ones set up (drawn,
+   *  with their state), the windows and glass doors set up without a device (light_ops) and the ones found in the
+   *  picture that were not set up (found_ops). Each with what the light does there (L13, DW8, DW10, DW13): pass (lets
+   *  light through) and, to the outside, out (its side, as dr.out) and T (how much daylight its shutters and curtains
+   *  let in). Worked out once per change of the plan or of an opening's state. */
+  _lightOps(a) {
+    const list = [], avg = (v, n2) => (n2 > 1 ? (v[0] + v[1]) / 2 : v[0]) / 100;
     for (const o of this._opList(a)) {
-      if (o.k === "passage") continue;
-      const st = this._opState(o, null), open = (st.open || []).some(Boolean);
-      if (o.k === "window" || (o.k === "door" && o.mt === "glass") || open) pass.push(o);
-      else if (!st.unk) block.push(o); // a closed solid door, gate or garage door: its doorway stops the light
+      const dr = o.dr || {}, st = this._opState(o, null), glass = o.k === "window" || (o.k === "door" && o.mt === "glass");
+      // a passage, glass, an open door; with no live state (no sensor, or it is unavailable) the state set in the
+      // Editor: Closed stops the light at a solid door, Open and Unknown let it through
+      const live = !st.plain && !st.unk, open = (st.open || []).some(Boolean);
+      const pass = o.k === "passage" || glass || (live ? open : st.ns !== "closed");
+      const out = dr.outer && o.k !== "passage" ? Number(dr.out) || 0 : 0;
+      const T = (o.sh ? avg(st.shut, o.sh.n === 2 ? 2 : 1) : 1) * (o.cv ? 0.25 + 0.75 * avg(st.cov, o.cv.n === 2 ? 2 : 1) : 1);
+      list.push({ o, st, x1: o.x1, y1: o.y1, x2: o.x2, y2: o.y2, t: Number(dr.wt) || 1.2, k: o.k, pass, out, T, sig: `${o.id}:${pass ? 1 : 0}:${JSON.stringify([st.open, st.shut, st.cov])}` });
     }
-    // the windows and glass doors set up without a device (not drawn) let light through too
-    const extra = Array.isArray(a.light_ops) ? a.light_ops : [];
-    if (!pass.length && !block.length && !extra.length) return null;
+    const pseudo = (k, x1, y1, x2, y2, out, t, id) => {
+      const o = { id, k, x1, y1, x2, y2, c: [], dr: { outer: out ? 1 : 0, out, wt: t } };
+      return { o, st: opLiveState(o, {}, {}, null), x1, y1, x2, y2, t: Number(t) || 1.2, k, pass: true, out, T: 1, sig: id };
+    };
+    // the windows and glass doors set up without a device: always let light in (LI-1)
+    (Array.isArray(a.light_ops) ? a.light_ops : []).forEach((q, i) => list.push(pseudo(q.k || "window", q.x1, q.y1, q.x2, q.y2, Number(q.out) || 0, q.t, `l${i}`)));
+    // the openings found in the picture, not set up: no door confirmed, so every kind of light passes (L13); sun beams
+    // and moonlight only through the found windows (a found door's outside may be a stairwell, not the sky)
+    (Array.isArray(a.found_ops) ? a.found_ops : []).forEach((q, i) => {
+      if (Array.isArray(q) && q.length >= 5) list.push(pseudo(q[0], +q[1], +q[2], +q[3], +q[4], Number(q[5]) || 0, q[6], `f${i}`));
+    });
+    return list;
+  },
+
+  _lightPass(a) {
+    const lb = a.light_bounds === "both" ? "both" : "auto", all = this._lightOps(a);
+    if (!all.length) return null;
     const rooms = Object.values(a.areas || {}).map((x) => x.shape).filter((P) => Array.isArray(P) && P.length >= 3);
-    const seg = (o) => ({ x1: o.x1, y1: o.y1, x2: o.x2, y2: o.y2, t: Number((o.dr || {}).wt) || 1.2 });
-    const key = `${pass.map((o) => o.id).join(",")}|${block.map((o) => o.id).join(",")}|${extra.length}`;
-    const ops = rooms.length ? [...pass.map(seg), ...extra.map((o) => ({ x1: o.x1, y1: o.y1, x2: o.x2, y2: o.y2, t: Number(o.t) || 1.2 }))] : [];
+    const seg = (q) => ({ x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2, t: q.t });
+    const pass = all.filter((q) => q.pass), block = all.filter((q) => !q.pass);
+    const key = `${lb}|${all.map((q) => q.sig).join(",")}`;
+    // the openings that let the light through open the walls there (with room shapes as boundaries, the way into the
+    // next room); a closed solid door stops it, also where the picture draws the doorway open
+    const ops = rooms.length ? pass.map(seg) : [];
     if (!this._lpC || this._lpC.key !== key || this._lpC.a !== a) this._lpC = { key, a, v: { key, rooms, ops, block: block.map(seg) } };
     return this._lpC.v;
   },
@@ -291,7 +411,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       }
     }
     const pretty = (t) => String(t).replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-    const said = (s) => (this._hass.formatEntityState ? this._hass.formatEntityState(s) : pretty(s.state)); // 0.14 L1: HA's own translated state
+    const said = (s) => (this._hass.formatEntityState ? dfEntState(this._hass, s) : pretty(s.state)); // 0.14 L1: HA's own translated state
     const word = phase === "unavailable" ? dfT("appl.unavailable") : phase === "done" ? dfT("appl.finished") : phase === "attention" ? (ap.door && S(ap.door) && S(ap.door).state === "on" ? dfT("appl.door_open") : dfT("appl.paused")) : phase === "error" ? dfT("appl.error") : phase === "idle" ? dfT("appl.idle")
       : ap.status && !deadStatus ? said(S(ap.status)) : ap.type === "dryer" ? dfT("appl.drying") : ["coffee", "printer", "oven"].includes(ap.type) ? dfT(`appl.run_${ap.type}`) : dfT("appl.running");
     const w = ap.power && live(S(ap.power)) ? `${Math.round(Number(S(ap.power).state))} W` : "";
@@ -362,7 +482,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const att = grp.some((o) => ["done", "attention", "error"].includes(o.st.phase));
       const rows = grp.map((o) => `<span class="ar"><i style="background:rgb(${o.st.col || "150,150,150"})"></i>${o.st.phase === "done" ? dfT("appl.done_unload") : `${cesc(this._applWord(o))}${o.st.tshort ? ` · ${cesc(o.st.tshort)}` : ""}`}</span>`).join("");
       const anc = grp.map((o) => `${o.x},${o.y},${o.st.col || "150,150,150"}`).join(";");
-      html += `<button class="applbl ${att ? "att" : ""}" style="left:${x}%;top:${y}%" data-anc="${anc}" data-appl="${cesc(grp.map((o) => o.id).join(","))}" aria-label="${cesc(grp.map((o) => this._applTip(o)).join(", "))}">${rows}</button>`;
+      html += `<button class="applbl ${att ? "att" : ""}" style="left:${x}%;top:${y}%" data-ymin="${y}" data-ymax="${Math.max(...grp.map((o) => o.y))}" data-anc="${anc}" data-appl="${cesc(grp.map((o) => o.id).join(","))}" aria-label="${cesc(grp.map((o) => this._applTip(o)).join(", "))}">${rows}</button>`;
     }
     return html;
   },
@@ -435,10 +555,41 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return pulse || air ? `<svg class="taps" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${pulse}${air}</svg>` : "";
   },
 
+  /** HT15 (John 25 Dec 20:19 / 20:23): one Layers row, Heating & cooling, in Live and Comfort; under it Air conditioning,
+   *  Radiators and Underfloor heating. A part shows when the row and its own tick are on. */
+  _hcOn(part) {
+    const ov = this._overlay;
+    if (this._tbOn()) return false; // TB13: no live effects under Thermal behaviour
+    return this._layerOn(ov, "hc", true) && this._layerOn(ov, part, this._layerDefault(ov, part));
+  },
+
+  /** What the plan has of them (the Layers row lists only these): air conditioners, radiators (also a heat-only climate's
+   *  own glow), underfloor heating. */
+  _hcHas(a) {
+    const hass = this._hass, has = { air: false, rads: false, ufh: false };
+    for (const H of this._heaters(a)) {
+      if (H.rads.length) has.rads = true;
+      if (H.ufh.length) has.ufh = true;
+    }
+    for (const item of this._items(a)) {
+      if (item.phantom) continue;
+      const clim = [item.main_entity, ...(item.entities || [])].find((e) => e && domainOf(e) === "climate" && hass && hass.states[e]);
+      if (!clim) {
+        if (item.as === "heater" && !(item.heat && ((item.heat.rads || []).length || (item.heat.ufh || []).length))) has.rads = true;
+        continue;
+      }
+      const modes = (hass.states[clim].attributes || {}).hvac_modes || [];
+      if (modes.includes("cool") || modes.includes("heat_cool") || modes.includes("dry") || modes.includes("fan_only")) has.air = true;
+      else if (!(item.heat && ((item.heat.rads || []).length || (item.heat.ufh || []).length))) has.rads = true;
+    }
+    return has;
+  },
+
   _airHtml(a) {
     const ov = this._overlay;
     if (ov !== "live" && ov !== "comfort") return "";
-    if (ov === "comfort" && !this._layerOn("comfort", "air", this._layerDefault("comfort", "air"))) return "";
+    const airOn = this._hcOn("air"), radsOn = this._hcOn("rads");
+    if (!airOn && !radsOn) return "";
     const hass = this._hass;
     const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
     const areas = a.areas || {};
@@ -452,12 +603,15 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (item.phantom || this._hidden(item, ov)) continue;
       // 0.14.9.8: a bond led by a climate (an IR air conditioner bonded with its remote and plug) has air flow too.
       if (item.bond && !(item.main_entity && domainOf(item.main_entity) === "climate")) continue;
-      const clim = [item.main_entity, ...(item.entities || [])].find((e) => e && domainOf(e) === "climate" && hass.states[e]);
+      // a climate device, or a switch set as a Heater (its warm glow while heating)
+      const clim = [item.main_entity, ...(item.entities || [])].find((e) => e && domainOf(e) === "climate" && hass.states[e]) || (item.as === "heater" && hass.states[item.main_entity] ? item.main_entity : null);
       if (!clim) continue;
       const st = hass.states[clim];
       const at = st.attributes || {};
       const act = at.hvac_action;
-      let mode = act ? { cooling: "cool", heating: "heat", drying: "dry", fan: "fan" }[act] : { cool: "cool", heat: "heat", dry: "dry", fan_only: "fan", heat_cool: "auto", auto: "auto" }[st.state];
+      const heatOnly = !(at.hvac_modes || []).some((x) => ["cool", "heat_cool", "dry", "fan_only"].includes(x));
+      // HT6: a heater heats by DF's one rule (its activity setting, preheating); an AC by what it reports, else its mode
+      let mode = heatOnly ? (dfHeatNow(hass, clim, item.heat).on ? "heat" : null) : act ? { cooling: "cool", heating: "heat", drying: "dry", fan: "fan" }[act] : { cool: "cool", heat: "heat", dry: "dry", fan_only: "fan", heat_cool: "auto", auto: "auto" }[st.state];
       if (!mode || !live(st)) continue;
       const modes = at.hvac_modes || [];
       const canCool = modes.includes("cool") || modes.includes("heat_cool") || modes.includes("dry") || modes.includes("fan_only");
@@ -471,7 +625,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (group) defs += `<clipPath id="ac${i}">${group.map((sh) => `<polygon points="${sh.map((q) => `${q[0]},${q[1]}`).join(" ")}"/>`).join("")}</clipPath>`;
       const c = COL[mode];
       const clip = group ? ` clip-path="url(#ac${i})"` : "";
+      if (canCool ? !airOn : !radsOn) continue; // HT15: Air conditioning, or Radiators for a heat-only climate's glow
       if (!canCool) {
+        // A heater with radiators or heated rooms set up draws them (_heatHtml), not this one glow (no-impact otherwise).
+        if (item.heat && ((item.heat.rads || []).length || (item.heat.ufh || []).length)) continue;
         // Radiator / underfloor: a soft warm glow while heating.
         const r = W ? (1.5 / W) * 100 : 7;
         defs += `<radialGradient id="ag${i}"><stop offset="0" stop-color="rgb(${c})" stop-opacity=".62"/><stop offset="1" stop-color="rgb(${c})" stop-opacity="0"/></radialGradient>`;
@@ -494,11 +651,152 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const k0 = Math.min(0.9, g.d0 / g.R);
       const waves = still ? `<path d="${arc((1 + k0) / 2)}" fill="none" stroke="rgba(${c},.55)" stroke-width="2" vector-effect="non-scaling-stroke"/>` : [0, 1, 2].map((k) => `<g><path d="${arc(1)}" fill="none" stroke="rgba(${c},.95)" stroke-width="2.8" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity="0"><animateTransform attributeName="transform" type="scale" from="${k0.toFixed(3)}" to="1" dur="3s" begin="${k}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.9;0" dur="3s" begin="${k}s" repeatCount="indefinite"/></path></g>`).join("");
       // 0.8.1: the air flow is the AC on the plan: tap and hold open it, hover names it.
-      const tipA = `${item.name} · ${hass.formatEntityState ? hass.formatEntityState(st) : st.state}`;
+      const tipA = `${item.name} · ${dfEntState(hass, st)}`;
       body += `<g${clip}><polygon class="atap" data-airent="${cesc(clim)}" data-airid="${cesc(item.id)}" aria-label="${cesc(tipA)}" points="${f(g.e1)} ${f(g.f1)} ${f(g.f2)} ${f(g.e2)}" fill="url(#ag${i})"/><g transform="translate(${g.apex[0].toFixed(2)} ${g.apex[1].toFixed(2)}) scale(1 ${ratio})">${waves}</g></g>`;
     }
     if (!n) return "";
     return `<svg class="air" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
+  },
+
+  /** HT1 / HT10: the heaters of this plan with radiators or heated rooms: placed here (item.heat), and placed on another
+   *  floor that also heats this one (a.heating_ext). {id, name, main, heat, rads, ufh}. */
+  _heaters(a) {
+    if (this._htA === a) return this._ht;
+    const out = [];
+    for (const item of this._items(a)) {
+      const h = item.heat;
+      if (!h || item.phantom || h.own === false || !((h.rads || []).length || (h.ufh || []).length)) continue; // TB19: own floor not served
+      const ents = [item.main_entity, ...(item.entities || [])].filter(Boolean);
+      const main = ents.find((e) => domainOf(e) === "climate") || item.main_entity || null;
+      out.push({ id: item.id, name: item.name, main, heat: h, rads: h.rads || [], ufh: h.ufh || [], item });
+    }
+    for (const x of a.heating_ext || []) out.push({ id: x.id, name: x.name, main: x.main, heat: { src: x.src, ent: x.ent }, rads: x.rads || [], ufh: x.ufh || [] });
+    this._htA = a;
+    this._ht = out;
+    return out;
+  },
+
+  /** HT5-HT11: radiator glows and underfloor loops while a heater heats (Live and Comfort, Layers → Heating). */
+  /** John 25 Dec 13:28: a radiator with Show radiator outline is part of the floorplan picture: in every overlay, under
+   *  the layers, shaded by night and lights like the rest of the picture (drawn with the devices' own pictures). The
+   *  shape: John's picture 02:04, standing in the room against its wall. */
+  _radOutlineHtml(a) {
+    const rads = [];
+    for (const H of this._heaters(a)) for (const r of H.rads) if (r.outline) rads.push(r);
+    if (!rads.length) return "";
+    const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
+    const W = a.real_width_m || 0, m = (v) => (W ? (v / W) * 100 : v * 6), areas = a.areas || {}, f2 = (v) => v.toFixed(2);
+    let out = "";
+    for (const r of rads) {
+      const { nx, ny } = dfRadSide(r, ratio, (x, y) => Object.keys(areas).some((id) => areas[id].shape && inPoly(x, y, areas[id].shape)));
+      const o = dfRadOutline(r, nx, ny, ratio, m(0.1), m(0.06));
+      out += `<polygon points="${o.poly.map((q) => `${f2(q[0])},${f2(q[1])}`).join(" ")}" fill="rgba(245,243,238,.95)" stroke="rgba(110,110,110,.9)" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
+        + o.ribs.map((q) => `<line x1="${f2(q[0])}" y1="${f2(q[1])}" x2="${f2(q[2])}" y2="${f2(q[3])}" stroke="rgba(110,110,110,.7)" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join("");
+    }
+    return `<svg class="air radout" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${out}</svg>`;
+  },
+
+  _heatHtml(a) {
+    const ov = this._overlay;
+    if (ov !== "live" && ov !== "comfort") return "";
+    const hs = this._heaters(a);
+    const radsOn = this._hcOn("rads"), ufhOn = this._hcOn("ufh");
+    if (!hs.length || (!radsOn && !ufhOn)) return "";
+    const hass = this._hass;
+    const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
+    const W = a.real_width_m || 0;
+    const m = (v) => (W ? (v / W) * 100 : v * 6); // metres → % of the width
+    const areas = a.areas || {};
+    const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const RED = "232,74,52";
+    const f2 = (v) => v.toFixed(2);
+    let defs = "", glow = "", lines = "", n = 0;
+    const L = window.__dfcNight ? window.__dfcNight.links(a) : null;
+    for (const H of hs) {
+      const now = dfHeatNow(hass, H.main, H.heat);
+      // Radiators: the glow while heating (HT8 / HT9); their outline is part of the picture (_radOutlineHtml).
+      for (const r of radsOn ? H.rads : []) {
+        // In width units (y / ratio) so the glow keeps its shape on any picture.
+        const roomAt = (x, y) => Object.keys(areas).find((k) => areas[k].shape && inPoly(x, y, areas[k].shape)) || null;
+        const { ax, ay, bx, by, len, ux, uy, cx, cy, nx, ny } = dfRadSide(r, ratio, (x, y) => !!roomAt(x, y));
+        // its room (the glow stays inside it): the first room on the room side
+        const aid = [0.5, 1.5, 3].map((k) => roomAt(cx + nx * k, (cy + ny * k) * ratio)).find(Boolean) || null;
+        if (!now.on) continue;
+        const reach = m(r.reach || 0.6);
+        const i = n++;
+        const group = aid ? shapeGroup(areas, aid) : null;
+        if (group) defs += `<clipPath id="hc${i}">${group.map((sh) => `<polygon points="${sh.map((q) => `${q[0]},${q[1]}`).join(" ")}"/>`).join("")}</clipPath>`;
+        // A rounded band along the radiator, out into the room, blurred: an ellipse through the band's middle.
+        const mx = cx + nx * reach * 0.35, my = cy + ny * reach * 0.35;
+        const rx = len / 2 + reach * 0.6, ry = reach * 0.95;
+        const ang = (Math.atan2(uy, ux) * 180) / Math.PI;
+        const op = now.assumed ? 0.32 : 0.62;
+        defs += `<radialGradient id="hg${i}"><stop offset="0" stop-color="rgb(255,128,64)" stop-opacity="${op}"/><stop offset=".55" stop-color="rgb(255,128,64)" stop-opacity="${(op * 0.55).toFixed(2)}"/><stop offset="1" stop-color="rgb(255,128,64)" stop-opacity="0"/></radialGradient>`;
+        const pulse = now.assumed || still ? "" : `<animate attributeName="opacity" values=".72;1;.72" dur="4s" repeatCount="indefinite"/>`;
+        // HT16 (John 25 Dec 20:35 / 20:36): three thin heat waves with the glow, bowing into the room; they drift out
+        // slowly and fade; still with reduced motion, and faint and still while heating is only assumed.
+        const wave = (d) => {
+          const ix = ux * len * 0.08, iy = uy * len * 0.08, bow = reach * 0.18;
+          return `M${f2(ax + ix + nx * d)},${f2(ay + iy + ny * d)} Q${f2(cx + nx * (d + bow))},${f2(cy + ny * (d + bow))} ${f2(bx - ix + nx * d)},${f2(by - iy + ny * d)}`;
+        };
+        const ws = `fill="none" stroke="rgb(255,128,64)" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"`;
+        let waves = "";
+        if (now.assumed || still) {
+          for (const k of [1, 2, 3]) waves += `<path d="${wave((reach * k) / 4)}" ${ws} stroke-opacity="${now.assumed ? 0.3 : 0.6}"/>`;
+        } else {
+          const go = reach * 0.6, tx = f2(nx * go), ty = f2(ny * go);
+          for (const k of [0, 1, 2]) waves += `<g opacity="0"><path d="${wave(reach * 0.08)}" ${ws}/><animateTransform attributeName="transform" type="translate" from="0 0" to="${tx} ${ty}" dur="3s" begin="-${k}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.75;.45;0" dur="3s" begin="-${k}s" repeatCount="indefinite"/></g>`;
+        }
+        glow += `<g${group ? ` clip-path="url(#hc${i})"` : ""}><g transform="scale(1 ${ratio})"><ellipse cx="${f2(mx)}" cy="${f2(my)}" rx="${f2(rx)}" ry="${f2(ry)}" transform="rotate(${f2(ang)} ${f2(mx)} ${f2(my)})" fill="url(#hg${i})">${pulse}</ellipse>${waves}</g></g>`;
+      }
+      // Underfloor (HT7 / HT11): heated rooms joined where they open into each other, loops inside, a pipe through a door.
+      if (!now.on || !H.ufh.length || !ufhOn) continue;
+      const polys = [];
+      // HT12: the whole floor = every room of the plan with a shape
+      const whole = H.ufh.find((u) => u.all), skip = new Set((whole && whole.skip) || []); // outdoor rooms left out
+      const list = whole ? Object.keys(areas).filter((k) => areas[k].shape && !skip.has(k)).map((k) => ({ area: k })) : H.ufh;
+      for (const u of list) {
+        if (u.area && areas[u.area] && areas[u.area].shape) polys.push({ k: u.area, sh: areas[u.area].shape });
+        else if (Array.isArray(u.pts) && u.pts.length >= 3) polys.push({ k: u.id, sh: u.pts, drawn: true });
+      }
+      const w = (i, j) => (L && !polys[i].drawn && !polys[j].drawn ? L.w(polys[i].k, polys[j].k) : 0);
+      const seen = new Set(), groups = [], doors = [];
+      for (let i = 0; i < polys.length; i++) {
+        if (seen.has(i)) continue;
+        const g = [i];
+        seen.add(i);
+        for (let q = 0; q < g.length; q++) for (let j = 0; j < polys.length; j++) if (!seen.has(j) && w(g[q], j) >= 1) { seen.add(j); g.push(j); }
+        groups.push(g);
+      }
+      for (let i = 0; i < polys.length; i++) for (let j = i + 1; j < polys.length; j++) if (w(i, j) === 0.5 && L) for (const b of L.joints(polys[i].k, polys[j].k)) doors.push(b);
+      const sp = m(0.5), mg = m(0.25);
+      const paths = [];
+      for (const g of groups) {
+        const sh = g.map((i) => polys[i].sh);
+        // the joints between rooms of one open space count as floor too (no gap where there is no wall)
+        if (L) for (const i of g) for (const j of g) if (i < j) for (const b of L.joints(polys[i].k, polys[j].k)) sh.push(b);
+        paths.push(...dfHeatLoops(sh, sp, mg, ratio));
+      }
+      for (const b of doors) {
+        const xs = b.map((p) => p[0]), ys = b.map((p) => p[1] / ratio);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        const across = x1 - x0 < y1 - y0; // the pipe crosses the wall: along the box's short side
+        const cxm = (x0 + x1) / 2, cym = ((y0 + y1) / 2) * ratio, e = mg + sp / 2;
+        paths.push(across ? [[x0 - e, cym], [x1 + e, cym]] : [[cxm, (y0 - e) * ratio], [cxm, (y1 + e) * ratio]]);
+      }
+      const op = now.assumed ? 0.5 : 1;
+      for (const pl of paths) {
+        const d = `M${pl.map((p) => `${f2(p[0])},${f2(p[1])}`).join("L")}`;
+        lines += `<path d="${d}" fill="none" stroke="rgba(${RED},${(0.22 * op).toFixed(2)})" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`
+          + `<path d="${d}" fill="none" stroke="rgba(${RED},${(0.75 * op).toFixed(2)})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+        if (!now.assumed && !still) {
+          // C's pulse: a warm band running slowly along the pipe
+          lines += `<path d="${d}" fill="none" stroke="rgba(255,150,80,.9)" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke" pathLength="100" stroke-dasharray="6 94"><animate attributeName="stroke-dashoffset" from="100" to="0" dur="14s" repeatCount="indefinite"/></path>`;
+        }
+      }
+    }
+    if (!glow && !lines) return "";
+    return `<svg class="air heat" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}<filter id="hblur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".35"/></filter></defs>${glow}<g filter="url(#hblur)">${lines}</g></svg>`;
   },
 
   /** 0.7.0: every door / window / shutter spot on the plan (devices and entity spots, bonded too). */
@@ -511,14 +809,20 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (!st || !openKind(eid, st)) return;
       out.push({ id, eid, st, kind: openKind(eid, st), as: guessOpenAs(eid, hass, d.name, d.as), x: d.x, y: d.y, area_id: d.area_id, opening: d.opening });
     };
+    // 0.15.6: an appliance's door is part of the appliance, never an opening of the house: a device that is an
+    // appliance, or one grouped with an appliance (the group's category, or a member that is one: a dishwasher
+    // grouped with its door sensor, John 21 Dec 09:11)
+    const devs = Object.values(a.devices || {}), bonds = a.bonds || {};
+    const applB = new Set(Object.keys(bonds).filter((k) => bonds[k].category === "appliances" || bonds[k].appliance || devs.some((x) => x.bond === k && (x.category === "appliances" || x.appliance))));
+    const appl = (d) => d.category === "appliances" || !!d.appliance || (d.bond && applB.has(d.bond));
     for (const [id, d] of Object.entries(a.devices || {})) {
       if (d.category === "moving") continue; // 0.12.3: a car's doors are no openings of the house
-      if (d.bond && ((a.bonds || {})[d.bond] || {}).category === "appliances") continue; // 0.15.6: an appliance's door (dryer bond) is part of it
+      if (appl(d)) continue;
       const ents = d.entities || [];
       const eid = ents.find((e) => domainOf(e) === "cover" && hass.states[e]) || ents.find((e) => openKind(e, hass.states[e]) === "contact");
       if (eid) add(id, d, eid);
     }
-    for (const [eid, d] of Object.entries(a.entities || {})) add(`entity:${eid}`, d, eid);
+    for (const [eid, d] of Object.entries(a.entities || {})) if (!appl(d)) add(`entity:${eid}`, d, eid);
     // 0.7.2: one bar per opening. A sensor without its own bar shares the bar of another one on the
     // same spot (a twin, a few pixels beside it), or of the one it was set "Next to".
     const own = (o) => o.opening && o.opening.x1 != null;
@@ -594,8 +898,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const ang = (Math.atan2((y2 - y1) / ratio, x2 - x1) * 180) / Math.PI;
       // Twins sit beside the bar: 7 px bar + 4 px gap per step.
       const geo = `left:${x1}%;top:${y1}%;width:${len.toFixed(3)}%;transform:translateY(-50%) rotate(${ang.toFixed(2)}deg)${o.side ? ` translateY(${o.side * 11}px)` : ""}`;
-      const label = `${entName(this._hass, o.eid)}: ${this._hass.formatEntityState ? this._hass.formatEntityState(o.st) : o.st.state}`;
-      const bar = (cls, inner = "", title = label) => `<button class="obar ${cls}" data-bar="${cesc(o.eid)}" aria-label="${cesc(title)}" title="${cesc(title)}" style="${geo}">${inner}</button>`;
+      const label = `${entName(this._hass, o.eid)}: ${dfEntState(this._hass, o.st)}`;
+      const bar = (cls, inner = "", title = label) => `<button class="obar ${cls}" data-bar="${cesc(o.eid)}" aria-label="${cesc(title)}" style="${geo}">${inner}</button>`;
       if (o.as !== "shutter") {
         if (f == null || f === 0) continue;
         html += bar("door");
@@ -608,7 +912,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const shut = 1 - f; // how much of the opening the shutter covers
       if (o.mate && shut > 0.99 && o.mate.st && o.mate.st.state === "on") {
         // Shutter says closed, the contact says open: pulsing orange-red.
-        const ml = `${label} · ${entName(this._hass, o.mate.eid)}: open`;
+        const ml = dfT("op.says_open", { shutter: label, contact: entName(this._hass, o.mate.eid) });
         html += bar("shut alert", `<i style="width:100%"></i>`, ml);
         continue;
       }
@@ -683,6 +987,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if ((opts.motion_as || "pulse") === "icons") return "";
     // MP-1 (John 12 Dec 18:35): no room glow when Live doesn't show Motion & presence
     if (!(opts.show || LIVE_DEFAULT).includes("motion")) return "";
+    if (!this._layerOn("live", "activity", true)) return ""; // CD1: Layers → Room activity off
     const areas = a.areas || {};
     const now = this._now();
     this._pulseT = this._pulseT || {};
@@ -726,133 +1031,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return body ? `<svg class="pulse" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}</defs>${body}</svg>` : "";
   },
 
-  /** 0.7.2: daylight per room, spreading through the home.
-   *  Sources: a window lets light in whatever its state; a shutter by how far it's open; doors don't count.
-   *  A room with sources is mostly its own light; an inner room (no sources) takes the average of the
-   *  rooms its shape touches or overlaps (gap = wall: no light). Overlap (open plan) links stronger. */
-  _daylight(a) {
-    const areas = a.areas || {};
-    const ids = Object.keys(areas).filter((k) => Array.isArray(areas[k].shape) && areas[k].shape.length >= 3);
-    if (!ids.length) return null;
-    const src = {};
-    let anyShutter = false;
-    for (const o of this._openSpots(a)) {
-      if (o.as === "door" || o.hidden) continue;
-      let aid = o.area_id && ids.includes(o.area_id) ? o.area_id : null;
-      if (!aid) aid = ids.find((k) => inPoly(o.x, o.y, areas[k].shape)) || null;
-      if (!aid && o.geo) aid = ids.find((k) => inPoly((o.geo.x1 + o.geo.x2) / 2, (o.geo.y1 + o.geo.y2) / 2, areas[k].shape)) || null;
-      if (!aid) continue;
-      let v;
-      if (o.as === "window") v = 1;
-      else {
-        v = this._openFrac(o);
-        if (v == null) continue;
-        anyShutter = true;
-      }
-      (src[aid] = src[aid] || []).push(v);
-    }
-    if (!anyShutter) return null;
-    // Links: open floor 1, a door 0.5 (0.15.9: roomLinks, from the shapes as before or from the picture's reading).
-    const links = {};
-    const RL = roomLinks(a);
-    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
-      const w = RL.w(ids[i], ids[j]);
-      if (!w) continue;
-      (links[ids[i]] = links[ids[i]] || []).push([ids[j], w]);
-      (links[ids[j]] = links[ids[j]] || []).push([ids[i], w]);
-    }
-    const own = {};
-    for (const k of ids) if (src[k]) own[k] = 1 - src[k].reduce((t, v) => t + v, 0) / src[k].length;
-    let d = {};
-    for (const k of ids) d[k] = own[k] ?? 0;
-    for (let it = 0; it < 16; it++) {
-      const nd = {};
-      for (const k of ids) {
-        const nb = links[k] || [];
-        const sw = nb.reduce((t, [, w]) => t + w, 0);
-        const sv = nb.reduce((t, [j, w]) => t + w * d[j], 0);
-        if (src[k]) {
-          const S = src[k].length; // its own windows count most
-          nd[k] = (S * own[k] + 0.6 * sv) / (S + 0.6 * sw);
-        } else nd[k] = sw ? sv / sw : 0;
-      }
-      d = nd;
-    }
-    return { ids, d };
-  },
-
-  /** #117 / 0.7.2: one shading layer by day; each spot gets one value (no doubling where shapes overlap),
-   *  soft between rooms that touch, crisp at walls and outside. */
-  _shadeHtml(a, n, ns) {
-    if (n.shutters === false || !(n.overlays || []).includes(this._overlay)) return "";
-    const day = 1 - (ns.f || 0);
-    if (day <= 0.05) return "";
-    const res = this._daylight(a);
-    if (!res) return "";
-    const areas = a.areas || {};
-    const ratio = a.image_width && a.image_height ? a.image_width / a.image_height : 1.6;
-    const pts = (sh) => sh.map((q) => `${q[0]},${q[1]}`).join(" ");
-    const MAX = 0.55; // fully dark room ≈ half dark, never black
-    const order = [...res.ids].sort((x, y) => res.d[x] - res.d[y]); // darker last: overlaps take the darker
-    let paint = "";
-    let any = false;
-    for (const k of order) {
-      const alpha = Math.max(0, Math.min(1, res.d[k])) * MAX * day;
-      if (alpha >= 0.03) any = true;
-      const L = Math.round(255 * alpha);
-      // 0.9.1: a thin stroke in the same colour closes the hairline where two glued rooms meet.
-      paint += `<polygon points="${pts(areas[k].shape)}" fill="rgb(${L},${L},${L})" stroke="rgb(${L},${L},${L})" stroke-width=".3" stroke-linejoin="round"/>`;
-    }
-    if (!any) return "";
-    let clip = res.ids.map((k) => `<polygon points="${pts(areas[k].shape)}"/>`).join("");
-    // 0.15.9: the joint between two connected rooms is shaded with them (the darker of the two, as where shapes overlap)
-    for (const [i, j, js] of roomLinks(a).all()) {
-      if (!(i in res.d) || !(j in res.d)) continue;
-      const Lj = Math.round(255 * Math.max(0, Math.min(1, Math.max(res.d[i], res.d[j]))) * MAX * day);
-      for (const P of js) { paint += `<polygon points="${pts(P)}" fill="rgb(${Lj},${Lj},${Lj})"/>`; clip += `<polygon points="${pts(P)}"/>`; }
-    }
-    const r = 1.4;
-    const b = 1.6;
-    return `<svg class="shade" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs>
-<filter id="shf" x="-10%" y="-10%" width="120%" height="120%"><feMorphology operator="dilate" radius="${r} ${(r * ratio).toFixed(2)}"/><feGaussianBlur stdDeviation="${b} ${(b * ratio).toFixed(2)}"/></filter>
-<clipPath id="shc">${clip}</clipPath>
-<mask id="shm" maskUnits="userSpaceOnUse" x="-5" y="-5" width="110" height="110"><rect x="-5" y="-5" width="110" height="110" fill="#000"/><g filter="url(#shf)">${paint}</g></mask></defs>
-<rect x="0" y="0" width="100" height="100" fill="rgb(12,18,34)" mask="url(#shm)" clip-path="url(#shc)"/></svg>`;
-  },
-
-  _nightHtml(a) {
-    const n = this._night();
-    const ns = this._ns || { f: 0 };
-    const ov = this._overlay;
-    const on = ns.f > 0 && (n.overlays || []).includes(ov);
-    const pools = ov === "lights" || on || this._glowOnly(ov) ? this._pools(a) : [];
-    const shade = this._shadeHtml(a, n, ns);
-    if (!on && !pools.length) return shade;
-    const k = (ns.f * Math.max(0, Math.min(100, Number(n.strength ?? 70)))) / 100;
-    let html = shade;
-    if (on) {
-      const base = n.style === "dim" ? `rgba(0,0,0,${(0.82 * k).toFixed(3)})` : `rgba(10,16,38,${(0.86 * k).toFixed(3)})`;
-      const mk = pools.length ? poolSvg(pools, "mask") : "";
-      // #119: with room shapes, only the inside of the home darkens; walls and outside keep their colour.
-      // Only when every room on the plan has a shape (else the unshaped rooms would stay bright).
-      const rooms = Object.values(a.areas || {}).filter((x) => x.x != null || x.shape);
-      // 0.15.9: with the joints between connected rooms (the opening through the wall at a door)
-      const shapes = rooms.every((x) => Array.isArray(x.shape) && x.shape.length >= 3) ? rooms.map((x) => x.shape).concat(roomLinks(a).all().flatMap((x) => x[2]), this._opsNightShapes(a)) : []; // NL-1: the door boxes too
-      const sm = shapes.length ? shapesSvg(shapes) : "";
-      const layers = [sm, mk].filter(Boolean);
-      const both = layers.length === 2 ? "-webkit-mask-composite:source-in;mask-composite:intersect;" : "";
-      const mask = layers.length ? `-webkit-mask-image:${layers.join(",")};mask-image:${layers.join(",")};-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;${both}` : "";
-      html += `<div class="night" style="background:${base};${mask}"></div>`;
-      if (ns.tint) html += `<div class="ntint" style="background:${ns.tint === "dusk" ? "rgba(255,140,60," : "rgba(120,160,255,"}${(0.2 * Math.sin(Math.PI * ns.f)).toFixed(3)});${sm ? `-webkit-mask-image:${sm};mask-image:${sm};-webkit-mask-size:100% 100%;mask-size:100% 100%;` : ""}"></div>`;
-    }
-    if (pools.length) {
-      const g = poolSvg(pools, "glow");
-      if (on) html += `<div class="nglow" style="background-image:${g};background-size:100% 100%"></div><div class="nglow2" style="background-image:${g};background-size:100% 100%;opacity:${(0.25 + 0.3 * ns.f).toFixed(2)}"></div>`;
-      // By day, light pools tint the floor (multiply) so they stay visible on a bright plan.
-      else html += `<div class="nglow day" style="background-image:${g};background-size:100% 100%"></div><div class="nglow2" style="background-image:${g};background-size:100% 100%;opacity:.35"></div>`;
-    }
-    return html;
+  /** F-7: how dark the night gets, in %: this browser's Night slider (Layers), else the card's setting. */
+  _nightPct() {
+    const v = Number(((this._lay || {})._all || {}).night);
+    const d = Number(this._night().strength ?? 70);
+    return Math.max(0, Math.min(100, Number.isFinite(v) && v > 0 ? v : Number.isFinite(d) ? d : 70));
   },
 });
-
-export {};

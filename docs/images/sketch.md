@@ -1,6 +1,6 @@
-# Turn your sketch into a floorplan in 10 minutes
+# Turn your sketch into a floorplan in 15 minutes
 
-No floorplan? Draw one with a pencil and let an AI image tool turn it into a clean plan. It takes about 10 minutes.
+No floorplan? Draw one with a pencil and let an AI image tool turn it into a clean plan. It takes about 15 minutes.
 
 <div class="ba">
   <figure><img src="/guide/sketch.webp" alt="A pencil sketch of an apartment"><figcaption>Your sketch</figcaption></figure>

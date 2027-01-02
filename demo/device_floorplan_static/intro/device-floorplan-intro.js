@@ -7,6 +7,7 @@
  * Usage:
  *   import "./device-floorplan-intro.js";
  *   const intro = document.createElement("device-floorplan-intro");
+ *   intro.t = (key, vars) => …; // the texts, as HTML
  *   intro.addEventListener("intro-action", (e) => {
  *     // e.detail.action: "start" | "sample" | "later"
  *   });
@@ -24,48 +25,19 @@
 
 const SEEN_KEY = "device_floorplan_intro_seen_v1";
 
-const STEPS = [
-  {
-    img: "step-1.webp",
-    title: "Add your plan",
-    text: "Upload a picture of your home, or start from one of our sample plans.",
-    alt: "The Device Floorplan editor with a floorplan loaded",
-  },
-  {
-    img: "step-2.webp",
-    title: "Choose your devices",
-    text: "Pick which kinds of devices to show – we preselect the usual ones.",
-    alt: "The device list with filters on top of the floorplan",
-  },
-  {
-    img: "step-3.webp",
-    title: "Place them",
-    text: "Drag devices from the list onto the plan, or use Auto-place for a quick start, then fine-tune.",
-    alt: "A device being placed on the floorplan",
-  },
-  {
-    img: "step-4.webp",
-    title: "See it live",
-    text: "Add the card to your dashboard and watch your home update in real time.",
-    alt: "The live card showing humidity, motion, light and temperature on the plan",
-  },
-];
-
-// Tips may contain HTML; {guide} is replaced with the sketch-guide URL.
-const TIPS = [
-  "A top-down plan works best – it doesn't need to be exact.",
-  "No floorplan? No need for a 3D program. Read our quick guide <a href=\"{guide}\" target=\"_blank\" rel=\"noopener\">Turn your sketch into a floorplan in 10 minutes ↗</a>",
-  "Measuring is optional, but it makes distances and the scale bar correct.",
-  "Skip devices you don't need on the plan. You can add them anytime.",
-  "Start with Auto-place, then fine-tune by dragging.",
-  "Focus on putting each device in the right spot – that's what matters. Icons, what each marker shows and how it looks can be adjusted later in the dashboard card.",
-  "Can't find something? Type its name or entity id in the search: it finds every device, also skipped ones, and helpers without a device.",
-];
+// 0.15.16 (PLAN H18): the steps of DF, pictured on one real home (the same crop in every picture); DF terms semibold
+// (UI rule 25). 0.16.5 (John 18 Dec 02:07-02:12): five stages, Doors & windows as its own, texts word for word his.
+// The texts are in src/i18n/en.json, keys "ed.intro."; the Editor hands them over in its language (`t`).
+const STEPS = ["step-1.webp", "step-2.webp", "step-doors.webp", "step-3.webp", "step-4.webp"];
+// 0.16.5 (John 18 Dec): the opening phrase bold, the rest secondary; DF blue only for the link
+const TIPS = 8;
 
 const ICON = {
   logo: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18 2a4 4 0 0 0-4 4c0 3 4 7 4 7s4-4 4-7a4 4 0 0 0-4-4m0 2.6A1.4 1.4 0 1 1 18 7.4 1.4 1.4 0 0 1 18 4.6M3 6v15h18v-6h-2v4h-5v-3h-2v3H5v-6h5v-2H5V8h6V6z"/></svg>`,
   close: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>`,
   arrow: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>`,
+  tune: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8,13C6.14,13 4.59,14.28 4.14,16H2V18H4.14C4.59,19.72 6.14,21 8,21C9.86,21 11.41,19.72 11.86,18H22V16H11.86C11.41,14.28 9.86,13 8,13M8,19A2,2 0 0,1 6,17A2,2 0 0,1 8,15A2,2 0 0,1 10,17A2,2 0 0,1 8,19M19.86,6C19.41,4.28 17.86,3 16,3C14.14,3 12.59,4.28 12.14,6H2V8H12.14C12.59,9.72 14.14,11 16,11C17.86,11 19.41,9.72 19.86,8H22V6H19.86M16,9A2,2 0 0,1 14,7A2,2 0 0,1 16,5A2,2 0 0,1 18,7A2,2 0 0,1 16,9Z"/></svg>`,
+  saved: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12.4l2.7 2.7L16 9.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   check: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16m4.6 4.6L10 15.2l-2.6-2.6L6 14l4 4 8-8z"/></svg>`,
   bulb: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2m2 11.7V16h-4v-2.3a5 5 0 1 1 4 0M9 20h6v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1z"/></svg>`,
   chevron: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>`,
@@ -140,20 +112,22 @@ header {
 
 .steps {
   list-style: none; margin: 0; padding: 0;
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px;
+  display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(4, auto); gap: 0 20px;
   counter-reset: step;
 }
 .step {
-  position: relative; display: flex; flex-direction: column; gap: 10px;
+  /* the picture, number, title and text of all five sit on shared rows: titles and texts line up even when a title wraps */
+  position: relative; display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 8px;
   animation: rise-step .4s cubic-bezier(.2,.8,.2,1) both;
 }
 .step:nth-child(2) { animation-delay: .06s }
 .step:nth-child(3) { animation-delay: .12s }
 .step:nth-child(4) { animation-delay: .18s }
+.step:nth-child(5) { animation-delay: .24s }
 @keyframes rise-step { from { opacity: 0; transform: translateY(10px) } }
 
 .shot {
-  position: relative; aspect-ratio: 4 / 3; border-radius: var(--dfi-radius);
+  position: relative; aspect-ratio: 16 / 10; border-radius: var(--dfi-radius);
   overflow: hidden; background: var(--dfi-surface);
   border: 1px solid var(--dfi-divider);
   box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.08);
@@ -179,12 +153,22 @@ header {
 }
 .step h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .step p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--dfi-muted); }
+.dft { font-weight: 600; color: var(--dfi-text); white-space: nowrap; }
+.brand img { width: 26px; height: 26px; }
+.brand b { font-weight: 700; }
 
+/* 0.16.5 (John 18 Dec): not everything is required; saves automatically (the Editor's own green "Saved" mark) */
 .reassure {
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  margin: 28px 0 16px; font-size: 14px; color: var(--dfi-muted); text-align: left;
+  margin: 28px 0 16px; padding: 16px 20px; border-radius: var(--dfi-radius);
+  background: var(--dfi-surface); display: grid; gap: 14px;
 }
-.reassure svg { flex: none; width: 22px; height: 22px; color: var(--dfi-success); }
+.rr { display: flex; gap: 14px; align-items: flex-start; }
+.rr svg { flex: none; width: 24px; height: 24px; margin-top: 2px; color: var(--dfi-muted); }
+.rr.ok svg { color: var(--dfi-success); }
+.rr div { display: grid; gap: 2px; font-size: 14px; }
+.rr b { font-weight: 600; color: var(--dfi-text); }
+.rr span { color: var(--dfi-muted); }
+details li > b { font-weight: 600; color: var(--dfi-text); }
 
 details {
   border: 1px solid var(--dfi-divider); border-radius: var(--dfi-radius);
@@ -229,9 +213,11 @@ footer {
 }
 .primary:hover { box-shadow: 0 4px 16px color-mix(in srgb, var(--dfi-primary) 50%, transparent); }
 
-/* tablet: 2 x 2 */
+/* tablet: 3 on top, 2 centred below */
 @media (max-width: 900px) {
-  .steps { grid-template-columns: repeat(2, 1fr); gap: 24px 20px; }
+  .steps { grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(8, auto); gap: 24px 20px; }
+  .step { grid-column: span 2; }
+  .step:nth-child(4) { grid-column: 2 / span 2; }
   .arrow { display: none; }
 }
 /* phone: horizontal swipe row, full-screen sheet */
@@ -245,12 +231,12 @@ footer {
   header { padding: 14px 12px 0 16px; }
   .hero { padding-bottom: 18px; }
   .steps {
-    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 78%;
+    grid-template-columns: none; grid-template-rows: repeat(4, auto); grid-auto-flow: column; grid-auto-columns: 78%;
     overflow-x: auto; scroll-snap-type: x mandatory; gap: 14px;
     margin: 0 -16px; padding: 0 16px 6px; scroll-padding-inline: 16px; scrollbar-width: none;
   }
   .steps::-webkit-scrollbar { display: none; }
-  .step { scroll-snap-align: start; }
+  .step, .step:nth-child(4) { scroll-snap-align: start; grid-column: auto; }
   footer { padding: 12px 16px; }
   .ghost { order: 3; width: 100%; justify-content: center; }
   .secondary, .primary { flex: 1; justify-content: center; margin: 0; padding: 0 12px; }
@@ -314,15 +300,16 @@ class DeviceFloorplanIntro extends HTMLElement {
   _render() {
     const base = (this.getAttribute("image-base") || "/device_floorplan/intro/").replace(/\/?$/, "/");
     const guide = this.getAttribute("guide-url") || "#";
-    const steps = STEPS.map((s, i) => `
+    const t = (key, vars) => this.t(key, { dft: '<span class="dft">', "/dft": "</span>", ...vars });
+    const steps = STEPS.map((img, i) => `
       <li class="step">
         <div class="shot-wrap">
-          <div class="shot"><img src="${base}${s.img}" alt="${s.alt}" decoding="async" width="640" height="480"></div>
+          <div class="shot"><img src="${base}${img}" alt="${t(`step_${i + 1}_alt`)}" decoding="async" width="1200" height="750"></div>
           <span class="arrow">${ICON.arrow}</span>
         </div>
-        <span class="num">0${i + 1}</span>
-        <h2>${s.title}</h2>
-        <p>${s.text}</p>
+        <span class="num">${i + 1}</span>
+        <h2>${t(`step_${i + 1}`)}</h2>
+        <p>${t(`step_${i + 1}_text`)}</p>
       </li>`).join("");
 
     this.shadowRoot.innerHTML = `
@@ -330,25 +317,30 @@ class DeviceFloorplanIntro extends HTMLElement {
       <div class="scrim" part="scrim"></div>
       <div class="dialog" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="dfi-title" part="dialog">
         <header>
-          <div class="brand">${ICON.logo}<span>Device Floorplan</span></div>
-          <button class="icon-btn" data-action="later" aria-label="Close">${ICON.close}</button>
+          <div class="brand"><img src="${base}../logo.png" alt="" onerror="this.remove()"><span><b>D</b>evice <b>F</b>loorplan</span></div>
+          <button class="icon-btn" data-action="later" aria-label="${t("close")}">${ICON.close}</button>
         </header>
         <div class="body">
           <div class="hero">
-            <h1 id="dfi-title">See every device where it really is.</h1>
-            <p>Place your devices on your floorplan and bring them to life on your dashboard.</p>
+            <h1 id="dfi-title">${t("hero")}</h1>
+            <p>${t("lead")}</p>
           </div>
           <ol class="steps">${steps}</ol>
-          <div class="reassure">${ICON.check}<span>Everything saves automatically. Leave anytime and pick up where you left off.</span></div>
+          <div class="reassure">
+            <div class="rr">${ICON.tune}<div><b>${t("pace")}</b><span>${t("pace_text")}</span></div></div>
+            <div class="rr ok">${ICON.saved}<div><b>${t("saved")}</b><span>${t("saved_text")}</span></div></div>
+          </div>
           <details>
-            <summary><span class="bulb">${ICON.bulb}</span>A few tips before you start<span class="chev">${ICON.chevron}</span></summary>
-            <ul>${TIPS.map((t) => `<li>${t.replace("{guide}", guide)}</li>`).join("")}</ul>
+            <summary><span class="bulb">${ICON.bulb}</span>${t("tips")}<span class="chev">${ICON.chevron}</span></summary>
+            <ul>${Array.from({ length: TIPS }, (_x, i) => `<li>${t(`tip_${i + 1}`, { a: `<a href="${guide}" target="_blank" rel="noopener">`, "/a": "</a>" })}</li>`).join("")}</ul>
           </details>
         </div>
-        <footer>
-          <button class="btn ghost" data-action="later">Maybe later</button>
-          <button class="btn secondary" data-action="sample">Try a sample plan</button>
-          <button class="btn primary" data-action="start">Add your first plan ${ICON.arrow}</button>
+        <footer>${this.hasAttribute("returning")
+          // 0.15.16 (H18): opened from the menu by someone who already has plans: nothing to start, only Close
+          ? `<button class="btn primary" data-action="later" style="margin-left:auto">${t("close")}</button>`
+          : `<button class="btn ghost" data-action="later">${t("later")}</button>
+          <button class="btn secondary" data-action="sample">${t("sample")}</button>
+          <button class="btn primary" data-action="start">${t("start")} ${ICON.arrow}</button>`}
         </footer>
       </div>`;
 

@@ -9,11 +9,23 @@ Open the floor's **⋮ → Export floor** (or *Export…* in the I'm ready summa
 | **CSV** | One row per device: name, device id, area, plan, connection, type, manufacturer, model, x/y in % of the image, x/y in metres (if measured), status | Spreadsheets, inventory, network planning |
 | **JSON backup** | The whole plan: settings, image (embedded), measurements, room pins, hidden rooms, positions, split-device box spots, light shapes, bonds and phantoms | Backups, moving to a new Home Assistant |
 | **PNG** | The plan with the devices drawn on it and a legend | Printing, handing over to an electrician or installer |
-| **AI description** (Markdown) | This floor in plain words: rooms, how they connect (open, passage, door, wall), left and right at each opening, heights and each device's spot | Giving an AI agent (ChatGPT, Claude…) your home's layout; Home Assistant's own voice assistants get it live with **⚙ → AI assistants** |
+| **AI description** (Markdown) | This floor in plain words: rooms, how they connect (open, passage, door, wall), left and right at each opening, heights, thermal behaviour, light levels and each device's spot | Giving an AI agent (ChatGPT, Claude…) your home's layout; Home Assistant's own voice assistants get it live with **⚙ → AI assistants** |
 
 ::: warning Share carefully
 These files show your home's layout and where your devices, sensors and cameras are.
 :::
+
+## AI assistants
+
+**⚙ → AI assistants → Share floorplan with AI assistants** lets the assistants of Home Assistant (local or cloud, also through its MCP Server) ask Device Floorplan about your home:
+
+| About | Try asking |
+|---|---|
+| Where devices and rooms are, what is near, the way between rooms | *Which temperature sensor is nearest to the window?* |
+| [Thermal behaviour](/using/heating#thermal-behaviour), also for an earlier month | *Which room loses heat fastest? Is the living room warming up faster than last month?* |
+| [Light levels](/reference/card#light-levels): with all lights on, with the lights on now, the darkest spot, and your light sensors | *Which rooms are dark? How many lumens would help in the hallway?* |
+
+Only devices you expose to Assist are used. Light levels are worked out by the Floorplan card: after setting up or changing your lights, open each measured floor's dashboard once as an administrator.
 
 ## Import a backup
 

@@ -12,11 +12,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return Array.isArray(this._config.people) ? this._config.people.filter((p) => p && p.entity) : [];
   },
 
-  _peopleShown() {
+  /** setting = the card's own choice only (the Layers line), else that choice and the screen's People layer (CD2). */
+  _peopleShown(setting = false) {
     if (!this._people().length) return false;
     const ov = this._overlay;
     // PL-1: Live unless the user unticked it (people_live: false); other overlays when ticked
-    return (ov === "live" ? this._config.people_live !== false : Array.isArray(this._config.people_in) && this._config.people_in.includes(ov)) || this._pdOn();
+    const set = ov === "live" ? this._config.people_live !== false : Array.isArray(this._config.people_in) && this._config.people_in.includes(ov);
+    if (setting) return set;
+    return (set && this._layerOn(ov, "people", true)) || this._pdOn();
   },
 
   /** Which room a person is in: room sensor 1, else 2; state = area name, id or alias of a room pin. */
@@ -159,8 +162,18 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const items = this._items(a).filter((i) => !i.phantom);
     if (!this._cx) this._cx = this._ctx(a);
     const lightItems = new Set(items.filter((i) => !this._hidden(i, "lights") && this._qualifies(i, "lights", a)).map((i) => i.id));
+    // John 22 Dec 20:09 ("6 lights ON and the dashboard was showing 5"): the badge counts the lit markers the Lights
+    // overlay shows (a split part, a plug or switch that acts as a light, a bond once), the same rule as the plan
+    let lit = 0;
+    for (const it of items) {
+      if (!lightItems.has(it.id)) continue;
+      try {
+        if (this._specsFor(it, "lights", true).some((s) => s && s.on)) lit++;
+      } catch (_e) {
+        /* a marker that can't be worked out isn't counted */
+      }
+    }
     const low = Number((this._config.health || {}).low ?? 20);
-    const litItems = new Set(); // 0.11: lights on are counted per marker, like on the plan (a bond counts once)
     let sec = false;
     let health = false;
     let net = false;
@@ -179,7 +192,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
         if (!st) continue;
         const k = kindOf(e, st);
         if (domainOf(e) === "light" && st.state === "on") {
-          if (lightItems.has(it.id)) litItems.add(it.id);
+          /* counted above, per marker */
         } else if (k === "opening" && st.state === "on" && !hasCover && ["door", "window", "garage_door"].includes(st.attributes.device_class)) sec = true;
         else if (domainOf(e) === "alarm_control_panel" && (/^armed/.test(st.state) || st.state === "triggered")) sec = true;
         else if (domainOf(e) === "lock" && st.state === "unlocked") sec = true;
@@ -193,7 +206,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       if (inf.err) clean = { dot: "var(--error-color, #db4437)" };
       else if (inf.attn && !clean) clean = { dot: "#ffa000" };
     }
-    const lights = litItems.size;
+    const lights = lit;
     return {
       cleaning: clean,
       lights: lights ? { badge: lights, color: "#F2B84B" } : null,
@@ -305,7 +318,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       // 0.15 #9: a bond is the thing its leading member is (the member with the bond's main entity): its category
       // and appliance type, so a printer bonded with its AMS units is one appliance, not a light.
       const lead = mem.find((d) => (d.entities || [d.main_entity]).includes((b.entities || [])[0])) || mem[0] || {};
-      out.push({ id: `bond:${bid}`, category: b.category || lead.category, appliance: b.appliance || (b.category ? undefined : lead.appliance), kind: b.kind, photo: (mem.find((d) => d.photo) || {}).photo, mobile_pic: (mem.find((d) => d.mobile_pic) || {}).mobile_pic, bond: true, same_device: !!b.same_device, ...(mem.length && mem.every((d) => d.linked) ? { linked: mem[0].linked } : {}), h: b.h, router: rtr, light: (mem.find((d) => d.light) || {}).light, air: lead.air, lights: b.lights || "", mlights: mem.map((d) => ({ light: d.light, ent: d.main_entity })), name: bondName(b), icon: b.icon, tap: b.tap, show: b.show, x: b.x, y: b.y, px: b.px, py: b.py, main_entity: (b.entities || [])[0], entities: b.entities || [], allEntities: all, members: b.members || [], pic: (mem.find((d) => d.pic) || {}).pic, touch: (mem.find((d) => d.touch) || {}).touch, names: b.names || [], conns, ieee: zb ? zb.ieee : null, area: (mem[0] || {}).area, domain: b.domain, group: groups.includes("lights") || b.domain === "light" ? "lights" : groups[0] || "lights" });
+      out.push({ id: `bond:${bid}`, category: b.category || lead.category, appliance: b.appliance || (b.category ? undefined : lead.appliance), kind: b.kind, photo: (mem.find((d) => d.photo) || {}).photo, mobile_pic: (mem.find((d) => d.mobile_pic) || {}).mobile_pic, bond: true, same_device: !!b.same_device, ...(mem.length && mem.every((d) => d.linked) ? { linked: mem[0].linked } : {}), h: b.h, router: rtr, light: (mem.find((d) => d.light) || {}).light, air: lead.air, heat: (mem.find((d) => d.heat) || {}).heat, lights: b.lights || "", mlights: mem.map((d) => ({ light: d.light, ent: d.main_entity })), name: bondName(b), icon: b.icon, tap: b.tap, show: b.show, x: b.x, y: b.y, px: b.px, py: b.py, main_entity: (b.entities || [])[0], entities: b.entities || [], allEntities: all, members: b.members || [], pic: (mem.find((d) => d.pic) || {}).pic, touch: (mem.find((d) => d.touch) || {}).touch, names: b.names || [], conns, ieee: zb ? zb.ieee : null, area: (mem[0] || {}).area, domain: b.domain, group: groups.includes("lights") || b.domain === "light" ? "lights" : groups[0] || "lights" });
     }
     // Phantoms (#60): an extra item with a combined value; its devices keep their own markers.
     // 0.13.9.8: mounting heights by marker id, so markers on one spot stack highest on top (see the layout).
@@ -346,7 +359,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     if (q.length) return q.slice(0, 1);
     if (ov === "health") return item.main_entity ? [this._offChip(item, name)] : []; // shows only when offline
     // 0.12.9: as it would look once shown (added): as itself, never a settings / technical value.
-    const sp = this._asItself(item, name, this._addedLead(item));
+    const sp = this._asItself(item, name, (ov === "lights" && this._lvlCands(item)[0]) || this._addedLead(item), ov);
     return sp ? [this._withExtras(sp, item, ov)] : [];
   },
 
@@ -378,5 +391,3 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return { hubs, zha: (this._zha && this._zha.byIeee) || {} };
   },
 });
-
-export {};

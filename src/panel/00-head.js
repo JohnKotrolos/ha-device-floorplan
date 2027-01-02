@@ -1,3 +1,5 @@
+import { dfLang, dfLive, dfT } from "./../i18n/i18n.js";
+import { DF_I18N } from "./../i18n/data.js";
 /*
  * Device Floorplan – planner panel (v0.5.1).
  * Plain web component, no build step. Talks to the integration through
@@ -7,8 +9,8 @@
 import { dfFlatShape } from "./00b-shape-arc.js";
 
 const WS = "device_floorplan";
-const VERSION = "0.16.0";
-const QG_NEWS = "0.16";
+const VERSION = "0.17.0";
+const QG_NEWS = "0.17";
 
 /** Colour temperature (K) → rgb (Tanner Helland approximation), for light colours (#112). */
 function kelvinRgb(k) {
@@ -30,63 +32,71 @@ function lightCss(col) {
 const DOCS = "https://johnkotrolos.github.io/ha-device-floorplan/";
 const LS = "device_floorplan_";
 // 0.11: the Energy overlay's two points, placed like devices (Step 3 → Energy points).
-const EPTS = { __energy_panel: ["Electrical panel", "Where your electrical panel / house meter is: every device's flow line goes here."], __energy_source: ["Solar", "Where your solar inverter is: the solar flow starts here."], __energy_battery: ["Battery", "Where your home battery is: the battery flow starts here."] };
+const EPTS = dfLive(() => ({ __energy_panel: [dfT("ed.g.electrical_panel"), dfT("ed.g.where_your_electrical_panel_house_meter")], __energy_source: [dfT("ed.g.solar"), dfT("ed.g.where_your_solar_inverter_is_the")], __energy_battery: [dfT("ed.g.battery"), dfT("ed.g.where_your_home_battery_is_the")] }));
 const EPT_ICON = { __energy_panel: "mdi:flash", __energy_source: "mdi:solar-power-variant", __energy_battery: "mdi:home-battery" };
 // Until the 0.11 release: offer the dummy points even when a real one exists (for the release screenshots).
+/** A word in the middle of a sentence: small letters, except in German, where nouns keep their capital. */
+const dfLow = (s) => (dfLang === "de" ? String(s) : String(s).toLowerCase());
 const STATIC = "/device_floorplan_static";
+const LANG_KEY = "device_floorplan"; // in the Home Assistant user's data: { editor: the language chosen for the Editor }
+/** The languages by their own names, so everybody finds his own. */
+const LANG_NAMES = { en: "English", el: "Ελληνικά", de: "Deutsch", uk: "Українська", zh: "简体中文" };
 const BRANDS = "https://brands.home-assistant.io"; // 0.14.9.8: no "_/": a missing logo fails, so our own icon shows
 
-const CONN = {
+const CONN = dfLive(() => ({
   zigbee: { label: "Zigbee", short: "ZB", color: "#0891b2" }, // 0.15 #4: off amber (amber = attention)
-  network: { label: "Wi-Fi / Ethernet", short: "Wi-Fi", color: "#2563eb" },
+  network: { label: dfT("ed.g.wi_fi_ethernet"), short: "Wi-Fi", color: "#2563eb" },
   bluetooth: { label: "Bluetooth", short: "BT", color: "#7c3aed" },
-  matter: { label: "Matter / Thread", short: "Matter", color: "#0f766e" },
+  matter: { label: dfT("ed.g.matter_thread"), short: "Matter", color: "#0f766e" },
   zwave: { label: "Z-Wave", short: "Z-Wave", color: "#be185d" },
-  other: { label: "Other / cloud", short: "Other", color: "#6b7280" },
-};
+  other: { label: dfT("ed.g.other_cloud"), short: dfT("ed.g.other"), color: "#6b7280" },
+}));
 const CONN_ORDER = ["zigbee", "network", "bluetooth", "matter", "zwave", "other"];
 
 /** 0.12.1: the one category list (Floorplan Editor, card), in its agreed order. */
 // 0.13.9.19: appliance types (Floorplan Editor → Appliance type).
-const APPL_KINDS = { washer: "Washing machine", dryer: "Dryer", dishwasher: "Dishwasher", oven: "Oven", fridge: "Fridge", coffee: "Coffee machine", air_purifier: "Air purifier", dehumidifier: "Dehumidifier", printer: "3D printer", vacuum: "Robot vacuum", mower: "Robot lawn mower", other: "Other appliance" };
-const GROUPS = {
-  lights: ["Lights", "mdi:lightbulb-outline"],
-  plugs_switches: ["Switches & plugs", "mdi:power-socket-eu"],
-  climate: ["Climate", "mdi:thermostat"],
-  covers: ["Covers", "mdi:window-shutter"],
-  contacts: ["Doors & windows", "mdi:door"],
-  motion: ["Motion & presence", "mdi:motion-sensor"],
-  security: ["Security", "mdi:shield-home-outline"],
-  safety: ["Safety", "mdi:smoke-detector-variant"],
-  cameras: ["Cameras", "mdi:cctv"],
-  media: ["Media & screens", "mdi:television"],
-  appliances: ["Appliances", "mdi:washing-machine"],
-  moving: ["Moving things", "mdi:robot-vacuum"],
-  sensors: ["Sensors", "mdi:thermometer"],
-  energy: ["Energy", "mdi:lightning-bolt"],
-  garden: ["Water & garden", "mdi:sprinkler-variant"],
-  buttons: ["Controls", "mdi:gesture-tap-button"],
-  network: ["Network & repeaters", "mdi:router-wireless"],
-  computers: ["Computers & servers", "mdi:server"],
-  helpers: ["Helpers & entities", "mdi:tune-variant"],
-  other: ["Other", "mdi:devices"],
-};
+const APPL_KINDS = dfLive(() => ({ washer: dfT("ed.g.washing_machine"), dryer: dfT("ed.g.dryer"), dishwasher: dfT("ed.g.dishwasher"), oven: dfT("ed.g.oven"), fridge: dfT("ed.g.fridge"), coffee: dfT("ed.g.coffee_machine"), air_purifier: dfT("ed.g.air_purifier"), dehumidifier: dfT("ed.g.dehumidifier"), printer: dfT("ed.g.3d_printer"), vacuum: dfT("ed.g.robot_vacuum"), mower: dfT("ed.g.robot_lawn_mower"), other: dfT("ed.g.other_appliance") }));
+const GROUPS = dfLive(() => ({
+  lights: [dfT("ed.g.lights"), "mdi:lightbulb-outline"],
+  plugs_switches: [dfT("ed.g.switches_and_plugs"), "mdi:power-socket-eu"],
+  climate: [dfT("ed.g.climate"), "mdi:thermostat"],
+  covers: [dfT("ed.g.covers"), "mdi:window-shutter"],
+  contacts: [dfT("ed.g.doors_and_windows"), "mdi:door"],
+  motion: [dfT("ed.g.motion_and_presence"), "mdi:motion-sensor"],
+  security: [dfT("ed.g.security"), "mdi:shield-home-outline"],
+  safety: [dfT("ed.g.safety"), "mdi:smoke-detector-variant"],
+  cameras: [dfT("ed.g.cameras"), "mdi:cctv"],
+  media: [dfT("ed.g.media_and_screens"), "mdi:television"],
+  appliances: [dfT("ed.g.appliances"), "mdi:washing-machine"],
+  moving: [dfT("ed.g.moving_things"), "mdi:robot-vacuum"],
+  sensors: [dfT("ed.g.sensors"), "mdi:thermometer"],
+  energy: [dfT("ed.g.energy"), "mdi:lightning-bolt"],
+  garden: [dfT("ed.g.water_and_garden"), "mdi:sprinkler-variant"],
+  buttons: [dfT("ed.g.controls"), "mdi:gesture-tap-button"],
+  network: [dfT("ed.g.network_and_repeaters"), "mdi:router-wireless"],
+  computers: [dfT("ed.g.computers_and_servers"), "mdi:server"],
+  helpers: [dfT("ed.g.helpers_and_entities"), "mdi:tune-variant"],
+  other: [dfT("ed.g.other"), "mdi:devices"],
+}));
 
 /** 0.12.2: the built-in picture library (frontend/pictures/<name>.webp), grouped for the picker. */
-const PIC_LIB = {
-  "Climate & air": ["ac-wall", "ac-ceiling-cassette", "fan-ceiling", "air-purifier", "humidifier", "radiator"],
-  "Media & network": ["tv-wall", "tv-stand", "soundbar", "speaker-smart", "speaker", "projector", "streaming-box", "router", "access-point-ceiling", "hub-box", "nas", "server-mini", "pc-case", "ups"],
-  Lights: ["light-ceiling", "light-pendant", "lamp-floor", "lamp-desk", "lamp-table"],
-  "Kitchen & appliances": ["washing-machine", "dishwasher", "fridge", "cooktop", "range-hood", "coffee-machine", "kettle", "printer-3d", "printer-3d-filament-unit", "pet-feeder", "aquarium"],
-  "Moving things": ["robot-vacuum", "robot-vacuum-white", "robot-vacuum-dock", "lawn-mower-robot", "car-sedan", "car-suv", "car-offroad", "car-pickup", "car-sedan-dashed", "car-suv-dashed", "motorcycle", "bicycle"],
-  Security: ["camera-bullet", "camera-360", "smoke-detector"],
-  Plants: ["plant-flowers", "plant-cactus"],
-  Christmas: ["tree-green", "tree-green-small", "tree-decorated", "tree-decorated-small", "tree-white", "tree-white-small", "tree-white-decorated", "tree-white-decorated-small"],
-  "Outside": ["solar-panels", "pool", "hot-tub", "grill", "plant-irrigation"],
-};
-const PIC_LOOKS = [["full", "Full picture"], ["faint", "Faint picture"], ["outline", "Outline"], ["dotted", "Dotted outline"], ["hidden", "Hidden"]];
+const PIC_LIB = dfLive(() => ({
+  [dfT("ed.g.climate_and_air")]: ["ac-wall", "ac-ceiling-cassette", "fan-ceiling", "air-purifier", "humidifier", "radiator"],
+  [dfT("ed.g.media_and_network")]: ["tv-wall", "tv-stand", "soundbar", "speaker-smart", "speaker", "projector", "streaming-box", "router", "access-point-ceiling", "hub-box", "nas", "server-mini", "pc-case", "ups"],
+  [dfT("ed.g.lights")]: ["light-ceiling", "light-pendant", "lamp-floor", "lamp-desk", "lamp-table"],
+  [dfT("ed.g.kitchen_and_appliances")]: ["washing-machine", "dishwasher", "fridge", "cooktop", "range-hood", "coffee-machine", "kettle", "printer-3d", "printer-3d-filament-unit", "pet-feeder", "aquarium"],
+  [dfT("ed.g.moving_things")]: ["robot-vacuum", "robot-vacuum-white", "robot-vacuum-dock", "lawn-mower-robot", "car-sedan", "car-suv", "car-offroad", "car-pickup", "car-sedan-dashed", "car-suv-dashed", "motorcycle", "bicycle"],
+  [dfT("ed.g.security")]: ["camera-bullet", "camera-360", "smoke-detector"],
+  [dfT("ed.g.plants")]: ["plant-flowers", "plant-cactus"],
+  [dfT("ed.g.christmas")]: ["tree-green", "tree-green-small", "tree-decorated", "tree-decorated-small", "tree-white", "tree-white-small", "tree-white-decorated", "tree-white-decorated-small"],
+  [dfT("ed.g.outside")]: ["solar-panels", "pool", "hot-tub", "grill", "plant-irrigation"],
+}));
+const PIC_LOOKS = dfLive(() => ([["full", dfT("ed.g.full_picture")], ["faint", dfT("ed.g.faint_picture")], ["outline", dfT("ed.g.outline")], ["dotted", dfT("ed.g.dotted_outline")], ["hidden", dfT("ed.g.hidden")]]));
 const PIC_DEF = { on: "full", off: "faint", un: "dotted" };
-const picName = (n) => n.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+const picName = (n) => {
+  const k = `ed.pic.${n.replace(/-/g, "_")}`, t = dfT(k);
+  return t === k ? n.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()) : t;
+};
 
 /** 0.12.2: trace a picture's outline from its transparency: from the centre, the farthest solid pixel in 72
  *  directions (a star polygon, 0..100 of the picture box). Good for the mostly round / boxy shapes of devices. */
@@ -95,7 +105,7 @@ async function tracePic(url) {
     const i = new Image();
     i.crossOrigin = "anonymous";
     i.onload = () => res(i);
-    i.onerror = () => rej(new Error("Could not read that picture"));
+    i.onerror = () => rej(new Error(dfT("ed.g.could_not_read_that_picture")));
     i.src = url;
   });
   const W = im.naturalWidth;
@@ -133,85 +143,110 @@ async function tracePic(url) {
 /** 0.15 #8: ONE "What is it?" menu. Each line stores a category (+ an appliance type or a kind, for the icon and
  *  words only). Headings can't be picked, so every heading ends with "Other …": that heading, no sub-choice. All
  *  20 categories stay reachable. Line value: "category:sub" (sub = appliance type or kind, may be empty). */
-const WHAT = [
-  ["Lights", [["lights:light", "Light"], ["lights:", "Other light"]]],
-  ["Power", [["plugs_switches:plug", "Switch / plug"], ["plugs_switches:strip", "Power strip"], ["plugs_switches:relay", "Relay module"], ["plugs_switches:", "Other power"]]],
-  ["Climate", [["climate:ac", "AC / heater"], ["climate:fan", "Fan"], ["appliances:air_purifier", "Air purifier"], ["appliances:dehumidifier", "Dehumidifier"], ["climate:", "Other climate"]]],
-  ["Doors & windows", [["contacts:door", "Door"], ["contacts:window", "Window"], ["covers:shutter", "Shutter / blind"], ["contacts:garage", "Garage door"], ["security:lock", "Lock"], ["contacts:", "Other door / window"]]],
-  ["Sensors", [["motion:motion", "Motion / presence"], ["sensors:temp", "Temperature / humidity"], ["sensors:", "Other sensor"]]],
-  ["Safety & security", [["security:alarm", "Alarm"], ["safety:smoke", "Smoke / leak"], ["cameras:camera", "Camera"], ["security:doorbell", "Doorbell"], ["security:", "Other safety / security"]]],
-  ["Household appliances", [["appliances:washer", "Washing machine"], ["appliances:dryer", "Dryer"], ["appliances:dishwasher", "Dishwasher"], ["appliances:oven", "Oven"], ["appliances:fridge", "Fridge"], ["appliances:coffee", "Coffee machine"], ["appliances:other", "Other appliance"]]],
-  ["Machines & robots", [["appliances:printer", "3D printer"], ["appliances:printer_part", "3D printer accessory"], ["appliances:vacuum", "Robot vacuum"], ["appliances:mower", "Robot lawn mower"], ["appliances:", "Other machine"]]],
-  ["Media", [["media:tv", "TV / screen"], ["media:speaker", "Speaker"], ["media:", "Other media"]]],
-  ["Network", [["network:router", "Router / repeater"], ["network:hub", "Hub / gateway"], ["network:bt_proxy", "Bluetooth proxy"], ["network:client", "Network client"], ["computers:", "Computer / server"], ["network:", "Other network"]]],
-  ["Energy", [["energy:meter", "Meter"], ["energy:solar", "Solar"], ["energy:battery", "Battery"], ["energy:", "Other energy"]]],
-  ["People & cars", [["moving:phone", "Phone / watch"], ["moving:car", "Car"], ["moving:", "Other (people & cars)"]]],
-  ["Water & garden", [["garden:valve", "Irrigation / valve"], ["garden:plant", "Plant sensor"], ["garden:", "Other garden"]]],
-  ["Controls", [["buttons:controller", "Controller"], ["buttons:virtual", "Virtual controller (no box)"], ["buttons:panel", "Control panel"], ["buttons:remote", "Remote / button"], ["lights:wall_switch", "Wall switch"], ["buttons:", "Other control"]]],
-  ["Other", [["helpers:service", "Software service"], ["helpers:room", "Room presence (software)"], ["helpers:", "Helper / entity"], ["other:", "Something else"]]],
-];
-const WHAT_LABEL = Object.fromEntries(WHAT.flatMap(([, o]) => o));
+const WHAT = dfLive(() => ([
+  [dfT("ed.g.lights"), [["lights:light", dfT("ed.g.light")], ["lights:", dfT("ed.g.other_light")]]],
+  [dfT("ed.g.power"), [["plugs_switches:plug", dfT("ed.g.switch_plug")], ["plugs_switches:strip", dfT("ed.g.power_strip")], ["plugs_switches:relay", dfT("ed.g.relay_module")], ["plugs_switches:", dfT("ed.g.other_power")]]],
+  [dfT("ed.g.climate"), [["climate:ac", dfT("ed.g.ac_heater")], ["climate:fan", dfT("ed.g.fan")], ["appliances:air_purifier", dfT("ed.g.air_purifier")], ["appliances:dehumidifier", dfT("ed.g.dehumidifier")], ["climate:", dfT("ed.g.other_climate")]]],
+  [dfT("ed.g.doors_and_windows"), [["contacts:door", dfT("ed.g.door")], ["contacts:window", dfT("ed.g.window")], ["covers:shutter", dfT("ed.g.shutter_blind")], ["contacts:garage", dfT("ed.g.garage_door")], ["security:lock", dfT("ed.g.lock")], ["contacts:", dfT("ed.g.other_door_window")]]],
+  [dfT("ed.g.sensors"), [["motion:motion", dfT("ed.g.motion_presence")], ["sensors:temp", dfT("ed.g.temperature_humidity")], ["sensors:", dfT("ed.g.other_sensor")]]],
+  [dfT("ed.g.safety_and_security"), [["security:alarm", dfT("ed.g.alarm")], ["safety:smoke", dfT("ed.g.smoke_leak")], ["cameras:camera", dfT("ed.g.camera")], ["security:doorbell", dfT("ed.g.doorbell")], ["security:", dfT("ed.g.other_safety_security")]]],
+  [dfT("ed.g.household_appliances"), [["appliances:washer", dfT("ed.g.washing_machine")], ["appliances:dryer", dfT("ed.g.dryer")], ["appliances:dishwasher", dfT("ed.g.dishwasher")], ["appliances:oven", dfT("ed.g.oven")], ["appliances:fridge", dfT("ed.g.fridge")], ["appliances:coffee", dfT("ed.g.coffee_machine")], ["appliances:other", dfT("ed.g.other_appliance")]]],
+  [dfT("ed.g.machines_and_robots"), [["appliances:printer", dfT("ed.g.3d_printer")], ["appliances:printer_part", dfT("ed.g.3d_printer_accessory")], ["appliances:vacuum", dfT("ed.g.robot_vacuum")], ["appliances:mower", dfT("ed.g.robot_lawn_mower")], ["appliances:", dfT("ed.g.other_machine")]]],
+  [dfT("ed.g.media"), [["media:tv", dfT("ed.g.tv_screen")], ["media:speaker", dfT("ed.g.speaker")], ["media:", dfT("ed.g.other_media")]]],
+  [dfT("ed.g.network"), [["network:router", dfT("ed.g.router_repeater")], ["network:hub", dfT("ed.g.hub_gateway")], ["network:bt_proxy", dfT("ed.g.bluetooth_proxy")], ["network:client", dfT("ed.g.network_client")], ["computers:", dfT("ed.g.computer_server")], ["network:", dfT("ed.g.other_network")]]],
+  [dfT("ed.g.energy"), [["energy:meter", dfT("ed.g.meter")], ["energy:solar", dfT("ed.g.solar")], ["energy:battery", dfT("ed.g.battery")], ["energy:", dfT("ed.g.other_energy")]]],
+  [dfT("ed.g.people_and_cars"), [["moving:phone", dfT("ed.g.phone_watch")], ["moving:car", dfT("ed.g.car")], ["moving:", dfT("ed.g.other_people_and_cars")]]],
+  [dfT("ed.g.water_and_garden"), [["garden:valve", dfT("ed.g.irrigation_valve")], ["garden:plant", dfT("ed.g.plant_sensor")], ["garden:", dfT("ed.g.other_garden")]]],
+  [dfT("ed.g.controls"), [["buttons:controller", dfT("ed.g.controller")], ["buttons:virtual", dfT("ed.g.virtual_controller_no_box")], ["buttons:panel", dfT("ed.g.control_panel")], ["buttons:remote", dfT("ed.g.remote_button")], ["lights:wall_switch", dfT("ed.g.wall_switch")], ["buttons:", dfT("ed.g.other_control")]]],
+  [dfT("ed.g.other"), [["helpers:service", dfT("ed.g.software_service")], ["helpers:room", dfT("ed.g.room_presence_software")], ["helpers:", dfT("ed.g.helper_entity")], ["other:", dfT("ed.g.something_else")]]],
+]));
+const WHAT_LABEL = dfLive(() => Object.fromEntries(WHAT.flatMap(([, o]) => o)));
 /** 0.14.9.6: one icon per "What is it?" heading (Type filter, Group by Type). */
-const WHAT_HEAD_ICON = {
-  Lights: "mdi:lightbulb-outline", Power: "mdi:power-socket-eu", Climate: "mdi:thermostat", "Doors & windows": "mdi:door",
-  Sensors: "mdi:motion-sensor", "Safety & security": "mdi:shield-home-outline", "Household appliances": "mdi:washing-machine",
-  "Machines & robots": "mdi:robot-vacuum", Media: "mdi:television", Network: "mdi:router-wireless", Energy: "mdi:lightning-bolt-outline",
-  "People & cars": "mdi:account-outline", "Water & garden": "mdi:sprinkler-variant", Controls: "mdi:light-switch", Other: "mdi:dots-horizontal-circle-outline",
-};
+const WHAT_HEAD_ICON = dfLive(() => ({
+  [dfT("ed.g.lights")]: "mdi:lightbulb-outline", [dfT("ed.g.power")]: "mdi:power-socket-eu", [dfT("ed.g.climate")]: "mdi:thermostat", [dfT("ed.g.doors_and_windows")]: "mdi:door",
+  [dfT("ed.g.sensors")]: "mdi:motion-sensor", [dfT("ed.g.safety_and_security")]: "mdi:shield-home-outline", [dfT("ed.g.household_appliances")]: "mdi:washing-machine",
+  [dfT("ed.g.machines_and_robots")]: "mdi:robot-vacuum", [dfT("ed.g.media")]: "mdi:television", [dfT("ed.g.network")]: "mdi:router-wireless", [dfT("ed.g.energy")]: "mdi:lightning-bolt-outline",
+  [dfT("ed.g.people_and_cars")]: "mdi:account-outline", [dfT("ed.g.water_and_garden")]: "mdi:sprinkler-variant", [dfT("ed.g.controls")]: "mdi:light-switch", [dfT("ed.g.other")]: "mdi:dots-horizontal-circle-outline",
+}));
 const PRINTER_INTS = ["bambu_lab", "octoprint", "prusalink", "moonraker", "creality"];
 /** 0.15 step 1: the ⓘ texts (TIPS-STEP1.md, 29 Nov). [title, text, docs page or ""]. */
-const TIP_TEXT = {
-  what: ["What is it?", "What this device is. It sets its icon, where it's listed, and what the dashboard shows for it. \"Detected\" is our guess from Home Assistant; pick another line if it's wrong.", ""],
-  approx: ["Approximate", "Placed automatically near its room. Drag it to the exact spot, or press Confirm position.", ""],
-  height: ["Mounting height", "How high it is mounted in the room. AI assistants use it to know where things are; if you have devices on the same spot, defining their height will place the highest stacked on top of the list.", ""],
-  box: ["Height of its box", "For a device whose radio or hub sits somewhere else than what it controls (e.g. an electric shutter on the window and the relay on the wall). Optional.", ""],
-  snap: ["Snap to wall", "Moves the marker onto the nearest wall of its room.", ""],
-  front: ["Bring to front / Send to back", "Several devices share this spot and not all of them have a mounting height. Choose which one is on top and gets the click. Give them all a height and the order follows the height.", ""],
-  show: ["On the plan it shows", "An icon, a picture or a touch area all do the same job: they are the spot you tap on the card to control this device (tap, long press and the rest work the same). Pick the one that looks best on your plan.", ""],
-  size: ["Size", "Relative to the width of the plan.", ""],
-  tint: ["Tint", "Colours the picture with the chosen colour. Works best with a bright or white picture of your device.", ""],
-  light: ["Light type", "The glow drawn on the card when the light is on, in the light's colour. None draws no glow.", ""],
-  lamps: ["One light for the whole bond / per lamp", "One glow for the whole group, or a separate glow at each lamp.", ""],
-  looks: ["Preview on the plan", "Try how the picture looks when the device is On, Off or Unavailable. It only changes this preview: the device itself is not switched. What the card shows in each state is set under \"How it looks on the card\".", ""],
-  inset: ["Outline inset", "Pulls the outline inwards, in % of the picture, so it follows the device instead of the picture's edge. Used by the Outline and Dotted outline looks and by the Sparkle highlight.", ""],
-  hl: ["Highlight", "An extra effect on top of the On look, e.g. a glow or a spin while it's running.", ""],
-  mobile: ["Picture on the Mobile card", "Used on the device tiles of the Mobile dashboard/card. Your floorplan always shows the plan picture or the icon.", ""],
-  bond: ["Bond", "Several devices shown as one marker. A tap opens the tap target; each device keeps working on its own in Home Assistant.", "bonds"],
-  devsugg: ["Device suggestions", "Device Identification reads what HA already knows about your devices and works out what each one really is, so setting up your real devices in Device Floorplan is easier. Nothing changes until you accept.\n\nIt also corrects the older detection, which relied on a device's leading entity. A tablet whose leading entity was its camera was listed under Cameras, and an NSPanel whose leading entity was a relay was listed under Switches & plugs. Now the tablet is a Control panel, and so is the NSPanel, with its relays, buttons and display.\n\nAutomatic bond suggestions. Devices that together make up one appliance can become a bond. A dryer in HA is often a smart plug (power use, running state through your automations) and a door sensor. Bonded, they show as one device on your floorplan: the Dryer. Each part can still have its own marker for the Network and Health overlays, set in the Device Inspector.", ""],
-  samedevice: ["Same device", "One physical device that Home Assistant lists twice, found by its MAC address (an ESP32's Wi-Fi device and its Bluetooth side, a camera also seen by the router). It shows as one marker and every overlay gets the values it needs from either entry. Separate it if it's wrong.", ""],
-  split: ["Split", "For a device that controls something elsewhere (e.g. a relay switching a light in another room). The light gets its own marker where it shines; the device stays where it is.", "split"],
-  dashsrc: ["Look and settings from", "Copies its overlays, look, rooms and people from one of your Floorplan cards. The plans come from above.", ""],
-  skip: ["Skip", "Leaves it off the plan. Nothing changes in Home Assistant; Restore brings it back.", ""],
-  rooms: ["Rooms", "Drag each room's pin to the centre of the room, then press Auto-Shape for the room shapes. Hide a room that is not on this plan with the eye. The ? next to the steps opens the Quick Guide.", ""],
-  inclusion: ["Device inclusion", "Choose which kinds of devices go on your list. The rest is skipped: nothing is deleted or changed in Home Assistant, and every skipped device can be restored from the Device Explorer (More → Skipped). Devices already on a plan are never skipped here.", ""],
-  legend: ["Legend", "The ring colour is the connection (or the status). A double ring: a device with two connections. A dashed ring: placed automatically, an approximate spot; drag it to where it really is. Click a chip to show only those; hover it to see them on the plan.", ""],
-  measure: ["Measurements", "Click the start and end of something you know on the plan, then type its real length. Drag the ends of a line to adjust it. One horizontal and one vertical measurement give the scale.", ""],
-  glue: ["Glue Rooms", "Overlapping Rooms meet on one line, so they are properly connected; gaps stay walls. An edge the overlap covers completely moves onto the other Room's edge, otherwise both meet in the middle. The orange strips on the plan show where; click one to go there.", ""],
-  place: ["Device Explorer", "All the devices of this plan. The tabs choose what you see; Type and Connection narrow it. Click a device, then the plan — or drag it there. Placed devices show a green ✓, approximate ones a dashed amber ring.", ""],
-  loose: ["Entity without a device", "Home Assistant has this entity without a device around it. It is placed directly on the plan, and the card shows it at this spot.", ""],
-  splitpart: ["Part of a split device", "The device stays where its hardware is; this part sits where it acts (e.g. the light a relay switches).", "split"],
-  zha: ["ZHA group", "These devices are one group in Zigbee Home Automation. Bond them to show them as one marker.", "bonds"],
-  hlcard: ["Highlight", "An extra effect on top of the On look while the picture is On, e.g. a glow or a spin while it's running. To follow something else (a car charging, a washer running), pick it in the card: Edit markers → Live → Highlight when.", ""],
-  pool: ["Light on the card", "The card draws a soft light pool here when the light is on, in the light's colour, kept inside its room.", ""],
-  phvalue: ["Phantom value", "Motion: detected if any device detects it. Doors and windows: open if any is open. Numbers: the value you pick below. The card can show it with its own popup and graph.", "phantoms"],
-};
+const TIP_TEXT = dfLive(() => ({
+  what: [dfT("ed.g.what_is_it"), dfT("ed.g.what_this_device_is_it_sets_its"), ""],
+  approx: [dfT("ed.g.approximate"), dfT("ed.g.placed_automatically_near_its_room_drag"), ""],
+  height: [dfT("ed.g.mounting_height"), dfT("ed.g.how_high_it_is_mounted_in_the"), ""],
+  box: [dfT("ed.g.height_of_its_box"), dfT("ed.g.for_a_device_whose_radio_or"), ""],
+  snap: [dfT("ed.g.snap_to_wall"), dfT("ed.g.moves_the_marker_onto_the_nearest"), ""],
+  front: [dfT("ed.g.bring_to_front_send_to_back"), dfT("ed.g.several_devices_share_this_spot_and"), ""],
+  show: [dfT("ed.g.on_the_plan_it_shows"), dfT("ed.g.an_icon_a_picture_or_a"), ""],
+  size: [dfT("ed.g.size"), dfT("ed.g.relative_to_the_width_of_the"), ""],
+  tint: [dfT("ed.g.tint"), dfT("ed.g.colours_the_picture_with_the_chosen"), ""],
+  light: [dfT("ed.g.light_type"), dfT("ed.g.the_glow_drawn_on_the_card"), ""],
+  lamps: [dfT("ed.g.one_light_for_the_whole_bond"), dfT("ed.g.one_glow_for_the_whole_group"), ""],
+  looks: [dfT("ed.g.preview_on_the_plan"), dfT("ed.g.try_how_the_picture_looks_when"), ""],
+  inset: [dfT("ed.g.outline_inset"), dfT("ed.g.pulls_the_outline_inwards_in_of"), ""],
+  hl: [dfT("ed.g.highlight"), dfT("ed.g.an_extra_effect_on_top_of"), ""],
+  mobile: [dfT("ed.g.picture_on_the_mobile_card"), dfT("ed.g.used_on_the_device_tiles_of"), ""],
+  bond: [dfT("ed.g.bond"), dfT("ed.g.several_devices_shown_as_one"), "bonds"],
+  devsugg: [dfT("ed.g.device_suggestions"), dfT("ed.g.device_identification_reads_what_ha_already"), ""],
+  samedevice: [dfT("ed.g.same_device"), dfT("ed.g.one_physical_device_that_home_assistant"), ""],
+  split: [dfT("ed.g.split"), dfT("ed.g.for_a_device_that_controls"), "split"],
+  dashsrc: [dfT("ed.g.look_and_settings_from"), dfT("ed.g.copies_its_overlays_look_rooms_and"), ""],
+  skip: [dfT("ed.g.skip"), dfT("ed.g.leaves_it_off_the_plan_nothing"), ""],
+  rooms: [dfT("ed.g.rooms"), dfT("ed.g.drag_each_room_s_pin_to"), ""],
+  inclusion: [dfT("ed.g.device_inclusion"), dfT("ed.g.choose_which_kinds_of_devices_go"), ""],
+  legend: [dfT("ed.g.legend"), dfT("ed.g.the_ring_colour_is_the_connection"), ""],
+  measure: [dfT("ed.g.measurements"), dfT("ed.g.click_the_start_and_end_of"), ""],
+  glue: [dfT("ed.g.glue_rooms"), dfT("ed.g.overlapping_rooms_meet_on_one"), ""],
+  place: [dfT("ed.g.device_explorer"), dfT("ed.g.all_the_devices_of_this_plan_the"), ""],
+  loose: [dfT("ed.g.entity_without_a_device"), dfT("ed.g.home_assistant_has_this_entity_without"), ""],
+  splitpart: [dfT("ed.g.part_of_a_split_device"), dfT("ed.g.the_device_stays_where_its"), "split"],
+  zha: [dfT("ed.g.zha_group"), dfT("ed.g.these_devices_are_one_group_in"), "bonds"],
+  hlcard: [dfT("ed.g.highlight"), dfT("ed.g.an_extra_effect_on_top_of_2"), ""],
+  pool: [dfT("ed.g.light_on_the_card"), dfT("ed.g.the_card_draws_a_soft_light"), ""],
+  phvalue: [dfT("ed.g.phantom_value"), dfT("ed.g.motion_detected_if_any_device_detects"), "phantoms"],
+}));
 const AS_CAT = { light: "lights", switch: "plugs_switches", fan: "climate" };
 const CAT_AS = { lights: "light", plugs_switches: "switch", climate: "fan" };
 
-const STATUSES = [
-  ["unplaced", "To place"],
-  ["approx", "Approximate"],
-  ["placed", "Confirmed"],
-  ["elsewhere", "On another floor"],
-  ["new", "New"],
-  ["skipped", "Skipped"],
-];
+const STATUSES = dfLive(() => ([
+  ["unplaced", dfT("ed.g.to_place")],
+  ["approx", dfT("ed.g.approximate")],
+  ["placed", dfT("ed.g.confirmed")],
+  ["elsewhere", dfT("ed.g.on_another_floor")],
+  ["new", dfT("ed.g.new")],
+  ["skipped", dfT("ed.g.skipped")],
+]));
 
 /** 0.10.2: readable text for any error HA hands back ({code, message}, a number, a string). */
 // 0.15: a command the running integration doesn't know = HA not restarted after an update.
-const RESTART_MSG = "Device Floorplan was updated. Restart Home Assistant to finish the update.";
-const RELOAD_MSG = "Device Floorplan was updated. Reload this page to finish the update.";
-const errText = (e) => (e && e.code === "unknown_command" ? RESTART_MSG : null) || (e && (e.message || e.code)) || (typeof e === "string" || typeof e === "number" ? String(e) : "Connection to Home Assistant was lost.");
+const RESTART_MSG = () => dfT("ed.g.device_floorplan_was_updated_restart_home");
+const RELOAD_MSG = () => dfT("ed.g.device_floorplan_was_updated_reload_this");
+/** A text the integration wrote (in English: what a device is and why, an error), in the Editor's language. Its sentences are
+ *  the keys "ed.srv." and its kinds "ed.kind."; a text that is none of them (Home Assistant's, Sextant's) stays as it came. */
+let dfSrvList = null;
+const DF_SRV_N = { One: 1, Two: 2, Three: 3, Four: 4 };
+function dfSrv(text) {
+  if (!text || typeof text !== "string" || dfLang === "en") return text;
+  if (!dfSrvList) {
+    const rx = (s) => s.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(\w+)\}/g, "(?<$1>.+?)");
+    dfSrvList = Object.entries(DF_I18N.en).filter(([k]) => /^ed\.(srv|kind)\./.test(k)).flatMap(([k, v]) => (typeof v === "string" ? [v] : Object.values(v)).map((s) => [k, new RegExp(`^${rx(s)}$`), s.replace(/\{\w+\}/g, "").length, s.includes("{")]))
+      .sort((a, b) => a[3] - b[3] || b[2] - a[2]); // whole texts first, then the most exact pattern
+  }
+  if (text.includes("; ")) return text.split("; ").map(dfSrv).join("; ");
+  const hit = (t) => { for (const [k, r] of dfSrvList) { const m = r.exec(t); if (m) return [k, m.groups || {}]; } return null; };
+  const h = hit(text);
+  if (!h) return text;
+  const word = (w) => { const k = `ed.srv.w_${w.replace(/ /g, "_")}`; return k in DF_I18N.en ? dfT(k) : w; };
+  const v = { ...h[1] };
+  if (h[0] === "ed.srv.controls" && v.b.includes(" and ")) {
+    [v.b, v.c] = v.b.split(" and ");
+    h[0] = "ed.srv.controls3";
+  }
+  for (const k of Object.keys(v)) v[k] = k === "n" ? DF_SRV_N[v[k]] || v[k] : k === "kind" ? dfSrv(v[k]) : ["a", "b", "c", "kinds"].includes(k) ? v[k].split(" / ").map(word).join(" / ") : v[k];
+  if (/relays/.test(h[0]) && !v.n) v.n = 1;
+  return dfT(h[0], v);
+}
+const errText = (e) => (e && e.code === "unknown_command" ? RESTART_MSG() : null) || (e && dfSrv(e.message || e.code)) || (typeof e === "string" || typeof e === "number" ? String(e) : dfT("ed.g.connection_to_home_assistant_was_lost"));
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -223,8 +258,17 @@ const nm = (s) => `<b class="nm">${esc(s)}</b>`;
 // TX-1 (John 11 Dec 18:49): + Split part(s), Bonded devices, bonds, Phantom device(s), the styles, and "Device Floorplan"
 // inside a sentence (as a title it is the logo, dfName). The style names are marked where they are written (a device
 // may be called "Classic …"). Longer terms first, so "Split parts" wins over "Split part".
-const DF_TERMS = ["Device Floorplan", "Device Explorer", "Device inclusion", "Mark rooms", "Place devices", "Doors &amp; windows", "Doors & windows", "Auto-Shape", "Auto-place", "Not on an opening", "Create &amp; assign", "Create & assign", "Snap to wall", "Split parts", "Split part", "Bonded devices", "bonds", "Phantom devices", "Phantom device", "Layers", "DF"];
-const DF_TERM_RE = new RegExp(`(?<![\\w-])(${DF_TERMS.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\w-])`, "g");
+const DF_TERMS = dfLive(() => ["Device Floorplan", "Auto-Shape", "DF", ...["device_explorer", "device_inclusion", "mark_rooms", "place_devices", "doors_and_windows", "auto_place", "not_on_an_opening", "create_and_assign", "snap_to_wall", "split_parts", "split_part", "bonded_devices", "bonds", "phantom_devices", "phantom_device", "layers"].map((k) => dfT(`ed.g.${k}`))]);
+// (?<!…): no letter beside it, in any alphabet; Chinese writes no spaces between words
+let dfTermLang = "", dfTermRe = null;
+const dfTermRx = () => {
+  if (dfTermLang !== dfLang + DF_TERMS[3]) {
+    const l = [...new Set(DF_TERMS.flatMap((t) => [t, esc(t)]))].sort((a, b) => b.length - a.length).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    dfTermRe = dfLang === "zh" ? new RegExp(`(?<![A-Za-z0-9])(${l})(?![A-Za-z0-9])`, "g") : new RegExp(`(?<![\\p{L}\\p{N}_-])(${l})(?![\\p{L}\\p{N}_-])`, "gu");
+    dfTermLang = dfLang + DF_TERMS[3];
+  }
+  return dfTermRe;
+};
 /** TX-1: the sentences (paragraphs) of a piece of HTML get dfTerms: used by the shared pieces whose bodies mix sentences
  *  with lists of names (the dialog frame, the card sections), so a new text there is marked without being remembered. */
 const dfTermsP = (html) => String(html).replace(/(<p\b[^>]*>)([\s\S]*?)(<\/p>)/g, (_m, a, b, c) => a + dfTerms(b) + c);
@@ -236,7 +280,7 @@ function dfTerms(html) {
       if (m) skip = Math.max(0, skip + (m[1] ? -1 : 1));
       return part;
     }
-    return skip ? part : part.replace(DF_TERM_RE, '<b class="dft">$1</b>');
+    return skip ? part : part.replace(dfTermRx(), '<b class="dft">$1</b>');
   }).join("");
 }
 /** 0.15.16 (rule 25): a step named in a sentence that asks the user to go there now: a blue link that goes there. */
@@ -293,9 +337,11 @@ function screenPoly(x, y, x2, y2, r, a, ratio, tx, ty) {
 const clone = (o) => JSON.parse(JSON.stringify(o ?? null));
 // 0.15.19 (B-1): what a plan holds that the Editor edits, with its empty value: one list for opening a plan, saving it
 // and its backup, so nothing stored can be left out of a backup again (RELEASE-RULES rule 2)
-const PLAN_WORK = { positions: {}, anchors: {}, refs: [], hidden_rooms: [], bonds: {}, bond_meta: {}, phantoms: {}, shapes: {}, reader: {}, openings: {}, op_skip: {}, op_legacy: {} };
+const PLAN_WORK = { positions: {}, anchors: {}, refs: [], hidden_rooms: [], bonds: {}, bond_meta: {}, phantoms: {}, shapes: {}, reader: {}, openings: {}, op_skip: {}, op_legacy: {}, heat_ext: {} };
 // the plan's own settings a backup restores (its place in the house, the picture and the robots' history are not)
-const PLAN_SETTINGS = ["image_type", "frame", "north", "ceiling", "op_mask", "robots", "pace", "pace_default", "anchors_centered"];
+/** F-9: the colours of a plain site background: [colour, name, dark] (dark: its 5 m lines are light). */
+const SITE_COLOURS = dfLive(() => ([["#eeebe3", dfT("ed.g.light_ground")], ["#d7e3c8", dfT("ed.g.grass")], ["#dcdcd8", dfT("ed.g.paving")], ["#2b2f33", dfT("ed.g.dark"), true]]));
+const PLAN_SETTINGS = ["image_type", "frame", "north", "geo", "basemap", "light_bounds", "ceiling", "outside", "robots", "pace", "pace_default", "anchors_centered"];
 
 /** 0.15.16 (H16): the layer choices of each step. Choices saved by an older build (one set for all steps) are copied
  *  into every step once, so nobody loses them. */
@@ -388,7 +434,7 @@ function download(name, blob) {
   }, 1000);
 }
 
-const REC_TIP = "All categories except Media and Other · all connections and integrations · everything under Skipped automatically on. Only changes the choices here: nothing is applied until you press Apply / Continue.";
+const REC_TIP = () => dfT("ed.g.all_categories_except_media_and_other");
 
 const STYLE = `
 /* 0.14.9.11: ONE layer order for the editor. Use these, never a bare number. */
@@ -460,6 +506,9 @@ header.cut .tabsall { display:flex; }
 .step.on .stok { box-shadow:0 0 0 2px var(--df-card); }
 .stico { position:relative; display:inline-flex; color: var(--df-sec); --mdc-icon-size:21px; }
 .stico .stok { right:-5px; bottom:-5px; }
+.stshort, .toolbar.short :is(.stlong, .aplong) { display:none; } .toolbar.short .stshort { display:inline; }
+.toolbar.tiny .step:not(.on) .stlong, .toolbar.tiny .step:not(.on) .stshort, .toolbar.tiny .step:not(.on) .stname, .toolbar.tiny .rguide > ha-icon, .toolbar.tiny .rguide > .rgt { display:none; } /* _fitSteps: still too narrow: the other steps keep only their number */
+.toolbar.tiny .rguide .btn { padding-left:8px; padding-right:8px; }
 .step.mini { padding:7px 9px; transition: background-color .18s ease; }
 .step.mini:hover { background: color-mix(in srgb, var(--df-card) 70%, transparent); }
 .step { transition: background-color .18s ease, padding .18s ease; }
@@ -501,6 +550,7 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .frstage .dzctl { position:absolute; right:8px; bottom:8px; z-index:5; display:flex; align-items:center; gap:2px; padding:3px; border-radius:10px; background: color-mix(in srgb, var(--df-card, #1f2125) 88%, transparent); box-shadow:0 1px 6px rgba(0,0,0,.3); }
 .frstage .dzctl button { border:0; background:transparent; color: var(--primary-text-color); font: inherit; font-size:15px; min-width:28px; height:28px; border-radius:7px; cursor:pointer; }
 .frstage .dzctl button:hover { background: rgba(127,127,127,.18); }
+.frstage .dzctl button:disabled { opacity:.35; cursor:default; background:transparent; }
 .frstage .dzctl span { font-size:12px; min-width:40px; text-align:center; color: var(--df-sec); }
 .frstage .frbox { position:absolute; outline: 2px solid var(--df-primary); box-shadow: 0 0 0 9999px rgba(0,0,0,.18); pointer-events:none; }
 .frstage .frl { position:absolute; z-index:2; }
@@ -542,6 +592,10 @@ main { flex:1; min-height:0; display:flex; gap:12px; padding:12px 0 12px 16px; o
 .propopts { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:12px; }
 .propopt { display:flex; flex-direction:column; gap:8px; text-align:left; padding:16px; border:1px solid var(--df-div); border-radius:12px; background: var(--df-card); color: var(--primary-text-color); font: inherit; font-size:13px; line-height:1.45; cursor:pointer; }
 .propopt.on { border:2px solid var(--df-primary); padding:15px; }
+.sitecols { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.sitecols small { color: var(--secondary-text-color); margin-right:2px; }
+.sitesw { width:32px; height:32px; border-radius:50%; border:1px solid var(--df-div); padding:0; cursor:pointer; }
+.sitesw.on { outline:2px solid var(--df-primary); outline-offset:2px; }
 .propopt[disabled] { opacity:.55; cursor:not-allowed; }
 .propopt b { font-size:16px; font-weight:500; }
 .propopt small { color: var(--df-sec); font-size:13px; }
@@ -898,12 +952,12 @@ header h1 .logo { width:32px; height:32px; }
 .mk.ph.empty .ring { animation: phglow 1.6s ease-in-out infinite; }
 @keyframes phglow { 0%,100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--df-primary) 50%, transparent); } 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--df-primary) 15%, transparent); } }
 .mk .count.phc { background: var(--primary-text-color); color: var(--df-card); }
-.stackpop { position:absolute; transform: translate(-50%, 26px); background: var(--df-card); color: var(--primary-text-color); border:1px solid var(--df-div); border-radius:10px; box-shadow:0 6px 18px rgba(0,0,0,.25); padding:6px; display:flex; flex-direction:column; gap:2px; min-width:200px; pointer-events:auto; z-index:9; font-size:13px; }
+.stackpop { position:absolute; transform: translate(-50%, 26px); background: var(--df-card); color: var(--primary-text-color); border:1px solid var(--df-div); border-radius:10px; box-shadow:0 6px 18px rgba(0,0,0,.25); padding:6px; display:flex; flex-direction:column; gap:2px; min-width:200px; width:max-content; max-width:min(440px, 92vw); pointer-events:auto; z-index:9; font-size:13px; }
 .stackpop.up { transform: translate(-50%, calc(-100% - 26px)); }
 .stackpop .sh { font-size:11px; color: var(--df-sec); padding:2px 6px 4px; display:flex; align-items:center; position:sticky; top:-6px; background: var(--df-card); z-index:1; }
 .stackpop { overflow-y:auto; overscroll-behavior:contain; }
 :host(.stackon) .mk .tip { opacity:0 !important; }
-.stackpop .sh button { margin-left:auto; }
+.stackpop .sh { flex-wrap:wrap; gap:2px 10px; } .stackpop .sh button { margin-left:auto; white-space:nowrap; }
 .stackpop .si { display:flex; align-items:center; gap:8px; border:0; background:transparent; padding:6px; border-radius:8px; cursor:pointer; font: inherit; color: inherit; text-align:left; }
 .stackpop .si:hover { background: var(--df-hover); }
 .stackpop .si .ico { --mdc-icon-size:16px; display:flex; }
@@ -929,6 +983,7 @@ header h1 .logo { width:32px; height:32px; }
 .ipop { position:fixed; top:-999px; left:-999px; width:260px; z-index:var(--z-tip); background: var(--df-card); color: var(--primary-text-color); border:1px solid var(--df-div); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.22); padding:10px 12px; font-size:12.5px; line-height:1.45; font-style:normal; font-weight:400; text-align:left; white-space:normal; }
 .ipop b { display:block; font-size:13px; margin-bottom:4px; }
 .ipop .ipb { white-space: pre-line; }
+.ipop .ipr { display:block; } .ipop .ipr .ipp { display:block; margin:0 0 6px; } .ipop .ipr .iph { display:block; font-weight:500; margin:8px 0 2px; } .ipop .ipr ul { margin:0 0 6px; padding-left:16px; } .ipop .ipr li { margin:2px 0; }
 .ipop a { color: var(--df-primary); }
 .ipop .x { position:absolute; top:4px; right:4px; border:0; background:transparent; color: var(--df-sec); cursor:pointer; font-size:13px; }
 .ovctl.layerctl { display:flex; gap:6px; align-items:flex-start; }
@@ -940,6 +995,7 @@ header h1 .logo { width:32px; height:32px; }
 .spinbox .spinpt::before { left:7px; top:-6px; width:2px; height:26px; }
 .spinbox .spinpt::after { top:7px; left:-6px; height:2px; width:26px; }
 .lnight { position:absolute; pointer-events:none; z-index:2; }
+.lnight.lnc { mix-blend-mode: multiply; } /* LC-1: the card's night, painted */
 /* 0.14.9.8: with the night preview on, what you work with stays above the night (pictures stay under it, as on the card) */
 :where(.layer.nightp) > .mk, :where(.layer) > svg.lwork { z-index:3; }
 svg.lwork { position:absolute; pointer-events:none; overflow:visible; background:none; border:0; padding:0; stroke:none; fill:none; } .lnight.g1 { mix-blend-mode: soft-light; } .lnight.g2 { mix-blend-mode: screen; }
@@ -969,6 +1025,40 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 .tza { position:absolute; box-sizing:border-box; border:2px dashed #f59e0b; background: rgba(245,158,11,.12); border-radius:6px; pointer-events:none; z-index:5; }
 .lhd { position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; background:#f59e0b; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.4); cursor:grab; pointer-events:auto; touch-action:none; z-index:6; }
 .details .layerpop > * { flex:none; }
+.htsec { display:flex; flex-direction:column; gap:4px; font-size:13px; }
+.htsec .htl { font-size:12px; color: var(--df-sec); margin-top:8px; }
+.htsec .htl:first-child { margin-top:0; }
+.htsec .hth { font-size:12px; color: var(--df-sec); }
+.htsec .htnow { font-size:12px; }
+.htseg { display:flex; border:1px solid var(--df-div); border-radius:8px; overflow:hidden; }
+.htseg button { flex:1; border:0; border-right:1px solid var(--df-div); background:none; color:inherit; font:inherit; font-size:12px; padding:6px 4px; cursor:pointer; }
+.htseg button:last-child { border-right:0; }
+.htseg button.on { background: color-mix(in srgb, var(--df-primary) 14%, transparent); color: var(--df-primary); font-weight:500; }
+.htsec .htrow { display:flex; flex-direction:row; align-items:center; gap:8px; padding:6px 0; margin:0; border:0; border-bottom:1px solid var(--df-div); background:none; color:inherit; font:inherit; text-align:left; width:100%; cursor:pointer; }
+.htsec .htrow .htt { flex:1; min-width:0; }
+.htsec .htrow b { display:block; font-weight:500; }
+.htsec .htrow small { display:block; color: var(--df-sec); font-size:11px; }
+.htsec .htrow input[type=checkbox] { margin:0; flex:none; }
+.htsec .htrow ha-icon { --mdc-icon-size:18px; color: var(--df-sec); }
+.htsec .htlink { align-self:flex-start; background:none; border:0; padding:4px 0; color: var(--df-primary); font:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:4px; --mdc-icon-size:16px; }
+.htsec .htdanger { color: var(--error-color, #b3261e); }
+.htsec .htfield { display:flex; flex-direction:column; gap:3px; }
+.htsec .htfield input:not([type]), .htsec .htfield select { padding:6px 8px; border-radius:8px; border:1px solid var(--df-div); font:inherit; background:transparent; color:inherit; }
+.htsec .htlen { display:flex; justify-content:space-between; gap:8px; border:1px solid var(--df-div); border-radius:8px; padding:6px 8px; }
+.htsec .htlen small { color: var(--df-sec); }
+.htsec .htprev { border-radius:8px; overflow:hidden; background: var(--df-div); height:96px; }
+.htsec .htprev svg { display:block; width:100% !important; height:100% !important; max-width:none; }
+.htsec .htddw { position:relative; margin-top:6px; }
+.htsec .htdd { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; border:1px solid var(--df-div); border-radius:8px; padding:6px 8px; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; --mdc-icon-size:18px; }
+.htsec .htddm { border:1px solid var(--df-div); border-radius:8px; margin-top:4px; padding:0 8px; max-height:240px; overflow:auto; }
+.htsec .htddm .htrow:last-child { border-bottom:0; }
+.htgrab { pointer-events: stroke; cursor: move; }
+.htsec .htlen input { width:6em; border:0; padding:0; font:inherit; background:transparent; color:inherit; }
+.htsec .htlen > span:not(small) { margin-right:auto; }
+.htsec ha-entity-picker { display:block; }
+.htsec .htname b { display:block; font-weight:500; font-size:14px; }
+.htsec .htname small { color: var(--df-sec); font-size:12px; }
+.htsec .htacts { display:flex; justify-content:space-between; margin-top:6px; }
 .lsec { display:flex; flex-direction:column; gap:6px; border:1px solid color-mix(in srgb, #f59e0b 45%, transparent); background: color-mix(in srgb, #f59e0b 8%, var(--df-card)); border-radius:10px; padding:8px 10px; }
 .details .lsec .lh { display:flex; align-items:center; gap:6px; font-size:13px; font-weight:500; }
 .details .lsec .lh small { font-weight:400; color: var(--df-sec); margin-left:auto; }
@@ -976,8 +1066,13 @@ svg.lfx { position:absolute; pointer-events:none; z-index:2; overflow:visible; b
 :is(.details, .dwsugb) .lchips button { border:1px solid var(--df-div); background: var(--df-card); color: inherit; border-radius:14px; padding:3px 10px; font: inherit; font-size:12px; cursor:pointer; }
 :is(.details, .dwsugb) .lchips button.on { border-color:#f59e0b; background: color-mix(in srgb, #f59e0b 22%, var(--df-card)); font-weight:500; }
 /* 0.15.17: the opening's card (openings design v1) */
-.dwpv { margin:0 0 8px; } .dwpv .dwptabs { margin-bottom:6px; } .dwprev { width:100%; height:auto; display:block; }
+.dwpv { margin:0 0 8px; padding:10px; border:1px solid var(--df-div); border-radius:12px; } .dwptop { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; } .dwptop > span { font-size:13px; color:var(--df-sec); } .dwpv .dwptabs { margin:0; } .dwprev { width:100%; height:auto; display:block; }
 .dwfld { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:8px 0 4px; } .dwfld > span { font-size:12px; color:var(--df-sec); min-width:72px; }
+.dwns { margin:14px 0 4px; padding-top:12px; border-top:1px solid var(--df-div); } .dwns h5 { margin:0 0 8px; font-size:13px; font-weight:600; } .dwns .fhelp { margin:6px 0 0; }
+.dwnsh { display:flex; align-items:center; justify-content:space-between; } .dwnsh h5 { margin:0; }
+.dwlive { display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--df-ok); background:color-mix(in srgb, var(--df-ok) 12%, transparent); border-radius:999px; padding:2px 8px; } .dwlive svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+.dwnsr { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:8px 0 0; font-size:13px; } .dwnsr > span { color:var(--df-sec); }
+.dwns .dwnsr select { width:auto !important; flex:none; font:inherit; font-size:13px; padding:3px 6px; border-radius:6px; border:1px solid var(--df-div); background:var(--df-card); color:inherit; }
 .dwfld select { font:inherit; font-size:13px; padding:3px 6px; border-radius:6px; border:1px solid var(--df-div); background:var(--df-card); color:inherit; }
 .dwmvs { display:grid; grid-template-columns:repeat(auto-fill, minmax(76px, 1fr)); gap:6px; }
 .dwmv { display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px; border:1px solid var(--df-div); border-radius:8px; background:var(--df-card); color:inherit; font:inherit; cursor:pointer; }
@@ -1353,6 +1448,7 @@ span.lginfo { cursor:help; }
 .tabgroup { display:flex; align-items:center; gap:4px; padding:4px; border-radius:12px; background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); flex:none; }
 .tabgroup .tgsep { width:1px; height:20px; background: var(--df-div); flex:none; }
 .flmenu .okt { color: var(--success-color, #2e7d32); }
+.asrow .ast small .sbn { font-weight:600; white-space:nowrap; color: var(--df-text, inherit); } /* True North: one of the most important settings, easy to spot */
 .tabwrap.on { background: var(--df-tint); }
 /* Icon and text centred on one line (the.tab is an inline flex row). */
 .tabwrap .tab ha-icon { --mdc-icon-size:18px; display:flex; flex:none; }
@@ -1391,6 +1487,14 @@ span.lginfo { cursor:help; }
 .tpl:hover { border-color: var(--df-primary); }
 .tpl img { width:100%; aspect-ratio: 4 / 3; object-fit:contain; border-radius:6px; background: var(--primary-background-color); }
 .chosen { display:flex; gap:12px; align-items:center; border:1px solid var(--df-div); border-radius:12px; padding:8px; }
+
+.fsec.fline .fsh { flex:1; margin:0; }
+.fthumb { height:52px; max-width:120px; object-fit:contain; border-radius:6px; background: var(--primary-background-color); }
+.fsrow { display:flex; align-items:center; gap:12px; min-height:36px; }
+.fsrow .fsh { flex:1; margin:0; }
+.fsrow .fsval { display:inline-flex; align-items:center; gap:8px; padding:6px 4px 6px 12px; border:0; border-radius:8px; background:none; color:inherit; font:inherit; cursor:pointer; }
+.fsrow .fsval:hover { background: var(--df-hover); }
+.fsrow + .pcards { margin-top:8px; }
 .chosen img { width:120px; height:90px; object-fit:contain; border-radius:8px; background: var(--primary-background-color); flex:none; }
 .chosen .t { flex:1; min-width:0; font-size:13px; }
 .chosen .t b { display:block; font-size:14px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -1422,7 +1526,7 @@ span.lginfo { cursor:help; }
 .rdtree .rdh { display:flex; align-items:center; gap:8px; --mdc-icon-size:18px; color: var(--primary-text-color); font-size:14px; }
 .rdtree .rdh ~ .rdrow { padding-left:24px; }
 .rdtree .rdn small { display:block; font-size:12px; color: var(--df-sec); }
-.rdbtns { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.rdbtns { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
 .rdbtns .btn, .rddash .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; --mdc-icon-size:16px; }
 .okttl .rdt { display:flex; flex-direction:column; }
 .okttl .rdt small { font-size:13px; font-weight:400; color: var(--df-sec); }
@@ -1456,23 +1560,27 @@ span.lginfo { cursor:help; }
 .scaleq { display:flex; flex-direction:column; gap:8px; padding-top:8px; border-top:1px solid var(--df-div); }
 /* Buildings & floors (the structure editor) */
 .stcard { display:flex; flex-direction:column; gap:4px; border:1px solid var(--df-div); border-radius:12px; padding:12px; margin-top:12px; }
-.sthd { display:flex; align-items:center; gap:12px; padding-bottom:8px; border-bottom:1px solid var(--df-div); margin-bottom:4px; }
-.sthd .ast { flex:1; display:flex; flex-direction:column; }
-.sthd .ast b { font-size:16px; font-weight:600; }
+.stcard.st { gap:4px; padding:8px 12px; }
+.propbody > .stcard.st, .propbody > .stnewb { margin-top:0; } /* the step's own 12 px gap between cards */
+.stro { display:flex; flex-direction:column; gap:12px; }
+.stro > .stcard.st { margin-top:0; }
+.sthd { display:flex; align-items:center; gap:12px; min-height:40px; }
+.sthd .asi, .bldrow .asi { background: var(--df-tint); color: var(--df-primary); }
+.sthd .ast { flex:1; min-width:0; display:flex; flex-direction:column; }
+.sthd .ast b { font-size:15px; font-weight:600; }
 .sthd .ast small { font-size:12px; color: var(--df-sec); }
-.sthd .asi.big { --mdc-icon-size:22px; color: var(--df-primary); }
-.strow { display:flex; align-items:center; gap:12px; padding:8px; border-radius:8px; }
+.strow { display:flex; align-items:center; gap:12px; padding:4px 8px; min-height:40px; box-sizing:border-box; border-radius:8px; }
 .strow.main { background: var(--df-tint); }
-.strow.site { border:1px solid var(--df-div); border-radius:12px; padding:12px; }
 .strow .rdlv { width:24px; height:24px; flex:none; display:flex; align-items:center; justify-content:center; border:1px solid var(--df-div); border-radius:4px; font-size:12px; font-weight:600; box-sizing:border-box; }
 .strow .rdlv.ic { border:0; --mdc-icon-size:20px; color: var(--df-primary); }
 .strow .stn { flex:1; min-width:0; display:flex; flex-direction:column; }
 .strow .stn b { font-weight:500; }
 .strow .stn small { font-size:12px; color: var(--df-sec); }
 .stst.main { display:inline-flex; align-items:center; gap:4px; font-size:13px; color: var(--df-primary); --mdc-icon-size:16px; }
-.stadd { display:flex; gap:8px; flex-wrap:wrap; padding-top:8px; }
+.stadd { display:flex; gap:8px; flex-wrap:wrap; padding:4px 0 4px; }
+.btn.slim { padding:5px 10px; min-height:32px; box-sizing:border-box; }
 .stadd .btn, .stnewb { display:inline-flex; align-items:center; gap:6px; --mdc-icon-size:16px; }
-.stnewb { width:100%; justify-content:center; margin-top:12px; }
+.stnewb { margin-top:12px; align-self:flex-start; }
 .stform { display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:12px; background: var(--df-hover); border:1px solid var(--df-div); margin-top:4px; }
 .stfacts { display:flex; justify-content:flex-end; gap:8px; }
 .asrow.asinfo { cursor:default; }
@@ -1502,6 +1610,106 @@ span.lginfo { cursor:help; }
 .rddash .ast { flex:1; display:flex; flex-direction:column; }
 .rddash .ast small { font-size:12px; color: var(--df-sec); }
 .rddash .asi.big { --mdc-icon-size:22px; color: var(--df-primary); }
+.sxpick { display:flex; align-items:center; gap:8px; border:1px solid var(--df-div); border-radius:10px; padding:4px 10px; margin-top:12px; --mdc-icon-size:18px; }
+.sxpick select { flex:1; border:0; background:transparent; font:inherit; font-weight:500; color:inherit; padding:6px 0; }
+.sxhow { margin:4px 2px 8px; font-size:12px; color: var(--df-sec); }
+.sxst { display:flex; gap:8px; align-items:flex-start; border-radius:10px; padding:9px 12px; font-size:13px; line-height:1.45; margin:6px 0; --mdc-icon-size:18px; }
+.sxst.green { background: rgba(67,160,71,.12); color: var(--success-color, #2e7d32); }
+.sxst.amber { background: rgba(230,149,0,.13); color: var(--warning-color, #b26a00); }
+.sxst.red { background: rgba(229,57,53,.12); color: var(--error-color, #c62828); }
+.sxst.blue { background: var(--df-tint); color: var(--primary-text-color); }
+.sxsec { border:1px solid var(--df-div); border-radius:10px; margin:6px 0; }
+.sxsech { display:flex; align-items:center; gap:10px; width:100%; border:0; background:transparent; padding:9px 10px; font:inherit; color:inherit; cursor:pointer; --mdc-icon-size:18px; text-align:left; }
+.sxsech b { flex:1; font-weight:500; } .sxsech .chev { color: var(--df-sec); }
+.sxcmp { width:calc(100% - 20px); margin:0 10px; border-collapse:collapse; font-size:13px; }
+.sxcmp th, .sxcmp td { text-align:right; padding:5px 0; border-bottom:1px solid var(--df-div); font-weight:400; } .sxcmp th:first-child, .sxcmp td:first-child { text-align:left; } .sxcmp th { color: var(--df-sec); font-size:12px; }
+.sxtabs { display:flex; gap:4px; margin:10px 10px 4px; } .sxtabs button { border:0; background:transparent; padding:5px 10px; border-radius:8px; font:inherit; font-size:13px; color: var(--df-sec); cursor:pointer; } .sxtabs button.on { background: var(--df-hover); color: var(--primary-text-color); }
+.sxlist { margin:0 10px 8px; } .sxrow { display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--df-div); font-size:13px; --mdc-icon-size:18px; } .sxrow > span { flex:1; } .sxrow span small { display:block; color: var(--df-sec); font-size:12px; } .sxrow > small { color: var(--warning-color, #b26a00); }
+/* Review changes: a piece of the plan with the proxy now (dashed), after (blue), new (green) or removed (crossed out) */
+.sxhl { flex:none; height:1px; background: var(--df-div); margin:2px 0 14px; }
+.sxchh { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px 10px; margin:4px 0 10px; } .sxchh b { font-weight:500; } .sxchh .lg { display:flex; gap:16px; font-size:13px; color: var(--df-sec); } .sxchh .lg > span { display:flex; align-items:center; gap:7px; } .sxchh svg { width:15px; height:15px; } .sxchh .o { fill:none; stroke: var(--df-sec); stroke-width:1.6; stroke-dasharray:3 2.03; } .sxchh .d { fill:#2f7de1; stroke:none; }
+.sxchl { border:1px solid var(--df-div); border-radius:12px; margin-bottom:8px; } .sxchl .sxrow:last-child { border-bottom:0; }
+.sxrow.sxch { align-items:center; gap:12px; padding:11px 12px; cursor:pointer; } .sxrow.sxch > input { flex:none; width:18px; height:18px; margin:0; }
+.sxth { position:relative; flex:none !important; width:132px; height:92px; border-radius:9px; overflow:hidden; border:1px solid var(--df-div); background: var(--df-hover) no-repeat; } .sxth svg { position:absolute; inset:0; width:100%; height:100%; background: rgba(255,255,255,.25); }
+.sxth circle { stroke-width:1.6; } .sxth g path { fill:#fff; stroke:none; } .sxth .was { fill: rgba(255,255,255,.8); stroke:#6d7480; stroke-dasharray:3 2.2; } .sxth .to circle { fill:#2f7de1; stroke:#2f7de1; } .sxth .nw circle { fill:#2e9b4f; stroke:#2e9b4f; } .sxth .halo { fill:none; stroke:#2e9b4f; stroke-width:1.4; opacity:.5; } .sxth .rm circle { fill: rgba(255,255,255,.8); stroke:#6d7480; } .sxth .rm path { fill:#6d7480; } .sxth .rmx { stroke:#c9540f; stroke-width:2.4; stroke-linecap:round; } .sxth .arw { stroke:#2f7de1; stroke-width:2.4; } .sxth .arh { fill:#2f7de1; stroke:none; }
+.sxct { display:flex; flex-direction:column; min-width:0; } .sxct b { font-weight:500; font-size:14.5px; display:flex; align-items:center; justify-content:space-between; gap:8px; } .sxct em { font-style:normal; font-size:13.5px; line-height:1.38; margin-top:5px; } .sxct em.wn { display:flex; gap:5px; font-size:12.5px; color: color-mix(in srgb, var(--warning-color, #e69500) 55%, var(--primary-text-color)); --mdc-icon-size:15px; } .sxrow .sxct small { margin:0; }
+/* the kind of change: its colour mixed with the text colour, so it reads in light and dark */
+.sxck { --c:#2f7de1; align-self:flex-start; font-style:normal; font-size:12px; font-weight:500; line-height:1.4; padding:2px 9px; border-radius:10px; margin-top:5px; background: color-mix(in srgb, var(--c) 15%, transparent); color: color-mix(in srgb, var(--c) 52%, var(--primary-text-color)); } .sxck.green { --c:#2e9b4f; } .sxck.amber { --c:#d98200; }
+@media (max-width:480px) { .sxth { width:88px; height:61px; } }
+.asst.rev { color: var(--df-primary); }
+.asrow .ast:has(> b > .sxmdot) { position:relative; }
+.sxmdot { position:absolute; left:-9px; top:50%; width:8px; height:8px; margin-top:-4px; border-radius:50%; background: var(--df-primary); }
+.sxdot { position:absolute; top:6px; right:6px; width:8px; height:8px; border-radius:50%; background: var(--df-primary); } [data-act="appmenu"] { position:relative; }
+.sxhr { border:0; border-top:1px solid var(--df-div); margin:12px 0; }
+.sxhrow { display:flex; align-items:center; gap:10px; padding:6px 2px; font-size:13px; border-bottom:1px solid var(--df-div); } .sxhrow .sxwhen { width:110px; color: var(--df-sec); flex:none; } .sxhrow .sxwhat { flex:1; } .sxhrow .sxwhat b { font-weight:500; } .sxhrow.wait .sxwhen { color: var(--df-primary); font-weight:500; }
+.sxfoldb { border:0; background:transparent; color: var(--df-sec); cursor:pointer; padding:2px; --mdc-icon-size:18px; }
+.sxitems { display:flex; flex-direction:column; gap:2px; margin:2px 0 6px 122px; font-size:13px; color: var(--df-sec); }
+.sxamb { color: var(--warning-color, #b26a00); } .sxmuted { color: var(--df-sec); font-size:12px; }
+.sxkeep { display:flex; align-items:center; gap:10px; } .sxkeep > span { flex:1; display:flex; flex-direction:column; } .sxkeep small { font-size:12px; color: var(--df-sec); }
+.sxsw { position:relative; width:38px; height:22px; flex:none; } .sxsw input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; } .sxsw i { position:absolute; inset:0; border-radius:11px; background: var(--df-div); transition: background .15s; pointer-events:none; } .sxsw i::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; transition: left .15s; } .sxsw input:checked + i { background: var(--df-primary); } .sxsw input:checked + i::after { left:19px; }
+.sxkv > .sxseg { flex:none; margin-top:0; } .sxnote.sxind { margin:4px 0 8px 122px; }
+.sxpvbox { display:flex; flex-direction:column; gap:3px; border-radius:10px; padding:8px 12px; margin:6px 0; font-size:13px; line-height:1.4; } .sxpvbox b { display:flex; align-items:center; gap:6px; font-weight:500; --mdc-icon-size:16px; } .sxpvbox.info { background: var(--df-tint); } .sxpvbox.amber { border:1px solid rgba(230,149,0,.45); background: rgba(230,149,0,.08); } .sxpvbox.amber b { color: var(--warning-color, #b26a00); }
+.dialog p.sxpvh { margin:8px 2px 3px; font-weight:500; font-size:15px; color: var(--primary-text-color); }
+.sxpvlist { border:1px solid var(--df-div); border-radius:10px; } .sxpvrow { padding:6px 10px; border-bottom:1px solid var(--df-div); } .sxpvrow:last-child { border-bottom:0; } .sxpvrow > div { display:flex; align-items:center; gap:8px; font-size:13px; --mdc-icon-size:16px; } .sxpvrow b { font-weight:500; flex:1; } .sxpvrow small { display:block; margin:2px 0 0 24px; font-size:12px; color: var(--df-sec); }
+.sxchips { display:flex; gap:4px; } .sxchip { font-size:11px; padding:1px 7px; border-radius:8px; } .sxchip.blue { background: var(--df-tint); color: var(--df-primary); } .sxchip.green { background: rgba(67,160,71,.14); color: var(--success-color, #2e7d32); } .sxchip.amber { background: rgba(230,149,0,.14); color: var(--warning-color, #b26a00); }
+.dialog .sxpvul { margin:0 0 4px; padding-left:20px; font-size:13px; line-height:1.4; } .dialog .sxpvul li { margin:0; }
+.sxpvok { display:flex; flex-direction:column; gap:2px; margin:8px 2px 0; font-size:13px; } .sxpvok b { display:flex; align-items:center; gap:6px; font-weight:500; --mdc-icon-size:16px; } .sxpvok b ha-icon { color: var(--success-color, #2e7d32); } .sxpvok span { margin-left:22px; color: var(--df-sec); }
+.dialog p.sxpvfoot { margin:8px 2px 0; font-size:12px; color: var(--df-sec); }
+.sxpvdet { padding:0 10px 6px; }
+.sxpvkv { display:flex; justify-content:space-between; gap:12px; padding:7px 0; font-size:13px; color: var(--df-sec); }
+.sxpvkv > b { color: var(--primary-text-color); font-weight:600; text-align:right; }
+.dialog .sxpvdet p.sxpvkvn { margin:8px 0 4px; padding:10px 0 0; border-top:1px solid var(--divider-color); font-size:13px; line-height:1.45; color: var(--df-sec); }
+.dialog .sxpvdet p.sxpvkvn.top { border-top:0; padding-top:0; } .dialog .sxpvdet p, .dialog .sxpvdet p.sxnote { margin:2px 0 4px; padding:0; font-size:13px; line-height:1.45; color: var(--df-sec); }
+.sxpvsub { display:block; font-weight:400; font-size:12px; color: var(--df-sec); }
+.sxpvul.cols { columns:2; column-gap:18px; margin:2px 0; } .sxpvul.cols li { break-inside:avoid; }
+.sxpvchk { display:grid; grid-template-columns:1fr 1fr; gap:2px 12px; font-size:13px; margin:0 2px 6px; } .sxpvchk span { display:flex; align-items:center; gap:6px; --mdc-icon-size:15px; } .sxpvchk ha-icon { color: var(--success-color, #2e7d32); flex:none; }
+.sxsame { display:flex; align-items:center; gap:4px; border:0; background:transparent; padding:8px 0 4px; font:inherit; font-size:13px; color: var(--df-sec); cursor:pointer; --mdc-icon-size:16px; }
+.sxnote { margin:6px 2px; font-size:13px; color: var(--df-sec); } .sxsec .sxnote { margin:6px 10px; }
+.sxsync .link.danger, .link.danger { color: var(--error-color, #c62828); }
+.sxq { margin:14px 2px 6px; font-size:13px; color: var(--df-sec); }
+.sxopt { display:flex; align-items:flex-start; gap:10px; border:1px solid var(--df-div); border-radius:10px; padding:9px 10px; margin:6px 0; cursor:pointer; }
+.sxopt.on { border-color: var(--df-primary); box-shadow: 0 0 0 1px var(--df-primary) inset; } .sxopt.off { opacity:.55; cursor:default; }
+.sxopt > span { flex:1; display:flex; flex-direction:column; } .sxopt small { font-size:12px; color: var(--df-sec); }
+.sxseg { display:inline-flex; margin-top:8px; border:1px solid var(--df-div); border-radius:8px; overflow:hidden; width:max-content; } .sxseg button { border:0; background:transparent; padding:5px 12px; font:inherit; font-size:13px; color:inherit; cursor:pointer; } .sxseg button.on { background: var(--df-tint); color: var(--df-primary); }
+.sxkv { display:flex; align-items:center; gap:10px; margin:10px 2px; font-size:13px; } .sxkv > span:first-child { width:110px; color: var(--df-sec); flex:none; } .sxkv > span:nth-child(2) { flex:1; }
+.sxul { margin:4px 0 8px; padding-left:20px; line-height:1.5; font-size:13px; } .sxul small { color: var(--df-sec); }
+.rdgrp { border:1px solid var(--df-div); border-radius:12px; padding:6px 8px; display:flex; flex-direction:column; }
+.rdgh { display:flex; align-items:center; gap:10px; padding:4px 4px 6px; --mdc-icon-size:22px; color: var(--df-primary); }
+.rdgh .ast, .rdcard .ast { flex:1; min-width:0; display:flex; flex-direction:column; color: var(--primary-text-color); }
+.rdgh .ast small, .rdcard .ast small { font-size:12px; color: var(--df-sec); }
+.rdcard { display:flex; align-items:center; gap:10px; padding:6px 4px 6px 36px; border-top:1px solid var(--df-div); }
+.rdcard .ast b { font-weight:500; font-size:14px; }
+.rdcard .rdci { --mdc-icon-size:18px; color: var(--df-sec); flex:none; }
+.rdacts { display:flex; align-items:center; gap:2px; flex:none; }
+.rdacts .btn { display:inline-flex; align-items:center; gap:6px; --mdc-icon-size:16px; margin-right:4px; }
+.rdacts .iconbtn { width:34px; height:34px; --mdc-icon-size:20px; color: var(--df-sec); }
+.rdside { font-size:11px; font-weight:400; color: var(--df-sec); border:1px solid var(--df-div); border-radius:6px; padding:1px 6px; margin-left:8px; white-space:nowrap; vertical-align:2px; }
+.rdgh .rdacts .btn { margin-right:2px; }
+.rdgh .rdgear { width:34px; height:34px; --mdc-icon-size:20px; color: var(--df-sec); }
+.rdsrc { padding:0; font-size:12px; }
+.dialog .rdf { display:flex; flex-direction:column; gap:4px; margin:10px 0; font-size:13px; }
+.dialog .rdf > span { opacity:.8; display:flex; align-items:center; gap:6px; --mdc-icon-size:18px; }
+.dialog .rdf select { padding:8px 10px; border-radius:8px; font:inherit; }
+.dialog .rdf input:not([type]) { padding:8px 10px; border-radius:8px; border:1px solid var(--df-line, #ccc); font:inherit; background:transparent; color:inherit; }
+.dialog .rdf.row { flex-direction:row; align-items:center; gap:8px; }
+.dialog .rdf.row > span { opacity:1; }
+.ascard.okc { background: color-mix(in srgb, var(--df-ok) 12%, transparent); }
+.ascard.okc:hover { background: color-mix(in srgb, var(--df-ok) 18%, transparent); }
+.ascard.okc .asi { color: var(--df-ok); background: color-mix(in srgb, var(--df-ok) 16%, transparent); }
+.rdbtns { grid-template-columns:repeat(2, minmax(0, 1fr)) !important; }
+.rdyaml { font-size:11px; font-weight:600; border:1px solid var(--df-div); border-radius:4px; padding:0 4px; }
+.rdctx { --mdc-icon-size:15px; vertical-align:-2px; margin-right:4px; }
+.rdcount { display:flex; justify-content:space-between; align-items:baseline; }
+.rdcount span { text-transform:none; letter-spacing:0; font-weight:400; }
+.rdmore { position:relative; }
+.rdmore > summary { list-style:none; }
+.rdmore > summary::-webkit-details-marker { display:none; }
+.rdmenu { position:absolute; right:0; top:36px; z-index:5; min-width:180px; background: var(--card-background-color, #fff); border:1px solid var(--df-div); border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,.18); padding:4px; display:flex; flex-direction:column; }
+.rdmenu button { display:flex; align-items:center; gap:10px; border:0; background:transparent; padding:9px 10px; border-radius:6px; font:inherit; font-size:14px; color: var(--primary-text-color); cursor:pointer; text-align:left; --mdc-icon-size:18px; }
+.rdmenu button:hover { background: var(--df-hover); }
+.rdmenu button.danger { color: var(--error-color, #b3261e); }
+.rdother > summary { cursor:pointer; font-size:14px; padding:4px 0; color: var(--df-sec); }
+.rdother .rddashes { margin-top:8px; }
 .ready ha-icon { --mdc-icon-size:16px; }
 .live { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; letter-spacing:.06em; color:#fff; background:#e53935; border-radius:12px; padding:3px 10px 3px 8px; }
 .live i { width:8px; height:8px; border-radius:50%; background:#fff; animation: livepulse 1.4s ease-in-out infinite; }
@@ -1537,7 +1745,8 @@ details.box summary { font-weight:500; }
 /* Step dialogs (wizards): fixed frame. Same top and height on every step; only the body scrolls. */
 .modal.wizm { --dtop: max(16px, 5vh); }
 .modal.dwupm { --dtop: max(12px, 3vh); } /* John 12 Dec 01:17: the upgrade dialog a bit higher */
-.dialog.wiz { height:min(700px, 90vh); max-height:none; overflow:hidden; padding-bottom:0; }
+/* The Builder uses the screen's height (its pictures grow with it): --dh is its height, the stages take what the text leaves */
+.dialog.wiz { --dh: min(1000px, 94vh); height:var(--dh); max-height:none; overflow:hidden; padding-bottom:0; }
 .dialog.wiz > :not(.propbody) { flex:none; }
 .dialog.wiz > .propbody { flex:1; min-height:0; overflow:auto; margin:0 -20px; padding:0 20px 12px; }
 .dialog.wiz > .acts { margin:0 -20px; padding:12px 20px 16px; border-top:1px solid var(--df-div); }
@@ -1588,9 +1797,10 @@ button.newbar ha-icon { color: var(--df-primary); }
 .achip { border:1px solid var(--df-primary); background: var(--df-tint); color: var(--df-primary); border-radius:14px; padding:3px 10px; font-size:12px; cursor:pointer; font: inherit; font-size:12px; }
 .fres { font-size:12px; color: var(--df-sec); }
 .grow { display:flex; align-items:center; gap:10px; font-size:13px; color: var(--df-sec); }
-.grow .gby { display:flex; align-items:center; gap:6px; flex:1; }
+.grow .gby { display:flex; align-items:center; gap:6px; flex:1; min-width:0; }
+.grow .gby select { min-width:0; }
 .grow select { flex:1; font: inherit; font-size:13px; border:1px solid var(--df-div); border-radius:16px; padding:5px 10px; background: var(--df-card); color: var(--primary-text-color); }
-.grow .afl { display:flex; align-items:center; gap:4px; white-space:nowrap; }
+.grow .afl { display:flex; align-items:center; gap:4px; white-space:nowrap; flex:none; }
 .lmwrap { position:relative; }
 .lmenu { position:absolute; right:0; top:36px; z-index:30; min-width:240px; background: var(--df-card); border:1px solid var(--df-div); border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.2); padding:6px; display:flex; flex-direction:column; }
 .lmenu button { display:flex; align-items:center; gap:10px; border:0; background:transparent; padding:9px 10px; border-radius:8px; cursor:pointer; font: inherit; font-size:14px; color: inherit; text-align:left; --mdc-icon-size:18px; }
@@ -1644,6 +1854,22 @@ button.newbar ha-icon { color: var(--df-primary); }
 .mcard.unset { border-style:dashed; }
 .mdims { border-top:1px solid var(--df-div); padding-top:10px; display:flex; flex-direction:column; gap:8px; }
 .mdims > small { color: var(--df-sec); font-size:12px; }
+.roomafl { padding: 8px 14px; }
+/* 0.16.1: the home's size as an architect's dimensions: lines with end ticks in a margin above and left of the picture */
+.mdwrap { padding: 26px 4px 4px 28px; }
+.mdpic { position:relative; width:100%; }
+.mdpic > img { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; border-radius:6px; }
+.mdline { position:absolute; display:flex; align-items:center; justify-content:center; }
+.mdline.h { top:-16px; height:0; border-top:1.5px solid var(--df-primary); }
+.mdline.v { left:-16px; width:0; border-left:1.5px solid var(--df-primary); }
+.mdline.h::before, .mdline.h::after, .mdline.v::before, .mdline.v::after { content:""; position:absolute; width:9px; height:1.5px; background: var(--df-primary); transform: rotate(-45deg); }
+.mdline.h::before { left:-4.5px; top:-1.5px; } .mdline.h::after { right:-4.5px; top:-1.5px; }
+.mdline.v::before { top:-0.75px; left:-5.25px; } .mdline.v::after { bottom:-0.75px; left:-5.25px; }
+.mdline b { background: var(--df-bg, var(--card-background-color)); color: var(--df-primary); font-size:13px; font-weight:600; padding:0 6px; line-height:1.3; white-space:nowrap; transform: translateY(-1px); }
+.mdline.v b { transform: rotate(-90deg); }
+.mdx, .mdy { position:absolute; pointer-events:none; }
+.mdx { top:-16px; height:16px; border-left:1px dashed var(--df-primary); border-right:1px dashed var(--df-primary); opacity:.55; }
+.mdy { left:-16px; width:16px; border-top:1px dashed var(--df-primary); border-bottom:1px dashed var(--df-primary); opacity:.55; }
 .mdgrid { display:grid; grid-template-columns: 28px 1fr; grid-template-rows: auto auto; gap:6px; }
 .mdh, .mdv { display:flex; align-items:center; gap:6px; color: var(--df-primary); }
 .mdh i { flex:1; height:0; border-top:2px solid var(--df-primary); position:relative; }
@@ -1701,6 +1927,17 @@ div.qgrow { cursor:default; }
 .qgrow2 .qgp { width:74px; height:44px; }
 .qgconn { display:flex; flex-direction:column; border-top:1px solid var(--df-div); padding-top:8px; } .qgconn b { font-size:13px; font-weight:600; } .qgconn small { font-size:12px; color: var(--df-sec); }
 .qgfin { display:flex; align-items:center; gap:8px; font-size:13px; padding:8px 4px 2px; --mdc-icon-size:20px; } .qgfin ha-icon { color: var(--df-ok); }
+/* SN-1: "Something not right?": neutral, under the footer; no number, no tick */
+.qgsn { margin-top:12px; border-top:1px solid var(--df-div); padding-top:10px; }
+.qgsnh, .qgsnq { display:flex; align-items:center; gap:8px; width:100%; border:0; background:transparent; color: var(--primary-text-color); font:inherit; text-align:left; cursor:pointer; padding:8px 6px; border-radius:8px; }
+.qgsnh { font-weight:500; --mdc-icon-size:18px; } .qgsnh > ha-icon { color: var(--df-sec); } .qgsnh > span, .qgsnq > span { flex:1; }
+.qgsnh svg, .qgsnq svg { flex:none; transition: transform .15s; } .qgsn.open > .qgsnh svg, .qgsni.open > .qgsnq svg { transform: rotate(180deg); }
+.qgsnh:hover, .qgsnq:hover { background: var(--df-tint); }
+.qgsnb { display:flex; flex-direction:column; gap:6px; padding:4px 0 2px; }
+.qgsni { border:1px solid var(--df-div); border-radius:10px; } .qgsnq { font-size:13px; padding:8px 10px; }
+.qgsna { padding:0 10px 8px; font-size:12.5px; color: var(--df-sec); } .qgsna p { margin:0 0 6px; } .qgsna p:last-child { margin:0; }
+.qgcom { margin-top:6px; padding:10px; border-radius:10px; border:1px solid var(--df-div); font-size:12.5px; } .qgcom b { display:flex; align-items:center; gap:6px; font-weight:500; --mdc-icon-size:16px; }
+.qgcom p { margin:6px 0 4px; color: var(--primary-text-color); } .qgcom small { color: var(--df-sec); } .qgcom a { color: var(--df-acc, var(--primary-color)); }
 .qgft { font-size:11.5px; color: var(--df-sec); padding-top:4px; }
 /* WN-1: What's New. The announcement: the version on top stays, the list scrolls under it, Got it at the bottom */
 .modal.wnm { align-items:center; padding:12px; }
@@ -1713,9 +1950,9 @@ div.qgrow { cursor:default; }
 .wnhero.wnbig .wntag { font-size:19px; font-weight:600; }
 .wnhero .wnsub { font-size:12px; color: var(--df-sec); margin-top:6px; }
 .wnscroll { flex:1 1 auto; min-height:0; overflow:auto; padding:4px 16px 24px; }
-.wnscroll h3 { font-size:20px; margin:16px 0 4px; }
+.wnscroll > .wnsh:first-child { border-top:0; } .wnscroll > .wnit:has(+ .wnsh), .wnscroll > .wnit:last-child { border-bottom:0; }
 .wnit { display:grid; grid-template-columns:108px minmax(0,1fr); gap:14px; padding:12px 0; border-bottom:1px solid var(--df-div); }
-.wnpic svg { display:block; width:108px; height:72px; border-radius:8px; }
+.wnpic { display:flex; flex-direction:column; gap:8px; } .wnpic svg { display:block; width:108px; height:72px; border-radius:8px; }
 .wnbd { position:relative; padding-bottom:2px; } .wnbd > b { font-size:14px; }
 .wnbd p, .wncb p { margin:4px 0 0; font-size:13px; color: var(--df-sec); }
 .wnbd p.wnact, .wncb p.wnact { display:flex; gap:6px; align-items:flex-start; color: var(--primary-text-color); padding-right:30px; }
@@ -1727,7 +1964,7 @@ div.qgrow { cursor:default; }
 .wnfix { display:flex; gap:8px; align-items:flex-start; padding:5px 0; font-size:13px; color: var(--df-sec); } .wnfix ha-icon { --mdc-icon-size:15px; flex:none; margin-top:1px; }
 .wnfoot { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 16px; border-top:1px solid var(--df-div); }
 .wnfl { display:flex; flex-direction:column; gap:2px; min-width:0; } .wnfl small { font-size:12px; color: var(--df-sec); }
-.wnfoot.wnfm { padding:8px 2px 2px; border-top:0; }
+.wnfoot.wnfm { padding:8px 2px 2px; border-top:0; } .wnfoot .btn { white-space:nowrap; } @media (max-width:600px) { .wnfl small { display:none; } }
 .wnnotes { font-size:13px; color: var(--df-primary); text-decoration:none; } .wnnotes:hover { text-decoration:underline; }
 .wnmore { position:absolute; left:50%; bottom:40px; transform:translateX(-50%); width:32px; height:32px; border-radius:50%; border:1px solid var(--df-div); background: var(--df-card); color: var(--primary-text-color); display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.25); }
 .wnmore ha-icon { --mdc-icon-size:18px; } .wnbox.end .wnmore { display:none; }
@@ -1743,7 +1980,6 @@ div.qgrow { cursor:default; }
 .wnrow { display:flex; align-items:center; gap:10px; width:100%; padding:7px 10px 7px 7px; border:0; background:none; color:inherit; cursor:pointer; text-align:left; font:inherit; }
 .wnrow b { flex:1; font-size:13px; }
 .wnico { flex:none; width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; background: color-mix(in srgb, var(--df-primary) 10%, transparent); color: var(--df-primary); } .wnico ha-icon { --mdc-icon-size:20px; }
-.wnico.wnuk { flex-direction:column; padding:8px 6px; } .wnico.wnuk i { flex:1; align-self:stretch; background:#3b6fd6; } .wnico.wnuk i + i { background:#f6d84a; }
 .wncb { position:relative; padding:0 10px 10px 53px; }
 .qgrow.qgn { grid-template-columns: 56px minmax(0, 1fr) 16px; gap:10px; align-items:center; }
 .qgref { border-top:1px solid var(--df-div); padding:10px 4px 2px; display:flex; flex-direction:column; gap:6px; } .qgref p { margin:0; font-size:12.5px; line-height:1.45; color: var(--df-sec); }
@@ -1757,6 +1993,7 @@ div.qgrow { cursor:default; }
 .rmeta.rmw { column-gap:13px; row-gap:0; overflow:hidden; } .rmeta.rmw > .rdot { position:relative; } .rmeta.rmw > .rdot::before { content:"·"; position:absolute; left:-9px; }
 .chkt { color: var(--df-primary); font-weight:500; } .rwhy { display:block; font-size:12px; line-height:1.35; color: var(--df-sec); white-space:normal; }
 .asdot { width:8px; height:8px; border-radius:50%; background: var(--df-primary); flex:none; }
+.mprop { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; margin-top:-2px; } /* PR-1 */
 .mdiff { display:flex; align-items:center; gap:8px; font-size:13px; color: var(--df-sec); padding:0 2px; } .mdiff > span:first-child { flex:1; } .mdiff b { color: var(--primary-text-color); font-weight:500; } .mdiff.over, .mdiff.over b { font-weight:700; color: var(--primary-text-color); }
 .toolbar .guidelink { position:relative; } .qgdot { position:absolute; top:4px; right:4px; width:8px; height:8px; border-radius:50%; background: var(--df-primary); box-shadow:0 0 0 2px var(--df-card); }
 /* 0.15.6: a selected room name on the plan and its × */
@@ -1796,9 +2033,12 @@ div.qgrow { cursor:default; }
 .cnt3 > i { font-style:normal; color: var(--df-sec); }
 /* 0.15 #3 / #5–#8: Device Explorer — views, progress, room rows, sections, shortcut cards */
 .vnav { display:flex; gap:4px; padding:3px; border-radius:12px; background: color-mix(in srgb, var(--df-sec) 10%, var(--df-card)); }
-.vnav > .vtab, .vnav > .vmwrap { flex:1 1 0; min-width:0; }
+.vnav > .vtab, .vnav > .vmwrap { flex:1 1 0; min-width:max-content; } /* equal widths, but never narrower than the word */
+.vmdots { display:none; font-weight:700; letter-spacing:1px; }
+.vnav.tight .vmword, .vnav.tight .vmwrap > .vtab:has(.vmdots) svg { display:none; } .vnav.tight .vmdots { display:inline; } /* _fitViews: "More" becomes ⋯ when the row is too narrow */
+.vnav.wrap { flex-wrap:wrap; } /* still too narrow: a second row, never a cut word or a wider panel */
 .vnav > .vmwrap:has(.vtab.on) { flex:0 0 auto; } /* the open More view keeps its whole label */
-.vtab { min-width:0; height:32px; display:flex; align-items:center; justify-content:center; gap:5px; border:0; border-radius:9px; background:transparent; font: inherit; font-size:13px; font-weight:500; color: var(--primary-text-color); cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 6px; }
+.vtab { min-width:max-content; height:32px; display:flex; align-items:center; justify-content:center; gap:5px; border:0; border-radius:9px; background:transparent; font: inherit; font-size:13px; font-weight:500; color: var(--primary-text-color); cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 6px; }
 .vtab:hover { background: var(--df-hover); }
 .vtab.on { background: var(--df-card); color: var(--df-primary); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .vtab svg { width:12px; height:12px; flex:none; }
@@ -2043,6 +2283,8 @@ button.lgchip:hover { border-color: var(--df-primary); }
 .appset .ase.plus { color: var(--df-primary); font-size:22px; font-weight:300; }
 .asst { font-size:13px; color: var(--df-sec); }
 .asst.ok { color: var(--df-ok); }
+.appset .aslang { cursor:default; }
+.appset .aslang select { max-width:190px; font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--df-div); border-radius:8px; background: var(--df-card); color: var(--primary-text-color); cursor:pointer; }
 .asplus { font-size:22px; font-weight:300; line-height:1; color: var(--df-primary); }
 .appset .asft { display:flex; align-items:center; gap:8px; padding:10px 16px 12px; font-size:12px; color: var(--df-sec); --mdc-icon-size:16px; }
 .appset .asft span { flex:1; }
@@ -2066,6 +2308,7 @@ button.lgchip:hover { border-color: var(--df-primary); }
 .fmenu .fsel { gap:12px; align-items:center; }
 .fmenu .fsel .incn { font-size:12.5px; }
 .ipop .ipb { white-space: pre-line; }
+.ipop .ipr { display:block; } .ipop .ipr .ipp { display:block; margin:0 0 6px; } .ipop .ipr .iph { display:block; font-weight:500; margin:8px 0 2px; } .ipop .ipr ul { margin:0 0 6px; padding-left:16px; } .ipop .ipr li { margin:2px 0; }
 .incn { font-size:13px; color: var(--df-sec); }
 .inch .link { font-size:13px; }
 .incgrid { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:6px; }
@@ -2125,6 +2368,7 @@ button.lgchip:hover { border-color: var(--df-primary); }
 .drop.compact b { font-size:14px; }
 .chosen.cur { background: color-mix(in srgb, var(--df-sec) 6%, transparent); }
 .inchd + .fsec, .inchd + p + .fsec { border-top:0; padding-top:4px; }
+.fsec.fline { flex-direction:row; align-items:center; gap:12px; }
 .dialog.fdlg { gap:0; }
 .dialog.fdlg > .acts { margin-top:4px; }
 .fdlg .chosen { padding:6px; }
@@ -2157,19 +2401,203 @@ button.lgchip:hover { border-color: var(--df-primary); }
 .pcard .pm { stroke: var(--df-primary); stroke-width:2.5; fill:none; }
 .fnrow { display:flex; align-items:center; gap:16px; padding:6px 0 4px; }
 .fnrow .f { align-self:center; }
-.compass { width:120px; height:120px; flex:none; overflow:visible; stroke:none; fill:none; }
+.nrow { display:flex; gap:8px; align-items:center; margin-top:4px; }
+.nrow select { flex:1; min-width:0; }
+.ndeg { display:inline-flex; align-items:center; gap:4px; color: var(--df-sec); }
+.ndeg input { width:72px; }
+.ncheck { border:1px solid color-mix(in srgb, var(--df-amber, #E69500) 45%, transparent); background: color-mix(in srgb, var(--df-amber, #E69500) 8%, transparent); border-radius:10px; padding:10px 12px; margin:6px 0 10px; display:flex; flex-direction:column; gap:4px; }
+.ncheck small { color: var(--df-sec); }
+.nbtns { display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+.bldlist { display:flex; flex-direction:column; gap:4px; margin:8px 0 12px; }
+.bldrow { display:flex; align-items:center; gap:12px; padding:4px 8px; min-height:40px; box-sizing:border-box; border:1px solid var(--df-div); border-radius:10px; background: var(--df-card); text-align:left; font:inherit; color:inherit; }
+button.bldrow { cursor:pointer; }
+button.bldrow:hover { background: var(--df-hover); }
+button.bldrow.on { border-color: var(--df-primary); box-shadow: 0 0 0 1px var(--df-primary) inset; }
+button.bldrow[disabled] { opacity:.55; cursor:default; }
+.bldrow .ast { flex:1; min-width:0; display:flex; flex-direction:column; }
+.bldrow .ast small { color: var(--df-sec); }
+.bldrow .bldt { font-variant-numeric: tabular-nums; min-width:48px; text-align:right; }
+.bldrow .bldst { min-width:150px; color: var(--df-sec); font-size:13px; }
+.bldrow .bldst.ok { color: var(--df-green, #43A047); }
+.bldhouse { opacity:.35; pointer-events:none; }
+/* Align on map: one full-window tool over everything; the map north-up; floating controls on the HA theme */
+.nmeth { display:flex; flex-direction:column; gap:4px; margin:4px 0 8px; }
+.nset { font-weight:600; margin:2px 0 8px; }
+.nmeth2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:stretch; }
+.nmeth2.one { grid-template-columns:1fr; }
+@media (max-width: 640px) { .nmeth2 { grid-template-columns:1fr; } }
+.nmc { display:flex; flex-direction:column; gap:8px; border:1px solid var(--df-div); border-radius:12px; background: var(--df-card); overflow:hidden; min-width:0; }
+.nmc .nmh { display:flex; flex-direction:column; gap:2px; }
+.nmc .nmh b { font-size:15px; }
+.nmc .nmh small { color: var(--df-sec); font-size:12px; }
+.nmap > .geook, .nmap > .fhelp { padding:0 12px 10px; }
+.nmap { height:100%; }
+.nmapbtn { display:grid; grid-template-columns:1fr auto; grid-template-rows:1fr auto; align-items:center; gap:0 8px; width:100%; flex:1; padding:0 0 12px; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.nmapbtn:hover .nmh b { color: var(--df-primary); }
+.nmapbtn .nmpic { grid-column:1 / -1; position:relative; display:block; height:100%; min-height:110px; margin-bottom:12px; overflow:hidden; }
+.nmapbtn .nmpic svg { position:absolute; inset:0; width:100%; height:100%; display:block; } /* the picture fills what the compass leaves, never sets the height */
+/* The source in use: a blue edge and a green line; the other card stays plain */
+.nmc.act { border-color: var(--df-primary); box-shadow: 0 0 0 1px var(--df-primary); }
+.nok { display:inline-flex; align-items:center; gap:4px; color: var(--df-green, #43A047); --mdc-icon-size:16px; }
+.nmc .nmh small.nok { color: var(--df-green, #43A047); font-size:13px; }
+.nswap { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:10px; padding:10px 12px; border-radius:10px; background: color-mix(in srgb, #f59e0b 14%, transparent); color: var(--primary-text-color); font-size:13px; --mdc-icon-size:18px; }
+.nswap > ha-icon { color:#f59e0b; }
+.nswap > span { flex:1; min-width:240px; }
+.fsht { display:flex; flex-direction:column; }
+.fsht small { color: var(--df-sec); font-size:13px; font-weight:400; }
+.fsec.north .fsrow .fsval .nok { margin-right:4px; }
+.fsec.north .nopen { margin-top:10px; }
+/* Floor settings of a plan in the property: the property's True North, read only, with the way to change it */
+.ninh { display:flex; align-items:center; gap:16px; margin-top:8px; padding:14px 16px 10px; border-radius:12px 12px 0 0; background: color-mix(in srgb, var(--df-primary) 7%, var(--df-card)); }
+.ninb { flex:1; display:flex; flex-direction:column; gap:4px; }
+.ninv { display:flex; flex-direction:column; }
+.ninv small { color: var(--df-sec); font-size:13px; }
+.ninv b { font-size:30px; font-weight:600; line-height:1.15; }
+.ninl { display:inline-flex; align-items:center; gap:6px; font-size:13px; color: var(--df-primary); --mdc-icon-size:16px; }
+.nodd { display:inline-flex; align-items:center; gap:6px; color:#f59e0b; --mdc-icon-size:16px; }
+.ninbtn { display:flex; align-items:center; width:100%; padding:12px 16px; border:0; border-top:1px solid var(--df-div); border-radius:0 0 12px 12px; background: color-mix(in srgb, var(--df-primary) 7%, var(--df-card)); color: var(--df-primary); font:inherit; font-weight:500; cursor:pointer; text-align:left; }
+.ninbtn span { flex:1; }
+.ninbtn:hover { background: var(--df-hover); }
+.nmini { width:56px; height:56px; flex:none; }
+.nmini .cr { fill: color-mix(in srgb, var(--df-primary) 6%, var(--df-card)); stroke: var(--df-div); stroke-width:1.5; }
+.nmini .cn { fill: var(--df-primary); }
+.nmini .cs { fill: color-mix(in srgb, var(--df-sec) 45%, var(--df-card)); }
+.nmini .cc { fill: var(--df-card); stroke: var(--df-sec); stroke-width:1.5; }
+.nmini .ct { font: 700 8px system-ui, sans-serif; fill:#E53935; text-anchor:middle; dominant-baseline:central; }
+/* Property orientation: one card, Align on map and Use compass under it */
+.poh { display:flex; align-items:center; gap:10px; margin:2px 0 12px; color: var(--df-primary); --mdc-icon-size:24px; }
+.poh b { display:block; color: var(--primary-text-color); font-size:18px; font-weight:600; }
+.poh small { color: var(--df-sec); font-size:13px; }
+.pocard { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:4px 16px; padding:14px 16px; border:1px solid var(--df-div); border-radius:12px; background: var(--df-card); }
+.pocard .nmini { width:72px; height:72px; }
+.pocv { display:flex; flex-direction:column; gap:2px; }
+.pocv small { color: var(--df-sec); font-size:13px; }
+.outc { margin:4px 0 14px; } .outpick ha-entity-picker { display:block; } .insp .outsec .ish { cursor:default; } .insp .outsec .ish:hover { background:transparent; }
+.pocv small.nok { color: var(--df-green, #43A047); }
+.pov { font-size:30px; font-weight:600; line-height:1.15; }
+.ponote { margin-top:4px; }
+.pocard + .pometh { margin-top:12px; }
+.asval { margin-right:6px; font-weight:600; }
+/* Floor settings → Lighting boundaries (John 15 Dec) */
+.lbsub { margin:0 0 10px; }
+.lbopts { display:flex; flex-direction:column; gap:8px; }
+.lbopt { display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border:1px solid var(--df-div); border-radius:10px; background: var(--df-card); cursor:pointer; }
+.lbopt.on { border-color: var(--df-primary); box-shadow: 0 0 0 1px var(--df-primary); }
+.lbopt input { margin-top:3px; accent-color: var(--df-primary); }
+.lbopt b { display:block; font-weight:600; }
+.lbopt small { display:block; margin-top:2px; color: var(--df-sec); font-size:13px; }
+.lbpic { margin-top:12px; padding:10px; border-radius:10px; background: color-mix(in srgb, var(--df-primary) 4%, var(--df-card)); }
+.lbpic svg { display:block; width:100%; max-width:520px; height:auto; margin:0 auto; }
+.lbcap { margin:8px 0 0; }
+.nmapbtn .nmh { padding-left:12px; }
+.nmapbtn .nmgo { margin-right:12px; color: var(--df-sec); }
+.nrec { position:absolute; left:10px; top:10px; padding:3px 10px; border-radius:12px; background: var(--df-primary); color:#fff; font-size:12px; font-weight:600; }
+.ncomp { padding:12px; align-items:stretch; }
+.ncomp .compass { align-self:center; }
+.ncomp .f { display:flex; flex-direction:column; gap:4px; }
+.nnote { display:block; margin-top:8px; }
+.nshare summary { cursor:pointer; display:inline-flex; align-items:center; gap:6px; --mdc-icon-size:16px; }
+.compass .ctk.fine { opacity:.3; stroke-width:1; }
+.nmcard { display:flex; align-items:center; gap:12px; width:100%; padding:8px 12px; min-height:48px; box-sizing:border-box; border:1px solid var(--df-div); border-radius:10px; background: var(--df-card); color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.nmcard:hover { background: var(--df-hover); }
+.nmcard > ha-icon:first-child { color: var(--df-primary); }
+.nmcard .ast { flex:1; display:flex; flex-direction:column; }
+.nmcard .ast small { color: var(--df-sec); font-size:12px; }
+.geook { display:flex; align-items:center; gap:4px; color: var(--df-green, #43A047); --mdc-icon-size:16px; }
+.geoback { display:flex; flex-direction:column; gap:8px; margin-top:12px; padding:12px; border:1px solid var(--df-div); border-radius:10px; }
+.geo { position:fixed; inset:0; z-index:60; display:flex; flex-direction:column; background: var(--df-card); color: var(--primary-text-color); }
+.geohd { display:flex; align-items:center; gap:12px; padding:8px 12px; border-bottom:1px solid var(--df-div); background: var(--df-card); min-height:56px; box-sizing:border-box; }
+.geohd b { font-size:18px; }
+.geohd .geosub { color: var(--df-sec); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.geohd .geosp { flex:1; }
+.geomap { position:relative; flex:1; min-height:0; overflow:hidden; background:#e8e6e1; touch-action:none; user-select:none; cursor:grab; }
+.geomap:active { cursor:grabbing; }
+.geotiles { position:absolute; inset:0; pointer-events:none; }
+.geotiles img { position:absolute; max-width:none; user-select:none; }
+.geoplan { position:absolute; cursor:move; outline:none; }
+.geoplan:focus-visible { outline:3px solid var(--df-primary); outline-offset:4px; }
+.geoplan > * { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.geoplan .geoimg { object-fit:fill; }
+.geoplan .geowalls { image-rendering:auto; opacity:.95; filter: drop-shadow(0 0 1px rgba(0,0,0,.6)); }
+.geoplan .geoedge { border:2px solid #57ebff; box-sizing:border-box; }
+.geoknob { position:absolute; width:40px; height:40px; margin:-20px 0 0 -20px; border-radius:50%; border:2px solid #fff; background: var(--df-primary); color:#fff; display:flex; align-items:center; justify-content:center; cursor:grab; box-shadow:0 2px 8px rgba(0,0,0,.35); padding:0; }
+.geomarks { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+.geomarks .gc { fill:#fff; stroke: var(--df-primary); stroke-width:1.5; }
+.geomarks .gp circle { stroke:#fff; stroke-width:2; }
+.geomarks .gp.pl circle { fill: var(--df-primary); }
+.geomarks .gp.mp circle { fill:#E69500; }
+.geomarks .gp text { fill:#fff; font:600 12px system-ui, sans-serif; text-anchor:middle; }
+.geomarks .gl { stroke-width:3; stroke-dasharray:6 4; }
+.geomarks .gl.pl { stroke: var(--df-primary); }
+.geomarks .gl.mp { stroke:#E69500; }
+.geomarks .gb { fill: rgba(255,255,255,.08); stroke:#fff; stroke-width:2.5; filter: drop-shadow(0 0 2px rgba(0,0,0,.6)); }
+.geomarks .gb.on { stroke: var(--df-primary); stroke-dasharray:0; }
+.geomarks .gbh { fill:#fff; stroke: var(--df-primary); stroke-width:2.5; }
+.bmopts { display:flex; flex-direction:column; gap:8px; margin-top:4px; }
+.bmdimv { color: var(--df-sec); font-weight:400; margin-left:6px; }
+.pachoice.dis { opacity:.6; }
+.geofl { position:absolute; display:flex; gap:8px; }
+.geotl { top:12px; left:12px; flex-direction:column; align-items:flex-start; }
+.geotr { top:12px; right:12px; flex-direction:column; align-items:center; background: var(--df-card); border-radius:12px; padding:4px; box-shadow:0 2px 10px rgba(0,0,0,.25); }
+.geon { display:flex; flex-direction:column; align-items:center; line-height:1; padding:4px 0; color:#E53935; }
+.geon b { color: var(--primary-text-color); font-size:13px; }
+.geolocbtn { display:flex; align-items:center; gap:8px; padding:8px 12px; min-height:40px; border:0; border-radius:20px; background: var(--df-card); color:inherit; font:inherit; box-shadow:0 2px 10px rgba(0,0,0,.25); cursor:pointer; }
+.geomenu { display:flex; flex-direction:column; gap:4px; width:min(320px, 80vw); padding:8px; border-radius:12px; background: var(--df-card); box-shadow:0 4px 16px rgba(0,0,0,.3); }
+.geomenu > button { display:flex; align-items:center; gap:8px; padding:8px; min-height:36px; border:0; border-radius:8px; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.geomenu > button:hover { background: var(--df-hover); }
+.geocoord { display:flex; align-items:flex-end; gap:8px; }
+.geocoord .f { flex:1; }
+.geoscale { position:absolute; left:12px; bottom:128px; display:flex; flex-direction:column; gap:2px; font-size:12px; color:#222; text-shadow:0 0 3px #fff; pointer-events:none; }
+.geoscale i { display:block; height:6px; border:2px solid #222; border-top:0; box-shadow:0 0 2px #fff; }
+.geoattr { position:absolute; right:0; bottom:112px; padding:2px 6px; font-size:11px; background:rgba(255,255,255,.75); color:#333; }
+.geomsg { position:absolute; top:64px; z-index:2; left:50%; transform:translateX(-50%); max-width:min(560px, 90%); padding:10px 14px; border-radius:10px; background: var(--df-card); border:1px solid var(--df-amber, #E69500); box-shadow:0 2px 10px rgba(0,0,0,.25); }
+.geobar { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); max-width:calc(100% - 24px); box-sizing:border-box; display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:14px; background: var(--df-card); box-shadow:0 4px 18px rgba(0,0,0,.3); cursor:default; white-space:nowrap; }
+.geobar .seg { display:inline-flex; border:1px solid var(--df-div); border-radius:10px; overflow:hidden; }
+.geobar .seg button, .geosrc button { border:0; padding:6px 12px; min-height:32px; background:none; color:inherit; font:inherit; cursor:pointer; }
+.geobar .seg button.on, .geosrc button.on { background: var(--df-primary); color:#fff; }
+.geosrc { display:inline-flex; border-radius:18px; overflow:hidden; background: var(--df-card); box-shadow:0 2px 10px rgba(0,0,0,.25); }
+.geosep { width:1px; align-self:stretch; background: var(--df-div); margin:4px 2px; }
+.btn.flat { border-color:transparent; background:none; }
+.geoop { display:inline-flex; align-items:center; gap:8px; }
+.geoop input { width:110px; }
+.geolaywrap { position:relative; display:inline-flex; }
+.geopop { position:absolute; z-index:3; padding:10px 12px; border-radius:12px; background: var(--df-card); box-shadow:0 6px 22px rgba(0,0,0,.35); white-space:normal; }
+/* Layers opens above the True North pill, so the pill stays where it is */
+.geolay { bottom:calc(100% + 74px); left:0; display:flex; flex-direction:column; gap:10px; min-width:230px; }
+.geotl .geopop { position:static; }
+.geonorth { position:absolute; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:8px; }
+.geopill { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border:2px solid transparent; border-radius:20px; background: var(--df-card); color:inherit; font:inherit; box-shadow:0 2px 10px rgba(0,0,0,.3); cursor:pointer; white-space:nowrap; }
+.geopill[aria-expanded="true"] { border-color: var(--df-primary); }
+.geopilla { color: var(--df-primary); --mdc-icon-size:22px; }
+.geonpop { position:static; display:flex; flex-direction:column; gap:8px; align-items:center; }
+.geopoph { display:flex; align-items:center; justify-content:space-between; width:100%; gap:12px; }
+.geonrow { display:flex; align-items:center; gap:8px; }
+.geonin { display:inline-flex; align-items:center; gap:4px; }
+.geonin input { width:84px; font-size:18px; font-weight:600; text-align:center; }
+.geotoast { position:absolute; top:12px; left:50%; transform:translateX(-50%); max-width:min(640px, 70%); display:flex; align-items:flex-start; gap:8px; padding:10px 16px; border-radius:12px; background:rgba(20,28,40,.9); color:#fff; box-shadow:0 2px 10px rgba(0,0,0,.3); pointer-events:none; --mdc-icon-size:20px; }
+.geotoast ha-icon { color:#43A047; }
+.geo [hidden] { display:none !important; } /* a message with nothing to say is not drawn (its own display: flex would win) */
+.geomarks .gkl { stroke:#fff; stroke-width:2; filter: drop-shadow(0 0 1px rgba(0,0,0,.6)); }
+.geomarks .gkd { fill:#fff; stroke: var(--df-primary); stroke-width:2; }
+.geoneed { display:flex; align-items:center; justify-content:center; cursor:default; }
+.geocard { max-width:420px; padding:20px; border-radius:14px; background: var(--df-card); box-shadow:0 4px 18px rgba(0,0,0,.2); display:flex; flex-direction:column; gap:8px; --mdc-icon-size:28px; }
+.geocard .acts { display:flex; justify-content:flex-end; gap:8px; }
+.compass { width:150px; height:150px; flex:none; overflow:visible; stroke:none; fill:none; }
 .compass .cr { fill: color-mix(in srgb, var(--df-primary) 6%, var(--df-card)); stroke: var(--df-div); stroke-width:1.5; }
 .compass .ctk { stroke: var(--df-sec); stroke-width:1.5; opacity:.5; }
 .compass .carw { cursor:pointer; }
 .compass .carw .cb { fill: transparent; stroke:none; }
 .compass .carw:hover .cb { fill: var(--df-hover); }
 .compass .carw .ca { stroke: var(--df-sec); stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round; }
-.compass .carw.on .cb { fill: var(--df-primary); }
-.compass .carw.on .ca { stroke:#fff; }
+.compass { touch-action:none; cursor:grab; }
+.compass .cpin { cursor:grab; }
+.compass .cpin .cb { fill: var(--df-primary); }
+.compass .cpin .ca { stroke:#fff; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round; }
 .compass .cn { fill: var(--df-primary); }
 .compass .cs { fill: color-mix(in srgb, var(--df-sec) 45%, var(--df-card)); }
 .compass .cc { fill: var(--df-card); stroke: var(--df-sec); stroke-width:1.5; }
-.compass .ct { font: 700 11px sans-serif; text-anchor:middle; dominant-baseline:central; fill: var(--df-primary); }
+.compass .ct { font: 600 10px system-ui, sans-serif; text-anchor:middle; dominant-baseline:central; fill: var(--df-sec); }
+.compass .ct.n { fill:#E53935; font-size:11px; font-weight:700; }
 .compass.unset .cn { fill: color-mix(in srgb, var(--df-sec) 45%, var(--df-card)); }
 /* 0.14.9.10: frame */
 .frlab { position:absolute; transform:translate(-50%,-50%); background: var(--df-primary); color:#fff; font-size:12px; font-weight:600; padding:2px 8px; border-radius:999px; pointer-events:none; z-index:3; white-space:nowrap; }
@@ -2337,3 +2765,5 @@ function entName(hass, e) {
 }
 
 export { APPL_KINDS, AS_CAT, BRANDS, CAT_AS, CONN, CONN_ORDER, DOCS, EPTS, EPT_ICON, GROUPS, LS, PIC_DEF, PIC_LIB, PIC_LOOKS, PRINTER_INTS, REC_TIP, RELOAD_MSG, RESTART_MSG, STATIC, STATUSES, STYLE, SVG, TIP_TEXT, VERSION, WHAT, WHAT_HEAD_ICON, WHAT_LABEL, WS, _signed, airGeom, clamp, clone, download, entName, errText, esc, glueShapes, guessOpenAs, kelvinRgb, lightCss, lsGet, lsSet, picName, ptInPoly, screenPoly, signUrl, tracePic, nm, dfTerms, dfTermsP, dfGo, PLAN_WORK, PLAN_SETTINGS, dfInApp, LAYERS_DEFAULT, LAYERS_OPT_IN, layersByStep, QG_NEWS };
+
+export { LANG_KEY, LANG_NAMES, SITE_COLOURS, dfLow, dfSrv };

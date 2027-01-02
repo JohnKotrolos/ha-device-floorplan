@@ -51,6 +51,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
   _zoomApply(smooth = false) {
     const box = this.shadowRoot && this.shadowRoot.querySelector(".box");
     if (!box) return;
+    clearTimeout(this._bmZT);
+    this._bmZT = setTimeout(() => this._bmCard(this._bmA), 200); // zoomed in: the map's sharper tiles
     box.style.transition = smooth ? "transform .25s ease" : "";
     const z = this._zm || { z: 1, x: 0, y: 0 };
     if (z.z > 1.001) {
@@ -67,6 +69,8 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const fr = box.closest(".fr");
     if (fr) fr.classList.toggle("zd", z.z > 1.001);
     this._zoomEdgesSoon(smooth ? 300 : 0);
+    clearTimeout(this._lcZT); // LC-1: the light at the new size, once the zoom settles
+    this._lcZT = setTimeout(() => this._lcPaint(), 250);
   },
 
   /** 35 (John 12 Dec 11:14): a marker near the edge of what you see turns its name and value inward (edgeCls), by the
@@ -134,12 +138,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
         clearTimeout(this._armT);
         clearTimeout(this._holdT);
         this._xArm = false;
-      } else if (pts.size === 1 && this._zm.z > 1.001 && (e.pointerType !== "mouse" || !e.target.closest("[data-k],[data-person],.chip,.m"))) {
+      } else if (pts.size === 1 && this._zm.z > 1.001 && !e.target.closest(".llspot.vl") && (e.pointerType !== "mouse" || !e.target.closest("[data-k],[data-person],.chip,.m"))) { // CD20: a virtual light drags itself, not the plan
         g = { b, x0: e.clientX, y0: e.clientY, zx: this._zm.x, zy: this._zm.y, moved: false };
       }
     }, true);
     root.addEventListener("pointermove", (e) => {
-      if (!pts.has(e.pointerId) || !g) return;
+      if (!pts.has(e.pointerId) || !g || this._dm) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const z = this._zm;
       if (g.pinch && pts.size >= 2) {

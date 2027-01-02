@@ -1,3 +1,5 @@
+import { dfH, dfLive, dfLocale, dfNum, dfT } from "./../i18n/i18n.js";
+import { dfOpName } from "./../shared/00-dfname.js";
 import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
 import { PART_DOMAINS } from "./05c-inspector-v2.js";
 import { SVG, clamp, dfGo, dfTerms, entName, esc, nm, ptInPoly } from "./00-head.js";
@@ -20,8 +22,8 @@ import { wlBorders, wlDoorways, wlGapAt, wlGaps, wlOutside } from "../reshape/op
  * text (D-14; "connection" means how a device talks to HA elsewhere in DF); code names keep "connect".
  * The dashboard card is unchanged: a connected sensor or shutter still draws its bar (made when connecting). */
 
-const DW_KINDS = [["door", "Door", "mdi:door"], ["window", "Window", "mdi:window-closed-variant"], ["garage", "Garage door", "mdi:garage"], ["gate", "Gate", "mdi:gate"], ["passage", "Passage", "mdi:arrow-left-right"]];
-const DW_WORD = { door: "door", window: "window", garage: "garage door", gate: "gate", passage: "passage" }; // 0.15.17
+const DW_KINDS = dfLive(() => ([["door", dfT("ed.door.door"), "mdi:door"], ["window", dfT("ed.door.window"), "mdi:window-closed-variant"], ["garage", dfT("ed.g.garage_door"), "mdi:garage"], ["gate", dfT("ed.door.gate"), "mdi:gate"], ["passage", dfT("ed.door.passage"), "mdi:arrow-left-right"]]));
+const DW_WORD = { door: "door", window: "window", garage: "garage", gate: "gate", passage: "passage" }; // 0.15.17
 const DW_ICON = Object.fromEntries(DW_KINDS.map(([k, , i]) => [k, i]));
 // 0.15.16 (H11b): how each kind of opening looks, one table for the plan (_dwSvg), the Legend and the guide (D-33), so
 // they can never differ: colour, width (screen px), dashes; every line has a white edge 4 px wider under it.
@@ -39,7 +41,7 @@ function dwSwatch(k, len = 44) {
   const ln = (col, w, extra = "") => `<line x1="6" y1="${y}" x2="${len - 6}" y2="${y}" stroke-linecap="round" stroke="${col}" stroke-width="${w}" ${extra}/>`;
   return `<svg class="lgln" width="${len}" height="${h}" viewBox="0 0 ${len} ${h}" aria-hidden="true">${ln("#fff", L.w + 4, 'stroke-opacity=".95"')}${ln(L.col, L.w, L.dash ? `stroke-dasharray="${L.dash}"` : "")}</svg>`;
 }
-const DW_ROLE = { state: "Open or closed", shutter: "Shutter", lock: "Lock" };
+const DW_ROLE = dfLive(() => ({ state: dfT("ed.door.open_or_closed"), shutter: dfT("ed.door.shutter"), lock: dfT("ed.door.lock") }));
 // door sensors of appliances are not house openings (with "What is it?" set to an appliance, or named so)
 const DW_APPL = /dryer|washer|washing|dishwasher|oven|fridge|freezer|refrigerator|microwave|πλυντ|στεγν|ψυγ|φούρν/i;
 
@@ -268,6 +270,21 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return list;
   },
 
+  /** OS-1 (John 15 Dec 13:11): an opening from the old door and window bars with one room and its other side empty,
+   *  on the house's outer wall (the walls say one side is outside): its other side is Outside. Rooms chosen in its card
+   *  are not touched. True when one changed (the caller saves). */
+  _dwOuterFix() {
+    const r = this._rdRead();
+    if (!this.work || !r || !r.ins) return false;
+    let n = 0;
+    for (const o of Object.values(this._dwStore())) {
+      // jn: the rooms were chosen in its card (its "—" stays)
+      if (o.src !== "bar" || o.jn || o.k === "passage" || !o.a || o.a === "out" || o.b) continue;
+      if (this._dwOutSide(o)) { o.b = "out"; n++; }
+    }
+    return n > 0;
+  },
+
   /** The outdoor rooms (terraces, balconies: almost no wall on their outer sides). */
   _dwOutdoor() {
     this._dwFound();
@@ -318,7 +335,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       g.bars.push(b);
     }
     return groups.map(({ bars, gap }) => {
-      bars.sort((p, q) => String(p.key).localeCompare(String(q.key)));
+      bars.sort((p, q) => String(p.key).localeCompare(String(q.key), dfLocale()));
       let geo = gap && { x1: gap.x1, y1: gap.y1, x2: gap.x2, y2: gap.y2 };
       if (!geo) {
         // no gap under them: their span along the line, in the middle across it
@@ -345,6 +362,27 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const all = [...mine, ...auto], dr = this.s.dwDraft;
     // S-1: an opened suggestion's opening is drawn and described as its draft says, until Assign
     return dr ? all.map((o) => (o.id === dr.op ? { ...o, ...dr.o, id: o.id, found: o.found } : o)) : all;
+  },
+
+  /** L12 (John 19 Dec 23:48): the openings DF found in the picture that are not set up (the suggestions of this
+   *  step, less the ones the user turned down), for the light on the cards: [kind, x1, y1, x2, y2, outside side,
+   *  wall thickness % of the width]. The outside side as the openings set up have it (dr.out); 0 inside the house.
+   *  null while the picture isn't read (the last ones kept stay). */
+  _dwFoundOps() {
+    if (!this.work || !this._rdRead()) return null;
+    const r = this._rdRead(), shaped = this._dwShaped().length > 0, t = r.t ? +((r.t / r.W) * 100).toFixed(3) : 0;
+    try {
+      return this._dwAll().filter((o) => /^f/.test(String(o.id)) && !(o.id in this._dwStore()) && o.src === "read" && ["door", "window", "passage"].includes(o.k)).slice(0, 300).map((o) => {
+        // to the outside: a window on the outer line, or a door whose other side is outside the house's walls or an
+        // outdoor room (a balcony); a doorway onto a stairwell inside the building is not (no daylight comes from it)
+        const od = this._dwOutdoor(), sky = o.k === "window" || this._dwOutSide(o) !== 0 || [o.a, o.b].some((k) => k && od.has(k));
+        const outer = o.k !== "passage" && sky && (shaped ? this._dwOuter(o) : this._dwOutSide(o) !== 0);
+        const out = outer ? this._dwSideOf(o, "out") || -(this._dwSideOf(o, o.a) || 1) : 0;
+        return [o.k, ...["x1", "y1", "x2", "y2"].map((c) => +Number(o[c]).toFixed(2)), out, t];
+      });
+    } catch (_e) {
+      return null;
+    }
   },
 
   _dwGet(id) {
@@ -465,18 +503,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   },
 
   /** The name: the user's own (D-12), else the room(s), the kind when known (D-18) and a number when a room has several
-   *  of the same name (D-21). */
-  _dwName(o) {
+   *  of the same name (D-21). `not`: a room left out, where the place already says it. */
+  _dwName(o, not = null) {
     if (!o) return "";
     if (o.nm) return o.nm;
     const kind = (this._dwKnown(o) && DW_WORD[o.k]) || "opening";
-    const cap = (t) => t.replace(/^./, (c) => c.toUpperCase());
     const nm2 = (r) => (r === "out" ? "" : r ? this._roomName(r) : "");
     // N-1: the number is given when its devices are assigned (no), never shown before; a name the user gave wins
-    const a = nm2(o.a), b = nm2(o.b), n = o.no ? ` ${o.no}` : "";
-    if (!a && !b) return `${cap(kind)}${n}`;
-    if (a && b) return `${a} ↔ ${b} ${kind}${n}`;
-    return `${a || b} ${kind}${n}`;
+    return dfOpName([nm2(o.a), nm2(o.b)], kind, o.no, not);
   },
 
   /** D-18: the kind its devices give an opening: a door contact or a lock → door, a window contact → window (both:
@@ -582,7 +616,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         out.push({ key: own ? d.id : `entity:${eid}`, d: own ? d : null, of: own ? null : d, name: own ? d.name : `${d.name} · ${nmE}`, ent: { eid, role: role(eid) }, room: d.area_id, on: this._dwOf(eid), skip: false });
       }
     }
-    out.sort((a, b) => !openish(a.ent.eid) - !openish(b.ent.eid) || a.name.localeCompare(b.name));
+    out.sort((a, b) => !openish(a.ent.eid) - !openish(b.ent.eid) || a.name.localeCompare(b.name, dfLocale()));
     return (this._dwSR = out.slice(0, 30));
   },
 
@@ -708,6 +742,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const rows = this._dwDevices();
     for (const k of keys) this._dwAttach(id, k, rows.find((x) => x.key === k) || this._dwRow(k));
     const o = this._dwStore()[id];
+    // F-1 (John 13 Dec 12:00): the shape follows the devices here too, as when sorting them: each new device goes to its
+    // likely group (a shutter motor to Shutter, a curtain robot to Inside), the others keep theirs; then the shutter or
+    // covering it needs is added
+    const items = this._dwItems({ ...o, id });
+    for (const x of items) if (keys.includes(x.key)) x.slot = { p: "pw", s: "s0", c: "c0", l: "l" }[this._dwGroupOf(o, x.eid, x.role, x.key)] || x.slot;
+    this._dwFollow(o, items);
+    this._dwPut(o, items, id);
     this.s.dwLast = { ...(this.s.dwLast || {}), [o.a || "-"]: id, [o.b || "-"]: id };
     // D-8: the result shows where the user looks: the opening and the new rows flash green
     this.s.dwFlash = { op: id, keys };
@@ -725,11 +766,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const o = this._dwGet(id);
     if (!o) return;
     const row = this._dwRow(keys[0]), nmO = this._dwName(o);
-    let text = from ? `${row ? row.name : "Device"} moved from ${from} to ${nmO}` : keys.length > 1 ? `${keys.length} devices assigned to ${nmO}` : `${row ? row.name : "Device"} assigned to ${nmO}`;
+    let text = from ? (row ? dfT("ed.door.moved_from_to", { name: row.name, from, nmO }) : dfT("ed.door.device_moved_from_to", { from, nmO })) : keys.length > 1 ? dfT("ed.door.devices_assigned_to", { n: keys.length, nmO }) : (row ? dfT("ed.door.assigned_to", { name: row.name, nmO }) : dfT("ed.door.device_assigned_to", { nmO }));
     let acts = null;
     if (!this._dwKnown(o) && o.k !== "passage") {
-      text += `. ${nmO.replace(/^./, (c) => c.toUpperCase())}: a door or a window?`;
-      acts = [["dwkindq", "Door", { op: id, k: "door" }], ["dwkindq", "Window", { op: id, k: "window" }]];
+      text += ". " + dfT("ed.door.a_door_or_a_window", { name: nmO.replace(/^./, (c) => c.toUpperCase()) });
+      acts = [["dwkindq", dfT("ed.door.door"), { op: id, k: "door" }], ["dwkindq", dfT("ed.door.window"), { op: id, k: "window" }]];
     }
     this._toast(text, true, acts);
   },
@@ -866,7 +907,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     });
     const o = this._dwGet(id);
     if (nw.key) this._dwToastAssigned(id, [nw.key]);
-    else this._toast(`${this._dwName(o)} added`);
+    else this._toast(dfT("ed.door.added", { dwname: this._dwName(o) }));
   },
 
   /** The opening within reach of p (% of the plan), the nearest. */
@@ -895,7 +936,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const row = this._dwDevices().find((x) => x.key === key);
     if (!row) {
       const d = this.byId.get(key);
-      this._toast(`${d ? d.name : "This device"} has no door or window sensor, shutter or lock`, false);
+      this._toast((d ? dfT("ed.door.has_no_door_or_window_sensor", { name: d.name }) : dfT("ed.door.this_device_has_no_door_or")), false);
       return;
     }
     const best = this._dwNear(p);
@@ -933,16 +974,16 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // LG-2 (John 12 Dec 02:52): only what you meet when you first open this step, the codes DF chose (as it was at
     // first, 3-5 entries); the rest is in the guide (i), "Understanding openings"
     const out = [];
-    if (has.has("df")) out.push(chip("df", sw("df"), "Found by DF"));
-    if (has.has("pass") && s.layers.passages === true) out.push(chip("pass", sw("pass"), "Passage, open floor")); // PS-1
-    if (sug) out.push(chip("sug", `<b class="lgbadge dwsg">Suggested</b>`, "Suggested by DF"));
-    if (all.some((o) => (o.c || []).length && !this._dwDone1(o))) out.push(chip("chk", `<b class="lgbadge dwbdg chk">Check</b>`, "To check"));
-    if (has.has("conn")) out.push(chip("conn", `${sw("conn")}<b class="lgbadge dwok">✓</b>`, "Assigned"));
+    if (has.has("df")) out.push(chip("df", sw("df"), dfT("ed.door.found_by_df")));
+    if (has.has("pass") && s.layers.passages === true) out.push(chip("pass", sw("pass"), dfT("ed.door.passage_open_floor"))); // PS-1
+    if (sug) out.push(chip("sug", `<b class="lgbadge dwsg">${dfH("ed.door.suggested")}</b>`, dfT("ed.door.suggested_by_df")));
+    if (all.some((o) => (o.c || []).length && !this._dwDone1(o))) out.push(chip("chk", `<b class="lgbadge dwbdg chk">${dfH("ed.door.check")}</b>`, dfT("ed.door.to_check")));
+    if (has.has("conn")) out.push(chip("conn", `${sw("conn")}<b class="lgbadge dwok">✓</b>`, dfT("ed.door.assigned")));
     out.push(...this._lgLayerChips().filter((c) => c.includes('data-lg="ly:approx"')));
     const open = s.legendOpen !== false; // LG-3 (John 02:54): open at first; ^ folds it to its title, and back
     return `<div class="planfoot"><div class="lgcard ${open ? "open" : ""}">
-      <div class="lgleft"><div class="lghd"><span class="asi"><ha-icon icon="mdi:map-legend"></ha-icon></span><b>Legend</b><button class="lginfo" data-act="ophelp" aria-label="Understanding openings" title="Understanding openings">i</button>
-        <span style="flex:1"></span>${out.length ? `<button class="small" data-act="lgtog" aria-expanded="${open}" aria-label="${open ? "Collapse" : "Expand"} the legend"><span class="${open ? "flip" : ""}" style="display:flex">${SVG.down}</span></button>` : `<span class="lgnone">Nothing to explain on this plan</span>`}</div>
+      <div class="lgleft"><div class="lghd"><span class="asi"><ha-icon icon="mdi:map-legend"></ha-icon></span><b>${dfH("ed.door.legend")}</b><button class="lginfo" data-act="ophelp" aria-label="${dfH("ed.head.understanding_openings")}" title="${dfH("ed.head.understanding_openings")}">i</button>
+        <span style="flex:1"></span>${out.length ? `<button class="small" data-act="lgtog" aria-expanded="${open}" aria-label="${open ? dfH("ed.plan.collapse_the_legend") : dfH("ed.plan.expand_the_legend")}"><span class="${open ? "flip" : ""}" style="display:flex">${SVG.down}</span></button>` : `<span class="lgnone">${dfH("ed.plan.nothing_to_explain_on_this_plan")}</span>`}</div>
         ${open && out.length ? `<div class="lgchips">${out.join("")}</div>` : ""}</div>
       </div></div>`;
   },
@@ -956,47 +997,47 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const sw = (k) => dwSwatch(k, 64);
     const grp = (title, rows, note = "") => `<div class="mkgrp"><div class="ash">${title}</div>${note ? `<p class="opnote">${dfTerms(note)}</p>` : ""}${rows.join("")}</div>`;
     const svg = (w, h, inner) => `<svg class="lgln" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${inner}</svg>`;
-    return `<div class="modal" data-act="modalbg"><div class="dialog stickyacts mkhelp ophelp" role="dialog" aria-modal="true" aria-label="Understanding openings">
-      <div class="inchd"><span class="asi big"><ha-icon icon="mdi:door"></ha-icon></span><span class="ast"><h2>Understanding openings</h2><small>A visual guide to your doors and windows</small></span><button class="small" data-act="dlgx" aria-label="Close">✕</button></div>
-      <p class="optop">${dfTerms("DF automatically finds openings on your floorplan. Assign devices to the doors and windows you want to monitor or control. Openings without devices do not affect your dashboard.")}</p>
-      ${grp("Opening appearance", [
-        row(sw("df"), "Found by DF", "A door or window DF found on your floorplan. Check its ends and its type."),
-        row(sw("yours"), "Your opening", "A door or window you added yourself."),
-        row(sw("pass"), "Passage, open floor", "Open floor between rooms. Nothing opens or closes, so it takes no devices. Drop one on it and it becomes a door."),
-        row(`${sw("df")}<b class="lgbadge dwsg opbadge">Suggested</b>`, "Suggested by DF", "DF thinks some of your devices belong here. Open it to Assign them or Dismiss."),
-        row(`<b class="lgbadge dwbdg chk opbadge">Check</b>`, "To check", "Devices are assigned, but nobody has confirmed what it is yet. Open it and press Looks right, or change what is wrong."),
-        row(`${sw("conn")}<b class="lgbadge dwok opbadge">✓</b>`, "Assigned", "One or more devices are assigned to this opening. Once DF draws it, a green tick takes the place of the line. The tick indicates successful setup, not whether it is closed or locked."),
-        row(`<b class="lgbadge dwnum">2</b>`, "Its number in the list", "The same number as in the suggestions, or in the room you're working in."),
+    return `<div class="modal" data-act="modalbg"><div class="dialog stickyacts mkhelp ophelp" role="dialog" aria-modal="true" aria-label="${dfH("ed.head.understanding_openings")}">
+      <div class="inchd"><span class="asi big"><ha-icon icon="mdi:door"></ha-icon></span><span class="ast"><h2>${dfH("ed.head.understanding_openings")}</h2><small>${dfH("ed.door.a_visual_guide_to_your_doors")}</small></span><button class="small" data-act="dlgx" aria-label="${dfH("ed.door.close")}">✕</button></div>
+      <p class="optop">${dfTerms(dfT("ed.door.df_automatically_finds_openings_on_your"))}</p>
+      ${grp(dfT("ed.door.opening_appearance"), [
+        row(sw("df"), dfT("ed.door.found_by_df"), dfT("ed.door.a_door_or_window_df_found")),
+        row(sw("yours"), dfT("ed.door.your_opening"), dfT("ed.door.a_door_or_window_you_added")),
+        row(sw("pass"), dfT("ed.door.passage_open_floor"), dfT("ed.door.open_floor_between_rooms_nothing_opens")),
+        row(`${sw("df")}<b class="lgbadge dwsg opbadge">${dfH("ed.door.suggested")}</b>`, dfT("ed.door.suggested_by_df"), dfT("ed.door.df_thinks_some_of_your_devices")),
+        row(`<b class="lgbadge dwbdg chk opbadge">${dfH("ed.door.check")}</b>`, dfT("ed.door.to_check"), dfT("ed.door.devices_are_assigned_but_nobody_has")),
+        row(`${sw("conn")}<b class="lgbadge dwok opbadge">✓</b>`, dfT("ed.door.assigned"), dfT("ed.door.one_or_more_devices_are_assigned")),
+        row(`<b class="lgbadge dwnum">2</b>`, dfT("ed.door.its_number_in_the_list"), dfT("ed.door.the_same_number_as_in_the")),
       ])}
-      ${grp("How DF draws them", [
-        row(opTile({ k: "door", st: {} }, 64, 30), "Door", "Drawn closed while you edit. The dashboard shows it open or closed."),
-        row(opTile({ k: "door", pn: 2, st: {} }, 64, 30), "Double door", "Two panels, each can have its own sensor."),
-        row(opTile({ k: "door", mo: "sliding", pn: 1, sd: 2, mt: "glass", st: {} }, 64, 30), "Sliding door", "One panel that slides into the wall. Glass is pale with a grey edge."),
-        row(opTile({ k: "door", mo: "sliding", pn: 2, mt: "glass", st: {} }, 64, 30), "Double sliding", "Two panels that slide towards the middle."),
-        row(opTile({ k: "door", lock: true, st: { lock: true } }, 64, 30), "Lock", "A door with a lock assigned shows a padlock, open or closed as the lock is."),
-        row(opTile({ k: "door", st: { open: [true, true] } }, 64, 30), "Open", "On the dashboard the door keeps its colours. The free part of the opening turns blue, red when it is an alert."),
-        row(opTile({ k: "window", pn: 2, st: {} }, 64, 30), "Window", "Windows are drawn inside the wall."),
-        row(opTile({ k: "window", sh: { t: "roller", n: 1 }, st: {} }, 64, 34), "Shutter", "A box outside the window, never deeper than the wall."),
-        row(opTile({ k: "window", cv: { t: "curtain", n: 2, lt: "light" }, out: -1, st: {} }, 64, 34), "Curtain", "On the inside. Closed, its two halves meet in the middle."),
-        row(opTile({ k: "window", cv: { t: "roller", n: 1, lt: "dark" }, out: -1, st: { cov: [0, 0] } }, 64, 34), "Roller, blackout", "On the inside. A blackout one is darker; one that lets light in is pale."),
-        row(opTile({ k: "garage", st: {} }, 64, 30), "Garage door", ""),
-        row(opTile({ k: "gate", st: {} }, 64, 30), "Gate", ""),
-      ], "A door or window is drawn as what it is once you choose its kind. Floor settings choose how the plan's own drawing of it is hidden.")}
-      ${grp("While you edit", [
-        row(svg(64, 16, `<line x1="8" y1="8" x2="56" y2="8" stroke="#fff" stroke-width="11" stroke-linecap="round"/><line x1="8" y1="8" x2="56" y2="8" stroke="var(--df-primary)" stroke-width="7" stroke-linecap="round"/><circle cx="8" cy="8" r="4.5" fill="#fff" stroke="var(--df-primary)" stroke-width="2"/><circle cx="56" cy="8" r="4.5" fill="#fff" stroke="var(--df-primary)" stroke-width="2"/>`), "Selected opening", "Drag the line to move it, or a round end to resize it. It snaps to the nearest wall; hold Alt to place it freely."),
-        row(sw("new"), "New opening", "Not created yet. Check its ends, then Create & assign."),
+      ${grp(dfT("ed.door.how_df_draws_them"), [
+        row(opTile({ k: "door", st: {} }, 64, 30), dfT("ed.door.door"), dfT("ed.door.drawn_closed_while_you_edit_the")),
+        row(opTile({ k: "door", pn: 2, st: {} }, 64, 30), dfT("ed.door.double_door"), dfT("ed.door.two_panels_each_can_have_its")),
+        row(opTile({ k: "door", mo: "sliding", pn: 1, sd: 2, mt: "glass", st: {} }, 64, 30), dfT("ed.door.sliding_door"), dfT("ed.door.one_panel_that_slides_into_the")),
+        row(opTile({ k: "door", mo: "sliding", pn: 2, mt: "glass", st: {} }, 64, 30), dfT("ed.door.double_sliding"), dfT("ed.door.two_panels_that_slide_towards_the")),
+        row(opTile({ k: "door", lock: true, st: { lock: true } }, 64, 30), dfT("ed.door.lock"), dfT("ed.door.a_door_with_a_lock_assigned")),
+        row(opTile({ k: "door", st: { open: [true, true] } }, 64, 30), dfT("ed.door.open"), dfT("ed.door.on_the_dashboard_the_door_keeps")),
+        row(opTile({ k: "window", pn: 2, st: {} }, 64, 30), dfT("ed.door.window"), dfT("ed.door.windows_are_drawn_inside_the_wall")),
+        row(opTile({ k: "window", sh: { t: "roller", n: 1 }, st: {} }, 64, 34), dfT("ed.door.shutter"), dfT("ed.door.a_box_outside_the_window_never")),
+        row(opTile({ k: "window", cv: { t: "curtain", n: 2, lt: "light" }, out: -1, st: {} }, 64, 34), dfT("ed.door.curtain"), dfT("ed.door.on_the_inside_closed_its_two")),
+        row(opTile({ k: "window", cv: { t: "roller", n: 1, lt: "dark" }, out: -1, st: { cov: [0, 0] } }, 64, 34), dfT("ed.door.roller_blackout"), dfT("ed.door.on_the_inside_a_blackout_one_is")),
+        row(opTile({ k: "garage", st: {} }, 64, 30), dfT("ed.g.garage_door"), ""),
+        row(opTile({ k: "gate", st: {} }, 64, 30), dfT("ed.door.gate"), ""),
+      ], dfT("ed.door.a_door_or_window_is_drawn"))}
+      ${grp(dfT("ed.door.while_you_edit"), [
+        row(svg(64, 16, `<line x1="8" y1="8" x2="56" y2="8" stroke="#fff" stroke-width="11" stroke-linecap="round"/><line x1="8" y1="8" x2="56" y2="8" stroke="var(--df-primary)" stroke-width="7" stroke-linecap="round"/><circle cx="8" cy="8" r="4.5" fill="#fff" stroke="var(--df-primary)" stroke-width="2"/><circle cx="56" cy="8" r="4.5" fill="#fff" stroke="var(--df-primary)" stroke-width="2"/>`), dfT("ed.door.selected_opening"), dfT("ed.door.drag_the_line_to_move_it_or_a")),
+        row(sw("new"), dfT("ed.door.new_opening"), dfT("ed.door.not_created_yet_check_its_ends")),
       ])}
-      ${grp("Device relationships", [
-        row(`<span class="lgmk"><ha-icon icon="mdi:door"></ha-icon></span><span class="lgmk"><ha-icon icon="mdi:window-shutter"></ha-icon></span>`, "Door & window devices", "Sensors, shutters and locks. One opening can have several; each keeps its own place."),
-        row(svg(64, 22, `<line x1="8" y1="5" x2="56" y2="5" stroke="#2e7d32" stroke-width="4" stroke-linecap="round"/><line x1="24" y1="6" x2="16" y2="19" stroke="#333" stroke-width="1.4" stroke-dasharray="3 4"/><line x1="40" y1="6" x2="48" y2="19" stroke="#333" stroke-width="1.4" stroke-dasharray="3 4"/>`), "To its devices", "Lines from an opening to the devices assigned to it."),
-        row(`<span class="lgmk ap"></span>`, "Approximate place", "DF put it next to its door or window. Refine it in Place devices."),
+      ${grp(dfT("ed.plan.device_relationships"), [
+        row(`<span class="lgmk"><ha-icon icon="mdi:door"></ha-icon></span><span class="lgmk"><ha-icon icon="mdi:window-shutter"></ha-icon></span>`, dfT("ed.plan.door_and_window_devices"), dfT("ed.door.sensors_shutters_and_locks_one")),
+        row(svg(64, 22, `<line x1="8" y1="5" x2="56" y2="5" stroke="#2e7d32" stroke-width="4" stroke-linecap="round"/><line x1="24" y1="6" x2="16" y2="19" stroke="#333" stroke-width="1.4" stroke-dasharray="3 4"/><line x1="40" y1="6" x2="48" y2="19" stroke="#333" stroke-width="1.4" stroke-dasharray="3 4"/>`), dfT("ed.door.to_its_devices"), dfT("ed.door.lines_from_an_opening_to_the")),
+        row(`<span class="lgmk ap"></span>`, dfT("ed.plan.approximate_place"), dfT("ed.door.df_put_it_next_to_its")),
       ])}
-      ${grp("Additional layers", [
-        row(svg(64, 26, `<rect x="6" y="3" width="52" height="20" fill="#7f77dd" fill-opacity=".08" stroke="#7f77dd" stroke-width="2" stroke-dasharray="6 4"/>`), "Room shapes", "Your rooms from Mark rooms. They tell DF which rooms an opening joins."),
-        row(`<span class="lgwall"></span>`, "Walls", "The walls DF read from your floorplan. A gap in them is where DF looks for a door or window."),
-        row(svg(64, 16, `<path d="M8 4v8M8 8h48M56 4v8" stroke="var(--df-primary)" stroke-width="2" fill="none"/>`), "Measurements", "The lengths you measured in Measure."),
-      ], "Switch them on or off in Layers.")}
-      <div class="acts"><button class="btn" data-act="dlgx">Close</button></div>
+      ${grp(dfT("ed.door.additional_layers"), [
+        row(svg(64, 26, `<rect x="6" y="3" width="52" height="20" fill="#7f77dd" fill-opacity=".08" stroke="#7f77dd" stroke-width="2" stroke-dasharray="6 4"/>`), dfT("ed.head.room_shapes"), dfT("ed.door.your_rooms_from_mark_rooms_they")),
+        row(`<span class="lgwall"></span>`, dfT("ed.door.walls"), dfT("ed.door.the_walls_df_read_from_your")),
+        row(svg(64, 16, `<path d="M8 4v8M8 8h48M56 4v8" stroke="var(--df-primary)" stroke-width="2" fill="none"/>`), dfT("ed.door.measurements"), dfT("ed.door.the_lengths_you_measured_in_measure")),
+      ], dfT("ed.door.switch_them_on_or_off_in"))}
+      <div class="acts"><button class="btn" data-act="dlgx">${dfH("ed.door.close")}</button></div>
     </div></div>`;
   },
 
@@ -1067,7 +1108,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         }
       }
       if (o.id === fl) out.push(line(o, `class="dwflash" stroke="#2e7d32" stroke-width="${w + 8}"`));
-      out.push(`<line class="opl" data-op="${esc(o.id)}" x1="${o.x1 * 10}" y1="${o.y1 * 10}" x2="${o.x2 * 10}" y2="${o.y2 * 10}" stroke="transparent" stroke-width="18" vector-effect="non-scaling-stroke"><title>${esc(this._dwName(o))}${n ? ` · ${n} device${n === 1 ? "" : "s"}` : ""}</title></line>`);
+      out.push(`<line class="opl" data-op="${esc(o.id)}" x1="${o.x1 * 10}" y1="${o.y1 * 10}" x2="${o.x2 * 10}" y2="${o.y2 * 10}" stroke="transparent" stroke-width="18" vector-effect="non-scaling-stroke"><title>${esc(this._dwName(o))}${n ? ` · ${dfT("ed.door.devices", { n })}` : ""}</title></line>`);
     }
     // the 0.15.21 leftover: a hovered device row lights its part of the opening (a panel, the shutter, the inside, the lock)
     const [pid, slot] = String(s.dwPart || "").split("|"), po = slot && this._dwGet(pid);
@@ -1086,7 +1127,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const L = DW_LOOK.new;
       out.push(line(nw, `stroke="#fff" stroke-width="${L.w + 4}"`));
       out.push(line(nw, `stroke="${L.col}" stroke-width="${L.w}" stroke-dasharray="${L.dash}"`));
-      out.push(`<line class="opl" data-op="__new" x1="${nw.x1 * 10}" y1="${nw.y1 * 10}" x2="${nw.x2 * 10}" y2="${nw.y2 * 10}" stroke="transparent" stroke-width="18" vector-effect="non-scaling-stroke"><title>Drag to move it</title></line>`);
+      out.push(`<line class="opl" data-op="__new" x1="${nw.x1 * 10}" y1="${nw.y1 * 10}" x2="${nw.x2 * 10}" y2="${nw.y2 * 10}" stroke="transparent" stroke-width="18" vector-effect="non-scaling-stroke"><title>${dfH("ed.door.drag_to_move_it")}</title></line>`);
     }
     return out.join("");
   },
@@ -1118,26 +1159,26 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       }
       // O-6, S-1 (P1): ✓ only when it is set up (drawn with its devices); assigned but not confirmed: "Check"; where its
       // line would run, just inside its first room, never on the drawing
-      else if (n) out.push(this._dwDone1(o) ? `<span class="dwbdg ok ${dim}" data-x="${mx}" data-y="${my}" title="${n} device${n === 1 ? "" : "s"} assigned">✓</span>` : `<span class="dwbdg chk ${dim}" data-x="${mx}" data-y="${my}" title="${esc(this._dwName(o))}: assigned. Check what it is in its card">Check</span>`);
+      else if (n) out.push(this._dwDone1(o) ? `<span class="dwbdg ok ${dim}" data-x="${mx}" data-y="${my}" title="${dfH("ed.door.devices_assigned", { n })}">✓</span>` : `<span class="dwbdg chk ${dim}" data-x="${mx}" data-y="${my}" title="${dfH("ed.door.assigned_check_what_it_is_in", { dwname: esc(this._dwName(o)) })}">${dfH("ed.door.check_2")}</span>`);
       else if (sg) {
         const b = this._dwBesidePx(o, room, d, [74, 16]);
-        out.push(`<span class="dwbdg sug ${dim}" data-keep="1" data-x="${b.x}" data-y="${b.y}" title="${this._dwMkTxt(marks, o.id)}${esc(this._dwName(o))}: suggested by DF">Suggested</span>`);
+        out.push(`<span class="dwbdg sug ${dim}" data-keep="1" data-x="${b.x}" data-y="${b.y}" title="${dfH("ed.door.suggested_by_df_2", { dwmktxt: this._dwMkTxt(marks, o.id), dwname: esc(this._dwName(o)) })}">${dfH("ed.door.suggested_2")}</span>`);
       }
     }
-    if (s.dwDropAt) out.push(`<span class="dwlab dwnewat" data-keep="1" data-x="${s.dwDropAt.x}" data-y="${s.dwDropAt.y}">+ New opening here</span>`);
+    if (s.dwDropAt) out.push(`<span class="dwlab dwnewat" data-keep="1" data-x="${s.dwDropAt.x}" data-y="${s.dwDropAt.y}">+ ${dfH("ed.door.new_opening_here")}</span>`);
     // D-29: the click of "+ Opening" marked at once while DF looks for the gap in the wall
-    if (s.dwFinding) out.push(`<span class="dwfind" data-x="${s.dwFinding.x}" data-y="${s.dwFinding.y}"></span><span class="dwlab dwnewat" data-keep="1" data-x="${s.dwFinding.x}" data-y="${s.dwFinding.y}">Finding the opening…</span>`);
+    if (s.dwFinding) out.push(`<span class="dwfind" data-x="${s.dwFinding.x}" data-y="${s.dwFinding.y}"></span><span class="dwlab dwnewat" data-keep="1" data-x="${s.dwFinding.x}" data-y="${s.dwFinding.y}">${dfH("ed.door.finding_the_opening")}</span>`);
     // D-7: the dividers between the sections of the selected opening's shutters
     const so = sel && this._dwStore()[sel], secs = this._dwSecs(so);
     for (let i = 1; i < secs.length; i++) {
       const f = secs[i][4] != null ? secs[i][4] : i / secs.length;
-      out.push(`<span class="ohd dwdiv" data-dwdiv="${i}" data-x="${so.x1 + (so.x2 - so.x1) * f}" data-y="${so.y1 + (so.y2 - so.y1) * f}" title="Drag: where one shutter's part of the opening ends and the next begins"></span>`);
+      out.push(`<span class="ohd dwdiv" data-dwdiv="${i}" data-x="${so.x1 + (so.x2 - so.x1) * f}" data-y="${so.y1 + (so.y2 - so.y1) * f}" title="${dfH("ed.door.drag_where_one_shutter_s_part")}"></span>`);
     }
     // MG-1: an opened suggestion's line (an old bar's opening too) can be fitted before Assign / Upgrade: its draft
     const eo = s.dwNew || (s.dwDraft && this._dwGet(s.dwDraft.op)) || (sel && !sel.startsWith("u:") && this._dwGet(sel));
     // O-20 (John 13:39): the round ends sit on the line that is shown (for a drawn one, just inside its room)
     const ends = eo && (s.dwNew ? eo : this._dwLineGeo(eo, Tpx));
-    if (ends) out.push(`<span class="ohd dwend" data-dwend="1" data-x="${ends.x1}" data-y="${ends.y1}" title="Drag to resize it. Alt: any angle"></span><span class="ohd dwend" data-dwend="2" data-x="${ends.x2}" data-y="${ends.y2}" title="Drag to resize it. Alt: any angle"></span>`);
+    if (ends) out.push(`<span class="ohd dwend" data-dwend="1" data-x="${ends.x1}" data-y="${ends.y1}" title="${dfH("ed.door.drag_to_resize_it_alt_any")}"></span><span class="ohd dwend" data-dwend="2" data-x="${ends.x2}" data-y="${ends.y2}" title="${dfH("ed.door.drag_to_resize_it_alt_any")}"></span>`);
     // O-17: while an end or the line is dragged, Measure's box beside it: its length, straight or not, what Alt does
     const g = this._gesture;
     if (eo && g && (g.kind === "dwend" || g.kind === "dwmove") && g.moved) out.push(`<div class="mbox dwbox" data-keep="1" data-x="${(ends.x1 + ends.x2) / 2}" data-y="${(ends.y1 + ends.y2) / 2}">${this._lineBoxInner({ x: eo.x1, y: eo.y1 }, { x: eo.x2, y: eo.y2 }, !!g.alt)}</div>`);
@@ -1313,7 +1354,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   // ------------------------------------------------------------------ the right column
   _dwRoomLabel(r) {
-    return r ? this._roomName(r) : "No area assigned"; // R-1: the Device Explorer's name
+    return r ? this._roomName(r) : dfT("ed.side.no_area_assigned"); // R-1: the Device Explorer's name
   },
 
   _dwSideHtml() {
@@ -1322,20 +1363,20 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const nChk = all.filter((o) => (o.c || []).length && !this._dwDone1(o)).length; // S-1 (P1)
     const pc = live.length ? (nOn / live.length) * 100 : 0;
     const view = (s.dwViewBy || {})[s.planId] || "devices";
-    const head = `<div class="sidehead"><div class="shrow"><span class="shico"><ha-icon icon="mdi:door"></ha-icon></span><h2>Doors &amp; windows</h2><span class="dwopt">Optional</span><span style="flex:1"></span>
-        <button class="small" data-act="sidehide" title="Hide the side panel" aria-label="Hide the side panel">${SVG.panel}</button></div>
-      ${live.length ? `<div class="prog"><span><span class="ok">${nOn} of ${live.length} devices assigned</span>${nChk ? ` · <span class="chkn">${nChk} to check</span>` : ""}</span><span class="rem">${nLeft ? `${nLeft} to assign` : "all assigned"}</span></div><div class="pbar" role="progressbar" aria-valuenow="${Math.round(pc)}" aria-valuemin="0" aria-valuemax="100"><i class="pok" style="width:${pc}%"></i></div>` : `<div class="prog"><span class="cnt2">${all.length} door${all.length === 1 ? "" : "s"} &amp; windows on the plan</span></div>`}
-      <div class="vnav" role="tablist" aria-label="Doors and windows views"><button class="vtab ${view === "devices" ? "on" : ""}" role="tab" aria-selected="${view === "devices"}" data-act="dwview" data-v="devices">Devices<span class="vn">${nLeft}</span></button><button class="vtab ${view === "openings" ? "on" : ""}" role="tab" aria-selected="${view === "openings"}" data-act="dwview" data-v="openings">Openings<span class="vn">${all.length}</span></button></div></div>`;
+    const head = `<div class="sidehead"><div class="shrow"><span class="shico"><ha-icon icon="mdi:door"></ha-icon></span><h2>${dfH("ed.g.doors_and_windows")}</h2><span class="dwopt">${dfH("ed.door.optional")}</span><span style="flex:1"></span>
+        <button class="small" data-act="sidehide" title="${dfH("ed.side.hide_the_side_panel")}" aria-label="${dfH("ed.side.hide_the_side_panel")}">${SVG.panel}</button></div>
+      ${live.length ? `<div class="prog"><span><span class="ok">${dfH("ed.door.of_devices_assigned", { nOn, n: live.length })}</span>${nChk ? ` · <span class="chkn">${dfH("ed.door.to_check_2", { nChk })}</span>` : ""}</span><span class="rem">${nLeft ? dfT("ed.door.to_assign", { nLeft }) : dfT("ed.door.all_assigned")}</span></div><div class="pbar" role="progressbar" aria-valuenow="${Math.round(pc)}" aria-valuemin="0" aria-valuemax="100"><i class="pok" style="width:${pc}%"></i></div>` : `<div class="prog"><span class="cnt2">${dfH("ed.door.doors_and_windows_on_the_plan", { n: all.length })}</span></div>`}
+      <div class="vnav" role="tablist" aria-label="${dfH("ed.door.doors_and_windows_views")}"><button class="vtab ${view === "devices" ? "on" : ""}" role="tab" aria-selected="${view === "devices"}" data-act="dwview" data-v="devices">${dfH("ed.door.devices_2")}<span class="vn">${nLeft}</span></button><button class="vtab ${view === "openings" ? "on" : ""}" role="tab" aria-selected="${view === "openings"}" data-act="dwview" data-v="openings">${dfH("ed.door.openings")}<span class="vn">${all.length}</span></button></div></div>`;
     // notices: rooms without shapes (manual), what DF is sure of
     let notice = "";
     if (!this._dwShaped().length && !(s.nbOff || {}).dwshapes) {
-      notice += this._noticeHtml({ act: "dwgorooms", lead: `<span class="nbi"><ha-icon icon="mdi:vector-polygon"></ha-icon></span>`, title: "Your rooms have no shapes yet", sub: "Shape them in Mark rooms and DF finds your doors and windows. Or add them here by hand.", go: "Mark rooms ›", xact: "nboff", xv: "dwshapes", xt: "Close: add openings by hand here" });
+      notice += this._noticeHtml({ act: "dwgorooms", lead: `<span class="nbi"><ha-icon icon="mdi:vector-polygon"></ha-icon></span>`, title: dfT("ed.door.your_rooms_have_no_shapes_yet"), sub: dfT("ed.door.shape_them_in_mark_rooms_and"), go: `${dfT("ed.g.mark_rooms")} ›`, xact: "nboff", xv: "dwshapes", xt: dfT("ed.door.close_add_openings_by_hand_here") });
     }
     // D-19: closed, the suggestions notice sits under the tabs; open, its groups are the top of the scrolling list
     const sg = sugg.length && !(s.nbOff || {}).dwsug ? this._dwSuggHtml(sugg, rows) : null;
     if (sg) notice += sg.head;
     const body = (sg ? sg.body : "") + (view === "openings" ? this._dwOpeningsHtml(all) : this._dwDevicesHtml(rows, all, sugg));
-    return `<aside class="side" aria-label="Doors and windows"><div class="stick">${head}${notice}</div><div class="list">${body}</div></aside>`;
+    return `<aside class="side" aria-label="${dfH("ed.door.doors_and_windows")}"><div class="stick">${head}${notice}</div><div class="list">${body}</div></aside>`;
   },
 
   /** S-1: the suggestions, openings first; one opened at a time: "What it is" (open), its devices sorted into groups
@@ -1349,30 +1390,30 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     }
     // the opened one stays listed while it is set up (opening it stores the opening: its id can change)
     if (dr && !groups.has(dr.op) && !groups.has(dr.op0) && this._dwGet(dr.op)) groups.set(dr.op, { op: this._dwGet(dr.op), keys: Object.keys(dr.at) });
-    const nDev = [...groups.values()].reduce((n, gr) => n + gr.keys.length, 0), pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+    const nDev = [...groups.values()].reduce((n, gr) => n + gr.keys.length, 0);
     // MG-1: the user's own bars are a group of their own, first ("N from your own bars", rule 30)
     const isBar = (gid) => String(gid).startsWith("u:"), nBar = [...groups.keys()].filter(isBar).length;
     const ordered = [...groups.entries()].sort((p, q) => isBar(q[0]) - isBar(p[0]));
-    const head = this._noticeHtml({ act: "dwrev", exp: open, lead: `<span class="nbi"><ha-icon icon="mdi:link-variant"></ha-icon></span>`, title: `${pl(groups.size, "suggested opening")} · ${pl(nDev, "device")}${nBar ? ` · ${nBar} from your own bars` : ""}`, sub: "DF proposes the door or window your sensors and shutters might belong to. Assign them to show on your dashboard at that door or window.", go: "Review ›", xact: "nboff", xv: "dwsug", xt: "Close for this visit. The suggestions stay marked on their devices and openings." });
+    const head = this._noticeHtml({ act: "dwrev", exp: open, lead: `<span class="nbi"><ha-icon icon="mdi:link-variant"></ha-icon></span>`, title: `${dfT("ed.door.n_suggested", { n: groups.size })} · ${dfT("ed.g.n_devices", { n: nDev })}${nBar ? ` · ${dfT("ed.door.from_your_own_bars", { nBar })}` : ""}`, sub: dfT("ed.door.df_proposes_the_door_or_window"), go: `${dfT("ed.door.review")} ›`, xact: "nboff", xv: "dwsug", xt: dfT("ed.door.close_for_this_visit_the_suggestions") });
     if (!open) return { head, body: "" };
     const marks = this._dwMarks();
-    let barHead = nBar ? `<div class="dwbarh"><b>From your existing bars</b><button class="link" data-act="dwupghelp">What's new</button></div>` : "";
+    let barHead = nBar ? `<div class="dwbarh"><b>${dfH("ed.door.from_your_existing_bars")}</b><button class="link" data-act="dwupghelp">${dfH("ed.head.what_s_new")}</button></div>` : "";
     const body = ordered.map(([gid, { op, keys }]) => {
       const on = !!dr && (dr.op0 === gid || dr.op === gid || dr.op === op.id), bar = isBar(gid), sure = bar && this._dwUpgSure({ keys });
       // MG-1: a bar's row shows the bar as it is today; a sure one upgrades at once, the others say Check and open first
       const pic = bar ? this._dwBarThumb(keys) : `<span class="dwpi"><ha-icon icon="${this._dwIcon(op)}"></ha-icon></span>`;
-      const title = `<button class="dwpgh" data-act="dwsugopen" data-op="${esc(on ? dr.op0 : gid)}" aria-expanded="${on}">${pic}${this._dwMk(marks, op.id)}<b>${esc(this._dwName(op))}</b><span class="dwpn">${bar && !sure && !on ? `<b class="lgbadge dwbdg chk">Check</b> ` : ""}${pl(keys.length, "device")}</span><span class="${on ? "flip" : ""}" style="display:flex">${SVG.down}</span></button>`;
-      const lead = bar && barHead ? ((barHead = ""), `<div class="dwbarh"><b>From your existing bars</b><button class="link" data-act="dwupghelp">What's new</button></div>`) : "";
-      const after = !bar && nBar && !ordered.slice(0, ordered.findIndex((x) => x[0] === gid)).some((x) => !isBar(x[0])) ? `<div class="dwbarh"><b>Suggested by DF</b></div>` : "";
-      if (!on) return `${lead}${after}<div class="dwpg ${bar ? "bar" : ""}" data-dwhl="${esc(op.id)}">${title}${sure ? `<button class="btn primary dwupone" data-act="dwupone" data-op="${esc(gid)}">Upgrade</button>` : ""}</div>`;
+      const title = `<button class="dwpgh" data-act="dwsugopen" data-op="${esc(on ? dr.op0 : gid)}" aria-expanded="${on}">${pic}${this._dwMk(marks, op.id)}<b>${esc(this._dwName(op))}</b><span class="dwpn">${bar && !sure && !on ? `<b class="lgbadge dwbdg chk">${dfH("ed.door.check")}</b> ` : ""}${dfT("ed.g.n_devices", { n: keys.length })}</span><span class="${on ? "flip" : ""}" style="display:flex">${SVG.down}</span></button>`;
+      const lead = bar && barHead ? ((barHead = ""), `<div class="dwbarh"><b>${dfH("ed.door.from_your_existing_bars")}</b><button class="link" data-act="dwupghelp">${dfH("ed.head.what_s_new")}</button></div>`) : "";
+      const after = !bar && nBar && !ordered.slice(0, ordered.findIndex((x) => x[0] === gid)).some((x) => !isBar(x[0])) ? `<div class="dwbarh"><b>${dfH("ed.door.suggested_by_df")}</b></div>` : "";
+      if (!on) return `${lead}${after}<div class="dwpg ${bar ? "bar" : ""}" data-dwhl="${esc(op.id)}">${title}${sure ? `<button class="btn primary dwupone" data-act="dwupone" data-op="${esc(gid)}">${dfH("ed.door.upgrade")}</button>` : ""}</div>`;
       const o = this._dwGet(dr.op) || op, items = this._dwItems(o), nOn = items.filter((x) => x.slot).length;
       const nMot = items.filter((x) => x.role === "shutter").length;
       const acts = bar
-        ? `<button class="btn" data-act="dwkeepop" data-op="${esc(gid)}" title="Your bars stay as they are and show on your dashboard as before.">Keep as is</button><button class="btn" data-act="dwrmbars" data-op="${esc(gid)}" title="The bars go from your plan. Undo brings them back.">Remove the bars</button><button class="btn primary" data-act="dwassign" ${nOn ? "" : "disabled"}>Upgrade opening</button>`
-        : `<button class="btn" data-act="dwkeepop" data-op="${esc(gid)}" title="DF won't suggest these again. You can still assign them by hand.">Dismiss</button><button class="btn primary" data-act="dwassign" ${nOn ? "" : "disabled"}>Assign</button>`;
-      const help = bar ? `<p class="fhelp">Drag its round ends or its line on the plan to fit it to your door or window.</p>` : "";
+        ? `<button class="btn" data-act="dwkeepop" data-op="${esc(gid)}" title="${dfH("ed.door.your_bars_stay_as_they_are")}">${dfH("ed.door.keep_as_is")}</button><button class="btn" data-act="dwrmbars" data-op="${esc(gid)}" title="${dfH("ed.door.the_bars_go_from_your_plan")}">${dfH("ed.door.remove_the_bars")}</button><button class="btn primary" data-act="dwassign" ${nOn ? "" : "disabled"}>${dfH("ed.door.upgrade_opening")}</button>`
+        : `<button class="btn" data-act="dwkeepop" data-op="${esc(gid)}" title="${dfH("ed.door.df_won_t_suggest_these_again")}">${dfH("ed.door.dismiss")}</button><button class="btn primary" data-act="dwassign" ${nOn ? "" : "disabled"}>${dfH("ed.door.assign")}</button>`;
+      const help = bar ? `<p class="fhelp">${dfH("ed.door.drag_its_round_ends_or_its")}</p>` : "";
       return `${lead}${after}<div class="dwpg on ${bar ? "bar" : ""}" data-dwhl="${esc(o.id)}" data-dwop="${esc(o.id)}" data-dwsug="1">${title}<div class="dwsugb">${this._dwWhatHtml(o, true)}${this._dwGroupsHtml(o, items, "sug")}${help}</div>
-        <div class="dwpb">${nMot > 1 && this._dwOuter(o) ? `<button class="btn" data-act="dwadd">Add the second opening</button>` : ""}${acts}</div></div>`;
+        <div class="dwpb">${nMot > 1 && this._dwOuter(o) ? `<button class="btn" data-act="dwadd">${dfH("ed.door.add_the_second_opening")}</button>` : ""}${acts}</div></div>`;
     }).join("");
     return { head, body: `<div class="dwprops">${body}</div>` };
   },
@@ -1381,31 +1422,31 @@ Object.assign(DeviceFloorplanPanel.prototype, {
    *  ↗ its device page in a new tab; hovering lights its marker and its door or window. One look (D-23). */
   _dwDevMain(x, name, sub) {
     const icon = x && x.d ? this._avatarHtml(x.d) : `<span class="ico av"><ha-icon icon="${x && x.ent.role === "lock" ? "mdi:lock" : x && x.ent.role === "state" ? "mdi:door" : "mdi:window-shutter"}"></ha-icon></span>`;
-    return `<button class="dwdm" data-act="dwinfo" data-id="${esc(x ? x.key : "")}" ${x ? `data-dwdev="${esc(x.key)}"` : ""} title="More info about ${esc(name)}">${icon}<span class="dwpt"><b>${esc(name)}</b><small>${sub}</small></span></button>`;
+    return `<button class="dwdm" data-act="dwinfo" data-id="${esc(x ? x.key : "")}" ${x ? `data-dwdev="${esc(x.key)}"` : ""} title="${dfH("ed.door.more_info_about", { name: esc(name) })}">${icon}<span class="dwpt"><b>${esc(name)}</b><small>${sub}</small></span></button>`;
   },
 
   /** Devices view: rooms (closed until opened), those with devices to connect first, "Other" last; a device row
    *  carries its room's openings as chips (the last one used first). */
   _dwDevicesHtml(rows, all, sugg) {
     const s = this.s, groups = new Map(), marks = this._dwMarks();
-    if (!rows.length) return `<p class="dwempty">No door or window sensors, shutters or locks on this plan. This step is optional: go on to ${dfGo("place", "Place devices")}.</p>`;
+    if (!rows.length) return `<p class="dwempty">${dfH("ed.door.no_door_or_window_sensors_shutters", { dfgo: dfGo("place", dfT("ed.g.place_devices")) })}</p>`;
     for (const x of rows.filter((q) => !q.skip)) {
       const k = x.room || "";
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(x);
     }
     const sugOf = new Map(sugg.map((g) => [g.key, g])), shaped = this._dwShaped().length > 0;
-    const keys = [...groups.keys()].sort((a, b) => !a - !b || groups.get(b).filter((x) => !x.on).length - groups.get(a).filter((x) => !x.on).length || this._dwRoomLabel(a).localeCompare(this._dwRoomLabel(b)));
+    const keys = [...groups.keys()].sort((a, b) => !a - !b || groups.get(b).filter((x) => !x.on).length - groups.get(a).filter((x) => !x.on).length || this._dwRoomLabel(a).localeCompare(this._dwRoomLabel(b), dfLocale()));
     // the chip's words: the name without this room (the icon says door / window / passage; D-21: no second arrow)
     const short = (q, room) => {
       const rn = this._roomName(room);
-      const t = this._dwName(q).replace(`${rn} ↔ `, "").replace(` ↔ ${rn}`, "").replace(`${rn} `, "");
+      const t = q.nm ? q.nm.replace(`${rn} `, "") : this._dwName(q, rn);
       return t.replace(/^[a-z]/, (c) => c.toUpperCase());
     };
     const row = (x) => {
       const o = x.on && this._dwGet(x.on), act = s.dwDev === x.key, g = sugOf.get(x.key);
       const icon = x.d ? this._avatarHtml(x.d) : `<span class="ico av"><ha-icon icon="mdi:window-shutter"></ha-icon></span>`;
-      const status = o ? `<span class="dwok">✓ ${esc(this._dwName(o))}</span>` : g ? `<span class="dwsug">Suggested: ${esc(this._dwName(g.op))}</span>` : "Not assigned";
+      const status = o ? `<span class="dwok">✓ ${esc(this._dwName(o))}</span>` : g ? `<span class="dwsug">${dfH("ed.door.suggested_3", { dwname: esc(this._dwName(g.op)) })}</span>` : dfT("ed.dev.not_assigned");
       let chips = "";
       if (!o) {
         // D-2: the room's openings, the recommended ones first (marked), then the others; "+ Its opening" when none is
@@ -1413,14 +1454,14 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         const last = (s.dwLast || {})[x.room], mine = x.room && shaped ? all.filter((q) => (q.a === x.room || q.b === x.room) && q.k !== "passage") : [];
         const rec = new Set(mine.filter((q) => this._dwRec(x.ent, q)).map((q) => q.id));
         const ops = mine.sort((p, q) => rec.has(q.id) - rec.has(p.id) || (g ? (q.id === g.op.id) - (p.id === g.op.id) : 0) || (q.id === last) - (p.id === last));
-        const chip = (q) => `<button class="dwchip ${g && g.op.id === q.id ? "sug" : rec.has(q.id) ? "rec" : ""}" data-act="dwchip" data-id="${esc(x.key)}" data-op="${esc(q.id)}" data-dwhl="${esc(q.id)}" title="Assign ${esc(x.name)} to ${this._dwMkTxt(marks, q.id)}${esc(this._dwName(q))}${rec.has(q.id) ? " (recommended)" : ""}"><ha-icon icon="${this._dwIcon(q)}"></ha-icon>${this._dwMk(marks, q.id)}${esc(short(q, x.room))}</button>`;
-        const add = rec.size ? "" : `<button class="dwchip add" data-act="dwaddfor" data-id="${esc(x.key)}" title="Add the door or window ${esc(x.name)} is on"><ha-icon icon="mdi:plus"></ha-icon>Its opening</button>`;
+        const chip = (q) => `<button class="dwchip ${g && g.op.id === q.id ? "sug" : rec.has(q.id) ? "rec" : ""}" data-act="dwchip" data-id="${esc(x.key)}" data-op="${esc(q.id)}" data-dwhl="${esc(q.id)}" title="${rec.has(q.id) ? dfH("ed.door.assign_to_recommended", { name: esc(x.name), dwmktxt: this._dwMkTxt(marks, q.id), dwname: esc(this._dwName(q)) }) : dfH("ed.door.assign_to", { name: esc(x.name), dwmktxt: this._dwMkTxt(marks, q.id), dwname: esc(this._dwName(q)) })}"><ha-icon icon="${this._dwIcon(q)}"></ha-icon>${this._dwMk(marks, q.id)}${esc(short(q, x.room))}</button>`;
+        const add = rec.size ? "" : `<button class="dwchip add" data-act="dwaddfor" data-id="${esc(x.key)}" title="${dfH("ed.door.add_the_door_or_window_is", { name: esc(x.name) })}"><ha-icon icon="mdi:plus"></ha-icon>${dfH("ed.door.its_opening")}</button>`;
         if (ops.length || add) chips = `<div class="dwchips">${ops.map(chip).join("")}${add}</div>`;
       }
       const fl = s.dwFlash && s.dwFlash.keys.includes(x.key) ? "dwfl" : "";
       return `<div class="row dwrow ${o ? "done" : "todo"} ${act ? "sel" : ""} ${fl}" draggable="true" data-dev="${esc(x.key)}" data-dwdev="${esc(x.key)}"${o ? ` data-dwhl="${esc(o.id)}"` : ""}><div class="dwr1"><span class="grip" aria-hidden="true"><ha-icon icon="mdi:drag-vertical"></ha-icon></span>
-        <button class="main" data-act="dwdev" data-id="${esc(x.key)}" title="${o ? "Show its door or window" : "Drag it onto its door or window on the plan, or choose one below"}">${icon}<span class="rtxt"><span class="rname">${esc(x.name)}</span><span class="rmeta"><span>${DW_ROLE[x.ent.role]} · ${status}</span></span></span></button>
-        ${o ? "" : `<button class="small" data-act="dwskip" data-id="${esc(x.key)}" title="Not on an opening: leaves this list (a gate, a mailbox…)" aria-label="${esc(x.name)} is not on an opening"><ha-icon icon="mdi:eye-off-outline"></ha-icon></button>`}</div>${chips}</div>`;
+        <button class="main" data-act="dwdev" data-id="${esc(x.key)}" title="${o ? dfT("ed.door.show_its_door_or_window") : dfT("ed.door.drag_it_onto_its_door_or")}">${icon}<span class="rtxt"><span class="rname">${esc(x.name)}</span><span class="rmeta"><span>${DW_ROLE[x.ent.role]} · ${status}</span></span></span></button>
+        ${o ? "" : `<button class="small" data-act="dwskip" data-id="${esc(x.key)}" title="${dfH("ed.door.not_on_an_opening_leaves_this")}" aria-label="${dfH("ed.door.is_not_on_an_opening", { name: esc(x.name) })}"><ha-icon icon="mdi:eye-off-outline"></ha-icon></button>`}</div>${chips}</div>`;
     };
     const html = keys.map((k) => {
       // 0.15.16 (D-28): with the suggestions open, their devices are listed there only; the room line counts them
@@ -1428,13 +1469,13 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       const list = all0.filter((x) => !inSug.includes(x)), gk = `dwr:${k || "-"}`, left = list.filter((x) => !x.on).length;
       const open = s.collapsed[gk] === false;
       // R-1 (rule 27): the Device Explorer's room row: the room's tile, "N to assign" on the right, done in green below
-      const sub = [!left && !inSug.length ? `<span class="allok">all assigned ✓</span>` : "", inSug.length ? `${inSug.length} in the suggestions above` : ""].filter(Boolean).join(" · ");
+      const sub = [!left && !inSug.length ? `<span class="allok">${dfH("ed.door.all_assigned_2")}</span>` : "", inSug.length ? dfT("ed.door.in_the_suggestions_above", { n: inSug.length }) : ""].filter(Boolean).join(" · ");
       if (!list.length && !inSug.length) return "";
-      return `<div class="grp sec">${this._gheadHtml(gk, open, { icon: k ? this._roomTile(k) : `<span class="gico"><ha-icon icon="mdi:help-circle-outline"></ha-icon></span>`, name: this._dwRoomLabel(k), sub, count: left ? `<span class="lpill">${left} to assign</span>` : "", room: k })}${open ? list.sort((p, q) => !!p.on - !!q.on).map(row).join("") : ""}</div>`;
+      return `<div class="grp sec">${this._gheadHtml(gk, open, { icon: k ? this._roomTile(k) : `<span class="gico"><ha-icon icon="mdi:help-circle-outline"></ha-icon></span>`, name: this._dwRoomLabel(k), sub, count: left ? `<span class="lpill">${dfH("ed.door.to_assign_2", { left })}</span>` : "", room: k })}${open ? list.sort((p, q) => !!p.on - !!q.on).map(row).join("") : ""}</div>`;
     }).join("");
     // "not on an opening": the devices the user took out of the list, to bring back
     const sk = rows.filter((x) => x.skip), skOpen = s.collapsed["dwr:skip"] === false;
-    const skHtml = sk.length ? `<div class="grp sec">${this._gheadHtml("dwr:skip", skOpen, { icon: `<span class="gico"><ha-icon icon="mdi:eye-off-outline"></ha-icon></span>`, name: "Not on an opening", sub: `${sk.length} device${sk.length === 1 ? "" : "s"}` })}${skOpen ? sk.map((x) => `<div class="row todo faded"><span class="grip"></span><span class="main" style="cursor:default"><span class="rtxt"><span class="rname">${esc(x.name)}</span><span class="rmeta"><span>${DW_ROLE[x.ent.role]}</span></span></span></span><button class="small rtxtbtn" data-act="dwunskip" data-id="${esc(x.key)}">Bring back</button></div>`).join("") : ""}</div>` : "";
+    const skHtml = sk.length ? `<div class="grp sec">${this._gheadHtml("dwr:skip", skOpen, { icon: `<span class="gico"><ha-icon icon="mdi:eye-off-outline"></ha-icon></span>`, name: dfT("ed.g.not_on_an_opening"), sub: dfT("ed.door.devices", { n: sk.length }) })}${skOpen ? sk.map((x) => `<div class="row todo faded"><span class="grip"></span><span class="main" style="cursor:default"><span class="rtxt"><span class="rname">${esc(x.name)}</span><span class="rmeta"><span>${DW_ROLE[x.ent.role]}</span></span></span></span><button class="small rtxtbtn" data-act="dwunskip" data-id="${esc(x.key)}">${dfH("ed.door.bring_back")}</button></div>`).join("") : ""}</div>` : "";
     return html + skHtml;
   },
 
@@ -1450,25 +1491,25 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       add(a || b || "", o);
       if (a && b && a !== b) add(b, o);
     }
-    const addBtn = `<div class="dwadd"><button class="btn" data-act="dwadd"><ha-icon icon="mdi:plus"></ha-icon>Opening</button><small>Add a door or window DF didn't find</small></div>`;
-    if (!all.length) return `${addBtn}<p class="dwempty">No doors or windows yet. ${this._dwShaped().length ? "Add them with + Opening." : `Shape your rooms in ${dfGo("rooms", "Mark rooms")} and DF finds them, or add them with + Opening.`}</p>`;
+    const addBtn = `<div class="dwadd"><button class="btn" data-act="dwadd"><ha-icon icon="mdi:plus"></ha-icon>${dfH("ed.door.opening")}</button><small>${dfH("ed.guide.add_a_door_or_window_df")}</small></div>`;
+    if (!all.length) return `${addBtn}<p class="dwempty">${this._dwShaped().length ? dfH("ed.door.no_doors_or_windows_yet_add") : dfH("ed.door.no_doors_or_windows_yet_shape", { dfgo: dfGo("rooms", dfT("ed.g.mark_rooms")) })}</p>`;
     const sel = String(s.sel || "").slice(3), marks = this._dwMarks();
     // R-2 (John 15:56, rule 27): a room says whether there is anything to do, as in the Devices view: "N to assign" on
     // the right, "all assigned ✓" in green; a room without any door or window device is quiet and last
     const devs = this._dwDevices().filter((x) => !x.skip), work = (k) => devs.filter((x) => (x.room || "") === k);
     const toDo = (k) => work(k).filter((x) => !x.on).length;
-    const keys = [...groups.keys()].sort((a, b) => !work(a).length - !work(b).length || toDo(b) - toDo(a) || !a - !b || this._dwRoomLabel(a).localeCompare(this._dwRoomLabel(b)));
+    const keys = [...groups.keys()].sort((a, b) => !work(a).length - !work(b).length || toDo(b) - toDo(a) || !a - !b || this._dwRoomLabel(a).localeCompare(this._dwRoomLabel(b), dfLocale()));
     const row = (o) => {
       const n = (o.c || []).length, done = this._dwDone1(o);
-      const st = done ? `<span class="rst ok" title="Assigned">✓</span>` : n ? `<span class="dwbdg chk dwchkrow" title="Assigned. Check what it is in its card">Check</span>` : "";
-      return `<div class="row ${n ? "done" : "todo"} ${sel === o.id ? "sel" : ""}" data-dwhl="${esc(o.id)}"><span class="grip"></span><button class="main" data-act="dwsel" data-id="${esc(o.id)}"><span class="ico av"><ha-icon icon="${this._dwIcon(o)}"></ha-icon></span><span class="rtxt"><span class="rname">${this._dwMk(marks, o.id)}${esc(this._dwName(o))}</span><span class="rmeta"><span>${n ? `${n} device${n === 1 ? "" : "s"}` : "No device"} · ${o.found ? "yours" : "found by DF"}</span></span></span>${st}</button><button class="small rgo" data-act="dwsel" data-id="${esc(o.id)}" aria-label="Open ${esc(this._dwName(o))}">›</button></div>`;
+      const st = done ? `<span class="rst ok" title="${dfH("ed.door.assigned")}">✓</span>` : n ? `<span class="dwbdg chk dwchkrow" title="${dfH("ed.door.assigned_check_what_it_is_in_2")}">${dfH("ed.door.check_2")}</span>` : "";
+      return `<div class="row ${n ? "done" : "todo"} ${sel === o.id ? "sel" : ""}" data-dwhl="${esc(o.id)}"><span class="grip"></span><button class="main" data-act="dwsel" data-id="${esc(o.id)}"><span class="ico av"><ha-icon icon="${this._dwIcon(o)}"></ha-icon></span><span class="rtxt"><span class="rname">${this._dwMk(marks, o.id)}${esc(this._dwName(o))}</span><span class="rmeta"><span>${n ? dfT("ed.door.devices", { n }) : dfT("ed.door.no_device")} · ${o.found ? dfT("ed.door.yours") : dfT("ed.door.found_by_df_2")}</span></span></span>${st}</button><button class="small rgo" data-act="dwsel" data-id="${esc(o.id)}" aria-label="${dfH("ed.door.open_2", { dwname: esc(this._dwName(o)) })}">›</button></div>`;
     };
     return addBtn + keys.map((k) => {
       const list = groups.get(k).sort((p, q) => (q.c || []).length - (p.c || []).length || !!q.found - !!p.found), gk = `dwo:${k || "-"}`;
       const open = s.collapsed[gk] === false, nW = work(k).length, left = toDo(k);
-      const cnt = list.length === 1 ? "1 door or window" : `${list.length} doors &amp; windows`;
-      const sub = !nW ? `${cnt} · no devices` : left ? cnt : `${cnt} · <span class="allok">all assigned ✓</span>`;
-      return `<div class="grp sec ${nW ? "" : "quiet"}">${this._gheadHtml(gk, open, { icon: k ? this._roomTile(k) : `<span class="gico"><ha-icon icon="mdi:help-circle-outline"></ha-icon></span>`, name: this._dwRoomLabel(k), sub, count: left ? `<span class="lpill">${left} to assign</span>` : "", room: k })}${open ? list.map(row).join("") : ""}</div>`;
+      const cnt = dfH("ed.door.doors_and_amp_windows", { n: list.length });
+      const sub = !nW ? dfT("ed.door.no_devices", { cnt }) : left ? cnt : `${cnt} · <span class="allok">${dfH("ed.door.all_assigned_2")}</span>`;
+      return `<div class="grp sec ${nW ? "" : "quiet"}">${this._gheadHtml(gk, open, { icon: k ? this._roomTile(k) : `<span class="gico"><ha-icon icon="mdi:help-circle-outline"></ha-icon></span>`, name: this._dwRoomLabel(k), sub, count: left ? `<span class="lpill">${dfH("ed.door.to_assign_2", { left })}</span>` : "", room: k })}${open ? list.map(row).join("") : ""}</div>`;
     }).join("");
   },
 
@@ -1478,24 +1519,26 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const s = this.s, o = this._dwGet(id);
     if (!o) return "";
     const width = this._distM({ x: o.x1, y: o.y1 }, { x: o.x2, y: o.y2 });
-    const rooms = [o.a, o.b].filter(Boolean).map((r) => (r === "out" ? "Outside" : this._roomName(r)));
-    const sub = [rooms.join(" ↔ "), width ? `${width.toFixed(2)} m` : "", o.found ? "yours" : "found by DF"].filter(Boolean).join(" · ");
+    const rooms = [o.a, o.b].filter(Boolean).map((r) => (r === "out" ? dfT("ed.door.outside") : this._roomName(r)));
+    const sub = [rooms.join(" ↔ "), width ? `${dfNum(width, 2)} ${dfT("ed.g.m")}` : "", o.found ? dfT("ed.door.yours") : dfT("ed.door.found_by_df_2")].filter(Boolean).join(" · ");
     const known = this._dwKnown(o), kindW = (known && DW_WORD[o.k]) || "opening";
     // D-12: the name with DF's pen; edited in place (Enter / ✓ saves, Esc cancels, empty = the automatic name)
     const name = s.dwRename === id
-      ? `<span class="dwren"><input id="dwrenin" class="dwrenin" value="${esc(o.nm || this._dwName(o))}" maxlength="64" aria-label="Name"><button class="small" data-act="dwrenok" title="Save" aria-label="Save the name">${SVG.check}</button></span>`
-      : `<b class="iname">${esc(this._dwName(o))}<button class="dwpen" data-act="dwren" title="Rename" aria-label="Rename ${esc(this._dwName(o))}"><ha-icon class="wpen" icon="mdi:pencil-outline"></ha-icon></button></b>`; // D-27: the pen of "What is it?" right after the name
+      ? `<span class="dwren"><input id="dwrenin" class="dwrenin" value="${esc(o.nm || this._dwName(o))}" maxlength="64" aria-label="${dfH("ed.door.name")}"><button class="small" data-act="dwrenok" title="${dfH("ed.door.save")}" aria-label="${dfH("ed.door.save_the_name")}">${SVG.check}</button></span>`
+      : `<b class="iname">${esc(this._dwName(o))}<button class="dwpen" data-act="dwren" title="${dfH("ed.door.rename")}" aria-label="${dfH("ed.door.rename_2", { dwname: esc(this._dwName(o)) })}"><ha-icon class="wpen" icon="mdi:pencil-outline"></ha-icon></button></b>`; // D-27: the pen of "What is it?" right after the name
     const head = this._ihead({ icon: `<ha-icon icon="${this._dwIcon(o)}"></ha-icon>`, name, sub: esc(sub), quick: [] });
     // 0.15.16 (D-32): on the wall or not, in "What it is" (choices first, then the action on its own row, 0.14.9.4 #5);
     // nothing when the picture isn't read yet. The words of the device inspector's Snap to wall (05b).
     const onW = this._dwOnWall(o);
-    const posRow = onW == null ? "" : `<div class="dwpos"><span class="dwposl">${onW ? `<span class="onwall">${SVG.check}On the wall</span>` : `<span class="dwoff">Not on a wall</span><small>Snap this ${kindW} to the wall for proper visualisations in your cards and dashboards.</small>`}</span>${onW ? "" : `<button class="btn" data-act="dwsnap" title="Move it into the middle of the nearest wall">${SVG.magnet}Snap to wall</button>`}</div>`;
+    const posRow = onW == null ? "" : `<div class="dwpos"><span class="dwposl">${onW ? `<span class="onwall">${dfH("ed.dev.on_the_wall", { check: SVG.check })}</span>` : `<span class="dwoff">${dfH("ed.door.not_on_a_wall")}</span><small>${dfH("ed.door.snap_this_to_the_wall_for", { sel: kindW })}</small>`}</span>${onW ? "" : `<button class="btn" data-act="dwsnap" title="${dfH("ed.door.move_it_into_the_middle_of")}">${dfH("ed.dev.snap_to_wall", { magnet: SVG.magnet })}</button>`}</div>`;
     // D-30: the rooms it joins, changeable (a select per side, Outside included)
-    const opts = (v) => [["", "—"], ...this._dwShaped().map((r) => [r, this._roomName(r)]), ["out", "Outside"]].map(([k, l]) => `<option value="${esc(k)}" ${k === (v || "") ? "selected" : ""}>${esc(l)}</option>`).join("");
-    const roomRow = o.id.startsWith("u:") ? "" : `<div class="dwrooms"><span>Joins</span><select data-act="dwroom" data-side="a" aria-label="First room">${opts(o.a)}</select><span aria-hidden="true">↔</span><select data-act="dwroom" data-side="b" aria-label="Second room">${opts(o.b)}</select></div>`;
+    // JN-1 (John 15 Dec 13:04): a room kept here that has no shape (now) stays in the list, so it never shows as "—"
+    const shp = this._dwShaped(), kept = [o.a, o.b].filter((r, i, l) => r && r !== "out" && !shp.includes(r) && l.indexOf(r) === i);
+    const opts = (v) => [["", "—"], ...shp.map((r) => [r, this._roomName(r)]), ...kept.map((r) => [r, dfT("ed.door.no_shape", { roomname: this._roomName(r) })]), ["out", dfT("ed.door.outside")]].map(([k, l]) => `<option value="${esc(k)}" ${k === (v || "") ? "selected" : ""}>${esc(l)}</option>`).join("");
+    const roomRow = o.id.startsWith("u:") ? "" : `<div class="dwrooms"><span>${dfH("ed.door.joins")}</span><select data-act="dwroom" data-side="a" aria-label="${dfH("ed.door.first_room")}">${opts(o.a)}</select><span aria-hidden="true">↔</span><select data-act="dwroom" data-side="b" aria-label="${dfH("ed.door.second_room")}">${opts(o.b)}</select></div>`;
     // S-1 (P3): assigned one at a time, DF's guess of what it is waits for the user: "Looks right" confirms it
-    const okRow = (o.c || []).length && !this._dwDone1(o) && known && o.k !== "passage" ? `<div class="dwok1"><span>Is this right?</span><button class="btn primary" data-act="dwset" data-f="ok">Looks right</button></div>` : "";
-    const kinds = `${this._dwWhatHtml(o, known)}${okRow}${posRow}<p class="fhelp">You can adjust the size and position of this ${kindW} directly on the plan: drag it to move it, and its round ends to fit it.</p>${roomRow}`;
+    const okRow = (o.c || []).length && !this._dwDone1(o) && known && o.k !== "passage" ? `<div class="dwok1"><span>${dfH("ed.door.is_this_right")}</span><button class="btn primary" data-act="dwset" data-f="ok">${dfH("ed.door.looks_right")}</button></div>` : "";
+    const kinds = `${this._dwWhatHtml(o, known)}${okRow}${posRow}<p class="fhelp">${dfH("ed.door.you_can_adjust_the_size_and", { sel: kindW })}</p>${roomRow}`;
     const rows = this._dwDevices(), drawn = this._dwDrawn(o);
     // S-1: its devices in their groups (the same component as an opened suggestion)
     const devs = (o.c || []).length && o.k !== "passage" ? this._dwGroupsHtml(o, this._dwItems(o), "card") : "";
@@ -1506,17 +1549,17 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const q = o.k === "passage" ? "" : String(s.dwQ || "").trim().toLowerCase();
     const found = q ? this._dwSearch(q, id) : null;
     const avail = o.k === "passage" ? [] : found || rows.filter((x) => !x.skip && !x.on && (s.dwOther || inRoom(x)));
-    const plus = avail.map((x) => `<div class="prt dwprt">${this._dwDevMain(x, x.name, found ? `${esc(x.ent.eid)}${x.on ? ` · on ${esc(this._dwName(this._dwGet(x.on)))}` : ""}` : `${DW_ROLE[x.ent.role]}${s.dwOther && !inRoom(x) ? ` · ${esc(this._dwRoomLabel(x.room))}` : ""}`)}<button class="small dwplus" data-act="dwplus" data-id="${esc(x.key)}" title="${x.on ? "Move it here" : "Assign"} ${esc(x.name)}" aria-label="Assign ${esc(x.name)}">+</button></div>`).join("");
+    const plus = avail.map((x) => `<div class="prt dwprt">${this._dwDevMain(x, x.name, found ? `${esc(x.ent.eid)}${x.on ? ` · ${dfT("ed.door.on", { dwname: esc(this._dwName(this._dwGet(x.on))) })}` : ""}` : `${DW_ROLE[x.ent.role]}${s.dwOther && !inRoom(x) ? ` · ${esc(this._dwRoomLabel(x.room))}` : ""}`)}<button class="small dwplus" data-act="dwplus" data-id="${esc(x.key)}" title="${x.on ? dfT("ed.door.move_it_here") : dfT("ed.door.assign")} ${esc(x.name)}" aria-label="${dfH("ed.door.assign_2", { name: esc(x.name) })}">+</button></div>`).join("");
     const others = rows.some((x) => !x.on && !x.skip && !inRoom(x));
-    const search = o.k === "passage" ? "" : `<label class="sbox dwsbox"><ha-icon icon="mdi:magnify"></ha-icon><input class="search" id="dwq" type="search" placeholder="Name, room, model or entity…" value="${esc(s.dwQ || "")}" aria-label="Search devices and entities"></label>`;
-    const none = o.k === "passage" ? "A passage is open floor: nothing to assign. A door there? Choose Door above." : q ? "No device with this name." : s.dwOther ? "Every door or window device is assigned." : "No device of this room left to assign.";
+    const search = o.k === "passage" ? "" : `<label class="sbox dwsbox"><ha-icon icon="mdi:magnify"></ha-icon><input class="search" id="dwq" type="search" placeholder="${dfH("ed.side.name_room_model_or_entity")}" value="${esc(s.dwQ || "")}" aria-label="${dfH("ed.side.search_devices_and_entities")}"></label>`;
+    const none = o.k === "passage" ? dfT("ed.door.a_passage_is_open_floor_nothing") : q ? dfT("ed.door.no_device_with_this_name") : s.dwOther ? dfT("ed.door.every_door_or_window_device_is") : dfT("ed.door.no_device_of_this_room_left");
     const nC = (o.c || []).length;
     const secs = [
-      this._isec("dwkind", { title: "What it is", sum: this._dwSum(o), icon: this._dwIcon(o), body: kinds, def: !this._dwDone1(o) }), // O-11, S-1: open until confirmed
-      this._isec("dwdev", { title: "Assigned devices", sum: nC ? `${nC} device${nC === 1 ? "" : "s"}` : "None yet", icon: "mdi:link-variant", def: nC > 0, body: devs ? `${devs}<p class="fhelp" style="margin-top:6px">${dfTerms("Each device keeps its own place on the plan. Refine it in Place devices.")}</p>` : `<p class="fhelp">Assign a device below, or drag one onto this ${kindW} on the plan.</p>${noDev}` }),
-      this._isec("dwav", { title: "Available to assign", sum: q ? `${avail.length} found` : s.dwOther ? `${avail.length} available` : `${avail.length} in this room`, icon: "mdi:plus-circle-outline", def: avail.length > 0 || !!q, body: `${search}${plus || `<p class="fhelp">${none}</p>`}${o.k !== "passage" && !q && (others || s.dwOther) ? `<button class="link" data-act="dwother">${s.dwOther ? "Only this room's devices" : "See all available devices"}</button>` : ""}` }),
+      this._isec("dwkind", { title: dfT("ed.door.what_it_is"), sum: this._dwSum(o), icon: this._dwIcon(o), body: kinds, def: !this._dwDone1(o) }), // O-11, S-1: open until confirmed
+      this._isec("dwdev", { title: dfT("ed.door.assigned_devices"), sum: nC ? dfT("ed.door.devices", { n: nC }) : dfT("ed.door.none_yet"), icon: "mdi:link-variant", def: nC > 0, body: devs ? `${devs}<p class="fhelp" style="margin-top:6px">${dfTerms(dfT("ed.door.each_device_keeps_its_own_place"))}</p>` : `<p class="fhelp">${dfH("ed.door.assign_a_device_below_or_drag", { sel: kindW })}</p>${noDev}` }),
+      this._isec("dwav", { title: dfT("ed.door.available_to_assign"), sum: q ? dfT("ed.door.found", { n: avail.length }) : s.dwOther ? dfT("ed.door.available", { n: avail.length }) : dfT("ed.door.in_this_room", { n: avail.length }), icon: "mdi:plus-circle-outline", def: avail.length > 0 || !!q, body: `${search}${plus || `<p class="fhelp">${none}</p>`}${o.k !== "passage" && !q && (others || s.dwOther) ? `<button class="link" data-act="dwother">${s.dwOther ? dfT("ed.door.only_this_room_s_devices") : dfT("ed.door.see_all_available_devices")}</button>` : ""}` }),
     ];
-    const foot = this._ifoot({ act: "dwremove", icon: "mdi:trash-can-outline", label: "Remove it", note: "It is no longer a door or window on the plan. Its devices stay where they are. Undo brings it back." });
+    const foot = this._ifoot({ act: "dwremove", icon: "mdi:trash-can-outline", label: dfT("ed.door.remove_it"), note: dfT("ed.door.it_is_no_longer_a_door") });
     return `<div class="details insp" data-dwop="${esc(id)}">${head}<div class="ibody">${drawn ? `<div class="dwpv">${this._dwPrevHtml(o)}</div>` : ""}${secs.join("")}</div>${foot}</div>`;
   },
 
@@ -1529,11 +1572,11 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const cands = this._dwAll().filter((q) => q.id !== o.id && (q.c || []).length && q.k !== "passage" && this._dwStore()[q.id])
       .map((q) => { const [x, y] = mid(q); return { q, d: Math.hypot(x - mx, y - my) - (same(q) ? 1000 : 0) }; })
       .sort((p, q) => p.d - q.d).map((x) => x.q);
-    const fo = `<div class="dwfld"><span>Shows the state of</span><select data-act="dwfo" aria-label="Shows the state of"><option value=""${o.fo ? "" : " selected"}>None</option>${cands.map((q) => `<option value="${esc(q.id)}"${o.fo === q.id ? " selected" : ""}>${esc(this._dwName(q))}</option>`).join("")}</select></div><p class="fhelp">${o.fo ? "It opens and closes on your dashboard with the one you chose." : "None: drawn as plans draw it (inside doors open, windows and outside doors closed)."}</p>`;
+    const fo = `<div class="dwfld"><span>${dfH("ed.door.shows_the_state_of")}</span><select data-act="dwfo" aria-label="${dfH("ed.door.shows_the_state_of")}"><option value=""${o.fo ? "" : " selected"}>${dfH("ed.door.none")}</option>${cands.map((q) => `<option value="${esc(q.id)}"${o.fo === q.id ? " selected" : ""}>${esc(this._dwName(q))}</option>`).join("")}</select></div><p class="fhelp">${o.fo ? dfT("ed.door.it_opens_and_closes_on_your") : dfT("ed.door.none_drawn_as_plans_draw_it")}</p>`;
     const chip = (f, v, on, l) => `<button class="${on ? "on" : ""}" data-act="dwset" data-f="${f}" data-v="${v}">${l}</button>`;
-    const sh = o.k === "passage" || o.k === "gate" ? "" : o.sh ? `<div class="dwfld"><span>Shutter, no device</span><button class="small" data-act="dwset" data-f="shman" data-v="del" title="No shutter" aria-label="Remove the shutter">✕</button></div><div class="lchips">${[["roller", "Roller"], ["sliding", "Sliding"], ["hinged", "Hinged"]].map(([v, l]) => chip("sht", v, o.sh.t === v, l)).join("")}</div>` : `<button class="link" data-act="dwset" data-f="shman" data-v="add">+ Add a shutter without a device</button>`;
-    const cv = o.k !== "window" && o.k !== "door" ? "" : o.cv ? `<div class="dwfld"><span>Inside, no device</span><button class="small" data-act="dwset" data-f="cvman" data-v="del" title="Nothing inside" aria-label="Remove the inside covering">✕</button></div><div class="lchips">${chip("cvt", "curtain", o.cv.t === "curtain", "Curtain")}${chip("cvt", "roller", o.cv.t === "roller", "Roller")}</div>` : `<button class="link" data-act="dwset" data-f="cvman" data-v="add">+ Add a curtain or roller without a device</button>`;
-    return `<div class="dwnodev">${cands.length ? fo : ""}${sh ? `<div>${sh}</div>` : ""}${cv ? `<div>${cv}</div>` : ""}${o.sh || o.cv ? `<p class="fhelp">Without a device it is drawn fully open.</p>` : ""}</div>`;
+    const sh = o.k === "passage" || o.k === "gate" ? "" : o.sh ? `<div class="dwfld"><span>${dfH("ed.door.shutter_no_device")}</span><button class="small" data-act="dwset" data-f="shman" data-v="del" title="${dfH("ed.door.no_shutter")}" aria-label="${dfH("ed.door.remove_the_shutter")}">✕</button></div><div class="lchips">${[["roller", dfT("ed.door.roller")], ["sliding", dfT("ed.door.sliding")], ["hinged", dfT("ed.door.hinged")]].map(([v, l]) => chip("sht", v, o.sh.t === v, l)).join("")}</div>` : `<button class="link" data-act="dwset" data-f="shman" data-v="add">+ ${dfH("ed.door.add_a_shutter_without_a_device")}</button>`;
+    const cv = o.k !== "window" && o.k !== "door" ? "" : o.cv ? `<div class="dwfld"><span>${dfH("ed.door.inside_no_device")}</span><button class="small" data-act="dwset" data-f="cvman" data-v="del" title="${dfH("ed.door.nothing_inside")}" aria-label="${dfH("ed.door.remove_the_inside_covering")}">✕</button></div><div class="lchips">${chip("cvt", "curtain", o.cv.t === "curtain", dfT("ed.door.curtain"))}${chip("cvt", "roller", o.cv.t === "roller", dfT("ed.door.roller"))}</div>` : `<button class="link" data-act="dwset" data-f="cvman" data-v="add">+ ${dfH("ed.door.add_a_curtain_or_roller_without")}</button>`;
+    return `<div class="dwnodev">${cands.length ? fo : ""}${sh ? `<div>${sh}</div>` : ""}${cv ? `<div>${cv}</div>` : ""}${o.sh || o.cv ? `<p class="fhelp">${dfH("ed.door.without_a_device_it_is_drawn")}</p>` : ""}</div>`;
   },
 
   /** A new opening proposed by DF (a device dropped where there was none, or + Opening): nothing is created before
@@ -1543,10 +1586,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (!nw) return "";
     const row = nw.key && this._dwDevices().find((x) => x.key === nw.key);
     const room = nw.a && nw.a !== "out" ? this._roomName(nw.a) : "";
-    const head = this._ihead({ icon: `<ha-icon icon="mdi:plus"></ha-icon>`, name: `<b class="iname">New opening</b>`, sub: esc(room), quick: [] });
+    const head = this._ihead({ icon: `<ha-icon icon="mdi:plus"></ha-icon>`, name: `<b class="iname">${dfH("ed.door.new_opening_2")}</b>`, sub: esc(room), quick: [] });
     const kinds = `<div class="lchips">${DW_KINDS.map(([k, l]) => `<button class="${nw.k === k ? "on" : ""}" data-act="dwnewkind" data-k="${k}">${l}</button>`).join("")}</div>`;
-    const txt = row ? `DF didn't find an opening here. Add one for ${nm(row.name)}?` : "Add a door or window here?";
-    return `<div class="details insp">${head}<div class="ibody"><div class="dwnew"><p>${txt}</p>${kinds}<p class="fhelp">Drag the round ends on the plan to match the opening.</p>
-      <div class="dwnewb"><button class="btn" data-act="dwnewcancel">Cancel</button><button class="btn primary" data-act="dwnewok">${row ? "Create &amp; assign" : "Create"}</button></div></div></div></div>`;
+    const txt = row ? dfT("ed.door.df_didn_t_find_an_opening", { name: nm(row.name) }) : dfT("ed.door.add_a_door_or_window_here");
+    return `<div class="details insp">${head}<div class="ibody"><div class="dwnew"><p>${txt}</p>${kinds}<p class="fhelp">${dfH("ed.door.drag_the_round_ends_on_the")}</p>
+      <div class="dwnewb"><button class="btn" data-act="dwnewcancel">${dfH("ed.door.cancel")}</button><button class="btn primary" data-act="dwnewok">${row ? dfH("ed.g.create_and_assign") : dfT("ed.door.create")}</button></div></div></div></div>`;
   },
 });

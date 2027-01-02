@@ -211,6 +211,7 @@ class Home:
             "to": to,
             # 0.15.9: what the reading of the picture found between two rooms
             "read_links": payload.get("links") or [],
+            "payload": payload,
         }
         # Rooms with a drawn shape (the only ones whose walls we know); pins alone give a room's place.
         for aid, a in payload["areas"].items():
@@ -694,6 +695,47 @@ class Home:
             ]
         }
 
+    def _asked(self, room: str | None) -> tuple[set[str] | None, dict[str, Any] | None]:
+        """The areas of a room asked about (None = all), or the answer when there is no such room."""
+        if not room:
+            return None, None
+        hits = self.find_rooms(room)
+        if not hits:
+            return None, {"error": f"No room called “{room}” on the floorplan.", "rooms": self.room_names()}
+        return {r["area_id"] for r in hits}, None
+
+    def thermal(self, room: str | None = None, month: str | None = None) -> dict[str, Any]:
+        """TB27: how the rooms keep their warmth, from the home's own history."""
+        areas, miss = self._asked(room)
+        if miss or self.data.thermal is None:
+            return miss or {"error": "Thermal behaviour is not available."}
+        res = self.data.thermal.facts(month, self.exposed)
+        if "error" in res:
+            return res
+        rooms = [{"room": self.room_name(a), **f} for a, f in res.pop("rooms").items() if areas is None or a in areas]
+        if not rooms:
+            res["note"] = "Not enough measurements yet."
+        return {**res, "about": "Measured in this home, not a grade of its insulation. Compare rooms only at the same outside temperature.", "rooms": rooms}
+
+    def light_levels(self, room: str | None = None) -> dict[str, Any]:
+        """TB27: how light the rooms are."""
+        areas, miss = self._asked(room)
+        if miss or self.data.levels is None:
+            return miss or {"error": "Light levels are not available."}
+        facts, lux = self.data.levels.facts(self), self.data.levels.sensors(self)
+        out: dict[str, Any] = {"about": "Levels (dark, moderate, bright) are estimates from the lights on the floorplan. Only light_sensors are measured."}
+        sun = self.hass.states.get("sun.sun")
+        if sun and sun.state == "above_horizon":
+            out["daylight"] = "It is day. Daylight is not counted in the levels, so a room can be lighter than they say."
+        out["rooms"] = [
+            {"room": self.room_name(a), **facts.get(a, {}), **({"light_sensors": lux[a]} if a in lux else {})}
+            for a in sorted({*facts, *lux}, key=lambda a: self.room_name(a) or "")
+            if areas is None or a in areas
+        ]
+        if not facts:
+            out["note"] = "The levels are not worked out yet: open the floorplan dashboard once as an administrator. The floor must be measured."
+        return out
+
     def _rooms_of(self, P: dict[str, Any]) -> list[dict[str, Any]]:
         """A plan's rooms, without shape-less copies of rooms drawn on another plan."""
         return sorted((r for r in P["rooms"].values() if any(r is x for x in self.rooms.get(r["area_id"], []))), key=lambda r: r["name"])
@@ -999,6 +1041,21 @@ def summary(hass: HomeAssistant, data: FloorplanData) -> str:
     return "; ".join(parts)
 
 
+def _climate_lines(home: Home, aid: str, therm: dict[str, Any], light: dict[str, Any]) -> list[str]:
+    """TB27: a room's thermal behaviour and light level as plain lines."""
+    out = []
+    t = therm.get(aid) or {}
+    for key, words in (("cools_without_heating", "Without heating"), ("warms_with_heating", "With heating"), ("cools_with_ac", "With AC"), ("warms_without_ac", "Without AC")):
+        if rows := t.get(key):
+            out.append(f"- {words} (last 30 days): " + "; ".join(f"{q['change']}" + (f" at {q['outside']} outside" if q.get("outside") else "" if key == "cools_with_ac" else f" by {q['by']}") for q in rows))
+    if lv := light.get(aid):
+        line = f"- Light (an estimate): {lv['with_all_lights_on_at_night']} with all lights on at night"
+        if spot := lv.get("darkest_spot"):
+            line += f"; darkest spot {spot['where']}"
+        out.append(line)
+    return out
+
+
 def markdown(home: Home, plan_id: str, version: str, when: str) -> str | None:
     """0.13.9.10: one plan as plain text for an AI chat or another agent's prompt: the same facts as the tools."""
     P = next((x for x in home.plans if x["id"] == plan_id), None)
@@ -1017,6 +1074,8 @@ def markdown(home: Home, plan_id: str, version: str, when: str) -> str | None:
     ]
     if rooms:
         out += ["## How the rooms connect", "", home._floor_summary(P), "", "## Rooms", ""]
+    therm = (home.data.thermal.facts(None, home.exposed) if home.data.thermal else {}).get("rooms") or {}
+    light = home.data.levels.facts(home) if home.data.levels else {}
     for r in rooms:
         f = home.room_facts(r, with_devices=True)
         out.append(f"### {f['room']}")
@@ -1043,6 +1102,7 @@ def markdown(home: Home, plan_id: str, version: str, when: str) -> str | None:
             out.append("- Shares only a wall (no way through) with: " + ", ".join(
                 w["room"] + (f" ({w['direction']})" if w.get("direction") else "") for w in f["shares_a_wall_with"]
             ))
+        out += _climate_lines(home, r["area_id"], therm, light)
         if f.get("devices"):
             out.append("- Devices:")
             out += [f"  - {d['name']}: {d['where']}" + (" (approximate)" if d.get("approximate") else "") for d in f["devices"]]

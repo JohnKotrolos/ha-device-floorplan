@@ -10,5 +10,3 @@ if (!window.customCards.some((c) => c.type === "device-floorplan-card")) {
     documentationURL: "https://johnkotrolos.github.io/ha-device-floorplan/reference/card",
   });
 }
-
-export {};

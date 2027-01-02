@@ -28,6 +28,10 @@ The Property page lists your house's floors, other buildings and **Views** (side
 
 **One home for every room:** a room that appears on two plans (on the detailed site plan and on the house floorplan, say) belongs to one of them. Its devices go with it. The builder asks where each shared room belongs.
 
+## Outside temperature
+
+**Manage property → Outside temperature**: the thermometer or weather service all plans of the property use. See [Outside temperature](/using/heating#outside-temperature).
+
 ## On the cards
 
 - **Floorplan card:** the floor rail shows the site plan, the house's floors, other buildings and the views. **Floor when the card opens** (card editor) chooses where it starts. With Option 2 and 3 the site plan can also show the **house picture** on top, at the strength you choose (card editor → Look, viewers switch it under Layers).

@@ -1,9 +1,11 @@
+import { DF_TAPS, dfSettingsLang } from "./00-head.js";
 import { OVERLAYS, OVERLAY_ORDER, RP_SKIP, floorLabel, lsGet, lsSet } from "./00-head.js";
 import { dfLangOf, dfT } from "../i18n/i18n.js";
 import { CARD_STATE, NIGHT_DEFAULT, isPower, planSensors, timesFactor } from "./02-night-look.js";
 
 class DeviceFloorplanCard extends HTMLElement {
-  static getConfigElement() {
+  static async getConfigElement() {
+    await dfSettingsLang();
     return document.createElement("device-floorplan-card-editor");
   }
 
@@ -62,7 +64,7 @@ class DeviceFloorplanCard extends HTMLElement {
     const first = !this._hass;
     this._live = hass;
     // 0.11.1 Home Replay: while replaying, the card sees Home Assistant as it was at the replay time.
-    this._hass = this._rpT() != null ? this._rpHass() : hass;
+    this._hass = this._rpT() != null ? this._rpHass() : this._dimHass(hass);
     if (first) this._subscribe();
     if (!this._floorSure) this._pickFloor(); // the property's floors are known once Home Assistant is
     this._update();
@@ -99,16 +101,28 @@ class DeviceFloorplanCard extends HTMLElement {
   }
 
   connectedCallback() {
+    // DN-1: the card editor's Day / Live / Night preview reaches the card in HA's preview
+    if (!this._onDnPv) {
+      this._onDnPv = (e) => { if (this.preview) this._dnPreviewSet(e.detail && e.detail.mode); };
+      window.addEventListener("dfc-dn-preview", this._onDnPv);
+    }
+    if (!this._onDim) window.addEventListener("dfc-dim", (this._onDim = () => this._update(true))); // CD59: a lamp's last brightness was read
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       const root = this.shadowRoot;
       this._zoomBind(root); // 0.14.9.41: pinch-to-zoom and pan (zoom: true)
       root.addEventListener("click", (e) => this._onClick(e));
       root.addEventListener("input", (e) => this._onInput(e));
+      root.addEventListener("pointerdown", (e) => this._llDown(e), true); // CD17: drag the tried light
       root.addEventListener("contextmenu", (e) => {
-        const t = e.target.closest && e.target.closest("[data-k],[data-appl],[data-airent],[data-bh],[data-touch],[data-oplk],[data-op]");
-        if (!t) return;
+        // CD61: no browser menu on the card, except in a text field, on a link or on selected text
+        const el = e.target.closest ? e.target : null, sel = (root.getSelection || document.getSelection).call(root.getSelection ? root : document);
+        if (el && el.closest("input:not([type=range]):not([type=checkbox]),textarea,a[href],[contenteditable]")) return;
+        if (sel && !sel.isCollapsed && sel.anchorNode && root.contains(sel.anchorNode)) return;
         e.preventDefault();
+        const t = el && el.closest(DF_TAPS);
+        if (!t) return this._rightAway(el);
+        if (this._dimWaits()) return; // CD58: a finger holding a lamp; its long press runs when it lifts
         if (this._held || this._xOn) return; // a touch long press already did it
         this._holdEl(t);
       });
@@ -211,13 +225,18 @@ class DeviceFloorplanCard extends HTMLElement {
         this._xOn = false;
         if (e.button > 0) return;
         const inBox = e.target.closest && e.target.closest(".box");
-        this._pd = { x: e.clientX, y: e.clientY };
+        this._pd = { x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType !== "mouse" };
         if (inBox && e.pointerType !== "mouse" && !(this._zm && this._zm.z > 1.001)) this._armT = setTimeout(() => (this._xArm = true), 300); // zoomed: one finger pans
-        const t = e.target.closest && e.target.closest("[data-k],[data-appl],[data-airent],[data-bh],[data-touch],[data-oplk],[data-op]");
+        const t = e.target.closest && e.target.closest(DF_TAPS);
         if (!t) return;
         // A long press counts when the finger is lifted without having moved (moving = explore).
-        this._pd.t = t;
-        this._holdT = setTimeout(() => (this._pd && (this._pd.long = true)), 550);
+        this._pd.dim = this._dimAt(e, t);
+        this._pd.t = this._pd.dim ? this._pd.dim.el : t;
+        this._holdT = setTimeout(() => {
+          if (!this._pd) return;
+          this._pd.long = true;
+          this._dimOpen(); // CD58: a dimmable lamp: hold, then sweep
+        }, 550);
       });
       root.addEventListener("pointermove", (e) => {
         if (e.pointerType === "mouse" && !this._pd) return this._hoverSoon(e.clientX, e.clientY);
@@ -252,7 +271,7 @@ class DeviceFloorplanCard extends HTMLElement {
       root.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && (this._popup || this._menu)) {
           this._popup = null;
-          this._menu = false;
+          this._menuShut();
           this._update(true);
         }
       });
@@ -287,6 +306,8 @@ class DeviceFloorplanCard extends HTMLElement {
 
   disconnectedCallback() {
     this._connected = false;
+    if (this._onDnPv) { window.removeEventListener("dfc-dn-preview", this._onDnPv); this._onDnPv = null; }
+    if (this._onDim) { window.removeEventListener("dfc-dim", this._onDim); this._onDim = null; }
     if (this._onWinResize) window.removeEventListener("resize", this._onWinResize);
     clearInterval(this._nightT);
     this._netTimer(false); // 0.11: no Network polling after the card is gone
@@ -428,7 +449,7 @@ class DeviceFloorplanCard extends HTMLElement {
     if (this._zm && !same) this._zm = { z: 1, x: 0, y: 0, n: 0 };
     this._floor = id;
     this._popup = null;
-    this._menu = false;
+    this._menuShut();
     this._pillUntil = Date.now() + 2500;
     if (this._config.remember_floor !== false) lsSet(`dfc_floor_${this._lsKey()}`, id);
     if (render) this._update(true);
@@ -526,11 +547,17 @@ class DeviceFloorplanCard extends HTMLElement {
 
   /** Default of a layer other than room names: as set in the card editor (Comfort: heatmap, readings, air flow). */
   _layerDefault(ov, name) {
+    if (name === "sunpath") return this._config.sun_moon === true; // SP-1: off until a viewer turns it on; on in the mobile card's landscape
+    // HT15: Radiators and Underfloor heating start from the old Heating tick (a viewer's choice kept)
+    if (name === "rads" || name === "ufh") return this._layerOn(ov, "heating", true);
+    if (ov === "comfort" && name === "thermal") return false; // TB13: off until turned on
     if (ov === "comfort") return this._ov("comfort")[{ heat: "heatmap", labels: "readings", air: "airflow", clim: "climate_shown" }[name] || name] !== false;
     if (ov === "security" && name === "all") return this._ov("security").show_quiet === true;
     if (ov === "energy") return { fill: true, flow: this._ov("energy").flow !== false }[name] ?? true;
     if ((ov === "live" || ov === "security") && name === "cams") return false;
     if (ov === "security" && name === "opleg") return false; // LG-1: the doors and windows legend, off until turned on
+    if (name === "levels" || name === "llsim" || name === "llrooms") return false;
+    if (name === "llsug") return true; // CD17: Lighting suggestions, on // CD9: Light levels, off until turned on; Live first
     if (name === "replay") return false; // 0.11.1 Home Replay (cards without a rail): off until a viewer turns it on
     if (ov === "network" && name === "pall") return false; // 0.13.9.4: only the nearest proxy's ring by default
     return true;
@@ -596,19 +623,23 @@ class DeviceFloorplanCard extends HTMLElement {
   _nightState() {
     const n = this._night();
     const hass = this._hass;
-    const sun = hass.states["sun.sun"];
+    // SP-1 (John 17 Dec 22:43): the sun worked out from the home's location and the time, so Replay follows it too
+    // (HA's history keeps whether the sun is up, not how high); sun.sun when the home has no location
+    const sun = this._sun();
     let mode = n.mode;
-    if (mode === "sun" && !(sun && sun.attributes && sun.attributes.elevation != null)) mode = "times";
+    if (mode === "sun" && !sun) mode = "times";
     let f = 0;
     let tint = null;
+    // DN-1: the card editor's Preview shows the night (or the day) whatever the mode, unless Day & night is off
+    if (this._dnPv && mode !== "off") return { f: this._dnPv === "night" ? 1 : 0, tint: null, mode };
     if (mode === "always") f = 1;
     else if (mode === "dark") f = hass.themes && hass.themes.darkMode ? 1 : 0;
     else if (mode === "sun") {
-      const e = Number(sun.attributes.elevation);
+      const e = sun.e;
       // #120: day until sunset, full night 6° below the horizon (civil dusk).
       f = e >= 0 ? 0 : e <= -6 ? 1 : -e / 6;
       // #121: no warm dusk stage unless asked for.
-      if (n.warm_dusk && f > 0 && f < 1) tint = sun.attributes.rising ? "dawn" : "dusk";
+      if (n.warm_dusk && f > 0 && f < 1) tint = sun.rising ? "dawn" : "dusk";
     } else if (mode === "times") f = timesFactor(n.start, n.end, new Date(this._now()));
     return { f: Math.round(f * 20) / 20, tint, mode };
   }

@@ -1,7 +1,7 @@
 import { CAM_SIZES, CLEAN_AREA, MOTION_DC, cesc, domainOf, num, vidSlot } from "./00-head.js";
 import { dfT } from "../i18n/i18n.js";
 import { dfInRestart } from "./00r-restarts.js";
-import { RB_ACTIVE, RB_COL, rbApply, rbOnMap, rbOwn, rbRead } from "./01-robot-vacuums.js";
+import { RB_ACTIVE, RB_COL, rbApply, rbOnMap, rbOwn } from "./01-robot-vacuums.js";
 import { E_COLORS, inPoly } from "./02-night-look.js";
 import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
 import { edgeCls } from "./18-pdon.js";
@@ -69,7 +69,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     for (const [eid, cfg] of Object.entries(a.robots || {})) {
       const st = this._hass.states[eid];
       if (!cfg || !st) continue;
-      let d = rbRead(this._hass, eid, cfg, this._rbRedraw());
+      let d = this._rbData(eid, cfg);
       if (!rbOnMap(cfg.map, d)) continue;
       // 0.10: a robot without a map (or not aligned yet) shows where it is placed; that spot is its dock.
       if (!(Array.isArray(cfg.m) && cfg.m.length === 6)) d = { ...d, pos: null, dock: null, lines: [] };
@@ -215,7 +215,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   /** 0.10: rooms tinted by how long ago a robot cleaned them (a layer of Cleaning; tap a room to clean it). */
   _freshHtml(a) {
-    if (this._overlay !== "cleaning" || !this._layerOn("cleaning", "fresh", true)) return "";
+    if (this._overlay !== "cleaning" || this._rpIn() || !this._layerOn("cleaning", "fresh", true)) return ""; // CD67: only today's is known
     const polys = Object.entries(a.areas || {}).filter(([, r]) => Array.isArray(r.shape) && r.shape.length >= 3).map(([id, r]) => {
       const c = (a.cleaned || {})[id];
       const days = c && c.t ? (Date.now() - new Date(c.t).getTime()) / 86400000 : null;
@@ -273,12 +273,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const st = this._hass.states[eid];
     if (!st) return "";
     const cfg = (a.robots || {})[eid] || {};
-    const d = rbRead(this._hass, eid, cfg, this._rbRedraw());
+    const d = this._rbData(eid, cfg), past = this._rpIn(); // Replay: no commands and nothing of today
     const info = this._rbInfo(eid, d);
     const name = st.attributes.friendly_name || eid;
     const col = RB_COL[d.state] || RB_COL.idle;
     const close = `<button data-close="1" aria-label="${dfT("close")}">×</button>`;
-    const mine = Object.values(a.cleaned || {}).filter((c) => c.by === eid).map((c) => c.t).sort().pop();
+    const mine = past ? null : Object.values(a.cleaned || {}).filter((c) => c.by === eid).map((c) => c.t).sort().pop();
     const lastT = info.last.t || mine;
     const rows = [];
     if (lastT) rows.push([eid.startsWith("lawn_mower.") ? dfT("mow.last_cleaning") : dfT("robot.last_cleaning"), this._agoTxt(lastT)]);
@@ -293,7 +293,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return `<div class="pop"><div class="popin rbpop" role="dialog" aria-label="${cesc(name)}"><h3><ha-icon icon="${cesc(st.attributes.icon || (eid.startsWith("lawn_mower.") ? "mdi:robot-mower" : "mdi:robot-vacuum"))}" style="color:rgb(${col})"></ha-icon>${cesc(name)}${close}</h3>
       <div class="rbst" style="--c:rgb(${col})">${cesc(this._rbTip(st, d, info, a, cfg))}</div>
       ${rows.length ? `<div class="kv">${rows.map(([k, v]) => `<span>${cesc(k)}</span><span>${cesc(v)}</span>`).join("")}</div>` : ""}${cons}${dock}
-      <div class="rbcmds">${btns}</div><button class="more" data-mi="${cesc(eid)}">${dfT("details_more")}</button></div></div>`;
+      ${past ? "" : `<div class="rbcmds">${btns}</div>`}<button class="more" data-mi="${cesc(eid)}">${dfT("details_more")}</button></div></div>`;
   },
 
   /** Does a mower work this area? The robot that last did it (or is doing it now) decides;
@@ -452,25 +452,36 @@ Object.assign(DeviceFloorplanCard.prototype, {
     let out = "";
     // Appliance status (layer 4): a line from each appliance up to its status pill.
     const br = box.getBoundingClientRect();
+    // F-6 (John 13 Dec 19:27): what is measured on screen is zoomed, the lines are drawn in the plan's own pixels
+    const zx = br.width / (W || br.width) || 1, zy = br.height / (H || br.height) || 1;
+    // 0.11.1: windows may sit in the frame around the plan (Frame: space around it), not only on the plan.
+    const fe = box.parentElement && box.parentElement.classList.contains("fr") ? box.parentElement.getBoundingClientRect() : br;
     for (const pill of box.querySelectorAll(".applbl[data-anc]")) {
-      const pr = pill.getBoundingClientRect();
+      let pr = pill.getBoundingClientRect();
       if (!pr.width) continue;
-      const bx = pr.left - br.left + pr.width / 2;
-      const by = pr.bottom - br.top;
+      // F-6, rule 35: the message stays on what is on screen: near the top edge it shows below the appliances
+      const sc = pr.height / (pill.offsetHeight || pr.height || 1);
+      const above = br.top + (Number(pill.dataset.ymin) / 100) * br.height - pr.height - 30 * sc;
+      const flip = above < Math.max(fe.top, 0) + 4;
+      if (flip !== pill.classList.contains("below")) {
+        pill.classList.toggle("below", flip);
+        pill.style.top = `${flip ? pill.dataset.ymax : pill.dataset.ymin}%`;
+        pr = pill.getBoundingClientRect();
+      }
+      const bx = (pr.left - br.left + pr.width / 2) / zx;
+      const by = ((flip ? pr.top : pr.bottom) - br.top) / zy;
       for (const a of pill.dataset.anc.split(";")) {
         const [ax0, ay0, ...rgb] = a.split(",");
         const c = rgb.join(",");
         const ax = (Number(ax0) / 100) * W;
         const ay = (Number(ay0) / 100) * H;
         const r = Math.min(10, Math.abs(ay - by), Math.abs(bx - ax));
-        const sx = Math.sign(bx - ax);
-        out += `<path class="elbow" style="stroke:rgb(${c})" d="M${ax},${ay} L${ax},${by + r} Q${ax},${by} ${ax + sx * r},${by} L${bx},${by}"/>`;
+        const sx = Math.sign(bx - ax), sy = by < ay ? 1 : -1;
+        out += `<path class="elbow" style="stroke:rgb(${c})" d="M${ax},${ay} L${ax},${by + sy * r} Q${ax},${by} ${ax + sx * r},${by} L${bx},${by}"/>`;
       }
     }
     const placed = [];
-    // 0.11.1: windows may sit in the frame around the plan (Frame: space around it), not only on the plan.
-    const fe = box.parentElement && box.parentElement.classList.contains("fr") ? box.parentElement.getBoundingClientRect() : br;
-    const lim = { x0: fe.left - br.left, y0: fe.top - br.top, x1: fe.right - br.left, y1: fe.bottom - br.top };
+    const lim = { x0: (fe.left - br.left) / zx, y0: (fe.top - br.top) / zy, x1: (fe.right - br.left) / zx, y1: (fe.bottom - br.top) / zy };
     // 0.11.1: one size for every camera window of the card (S / M / L); "strip": all in one row like film.
     const camCfg = this._config.cameras || {};
     const [cmax, cshare] = CAM_SIZES[camCfg.cam_size] || CAM_SIZES.m;
@@ -754,5 +765,3 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return true;
   },
 });
-
-export {};

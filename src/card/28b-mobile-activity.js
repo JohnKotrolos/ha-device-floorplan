@@ -1,3 +1,5 @@
+import { dfEntState } from "./../shared/05-entstate.js";
+import { dfClock } from "./../i18n/i18n.js";
 // Mobile card: Activity: Just Happened, Home Review, History; HA's
 // notifications as a row. One job per place: the Home screen says what is happening now (the warning system stays
 // the one source of active issues); Activity says what changed and what was significant today.
@@ -317,7 +319,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   _actState(eid, s) {
     const st = this._hass.states[eid];
     try {
-      if (st && this._hass.formatEntityState) return this._hass.formatEntityState(st, s);
+      if (st && this._hass.formatEntityState) return dfEntState(this._hass, st, s);
     } catch (_e) { /* older HA */ }
     return String(s).replace(/_/g, " ");
   },
@@ -328,8 +330,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       const p = m.people.find((q) => q.entity === r.eid);
       return p && p.pic ? `<img src="${cesc(p.pic)}" alt="">` : cesc(((p && p.name) || "?").charAt(0));
     }
-    if (r.k > 1) return `<ha-icon icon="${{ light: "mdi:lightbulb-group", cover: "mdi:roller-shade", opening: "mdi:door-open" }[r.fam] || "mdi:circle-small"}"></ha-icon>`;
-    if (r.fam.startsWith("rd-")) return `<ha-icon icon="${{ "rd-air": "mdi:weather-windy", "rd-t": "mdi:thermometer", "rd-h": "mdi:water-percent" }[r.fam]}"></ha-icon>`;
+    if (r.k > 1) return `<ha-icon icon="${{ light: "mdi:lightbulb-outline", cover: "mdi:roller-shade", opening: "mdi:door-open" }[r.fam] || "mdi:circle-small"}"></ha-icon>`;
+    if (r.fam.startsWith("rd-")) return `<ha-icon icon="${{ "rd-air": "mdi:air-filter", "rd-t": "mdi:thermometer", "rd-h": "mdi:water-percent" }[r.fam]}"></ha-icon>`;
     if (r.fam === "alarm") return `<ha-icon icon="mdi:shield-home-outline"></ha-icon>`;
     if (r.fam === "ha") return `<ha-icon icon="mdi:home-assistant"></ha-icon>`;
     // 0.14.9.42: the device's icon (Edit markers → its main entity's → its kind), never the entity that changed
@@ -339,7 +341,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const lead = r.x ? r.x.lead : r.eid;
     const st = this._hass.states[lead];
     const own = st && (st.attributes.icon || (["light", "switch", "fan", "cover", "lock", "climate", "vacuum", "lawn_mower", "binary_sensor", "sensor", "person", "media_player", "camera"].includes(domainOf(lead))));
-    const kind = { light: "mdi:lightbulb", switch: "mdi:toggle-switch-variant", opening: "mdi:door", cover: "mdi:roller-shade", lock: "mdi:lock", safe: "mdi:alert-circle-outline", robot: "mdi:robot-vacuum", appl: "mdi:washing-machine", climate: "mdi:thermostat", off: "mdi:lan-disconnect" }[r.fam] || "mdi:circle-medium";
+    const kind = { light: "mdi:lightbulb-outline", switch: "mdi:toggle-switch-variant", opening: "mdi:door", cover: "mdi:roller-shade", lock: "mdi:lock", safe: "mdi:alert-circle-outline", robot: "mdi:robot-vacuum", appl: "mdi:washing-machine", climate: "mdi:thermostat", off: "mdi:lan-disconnect" }[r.fam] || "mdi:circle-medium";
     return own ? `<ha-state-icon data-ent="${cesc(lead)}"></ha-state-icon>` : `<ha-icon icon="${kind}"></ha-icon>`;
   },
 
@@ -352,7 +354,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     const min = Math.round((Date.now() - t) / 60000);
     if (min < 1) return dfT("act.now");
     if (min < 60) return dfT("act.min_ago", { n: min });
-    return new Date(t).toLocaleTimeString(this._hass.language || undefined, { hour: "2-digit", minute: "2-digit" });
+    return dfClock(t);
   },
 
   /** A tap never leaves Activity: a device (person, alarm, reading) Opens HA's more-info
@@ -436,7 +438,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       for (const p of per.values()) if (p.at != null) p.ms += dfSpanLive(this._hass, p.at, Date.now());
       return [...per.values()];
     };
-    for (const p of dur(day.filter((e) => e.fam === "rd-air"), (e) => e.band === 2)) if (p.ms >= 10 * 60000) facts.push({ tone: "amber", icon: "mdi:weather-windy", t: dfT("act.r_air", { r: p.e.room || p.e.name }), s: dfT("act.r_air_s", { d: this._actDur(p.ms) }) });
+    for (const p of dur(day.filter((e) => e.fam === "rd-air"), (e) => e.band === 2)) if (p.ms >= 10 * 60000) facts.push({ tone: "amber", icon: "mdi:air-filter", t: dfT("act.r_air", { r: p.e.room || p.e.name }), s: dfT("act.r_air_s", { d: this._actDur(p.ms) }) });
     for (const p of dur(day.filter((e) => e.fam === "opening"), (e) => e.verb === "opened")) if (p.ms >= 30 * 60000) facts.push({ tone: "sec", x: p.e.x, eid: p.e.eid, t: p.e.name, s: dfT("act.r_open_s", { d: this._actDur(p.ms) }) });
     for (const e of day.filter((q) => q.fam === "safe" && q.verb === "detected")) {
       const end = day.find((q) => q.fam === "safe" && q.eid === e.eid && q.verb === "cleared" && q.t > e.t);
@@ -448,7 +450,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     for (const e of robots.values()) facts.push({ tone: e.verb === "stuck" ? "red" : "appl", x: e.x, eid: e.eid, t: e.name, s: e.verb === "finished" ? dfT("act.r_robot_done") : e.verb === "stuck" ? dfT("act.r_robot_stuck") : dfT("act.r_robot_run") });
     const appl = new Map();
     for (const e of day.filter((q) => q.fam === "appl")) appl.set(e.eid, e);
-    for (const e of appl.values()) facts.push({ tone: "appl", x: e.x, eid: e.eid, t: e.name, s: dfT("act.r_finished_at", { t: this._actWhen(e.t).replace(/^.*ago$/, new Date(e.t).toLocaleTimeString(this._hass.language || undefined, { hour: "2-digit", minute: "2-digit" })) }) });
+    for (const e of appl.values()) facts.push({ tone: "appl", x: e.x, eid: e.eid, t: e.name, s: dfT("act.r_finished_at", { t: this._actWhen(e.t).replace(/^.*ago$/, dfClock(e.t)) }) });
     const arr = new Set(day.filter((e) => e.fam === "person" && e.verb === "arrived").map((e) => e.eid));
     if (arr.size) facts.push({ tone: "ppl", icon: "mdi:home-account", t: dfT("act.r_family"), s: dfT("act.r_family_s", { n: arr.size }) });
     for (const p of dur(day.filter((e) => e.fam === "off"), (e) => e.verb === "offline")) if (p.ms >= 30 * 60000) facts.push({ tone: "amber", x: p.e.x, eid: p.e.eid, t: p.e.name, s: dfT("act.r_offline_s", { d: this._actDur(p.ms) }) });
@@ -473,7 +475,7 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   /** HA's notifications, newest first; dismiss one. */
   _notifSheet() {
     const list = Object.values(this._notifs || {}).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-    const rows = list.map((n) => `<div class="ncard"><div class="ntop"><b>${cesc(n.title || dfT("act.notif"))}</b><button class="x" data-a="ndismiss" data-v="${cesc(n.notification_id)}" aria-label="${dfT("act.dismiss")}"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="nmsg">${cesc(String(n.message || "").replace(/[*_`#>]/g, ""))}</div><small>${cesc(new Date(n.created_at).toLocaleString(this._hass.language || undefined))}</small></div>`).join("");
+    const rows = list.map((n) => `<div class="ncard"><div class="ntop"><b>${cesc(n.title || dfT("act.notif"))}</b><button class="x" data-a="ndismiss" data-v="${cesc(n.notification_id)}" aria-label="${dfT("act.dismiss")}"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="nmsg">${cesc(String(n.message || "").replace(/[*_`#>]/g, ""))}</div><small>${cesc(dfClock(n.created_at, { day: "numeric", month: "numeric", year: "numeric" }))}</small></div>`).join("");
     return `<h3 class="sh"><button class="bk" data-a="actback" aria-label="${dfT("mob.back")}"><ha-icon icon="mdi:arrow-left"></ha-icon></button>${dfT("act.notifs", { n: list.length })}${list.length > 1 ? `<button class="x" data-a="ndismissall" title="${dfT("act.dismiss_all")}" aria-label="${dfT("act.dismiss_all")}"><ha-icon icon="mdi:notification-clear-all"></ha-icon></button>` : ""}</h3>${rows || `<p class="empty">${dfT("act.no_notifs")}</p>`}`;
   },
 });

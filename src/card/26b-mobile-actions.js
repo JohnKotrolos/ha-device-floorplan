@@ -1,3 +1,5 @@
+import { DF_TAPS } from "./00-head.js";
+import { dfTbLoad } from "./04t-thermal.js";
 // Mobile card: navigation, gestures (swipe, plan taps) and the actions of its buttons (#86).
 import { TOGGLE_DOMAINS, domainOf, lsGet, lsSet } from "./00-head.js";
 import { dfT } from "../i18n/i18n.js";
@@ -19,10 +21,11 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     // empty spot chooses its room (outlined, a chip), again or outside any room clears it.
     if (mode === "land") {
       if (!lsGet("dfm_hint_l")) lsSet("dfm_hint_l", 1); // #92-6: the landscape hint has done its job
-      if (path.find((n) => n && n.dataset && (n.dataset.k || n.dataset.touch))) return;
+      // MT-1 (John 15 Dec 16:07): everything the card itself acts on (doors and windows too), not only the markers
+      if (path.find((n) => n && n.matches && n.matches(DF_TAPS))) return;
       this._stop(e);
     } else if (mode === "room") {
-      const k = path.find((n) => n && n.dataset && n.dataset.k);
+      const k = el._nearK(e, path.find((n) => n && n.dataset && n.dataset.k)); // #9: the nearest marker wins
       this._stop(e);
       const sp = k && el._specs && el._specs.get(k.dataset.k);
       const eid = sp && (sp.eid || (sp.ents || [])[0] || (sp.item && sp.item.main_entity));
@@ -131,7 +134,8 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   _go(next) {
     if (next.page === "room" && !lsGet("dfm_hint_p")) lsSet("dfm_hint_p", 1); // #92-6: the portrait hint has done its job
     const s = this._s;
-    s.back.push({ page: s.page, floor: s.floor, room: s.room, ov: s.ov });
+    // Mobile review #5 (23 Dec): Back returns to the same place on the page (the window's scroll, not only the card's)
+    s.back.push({ page: s.page, floor: s.floor, room: s.room, ov: s.ov, y: window.scrollY || 0 });
     if (s.back.length > 30) s.back.shift();
     Object.assign(s, next);
     this._sheet = null;
@@ -139,6 +143,15 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     this._kick(true);
     const pg = this.shadowRoot && this.shadowRoot.querySelector("[data-scroll=pg]");
     if (pg) pg.scrollTop = 0;
+    // a new page starts at its top: the card's top in view, under the dashboard's header (#5)
+    if (!this._land()) requestAnimationFrame(() => this._toTop());
+  },
+
+  _toTop() {
+    // under the dashboard's header when it shows (Home Assistant's --header-height, else 56 px); none when hidden
+    const hv = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 56;
+    const r = this.getBoundingClientRect(), hdr = this._hdrOn ? 0 : hv;
+    if (r.top < hdr) window.scrollTo(0, Math.max(0, window.scrollY + r.top - hdr));
   },
 
   _back() {
@@ -158,8 +171,14 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       return;
     }
     const p = s.back.pop();
-    if (p) Object.assign(s, p);
-    else Object.assign(s, { page: "home", room: null });
+    if (p) {
+      const { y, ...rest } = p;
+      Object.assign(s, rest);
+      this._kick(true);
+      if (Number.isFinite(y)) for (const t of [60, 600]) setTimeout(() => window.scrollTo(0, y), t); // once drawn (a redraw can wait for a scroll to settle)
+      return;
+    }
+    Object.assign(s, { page: "home", room: null });
     this._kick(true);
   },
 
@@ -189,6 +208,12 @@ Object.assign(DeviceFloorplanMobile.prototype, {
   },
 
   _click(e) {
+    const td = e.target.closest("[data-tbday],[data-tbhealth]"); // the room profile's own buttons
+    if (td && this._sheet && this._sheet.step === "thermal") {
+      if (td.dataset.tbday) dfTbLoad(this, this._hass, this._tbR.area, Number(td.dataset.tbday), () => this._sheet && this._sheet.step === "thermal", () => this._kick(true));
+      else this._sheet = { step: "ov", ov: "health" };
+      return this._kick(true);
+    }
     const t = e.target.closest("[data-a]");
     if (!t) return;
     const a = t.dataset.a;
@@ -331,6 +356,15 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       }, 0));
       return;
     }
+    if (a === "ovinfo") {
+      // #21: the caption opens (and closes) the plan's own legends
+      for (const el of (this._plans || new Map()).values()) {
+        if (!el.isConnected || el._dfmMode !== "land") continue;
+        el._tinfo = !el._tinfo;
+        el._update(true);
+      }
+      return;
+    }
     if (a === "step") return this._step(Number(v), t.dataset.z);
     if (a === "fstep") return this._step(Number(v), "floor");
     if (a === "more") return this._more(v);
@@ -344,6 +378,10 @@ Object.assign(DeviceFloorplanMobile.prototype, {
       t.classList.toggle("on");
       this._flash(v);
       return;
+    }
+    if (a === "tb") { // TB18: a room's Thermal behaviour
+      dfTbLoad(this, this._hass, v, 0, () => this._sheet && this._sheet.step === "thermal", () => { this._frozen = null; this._kick(true); });
+      return open({ step: "thermal", title: t.dataset.n });
     }
     if (a === "gfold") {
       const gf = lsGet("dfm_gfold") || {};
@@ -410,5 +448,3 @@ Object.assign(DeviceFloorplanMobile.prototype, {
     }
   },
 });
-
-export {};

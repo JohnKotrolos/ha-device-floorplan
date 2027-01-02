@@ -1,3 +1,5 @@
+import { dfH, dfLive, dfT } from "./../i18n/i18n.js";
+import { SVG, clamp } from "./00-head.js";
 import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
 import { DW_KINDS } from "./06d-doors.js";
 import { dfFlatShape } from "./00b-shape-arc.js";
@@ -14,12 +16,12 @@ function opTile(sp, w = 70, h = 30) {
 // ------------------------------------------------------------------ the opening's model (0.15.17)
 // 0.15.19 (W-1, John 09:12-09:20): per kind only the ways it can open: [movement, panels, tile label, summary]
 // ({k} / {K}: the kind's word). Windows have no "Tilt" (drawn as hinged); a garage door opens up or slides.
-const OP_MOVES = {
-  door: [["hinged", 1, "Hinged", "Hinged {k}"], ["hinged", 2, "Double hinged", "Double hinged {k}"], ["sliding", 1, "Sliding", "Sliding {k}"], ["sliding", 2, "Double sliding", "Double sliding {k}"]],
-  window: [["hinged", 1, "Hinged", "Hinged {k}"], ["hinged", 2, "Double hinged", "Double hinged {k}"], ["sliding", 1, "Sliding", "Sliding {k}"], ["sliding", 2, "Double sliding", "Double sliding {k}"], ["pivot", 1, "Pivot", "Pivot {k}"]],
-  garage: [["up", 1, "Opens up", "{K} that opens up"], ["sliding", 1, "Sliding", "Sliding {k}"]],
-  gate: [["swing", 1, "Swing", "Swing {k}"], ["swing", 2, "Double swing", "Double swing {k}"], ["sliding", 1, "Sliding", "Sliding {k}"]],
-};
+const OP_MOVES = dfLive(() => ({
+  door: [["hinged", 1, dfT("ed.door.hinged")], ["hinged", 2, dfT("ed.door.double_hinged")], ["sliding", 1, dfT("ed.door.sliding")], ["sliding", 2, dfT("ed.door.double_sliding")]],
+  window: [["hinged", 1, dfT("ed.door.hinged")], ["hinged", 2, dfT("ed.door.double_hinged")], ["sliding", 1, dfT("ed.door.sliding")], ["sliding", 2, dfT("ed.door.double_sliding")], ["pivot", 1, dfT("ed.door.pivot")]],
+  garage: [["up", 1, dfT("ed.door.opens_up")], ["sliding", 1, dfT("ed.door.sliding")]],
+  gate: [["swing", 1, dfT("ed.door.swing")], ["swing", 2, dfT("ed.door.double_swing")], ["sliding", 1, dfT("ed.door.sliding")]],
+}));
 const OP_LR = /(^|[\s_.-])(l|left|αριστερ\S*|1)($|[\s_.-])/i, OP_RR = /(^|[\s_.-])(r|right|δεξ\S*|2)($|[\s_.-])/i;
 const OP_SHUT = /rola|roll|shutter|ρολ|παντζ/i;
 const OP_STRAIGHT = 4; // O-16: degrees from horizontal or vertical within which a line is made straight
@@ -31,8 +33,35 @@ Object.assign(DeviceFloorplanPanel.prototype, {
    *  without a room. 0 when neither. */
   _dwSideOf(o, room) {
     const [s1, s2] = this._dwSides(o);
-    if (room && room !== "out") return s1 === room ? 1 : s2 === room ? -1 : 0;
-    return !s1 && s2 ? 1 : s1 && !s2 ? -1 : 0;
+    const v = room && room !== "out" ? (s1 === room ? 1 : s2 === room ? -1 : 0) : !s1 && s2 ? 1 : s1 && !s2 ? -1 : 0;
+    if (v || (s1 && s2)) return v;
+    // OS-1 (John 15 Dec 13:10): no room shape tells (a room without one): the walls do. The side outside the house is out
+    const os = this._dwOutSide(o);
+    return !os ? 0 : room && room !== "out" ? -os : os;
+  },
+
+  /** OS-1: which side of an opening's line is outside the house, from the walls (Re-Shape's inside of the house):
+   *  +1 / -1 as _dwSideOf, 0 when both sides are inside (or outside), or the picture isn't read. */
+  _dwOutSide(o) {
+    const r = this._rdRead();
+    if (!r || !r.ins) return 0;
+    const R = this._ratio(), mx = (o.x1 + o.x2) / 2, my = (o.y1 + o.y2) / 2, vx = (o.x2 - o.x1) * R, vy = o.y2 - o.y1, L = Math.hypot(vx, vy) || 1;
+    const nx = -vy / L, ny = vx / L;
+    const inH = (x, y) => r.ins[clamp(Math.floor((y / 100) * r.H), 0, r.H - 1) * r.W + clamp(Math.floor((x / 100) * r.W), 0, r.W - 1)];
+    // past the wall's thickness: outside when any point a little further out is not in the house
+    const out = (sg) => [1.5, 2.5, 4, 6].some((d) => !inH(mx + (sg * nx * d) / R, my + sg * ny * d));
+    const a = out(1), b = out(-1);
+    return a && !b ? 1 : b && !a ? -1 : 0;
+  },
+
+  /** R9 (DW14): is this door the home's entrance? Its name, a room's name on its sides or a connected device's name
+   *  says entrance / front door / main door (English, German, Greek, Ukrainian, Chinese), or a lock is connected. */
+  _dwEntrance(o) {
+    if ((o.c || []).some((c) => c[1] === "lock")) return true;
+    const st = (this._hass && this._hass.states) || {}, names = [this._dwName(o), ...[o.a, o.b].map((k) => (k && k !== "out" ? this._areaName(k) : ""))];
+    for (const c of o.c || []) names.push(((st[c[0]] || {}).attributes || {}).friendly_name || "");
+    const re = /entrance|entry|front ?door|main ?door|eingang|haust(ü|ue)r|wohnungst(ü|ue)r|είσοδ|εισοδ|εξώπορτ|εξωπορτ|κεντρικ(ή|η) π(ό|ο)ρτ|вхід|вхідн|парадн|入口|大门|正门|前门|入户门/i;
+    return names.some((n) => re.test(String(n || "")));
   },
 
   /** The movement of an opening, by its kind (a stored one, or the kind's first). */
@@ -50,7 +79,9 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     else if (!ms.some((m) => m[0] === o.mo && m[1] === (o.pn || 1))) o.pn = ms.find((m) => m[0] === o.mo)[1];
     // W-1: material only for doors (a window is always glass): a sliding door starts as glass, a hinged one as solid
     if (o.k !== "door") delete o.mt;
-    else if (!o.mt) o.mt = o.mo === "sliding" ? "glass" : "solid";
+    // R9 (DW14, John 20 Dec 16:23): a door to the outside starts as Glass, unless it is the entrance (its name, its
+    // room's or its sensor's says so, or a lock is connected); inside doors as Solid. Only a starting value.
+    else if (!o.mt) o.mt = o.mo === "sliding" || (this._dwOuter(o) && !this._dwEntrance(o)) ? "glass" : "solid";
     if (o.k !== "door" && o.k !== "window") {
       delete o.sh;
       delete o.cv;
@@ -72,10 +103,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** W-1: what the opening is, in a few words: "Hinged door", "Double sliding window", "Swing gate". */
   _dwSum(o) {
-    if (!this._dwKnown(o)) return "Not set";
-    const kind = (DW_KINDS.find((x) => x[0] === o.k) || [, "Opening"])[1];
+    if (!this._dwKnown(o)) return dfT("ed.side.not_set");
+    const kind = (DW_KINDS.find((x) => x[0] === o.k) || [, dfT("ed.door.opening")])[1];
     const m = (OP_MOVES[o.k] || []).find((x) => x[0] === this._dwMove(o) && x[1] === (o.pn || 1));
-    return m ? m[3].replace("{K}", kind).replace("{k}", kind.toLowerCase()) : kind;
+    return m ? dfT(`ed.door.sum_${o.k}_${m[0]}${m[1]}`) : kind;
   },
 
   /** D-34: which way a door opens: the leaf and arc drawn in the picture (Re-Shape wlSwing); else an inner door opens
@@ -116,10 +147,10 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     return opLiveState(o, this._dwSlots(o), (this._hass && this._hass.states) || {}, null);
   },
 
-  /** The colours that hide the plan's own drawing of an opening (decision 8): the plan's setting (Automatic: sampled
-   *  from the picture, the floor of its first room and the wall past its ends; Light; Dark; Off = none). */
+  /** The colours that hide the plan's own drawing of an opening: always sampled from the picture (the floor of its
+   *  first room and the wall past its ends). Realistic covers it; Classic shows it (14 Dec: no setting any more). */
   _dwMaskCols(o) {
-    return opMask((this._plan() || {}).op_mask || "auto", o.k, this._dwMaskAuto(o));
+    return opMask("auto", o.k, this._dwMaskAuto(o));
   },
 
   /** The Automatic masking colours of an opening, sampled from the picture: the floor of the room a door opens into
@@ -235,18 +266,18 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     // O-15 (John 11:55): Open and Closed only, each showing every part in that state; it starts on what the devices say
     // now (Closed when it has none)
     const live = (o.c || []).length ? this._dwState(o, "live") : null, liveOpen = !!(live && (live.open[0] || live.open[1]));
-    const pv = this.s.dwPrev && this.s.dwPrev.id === o.id ? this.s.dwPrev.v : null, mode = pv || (liveOpen ? "open" : "closed");
+    const pv = this.s.dwPrev && this.s.dwPrev.id === o.id ? this.s.dwPrev.v : null, mode = pv || (live ? (liveOpen ? "open" : "closed") : (o.ns || "open") === "closed" ? "closed" : "open"); // DW3: no sensor = its set state
     const W = 300, L = 180, T = Math.max(6, Math.min(36, this._dwTpx() * k)), x0 = (W - L) / 2;
     const sa = this._dwSideOf(o, o.a), rot = sa < 0 ? ` rotate(180 ${L / 2} 0)` : "";
-    const [s1, s2] = this._dwSides(o), lab = (r) => (r === "out" || !r ? "Outside" : this._roomName(r));
+    const [s1, s2] = this._dwSides(o), lab = (r) => (r === "out" || !r ? dfT("ed.door.outside") : this._roomName(r));
     const below = sa < 0 ? s2 || o.a : s1 || o.a, above = sa < 0 ? s1 || o.b : s2 || o.b;
     const sp = this._opSpec(o, L, T, mode, { arc: true, nums: true, rot: sa < 0 ? 180 : 0, sz: this._opSz(o, this._opPxM() * k, T) });
     // the picture grows to fit a leaf swinging open (its reach on the side it opens into)
     const mo = sp.mo || "hinged", reach = mode === "open" && ["hinged", "swing"].includes(mo) && o.k !== "garage" ? (sp.pn === 2 ? L / 2 : L) + 6 : 0;
     const down = (sp.into || 1) * (sa < 0 ? -1 : 1) > 0, pad = o.sh ? 66 : 56, top = !down && reach ? Math.max(pad, reach + T / 2 + 18) : pad, bot = down && reach ? Math.max(pad, reach + T / 2 + 18) : pad;
     const H = top + bot, y0 = top;
-    const tabs = [["open", "Open"], ["closed", "Closed"]].map(([v, l]) => `<button class="${mode === v ? "on" : ""}" data-act="dwprev" data-v="${v}">${l}</button>`).join("");
-    return `<div class="lchips dwptabs">${tabs}</div><svg class="dwprev" style="stroke:none" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(this._dwName(o))}"><rect width="${W}" height="${H}" rx="8" fill="#efe9df"/>
+    const tabs = [["open", dfT("ed.door.open")], ["closed", dfT("ed.door.closed")]].map(([v, l]) => `<button class="${mode === v ? "on" : ""}" data-act="dwprev" data-v="${v}">${l}</button>`).join("");
+    return `<div class="dwptop"><span>${dfH("ed.door.preview")}</span><div class="lchips dwptabs">${tabs}</div></div><svg class="dwprev" style="stroke:none" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(this._dwName(o))}"><rect width="${W}" height="${H}" rx="8" fill="#efe9df"/>
       <rect x="0" y="${y0 - T / 2}" width="${x0}" height="${T}" fill="#3a4044"/><rect x="${x0 + L}" y="${y0 - T / 2}" width="${W - x0 - L}" height="${T}" fill="#3a4044"/>
       <g class="dwpvg" transform="translate(${x0} ${y0})${rot}">${this._dwPrevDraw(o.id, sp)}</g>
       <text x="8" y="${H - 8}" font-size="11" fill="#6b6459">${esc(lab(below))}</text><text x="8" y="15" font-size="11" fill="#6b6459">${esc(lab(above))}</text></svg>`;
@@ -270,27 +301,54 @@ Object.assign(DeviceFloorplanPanel.prototype, {
   _dwWhatHtml(o, known) {
     const k = known ? o.k : "", mo = this._dwMove(o), pn = o.pn || 1, chip = (act, v, on, label, extra = "") => `<button class="${on ? "on" : ""}" data-act="${act}" data-v="${esc(v)}" ${extra}>${label}</button>`;
     const kinds = `<div class="lchips">${DW_KINDS.map(([kk, l]) => chip("dwkind", kk, k === kk, l, `data-k="${kk}"`)).join("")}</div>`;
-    if (!known || o.k === "passage") return `${kinds}${known ? "" : `<p class="fhelp">A door or a window? Choose it here.</p>`}`;
+    if (!known || o.k === "passage") return `${kinds}${known ? "" : `<p class="fhelp">${dfH("ed.door.a_door_or_a_window_choose")}</p>`}`;
     // W-1: only the ways this kind can open, drawn in its own colours (hinged ones shown swinging, the rest closed)
     const tiles = (OP_MOVES[o.k] || []).map(([m, n, l]) => `<button class="dwmv ${mo === m && pn === n ? "on" : ""}" data-act="dwset" data-f="mo" data-v="${m}:${n}" title="${l}">${opTile({ k: o.k, mo: m, pn: n, mt: o.k === "door" ? o.mt || "solid" : undefined, sd: 2, plain: true, st: { open: [m === "hinged" || m === "swing" || m === "pivot", m === "hinged" || m === "swing"] } }, 64, 30)}<small>${l}</small></button>`).join("");
-    const mat = o.k === "door" ? `<div class="dwfld"><span>Material</span><div class="lchips">${chip("dwset", "solid", (o.mt || "solid") === "solid", "Solid", 'data-f="mt"')}${chip("dwset", "glass", o.mt === "glass", "Glass", 'data-f="mt"')}</div></div>` : "";
+    const mat = o.k === "door" ? `<div class="dwfld"><span>${dfH("ed.door.material")}</span><div class="lchips">${chip("dwset", "solid", (o.mt || "solid") === "solid", dfT("ed.door.solid"), 'data-f="mt"')}${chip("dwset", "glass", o.mt === "glass", dfT("ed.door.glass"), 'data-f="mt"')}</div></div>` : "";
     let rows = "";
     if (["hinged", "swing"].includes(mo) && o.k !== "garage") {
       // which room it opens into (D-34); for one leaf, its hinge side seen from that room (replaces "Flip hinge")
       const sw = o.sw || (o.k === "window" ? { into: this._dwInside(o), h: 1, src: "hand" } : this._dwSwingRead(o)), rs = [...new Set([o.a || "out", o.b || "out", sw.into])];
-      const opt = rs.map((r) => `<option value="${esc(r)}" ${r === sw.into ? "selected" : ""}>${esc(r === "out" ? "Outside" : this._roomName(r))}</option>`).join("");
-      rows = `<div class="dwfld"><span>Opens into</span><select data-act="dwinto" aria-label="Opens into">${opt}</select></div>`;
+      const opt = rs.map((r) => `<option value="${esc(r)}" ${r === sw.into ? "selected" : ""}>${esc(r === "out" ? dfT("ed.door.outside") : this._roomName(r))}</option>`).join("");
+      rows = `<div class="dwfld"><span>${dfH("ed.door.opens_into")}</span><select data-act="dwinto" aria-label="${dfH("ed.door.opens_into")}">${opt}</select></div>`;
       if (pn === 1) {
         const le = this._dwLeftEnd(o, sw.into);
-        rows += `<div class="dwfld"><span>Hinge side</span><div class="lchips">${chip("dwset", "L", sw.h === le, "Left", 'data-f="hinge"')}${chip("dwset", "R", sw.h !== le, "Right", 'data-f="hinge"')}</div></div>`;
+        rows += `<div class="dwfld"><span>${dfH("ed.door.hinge_side")}</span><div class="lchips">${chip("dwset", "L", sw.h === le, dfT("ed.door.left"), 'data-f="hinge"')}${chip("dwset", "R", sw.h !== le, dfT("ed.door.right"), 'data-f="hinge"')}</div></div>`;
       }
-      if (sw.src === "read") rows += `<p class="fhelp">Read from your floorplan. Change it if it's wrong.</p>`;
+      if (sw.src === "read") rows += `<p class="fhelp">${dfH("ed.door.read_from_your_floorplan_change_it")}</p>`;
     } else if (mo === "sliding" && pn === 1) {
       // O-7: a single sliding one goes into the wall at one end, seen from its first room
       const le = this._dwLeftEnd(o, this._dwInside(o)), sd = o.sd || 1;
-      rows = `<div class="dwfld"><span>Slides into</span><div class="lchips">${chip("dwset", "L", sd === le, "Left", 'data-f="sd"')}${chip("dwset", "R", sd !== le, "Right", 'data-f="sd"')}</div></div>`;
+      rows = `<div class="dwfld"><span>${dfH("ed.door.slides_into")}</span><div class="lchips">${chip("dwset", "L", sd === le, dfT("ed.door.left"), 'data-f="sd"')}${chip("dwset", "R", sd !== le, dfT("ed.door.right"), 'data-f="sd"')}</div></div>`;
     }
-    return `${kinds}<div class="dwfld"><span>How it opens</span></div><div class="dwmvs">${tiles}</div>${mat}${rows}`;
+    return `${kinds}<div class="dwfld"><span>${dfH("ed.door.how_it_opens")}</span></div><div class="dwmvs">${tiles}</div>${mat}${rows}${this._dwNsHtml(o)}`;
+  },
+
+  /** DW3-DW11 (John 20 Dec 16:09-16:13): the opening's state on the cards and for the light when no sensor tells it:
+   *  "When no sensor is connected" (Open · Closed · Unknown, default Open); with a sensor, its live state first and the
+   *  same choice as "When sensor is unavailable". One stored value, `ns`. Passages are always open (not shown). */
+  _dwNsHtml(o) {
+    if (o.k === "passage") return "";
+    const ns = ["open", "closed", "unknown"].includes(o.ns) ? o.ns : "open";
+    const sel = ["window", "garage", "gate"].includes(o.k) ? o.k : "door";
+    const glass = o.k === "window" || (o.k === "door" && o.mt === "glass");
+    const help = {
+      open: dfT("ed.door.df_treats_this_as_open_allowing", { sel }),
+      closed: glass ? dfT("ed.door.df_treats_this_as_closed_light", { sel }) : dfT("ed.door.df_treats_this_as_closed_blocking", { sel }),
+      unknown: dfT("ed.door.df_draws_this_without_a_state", { sel }),
+    }[ns];
+    const L = [["open", dfT("ed.door.open")], ["closed", dfT("ed.door.closed")], ["unknown", dfT("ed.door.unknown")]];
+    const sens = (o.c || []).map((c) => c[0]).find((e) => String(e).startsWith("binary_sensor."));
+    if (!sens) {
+      const chips = L.map(([v, l]) => `<button class="${ns === v ? "on" : ""}" data-act="dwset" data-f="ns" data-v="${v}">${l}</button>`).join("");
+      return `<div class="dwns"><h5>${dfH("ed.door.when_no_sensor_is_connected")}</h5><div class="lchips">${chips}</div><p class="fhelp">${help}</p></div>`;
+    }
+    const st = this._hass && this._hass.states[sens], nm = (st && st.attributes.friendly_name) || sens;
+    const now = !st || ["unavailable", "unknown"].includes(st.state) ? dfT("ed.door.unavailable") : st.state === "on" ? dfT("ed.door.open") : dfT("ed.door.closed");
+    const opt = L.map(([v, l]) => `<option value="${v}" ${ns === v ? "selected" : ""}>${l}</option>`).join("");
+    return `<div class="dwns"><div class="dwnsh"><h5>${dfH("ed.door.opening_state")}</h5><span class="dwlive">${dfH("ed.door.live_sensor", { link: SVG.link })}</span></div>
+      <div class="dwnsr"><span>${esc(nm)}</span><b>${now}</b></div>
+      <div class="dwnsr"><span>${dfH("ed.door.when_sensor_is_unavailable")}</span><select data-act="dwns" aria-label="${dfH("ed.door.when_sensor_is_unavailable")}">${opt}</select></div></div>`;
   },
 
   /** One change made in the card (presets, movement, material, hinge, shutter, slots). Inside nothing: it opens _change. */
@@ -328,6 +386,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       Object.assign(o, { mo: m, pn: Number(n) });
     }
     else if (f === "mt") o.mt = v;
+    else if (f === "ns") o.ns = ["open", "closed", "unknown"].includes(v) ? v : "open";
     else if (f === "into") o.sw = { into: v, h: (o.sw || { h: 1 }).h || 1, src: "hand" };
     else if (f === "hinge") {
       const sw = o.sw || (o.k === "window" ? { into: this._dwInside(o) } : this._dwSwingRead(o)), le = this._dwLeftEnd(o, sw.into);

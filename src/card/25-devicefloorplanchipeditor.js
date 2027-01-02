@@ -1,3 +1,4 @@
+import { dfT } from "./../i18n/i18n.js";
 import { CARD_VERSION, OVERLAYS, OVERLAY_ORDER, bondName } from "./00-head.js";
 import { dfLangOf } from "../i18n/i18n.js";
 import { planSensors } from "./02-night-look.js";
@@ -17,8 +18,8 @@ class DeviceFloorplanChipEditor extends HTMLElement {
 
   _render() {
     if (!this._hass || !this._config) return;
-    const phOpts = [{ value: "", label: "None" }];
-    const bdOpts = [{ value: "", label: "None" }];
+    const phOpts = [{ value: "", label: dfT("set.none") }];
+    const bdOpts = [{ value: "", label: dfT("set.none") }];
     for (const s of planSensors(this._hass)) for (const [pid, ph] of Object.entries(s.attributes.phantoms || {})) phOpts.push({ value: `${s.attributes.plan_id}:${pid}`, label: `${ph.name} (${s.attributes.plan_name || s.attributes.plan_id})` });
     for (const s of planSensors(this._hass)) for (const [bid, b] of Object.entries(s.attributes.bonds || {})) bdOpts.push({ value: `${s.attributes.plan_id}:${bid}`, label: `${bondName(b)} (${s.attributes.plan_name || s.attributes.plan_id})` });
     const schema = [
@@ -30,15 +31,15 @@ class DeviceFloorplanChipEditor extends HTMLElement {
       { name: "phantom", selector: { select: { options: phOpts, mode: "dropdown" } } },
       { name: "bond", selector: { select: { options: bdOpts, mode: "dropdown" } } },
       { name: "value_first", selector: { boolean: {} } },
-      { name: "value_style", selector: { select: { options: [{ value: "full", label: "Full: 3 of 8 on" }, { value: "short", label: "Short: 3 on / All off" }], mode: "dropdown" } } },
-      { name: "glow", selector: { select: { options: [{ value: "off", label: "Off" }, { value: "standard", label: "Standard: while something is on (amber lights, blue openings)" }, { value: "custom", label: "Custom: a template returns the colour" }], mode: "dropdown" } } },
+      { name: "value_style", selector: { select: { options: [{ value: "full", label: dfT("set.full_3_of_8_on") }, { value: "short", label: dfT("set.short_3_on_all_off") }], mode: "dropdown" } } },
+      { name: "glow", selector: { select: { options: [{ value: "off", label: dfT("set.off") }, { value: "standard", label: dfT("set.standard_while_something_is_on_amber") }, { value: "custom", label: dfT("set.custom_a_template_returns_the_colour") }], mode: "dropdown" } } },
       ...(this._config.glow === "standard" ? [{ name: "glow_color", selector: { text: {} } }] : []),
       ...(this._config.glow === "custom" ? [{ name: "glow_template", selector: { template: {} } }] : []),
       { name: "toggle", selector: { boolean: {} } },
       { name: "hold_action", selector: { ui_action: {} } },
-      { name: "tap", selector: { select: { options: [{ value: "overlay", label: "Switch the floorplan to this overlay" }, { value: "more-info", label: "Open the value's details" }, { value: "bond", label: "Switch the bond (all together)" }, { value: "none", label: "Nothing" }], mode: "dropdown" } } },
+      { name: "tap", selector: { select: { options: [{ value: "overlay", label: dfT("set.switch_the_floorplan_to_this_overlay") }, { value: "more-info", label: dfT("set.open_the_value_s_details") }, { value: "bond", label: dfT("set.switch_the_bond_all_together") }, { value: "none", label: dfT("set.nothing") }], mode: "dropdown" } } },
     ];
-    const labels = { overlay: "Overlay it opens (and glows for)", card_id: "Card ID of the floorplan card (empty = any on this screen)", label: "Label", icon: "Icon", entity: "Value from an entity (optional)", phantom: "…or from a phantom (optional)", bond: "…or from a bond (optional)", tap: "Tap", value_first: "Value big, label small", value_style: "Value style", glow: "Icon glow", glow_color: "Glow colour (optional, e.g. #F2B84B; empty = by kind)", glow_template: "Template: returns a colour (e.g. #E5534B) or nothing", toggle: "Tap again goes back to the default overlay", hold_action: "Hold (long press)" };
+    const labels = { overlay: dfT("set.overlay_it_opens_and_glows_for"), card_id: dfT("set.card_id_of_the_floorplan_card"), label: dfT("set.label"), icon: dfT("set.icon"), entity: dfT("set.value_from_an_entity_optional"), phantom: dfT("set.or_from_a_phantom_optional"), bond: dfT("set.or_from_a_bond_optional"), tap: dfT("set.tap"), value_first: dfT("set.value_big_label_small"), value_style: dfT("set.value_style"), glow: dfT("set.icon_glow"), glow_color: dfT("set.glow_colour_optional_e_g_f2b84b"), glow_template: dfT("set.template_returns_a_colour_e_g"), toggle: dfT("set.tap_again_goes_back_to_the"), hold_action: dfT("set.hold_long_press") };
     if (!this._f) {
       this._f = document.createElement("ha-form");
       this._f.computeLabel = (s) => labels[s.name] || s.name;
@@ -68,8 +69,8 @@ if (!customElements.get("device-floorplan-chip-editor")) customElements.define("
 if (!window.customCards.some((c) => c.type === "device-floorplan-chip")) {
   window.customCards.push({
     type: "device-floorplan-chip",
-    name: "Device Floorplan chip",
-    description: "A chip for your top bar: switches a floorplan card's overlay and glows while it shows; can show a value or a phantom.",
+    name: dfT("chip.card_name"),
+    description: dfT("chip.card_desc"),
     preview: true,
     documentationURL: "https://johnkotrolos.github.io/ha-device-floorplan/reference/chip",
   });

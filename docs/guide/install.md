@@ -20,7 +20,7 @@ Everything works with Home Assistant alone; a few extras need a data source.
 |---|---|
 | Auto-place, room filters | Devices assigned to areas |
 | One plan per floor | Areas assigned to floors |
-| Interactive Zigbee map (roles, links, link quality) | ZHA. With Zigbee2MQTT you get each device's signal from its *linkquality* sensor. |
+| Interactive Zigbee map (roles, links, link quality) | ZHA or Zigbee2MQTT, and a user with admin rights. |
 | Signal in popups (dBm, %, LQI) | The device's signal sensor enabled |
 | People in their rooms | A room sensor per person (Bermuda, ESPresense, a template…) |
 | Lights stay in their room, night only inside the home, shutters darken a room | [Room shapes](/using/rooms) |

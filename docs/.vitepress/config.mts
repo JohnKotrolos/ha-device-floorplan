@@ -37,6 +37,7 @@ export default defineConfig({
           { text: "3 · Place devices", link: "/using/devices" },
           { text: "Light shapes", link: "/using/light-shapes" },
           { text: "Doors, windows and shutters", link: "/using/openings" },
+          { text: "Heating, cooling and temperature", link: "/using/heating" },
           { text: "How devices behave", link: "/using/device-rules" },
           { text: "Editor layers", link: "/using/layers" },
           { text: "Floors and plans", link: "/using/floors" },
@@ -61,7 +62,7 @@ export default defineConfig({
         text: "Floorplan images",
         items: [
           { text: "Choosing an image", link: "/images/choosing" },
-          { text: "Turn your sketch into a floorplan in 10 minutes", link: "/images/sketch" },
+          { text: "Turn your sketch into a floorplan in 15 minutes", link: "/images/sketch" },
           { text: "Sample plans", link: "/images/samples" },
         ],
       },

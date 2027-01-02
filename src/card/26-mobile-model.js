@@ -10,11 +10,14 @@ import { dfRoomIcon } from "../shared/room-icon.js";
 import { dfLangOf, dfT } from "../i18n/i18n.js";
 import { APPL_TYPES, CARD_STATE, ambientTemp, areaSensor, dfcCat, dfcHidden, impossibleReading, kindOf, planSensors, powerW } from "./02-night-look.js";
 import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+import { devOffline } from "./00-head.js";
+import { dfClimOn, TB_CSS } from "./04t-thermal.js";
+import { dfLocale } from "../i18n/i18n.js";
 import { DFM_CSS } from "./26-mobile-styles.js";
 
 const DFM_SECTIONS = ["rooms", "control", "appliances", "cameras"];
 const DFM_GROUPS = ["lights", "comfort", "security", "appl", "media", "other"];
-const DFM_GICON = { lights: "mdi:lightbulb-group-outline", comfort: "mdi:thermometer", security: "mdi:shield-home-outline", appl: "mdi:washing-machine", media: "mdi:television-classic", other: "mdi:dots-horizontal-circle-outline" };
+const DFM_GICON = { lights: "mdi:lightbulb-outline", comfort: "mdi:thermometer", security: "mdi:shield-home-outline", appl: "mdi:washing-machine", media: "mdi:television-classic", other: "mdi:dots-horizontal-circle-outline" };
 const DFM_GOV = { lights: "lights", comfort: "comfort", security: "security", appl: "live", media: "live", other: "live" };
 const DFM_TOGGLE = new Set(["light", "switch", "fan", "input_boolean", "humidifier", "media_player", "cover", "siren"]);
 // Settings of a Floorplan card that the mobile card takes over (how things look and who the people are), never its layout.
@@ -99,7 +102,6 @@ function dfmOpenOpts(hass) {
 }
 
 // #92-13: which room badges matter most (alarms / open, then problems, lights, comfort, energy, the rest).
-const DFM_BPRIO = { security: 0, network: 1, health: 1, lights: 2, comfort: 3, energy: 4 };
 const dfmGroupLabel = (g) => dfT(`mob.g_${g}`);
 
 // Device categories (Floorplan Editor) → the room page's groups; "sensors" go by what they measure.
@@ -115,6 +117,8 @@ function dfmInfo(hass, item, opts = {}) {
   const ents = [...new Set([item.main_entity, ...(item.allEntities || item.entities || [])])].filter((e) => e && S[e] && (e === item.main_entity || !dfcHidden(e)));
   // 0.13.9.17 #70: the card's room-climate rule: no router / chip / diagnostic temperatures, no impossible readings.
   const roomOk = (e, k) => (k === "temperature" ? ambientTemp(e, S[e], item) || opts.comfort === true : k === "humidity" ? !impossibleReading(e, S[e]) && dfcCat(e) !== "diagnostic" : true);
+  // TB16: readings that no longer change: Health lists them, the room's values leave them out
+  const stuck = Object.fromEntries(ents.filter((e) => (opts.stuck || {})[e]).map((e) => [e, opts.stuck[e]]));
   const kinds = ents.map((e) => [e, kindOf(e, S[e])]).filter(([e, k]) => roomOk(e, k));
   const find = (...ks) => kinds.find((x) => ks.includes(x[1]));
   const mk = item.main_entity && S[item.main_entity] ? kindOf(item.main_entity, S[item.main_entity]) : null;
@@ -172,7 +176,7 @@ function dfmInfo(hass, item, opts = {}) {
     const s = S[e];
     if (!live(s)) return false;
     if (k === "media") return ["playing", "on", "paused"].includes(s.state);
-    if (k === "climate") return s.state !== "off";
+    if (k === "climate") return domainOf(e) === "climate" ? dfClimOn(s) : s.state !== "off";
     if (k === "appliance") return ["on", "cleaning", "running", "mowing", "returning"].includes(s.state);
     if (k === "cover") return s.state === "open" || s.state === "opening";
     return ["light", "switch", "fan"].includes(k) && s.state === "on";
@@ -188,14 +192,16 @@ function dfmInfo(hass, item, opts = {}) {
   const nOpen = house ? kinds.filter(([, k]) => k === "opening").length : 0; // #64: the house's doors / windows on this device
   const doorOpen = !house && opens.length > 0;
   const alarm = kinds.filter(([e, k]) => (k === "safety" && DFM_ALARM_DC.has(dcOf(e)) && S[e].state === "on") || (k === "alarm" && S[e].state === "triggered")).map(([e]) => e);
-  const warn = kinds.filter(([e, k]) => S[e].state === "on" && ((k === "safety" && !DFM_ALARM_DC.has(dcOf(e))) || (k === "binary" && dcOf(e) === "problem"))).map(([e]) => e);
+  const warn = kinds.filter(([e, k]) => S[e].state === "on" && ((k === "safety" && !DFM_ALARM_DC.has(dcOf(e))) || (k === "binary" && dcOf(e) === "problem"))).map(([e]) => e).concat(Object.keys(stuck));
   const presence = kinds.some(([e, k]) => k === "motion" && S[e].state === "on");
-  const offline = !!(item.main_entity && S[item.main_entity] && S[item.main_entity].state === "unavailable");
+  // John 23 Dec 14:21: offline only when none of its entities reports (the card's own rule): a printer whose camera is
+  // switched off is not offline
+  const offline = devOffline(hass, item);
   const temps = [];
   const hums = [];
   for (const [e, k] of kinds) {
     const s = S[e];
-    if (!live(s)) continue;
+    if (!live(s) || stuck[e]) continue;
     if (k === "temperature" && num(s.state)) temps.push(Number(s.state));
     if (k === "humidity" && num(s.state)) hums.push(Number(s.state));
     if (k === "climate") {
@@ -205,15 +211,18 @@ function dfmInfo(hass, item, opts = {}) {
   }
   // #73: a camera with no sensor of its own lives in Cameras only, not in the Security lists.
   const camOnly = ents.some((e) => domainOf(e) === "camera") && !kinds.some(([, k]) => ["opening", "lock", "alarm", "safety", "motion"].includes(k));
-  const air = ents.map((e) => dfmAir(e, S[e])).filter(Boolean);
+  const air = ents.filter((e) => !stuck[e]).map((e) => dfmAir(e, S[e])).filter(Boolean);
   const bat = kinds.find(([e, k]) => k === "battery" && num(S[e].state));
   const sig = kinds.find(([, k]) => k === "signal");
-  const pw = ents.map((e) => powerW(S[e])).filter((v) => v != null);
+  // John 23 Dec 15:09: only live readings count (Home Assistant's "measurement"): a rating like a UPS's "Nominal real
+  // power 540 W" is not what it uses; the power sensor set in the Editor (its role) wins
+  const pwRole = item.roles && item.roles.power && powerW(S[item.roles.power]) != null ? item.roles.power : null;
+  const pw = (pwRole ? [pwRole] : ents.filter((e) => S[e] && S[e].attributes.state_class === "measurement")).map((e) => powerW(S[e])).filter((v) => v != null);
   // 0.15 #19: which open ones are an alert now (the Security setting; shutters in daytime are not).
   const alertOpen = opts.openAlert ? open.filter((e) => opts.openAlert(e, item)) : open;
   const attention = alertOpen.length + alarm.length; // #31: offline is a small amber badge, not red
   return {
-    item, g, cat, lead, st, lk, on, camOnly, nOpen, open, alertOpen, doorOpen, alarm, warn, presence, offline, temps, hums, ents, attention, air,
+    item, g, cat, lead, st, lk, on, camOnly, nOpen, open, alertOpen, doorOpen, alarm, warn, stuck, presence, offline, temps, hums, ents, attention, air,
     airR: air.length ? Math.max(...air.map((x) => x.r)) : null,
     battery: bat ? Number(S[bat[0]].state) : null, batEnt: bat ? bat[0] : null, sigEnt: sig ? sig[0] : null,
     power: pw.length ? pw.reduce((x, y) => x + y, 0) : null,
@@ -261,6 +270,20 @@ function dfmMorph(to, from) {
 
 const dfmAvg = (arr) => (arr.length ? Math.round((arr.reduce((x, y) => x + y, 0) / arr.length) * 10) / 10 : null);
 
+/** Mobile review #19 (23 Dec): a number stays on the line of the word after it ("44 m²", "4 open", "120 W"):
+ *  in the page's text (never in its attributes or styles), the space after a digit is a no-break space. */
+function dfmKeep(html) {
+  return html.replace(/>([^<]+)</g, (all, t) => (/\d /.test(t) ? `>${t.replace(/(\d) (?=[^\s\d])/g, "$1\u00a0")}<` : all));
+}
+
+/** The choices of "Settings from": the Floorplan cards. The card in use now carries the saved value ("" = none saved), so
+ *  opening the settings changes nothing. No Floorplan card at all: the plan's own settings. */
+function dfmSourceOpts(cards, saved) {
+  if (!cards.length) return [{ value: saved, label: dfT("mob.cfg_source_own") }];
+  const now = cards.find((c) => c.key === saved) || cards[0];
+  return cards.map((c) => ({ value: c === now ? saved : c.key, label: c.label }));
+}
+
 class DeviceFloorplanMobile extends HTMLElement {
   static getStubConfig() {
     return {};
@@ -271,9 +294,9 @@ class DeviceFloorplanMobile extends HTMLElement {
   static async getConfigForm() {
     const ha = document.querySelector("home-assistant");
     const cards = await dfmFloorplanCards(ha && ha.hass).catch(() => []);
-    return {
+    const form = {
       schema: [
-        { name: "source", selector: { select: { mode: "dropdown", options: [{ value: "", label: dfT("mob.cfg_source_auto") }, ...cards.map((c) => ({ value: c.key, label: c.label }))] } } },
+        { name: "source", selector: { select: { mode: "dropdown", options: dfmSourceOpts(cards, "") } } },
         // #9: the whole property (it follows the property) or only the floorplans picked here.
         ...(planSensors(ha && ha.hass).some((x) => x.attributes.property) ? [{ name: "scope", selector: { select: { mode: "dropdown", options: [{ value: "property", label: dfT("mob.scope_property") }, { value: "selected", label: dfT("mob.scope_selected") }] } } }] : []),
         { name: "plans", selector: { select: { multiple: true, reorder: true, options: planSensors(ha && ha.hass).map((x) => ({ value: x.attributes.plan_id, label: x.attributes.plan_name || x.attributes.plan_id })) } } },
@@ -289,6 +312,9 @@ class DeviceFloorplanMobile extends HTMLElement {
       computeLabel: (s) => dfT(`mob.cfg_${s.name}`),
       computeHelper: (s) => (s.name === "zoom" ? dfT("mob.cfg_zoom_help") : s.name === "open_floor" ? dfT("mob.cfg_open_floor_help") : s.name === "scope" ? dfT("mob.cfg_scope_help") : s.name === "plans" ? dfT("mob.cfg_plans_help") : s.name === "source" ? dfT("mob.cfg_source_help") : s.name === "hide_header" ? dfT("mob.cfg_hide_help") : s.name === "layout" ? dfT("mob.cfg_layout_help") : s.name === "sections" ? dfT("mob.cfg_sections_help") : s.name === "people" ? dfT("mob.cfg_people_help") : undefined),
     };
+    // CD55: the list starts on the saved card, else on the card the mobile uses now (HA gives the config here)
+    form.assertConfig = (c) => { form.schema[0].selector.select.options = dfmSourceOpts(cards, (c && c.source) || ""); };
+    return form;
   }
 
   setConfig(config) {
@@ -361,8 +387,14 @@ class DeviceFloorplanMobile extends HTMLElement {
       this._scrollAt = Date.now();
       // #92-2: the portrait page's place, kept for the way back (not the jumps a turn of the phone causes, #102).
       if (!this._wasLand && Date.now() - (this._rotAt || 0) > 1500 && this._land() === this._wasLand) this._pY = window.scrollY || 0;
+      this._vvFix();
     });
     window.addEventListener("scroll", this._onScroll, { passive: true, capture: true });
+    this._onVv = this._onVv || (() => this._vvFix());
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", this._onVv);
+      window.visualViewport.addEventListener("scroll", this._onVv);
+    }
     this._onUp = this._onUp || (() => (this._ptr = null)); // #104: the finger is up wherever the event ends
     window.addEventListener("pointerup", this._onUp, true);
     window.addEventListener("pointercancel", this._onUp, true);
@@ -399,6 +431,10 @@ class DeviceFloorplanMobile extends HTMLElement {
     clearTimeout(this._rotT);
     clearTimeout(this._rotT2);
     window.removeEventListener("scroll", this._onScroll, { capture: true });
+    if (window.visualViewport && this._onVv) {
+      window.visualViewport.removeEventListener("resize", this._onVv);
+      window.visualViewport.removeEventListener("scroll", this._onVv);
+    }
     window.removeEventListener("pointerup", this._onUp, true);
     window.removeEventListener("pointercancel", this._onUp, true);
     this._hideHdr(true);
@@ -483,6 +519,29 @@ class DeviceFloorplanMobile extends HTMLElement {
     const ic = this._ic;
     const now = Date.now();
     const watch = new Set(sens.map((s) => s.entity_id));
+    // Mobile review #1 (23 Dec): a device counts once in the home. A device placed on two plans (a floor and the
+    // property's site plan, which shows the house's devices again) belongs to the floor where it has a room, else to
+    // the first plan it is on; a site plan only adds the devices on no floor (the garden, the gate).
+    const owner = new Map();
+    for (const f of floors) {
+      const h = this._helper(f), areas = f.a.areas || {};
+      for (const item of h._items(f.a)) {
+        if (item.phantom) continue;
+        const key = item.id.startsWith("bond:") ? `${f.id}|${item.id}` : item.id;
+        let inRoom = false;
+        try {
+          inRoom = !!(h._roomOf(item, f.a) || (item.area_id && areas[item.area_id]));
+        } catch (_e) {
+          inRoom = false;
+        }
+        // John 23 Dec 14:13: a device bonded on one plan (the printer with its AMS) and placed alone on another (the
+        // site plan) is the same device: the bond's members belong to the bond's floor too
+        for (const k of [key, ...(item.bond ? item.members || [] : [])]) {
+          const cur = owner.get(k);
+          if (!cur || (!cur.room && inRoom)) owner.set(k, { f: f.id, room: inRoom });
+        }
+      }
+    }
     for (const f of floors) {
       const order = Object.keys(f.a.areas || {});
       const byRoom = new Map(order.map((id) => [id, []]));
@@ -490,7 +549,7 @@ class DeviceFloorplanMobile extends HTMLElement {
       for (const item of h._items(f.a)) {
         if (item.phantom) continue;
         const key = item.id.startsWith("bond:") ? `${f.id}|${item.id}` : item.id;
-        if (seen.has(key) && !item.x && !item.px) continue;
+        if (seen.has(key) || (owner.get(key) && owner.get(key).f !== f.id)) continue;
         seen.add(key);
         const ents = [item.main_entity, ...(item.allEntities || item.entities || [])].filter(Boolean);
         for (const e of ents) watch.add(e);
@@ -503,7 +562,7 @@ class DeviceFloorplanMobile extends HTMLElement {
           continue;
         }
         const akind = h._applKind(item) || h._robotKind(item);
-        const info = dfmInfo(hass, item, { comfort: h._dev(item.id).comfort === true, appl: !!akind, openAlert: (e, it) => h._openAlert(e, it) });
+        const info = dfmInfo(hass, item, { comfort: h._dev(item.id).comfort === true, appl: !!akind, stuck: f.a.stuck, openAlert: (e, it) => h._openAlert(e, it) });
         info.floor = f.id;
         // 0.13.9.18: an appliance (type set, category Appliances, or drawn with a drum / line): its model, for the
         // Appliances section and its details (built by the Floorplan card, one code path).
@@ -518,8 +577,11 @@ class DeviceFloorplanMobile extends HTMLElement {
           let q = false;
           let n = false;
           try {
-            q = h._specsFor(item, o, true).length > 0;
-            n = q && h._specsFor(item, o, false).length > 0;
+            // CD3 (fix 23 Dec, John: "Sensors like Aqara FP2 show up under lights"): in Lights an illuminance reading
+            // is shown on the plan, but it isn't a light: only the lights' own markers make a device a light here
+            const mine = (sp) => (o === "lights" ? sp.filter((x) => x && !x.rd) : sp);
+            q = mine(h._specsFor(item, o, true)).length > 0;
+            n = q && mine(h._specsFor(item, o, false)).length > 0;
           } catch (_e) {
             q = false;
           }
@@ -541,12 +603,13 @@ class DeviceFloorplanMobile extends HTMLElement {
         const hidden = ((this._base || {}).rooms || {}).hidden || [];
         if (hidden.includes(id) && !list.length) return;
         const area = (hass.areas || {})[id];
+        const stk = list.some((x) => Object.keys(x.stuck).length); // TB5: the area's own sensor may average the stuck one in
         const r = {
           id, floor: f.id, ar, idx, name: names[id] || ar.name || (area && area.name) || id, icon: ar.icon || (area && area.icon) || dfRoomIcon(names[id] || ar.name || id), items: list,
           offline: list.filter((x) => x.offline).length, low: list.filter((x) => x.battery != null && x.battery <= 15).length, warns: list.filter((x) => x.warn.length).length,
           on: list.filter((x) => x.on).length, attention: list.reduce((n, x) => n + x.attention, 0), presence: list.some((x) => x.presence),
           lightsOn: list.filter((x) => x.g === "lights" && x.on).length,
-          temp: areaSensor(hass, id, "t") ?? dfmAvg(list.flatMap((x) => x.temps)), hum: areaSensor(hass, id, "h") ?? dfmAvg(list.flatMap((x) => x.hums)),
+          temp: (stk ? null : areaSensor(hass, id, "t")) ?? dfmAvg(list.flatMap((x) => x.temps)), hum: (stk ? null : areaSensor(hass, id, "h")) ?? dfmAvg(list.flatMap((x) => x.hums)),
           airR: list.some((x) => x.airR != null) ? Math.max(...list.filter((x) => x.airR != null).map((x) => x.airR)) : null,
           power: list.reduce((t, x) => t + (x.power || 0), 0),
         };
@@ -558,6 +621,7 @@ class DeviceFloorplanMobile extends HTMLElement {
     const ppl = this._peopleList();
     const wx = Object.keys(hass.states).find((e) => e.startsWith("weather."));
     if (wx) watch.add(wx);
+    for (const f of floors) if (f.a.outside) watch.add(f.a.outside); // TB1
     if (hass.states["sun.sun"]) watch.add("sun.sun");
     this._watch = watch;
     const people = ppl.map((p) => {
@@ -597,7 +661,10 @@ class DeviceFloorplanMobile extends HTMLElement {
   _peopleList() {
     const b = this._base || {};
     const conf = new Map((Array.isArray(b.people) ? b.people : []).filter((p) => p && p.entity).map((p) => [p.entity, p]));
-    const ids = Array.isArray(this._config.people) ? this._config.people.map((p) => (typeof p === "string" ? p : p && p.entity)).filter(Boolean) : Object.keys(this._hass.states).filter((e) => e.startsWith("person."));
+    // Mobile review #4 (23 Dec): the card's own list, else the Floorplan card's (its people, not every person account:
+    // a wall panel, a car or a bot has a person too), else every person
+    const own = (list) => (Array.isArray(list) && list.length ? list.map((p) => (typeof p === "string" ? p : p && p.entity)).filter(Boolean) : null);
+    const ids = own(this._config.people) || own(b.people) || Object.keys(this._hass.states).filter((e) => e.startsWith("person."));
     return ids.map((entity) => conf.get(entity) || { entity });
   }
 
@@ -640,18 +707,20 @@ class DeviceFloorplanMobile extends HTMLElement {
   _ovIcon(o, f) {
     const h = this._helper(f);
     const d = h ? h._ovDef(o) : OVERLAYS[o];
-    return (d && d.icon) || "mdi:layers-outline";
+    const ic = (d && d.icon) || "mdi:layers-outline";
+    // CD46 (John 23 Dec 14:57 / 14:58, the mobile card only): its own icon for Lights unless the Floorplan card sets one
+    return o === "lights" && ic === (OVERLAYS.lights || {}).icon ? DFM_GICON.lights : ic;
   }
 
   _sortRooms(list) {
     const o = this._config.room_order;
     const a = list.slice();
-    if (o === "alpha") return a.sort((x, y) => x.name.localeCompare(y.name));
+    if (o === "alpha") return a.sort((x, y) => x.name.localeCompare(y.name, dfLocale()));
     if (o === "plan") return a;
     // Most active first; the order is taken once while the list is open, so rows do not jump.
     const key = a.map((r) => r.id).join(",");
     if (this._frozen && this._frozen.key === key) return this._frozen.ids.map((id) => a.find((r) => r.id === id)).filter(Boolean);
-    a.sort((x, y) => y.score - x.score || x.name.localeCompare(y.name));
+    a.sort((x, y) => y.score - x.score || x.name.localeCompare(y.name, dfLocale()));
     if (this._freeze) this._frozen = { key, ids: a.map((r) => r.id) };
     return a;
   }
@@ -696,7 +765,7 @@ class DeviceFloorplanMobile extends HTMLElement {
     const m = (this._m = this._model());
     const s = this._s;
     const root = this.shadowRoot;
-    if (!root.querySelector("style#dfm")) root.innerHTML = `<style id="dfm">${DFM_CSS}</style><div class="dfm"></div>`;
+    if (!root.querySelector("style#dfm")) root.innerHTML = `<style id="dfm">${DFM_CSS}${TB_CSS}</style><div class="dfm"></div>`;
     const host = root.querySelector("div.dfm");
     this._hideHdr();
     if (!m.floors.length) {
@@ -714,7 +783,7 @@ class DeviceFloorplanMobile extends HTMLElement {
       this._hdrHidden = false;
     }
     this._layerHtml = "";
-    const html = land ? this._landHtml(m) : this._portHtml(m);
+    const html = dfmKeep(land ? this._landHtml(m) : this._portHtml(m));
     if (html !== this._html) {
       this._html = html;
       const tpl = document.createElement("div");
@@ -756,11 +825,26 @@ class DeviceFloorplanMobile extends HTMLElement {
     if (turned && !land) requestAnimationFrame(() => window.scrollTo(0, this._pY || 0));
     requestAnimationFrame(() => {
       this._bleed();
+      this._pageW();
       this._scaleAll();
       this._toolsTop();
       if (host.classList.contains("turning")) requestAnimationFrame(() => host.classList.remove("turning")); // #102
     });
     if (dbg && this._tapAt) this._timeTap(land ? `landscape ${s.page}` : `portrait ${s.page}`);
+  }
+
+  /** CD38 (John 23 Dec 13:12): the page's width for the tiles, so one tile has the same size in a sideways row and
+   *  in the grid (Compact a third, Balanced half; Detailed rooms the whole width). */
+  _pageW() {
+    const host = this.shadowRoot && this.shadowRoot.querySelector("div.dfm");
+    const pg = host && host.querySelector(".pg");
+    if (!pg) return;
+    const cs = getComputedStyle(pg);
+    const w = Math.round(pg.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0));
+    if (w > 0 && w !== this._pw) {
+      this._pw = w;
+      host.style.setProperty("--dfm-pw", `${w}px`);
+    }
   }
 
   /** #123: landscape end to end. Home Assistant keeps its page out of the phone's notch zones (plain strips at
@@ -778,7 +862,9 @@ class DeviceFloorplanMobile extends HTMLElement {
     const r = this.getBoundingClientRect();
     const gl = Math.round(r.left);
     const gr = Math.round(window.innerWidth - r.right);
-    if (gl < 0 || gr < 0 || gl > 80 || gr > 80) return; // a desktop beside a sidebar, or something else: as it is
+    // Mobile review #2 (23 Dec): Home Assistant shows its sidebar (56 px or more) on a wide phone held sideways: the
+    // card then stays beside it (its navigation never under the sidebar). Only a dashboard's own small margin is crossed.
+    if (gl < 0 || gr < 0 || gl > 40 || gr > 40) return; // a desktop beside a sidebar, or something else: as it is
     const ins = this._insets();
     const so = window.screen && window.screen.orientation;
     const ang = so && typeof so.angle === "number" ? so.angle : typeof window.orientation === "number" ? (window.orientation + 360) % 360 : null;
@@ -882,6 +968,32 @@ class DeviceFloorplanMobile extends HTMLElement {
     return null;
   }
 
+  /** John 23 Dec 12:34 (iPhone): scrolling down, the bottom bar rose and stayed up until scrolling back. On iPhone
+   *  the screen's bottom edge and the bottom edge "fixed" elements stand on can differ while the page moves. The bar
+   *  and the sheets are moved by the difference measured, so they always sit on the visible screen's bottom edge. */
+  _vvFix() {
+    if (this._vvRaf) return;
+    this._vvRaf = requestAnimationFrame(() => {
+      this._vvRaf = 0;
+      const vv = window.visualViewport;
+      if (!vv) return;
+      const roots = [this.shadowRoot, this._lay && this._lay.isConnected ? this._lay.shadowRoot : null].filter(Boolean);
+      const bar = roots.map((r) => r.querySelector(".barwrap")).find(Boolean);
+      if (!bar) return;
+      const now = this._vvB || 0;
+      const diff = Math.round(vv.offsetTop + vv.height - bar.getBoundingClientRect().bottom);
+      if (Math.abs(diff) < 2) return;
+      // only the gap down to the screen's edge (a keyboard shrinks the screen: the bar then stays where it is)
+      const next = Math.min(0, now - diff);
+      if (next === now) return;
+      this._vvB = next;
+      for (const r of roots) {
+        const host = r.querySelector("div.dfm");
+        if (host) host.style.setProperty("--dfm-vvb", `${next}px`);
+      }
+    });
+  }
+
   _hideHdr(off = false) {
     const want = !off && this._config.hide_header !== false && this.isConnected && Math.min(window.innerWidth, window.innerHeight) <= 600 && !/[?&]edit=1/.test(location.search);
     const r = this._huiRoot();
@@ -963,7 +1075,8 @@ class DeviceFloorplanMobile extends HTMLElement {
       ...(["mini", "floor", "room"].includes(mode) ? { room_values: true } : {}),
       // #111 / #113: landscape: the overlay's controls beside the plan (nothing under it); Network shows Zigbee
       // until other connections are switched on (unless the Floorplan card chose its own).
-      ...(land ? { tools: "side", network: { ...(b.network || {}), connections: Array.isArray((b.network || {}).connections) && b.network.connections.length ? b.network.connections : ["zigbee"] } } : {}),
+      // SM-1 (John 17 Dec 23:42): Sun & Moon is shown in landscape (no Layers menu there), never in portrait
+      ...(land ? { sun_moon: true, tools: "side", network: { ...(b.network || {}), connections: Array.isArray((b.network || {}).connections) && b.network.connections.length ? b.network.connections : ["zigbee"] } } : {}),
     };
     const sig = JSON.stringify(cfg);
     if (el._dfmCfg !== sig) {
@@ -1039,4 +1152,6 @@ class DeviceFloorplanMobile extends HTMLElement {
   }
 }
 
-export { DFM_AGO, DFM_AIR, DFM_ALARM_DC, DFM_BPRIO, DFM_CAT, DFM_COPY, DFM_GICON, DFM_GOV, DFM_GROUPS, DFM_NOT_HOUSE, DFM_OVC, DFM_SECTIONS, DFM_TOGGLE, DeviceFloorplanMobile, dfmAir, dfmAvg, dfmCardShows, dfmFloorplanCards, dfmGroupLabel, dfmInfo, dfmMorph, dfmOpenOpts, f0 };
+export { DFM_AGO, DFM_AIR, DFM_ALARM_DC, DFM_CAT, DFM_COPY, DFM_GICON, DFM_GOV, DFM_GROUPS, DFM_NOT_HOUSE, DFM_OVC, DFM_SECTIONS, DFM_TOGGLE, DeviceFloorplanMobile, dfmAir, dfmAvg, dfmCardShows, dfmFloorplanCards, dfmGroupLabel, dfmInfo, dfmMorph, dfmOpenOpts, f0 };
+
+export { dfmKeep };

@@ -1,3 +1,5 @@
+import { dfH, dfHassLang, dfLang, dfLoadLang, dfLocale, dfNum, dfPickLang, dfSetLang, dfSetTime, dfT } from "./../i18n/i18n.js";
+import { LANG_KEY } from "./00-head.js";
 import { LAYERS_DEFAULT, PLAN_WORK, QG_NEWS, layersByStep } from "./00-head.js";
 import { STATIC, STYLE, VERSION, WS, clone, errText, glueShapes, lsGet, lsSet, signUrl } from "./00-head.js";
 import { dfShapeArea } from "./00b-shape-arc.js";
@@ -96,11 +98,15 @@ class DeviceFloorplanPanel extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    dfSetTime(hass);
     this._watchConn(hass);
     this._sxWatch(hass && hass.connection); // 0.15.11: changes made in Sextant to DF's items
     if (first) {
       this._init();
-    } else this._hydrateSoon();
+    } else {
+      if (this._langOk && !this._langOwn && dfPickLang(dfHassLang(hass)) !== dfLang) this._langUse();
+      this._hydrateSoon();
+    }
   }
   get hass() {
     return this._hass;
@@ -116,6 +122,9 @@ class DeviceFloorplanPanel extends HTMLElement {
     // 0.15.14 (H1): coming back leaves the Editor as clean as a fresh load (a press lost while away)
     if (!this._onVis) this._onVis = () => document.visibilityState === "visible" && this._freshInput();
     document.addEventListener("visibilitychange", this._onVis);
+    // The Sextant notification's link (?sextant=<plan>) while the Editor is already open: HA only changes the address.
+    if (!this._onLoc) this._onLoc = () => this.work && this._sxFromUrl();
+    window.addEventListener("location-changed", this._onLoc);
     this._freshInput();
     // 0.12.6: the card's picture renderer, so the Editor previews pictures exactly as the card draws them.
     if (!window.__dfcPic) import(`${STATIC}/device-floorplan-card.js?v=${VERSION}`).then(() => this._render && this.work && this._render()).catch(() => {});
@@ -186,6 +195,7 @@ class DeviceFloorplanPanel extends HTMLElement {
     this._unwatchConn();
     window.removeEventListener("keydown", this._onKey);
     if (this._onVis) document.removeEventListener("visibilitychange", this._onVis);
+    if (this._onLoc) window.removeEventListener("location-changed", this._onLoc);
     if (this._ro) this._ro.disconnect();
     this._flushSave();
   }
@@ -201,10 +211,40 @@ class DeviceFloorplanPanel extends HTMLElement {
     return this._hass.callWS({ type: `${WS}/${type}`, ...extra });
   }
 
+  /** The Editor's language: the user's Home Assistant language, or his own choice in Settings & tools, kept with his Home
+   *  Assistant user (not with a plan). Its texts are loaded before the first draw, so no English shows first. */
+  async _langInit() {
+    try {
+      const r = await Promise.race([this._hass.callWS({ type: "frontend/get_user_data", key: LANG_KEY }), new Promise((ok) => setTimeout(ok, 2000))]);
+      this._langOwn = (r && r.value && r.value.editor) || "";
+    } catch (_e) {
+      this._langOwn = "";
+    }
+    await this._langUse();
+    this._langOk = true;
+  }
+
+  async _langUse() {
+    const lang = this._langOwn || dfHassLang(this._hass);
+    await dfLoadLang(lang, STATIC, VERSION);
+    dfSetLang(lang);
+    this.setAttribute("lang", dfLang === "en" ? "en" : dfLocale());
+    if (!this._langOk) return;
+    Object.assign(this.s, { type: [] }); // the type filter holds words of the old language
+    this._render();
+  }
+
+  async _langSet(v) {
+    this._langOwn = v;
+    await this._langUse();
+    this._hass.callWS({ type: "frontend/set_user_data", key: LANG_KEY, value: { editor: v } }).catch((e) => this._toast(errText(e), false));
+  }
+
   async _init() {
     this.shadowRoot.innerHTML = `<style>${STYLE}</style><div class="app" id="app"></div>`;
     this._app = this.shadowRoot.getElementById("app");
     this._bindRoot();
+    await this._langInit();
     if (!customElements.get("ha-state-icon")) customElements.whenDefined("ha-state-icon").then(() => this._render());
     fetch(`${STATIC}/templates/templates.json?v=${VERSION}`)
       .then((r) => r.json())
@@ -216,7 +256,14 @@ class DeviceFloorplanPanel extends HTMLElement {
     try {
       await this._load();
       const params = new URLSearchParams(window.location.search);
-      if (params.get("new")) this.s.newOnly = true;
+      if (params.get("new")) this._exShowOnly([], { newOnly: true }); // the card's "new devices": exactly those
+      // DN-1: from the card editor's "Set True North in Floorplan Editor": the plan, then where its True North is set
+      if (params.has("north")) {
+        const pid = params.get("north");
+        if (pid && this.plans.some((p) => p.id === pid) && pid !== this.s.planId) this._openPlan(pid);
+        this._northGo = true;
+      }
+      this._sxFromUrl();
     } catch (err) {
       this.s.error = errText(err);
     }
@@ -232,6 +279,21 @@ class DeviceFloorplanPanel extends HTMLElement {
     this._wasHere = seen;
     if (!seen) lsSet("qgNews", QG_NEWS);
     if (!seen && !this.s.error) this._showIntro();
+    else if (this._northGo && !this.s.error) {
+      this._northGo = false;
+      if (this.property && this.property.done) {
+        this._propOpen();
+        const d = this.s.dialog, i = d && d.type === "prop" ? this._propFlow(d).findIndex((x) => x[0] === "north") : -1;
+        if (i >= 0) {
+          d.max = Math.max(d.max, i);
+          d.step = i;
+        }
+      } else {
+        this.s.form = { northOpen: true };
+        this.s.dialog = { type: "settings" };
+      }
+      this._render();
+    }
   }
 
   /** The welcome dialog (first visit, or "⋮ → Show intro"). */
@@ -244,12 +306,13 @@ class DeviceFloorplanPanel extends HTMLElement {
     let el = this.shadowRoot.querySelector("device-floorplan-intro");
     if (el) el.remove();
     el = document.createElement("device-floorplan-intro");
+    el.t = (key, vars) => dfH(`ed.intro.${key}`, vars);
     el.setAttribute("image-base", `${STATIC}/intro/`);
     if (this.plans && this.plans.length) el.setAttribute("returning", ""); // H18: only Close for someone with plans
     // 0.14.9.11: above the side panel and dialogs. 0.15.16 (H17): only the layer; the intro keeps its own full-screen,
     // fixed placement (an inline position made it a 0-high box at the end of the page: no backdrop, window low)
     el.style.setProperty("z-index", "var(--z-intro, 80)");
-    el.setAttribute("guide-url", `${STATIC}/guide/sketch.html`);
+    el.setAttribute("guide-url", `${STATIC}/guide/sketch.html?lang=${dfPickLang(dfLocale())}`);
     el.addEventListener("intro-action", (e) => {
       el.remove();
       const action = e.detail && e.detail.action;
@@ -281,6 +344,7 @@ class DeviceFloorplanPanel extends HTMLElement {
     this.inclusion = st.inclusion || null; // 0.15.9: Device inclusion as a rule that lasts
     this.aiShare = !!st.ai_share; // 0.13.9.5
     this.property = st.property || null; // 0.15
+    this.northCheck = st.north_check || null; // existing plans of the property with different norths
     this.backendVersion = st.version || null; // 0.15: running integration's version (restart banner)
   }
 
@@ -364,7 +428,23 @@ class DeviceFloorplanPanel extends HTMLElement {
       if (dirty) setTimeout(() => this._scheduleSave(), 0);
       this._signImage(plan);
     }
-    if (plan) this.s.tool = this._firstOpenStep();
+    if (plan) this.s.tool = this._keptStep(plan.id) || this._firstOpenStep();
+  }
+
+  /** RS-1 (John 12 Dec 21:16): a refresh keeps the step the user was on (this browser tab only; opening the Editor
+   *  anew starts where DF suggests). A step that can't open now (Measure on an angled picture, rooms to glue) is
+   *  not kept. */
+  _keptStep(planId) {
+    let t = null;
+    try {
+      t = sessionStorage.getItem(`df_step_${planId}`);
+    } catch (e) {
+      return null;
+    }
+    if (!["measure", "rooms", "doors", "place"].includes(t)) return null;
+    if (t === "measure" && this._imageType() === "angled") return null;
+    if ((t === "doors" || t === "place") && this._gluePending()) return null;
+    return t;
   }
 
   // ------------------------------------------------------------ derived data
@@ -380,9 +460,16 @@ class DeviceFloorplanPanel extends HTMLElement {
   }
 
   _inScope(d) {
+    // changes 1–7 (John 14 Dec 11:48): the site plan of a property takes the devices of its own rooms (and devices
+    // with no room); the house's are on its floors. All floors shows every device again.
+    const p = this._plan();
+    if (p && p.site && this.property && !this.s.allFloors && d.area_id) {
+      const a = this.areaById.get(d.area_id);
+      return !a || this._placedHere(d.area_id) || this._siteRoom(a);
+    }
     const f = this._scopeFloor();
     if (!f) return true;
-    return !d.area_id || !d.floor_id || d.floor_id === f;
+    return !d.area_id || !d.floor_id || d.floor_id === f || !!this._heatHome(d.id); // HT10: a heater that heats this floor too
   }
 
   _otherFloorPlan(d) {
@@ -406,7 +493,7 @@ class DeviceFloorplanPanel extends HTMLElement {
 
   /** The house's name (a building of the property, renameable); "House" by default. */
   _houseName() {
-    return (this.property && this.property.house_name) || "House";
+    return (this.property && this.property.house_name) || dfT("ed.g.house");
   }
 
   /** 0.14.9.29: the building name of a plan linked to the property (another building), else null. */
@@ -439,8 +526,8 @@ class DeviceFloorplanPanel extends HTMLElement {
   /** "In House" on the site plan, else "On another floor". */
   _elseName() {
     const p = this._plan();
-    if (this._containerSrc(p)) return `On ${this._containerSrc(p).name}`;
-    return p && p.site && this.property ? `In ${this._houseName()}` : "On another floor";
+    if (this._containerSrc(p)) return dfT("ed.g.on", { name: this._containerSrc(p).name });
+    return p && p.site && this.property ? dfT("ed.g.in", { housename: this._houseName() }) : dfT("ed.g.on_another_floor");
   }
 
   _status(d) {
@@ -457,6 +544,16 @@ class DeviceFloorplanPanel extends HTMLElement {
 
   /** GN-1 (John 12 Dec 14:38): a device Home Assistant no longer provides: every entity of it is gone, or only kept
    *  from before (HA marks it restored: its integration was removed or isn't loading). */
+  /** A notice's Review shows exactly the devices it counts (John 21 Dec 12:12): every other filter and search is
+   *  cleared and the list goes to the view that holds them, so the count and the list always agree. */
+  _exShowOnly(status, only) {
+    const s = this.s;
+    Object.assign(s, { conn: [], type: [], q: "", newOnly: false, goneOnly: false, pop: null, roomOnly: null, allFloors: false }, only);
+    s.status = status;
+    s.viewBy[s.planId] = s.status;
+    this._render();
+  }
+
   _isGone(d) {
     const hs = (this._hass && this._hass.states) || {};
     const es = [d.entity_id, d.main_entity, ...(d.entities || []).map((x) => (x && x.entity_id) || x)].filter((e) => typeof e === "string");
@@ -497,8 +594,30 @@ class DeviceFloorplanPanel extends HTMLElement {
     return word || null;
   }
 
+  /** changes 1–7: a view shows the home again; nothing on it has to be placed (no "to place", no "Not placed"). */
+  _isView(p = this._plan()) {
+    return !!p && p.kind === "view" && !p.site;
+  }
+
+  /** changes 1–7: a room whose place is the property's site plan: no Home Assistant floor, a floor no plan in DF
+   *  has, or the house's floor when the house is managed on the site plan (Option 1). */
+  _siteRoom(a) {
+    if (!a.floor_id) return true;
+    return !this.plans.some((o) => o.kind === "floor" && o.floor_id === a.floor_id && !this._containerSrc(o));
+  }
+
+  /** changes 1–7: another plan this room is placed on (its pin or shape), or null. */
+  _placedOn(aid) {
+    return this.plans.find((o) => o.id !== this.s.planId && ((o.anchors || {})[aid] || (o.shapes || {})[aid])) || null;
+  }
+
   _roomsForPlan(withEmpty = false) {
     const f = this._scopeFloor();
+    // changes 1–7 (John 14 Dec 11:48): each room has one place: on a floor plan its HA floor's rooms (and rooms with
+    // no floor, as before); on the property's site plan the rooms of _siteRoom; on a view every room. A room placed
+    // on another plan is not listed here (on a view: listed, "On …"); All floors lists every room again.
+    const p = this._plan(), site = !!(p && p.site && this.property), view = this._isView(p), all = this.s.allFloors;
+    const mine = (a) => (site && !all ? this._siteRoom(a) : !f || a.floor_id === f || !a.floor_id);
     const counts = {};
     for (const d of this.devices) {
       if ((d.loose && !d.physical) || !d.area_id || this.skipped.has(d.id) || !this._inScope(d)) continue;
@@ -507,10 +626,10 @@ class DeviceFloorplanPanel extends HTMLElement {
     return this.areas
       // 0.12.1: a room placed on this plan is always listed (also when HA puts it on another floor), so it can be
       // changed or removed; it is marked with its own floor.
-      .filter((a) => this._placedHere(a.area_id) || ((withEmpty || counts[a.area_id]) && (!f || a.floor_id === f || !a.floor_id)))
+      .filter((a) => this._placedHere(a.area_id) || ((withEmpty || counts[a.area_id]) && (view || all || (mine(a) && !this._placedOn(a.area_id)))))
       .map((a) => {
-        const mate = this._levelMates(this._plan()).find((p) => (p.anchors || {})[a.area_id] || (p.shapes || {})[a.area_id]);
-        const away = f && a.floor_id && a.floor_id !== f ? (this.floors.find((x) => x.floor_id === a.floor_id) || {}).name || "another floor" : null;
+        const mate = this._placedHere(a.area_id) ? null : this._placedOn(a.area_id);
+        const away = f && a.floor_id && a.floor_id !== f ? (this.floors.find((x) => x.floor_id === a.floor_id) || {}).name || dfT("ed.g.another_floor") : null;
         return { ...a, count: counts[a.area_id] || 0, pos: this.work ? this.work.anchors[a.area_id] : null, ignored: this._ignoredRooms().includes(a.area_id), mate: mate ? mate.name : null, away };
       });
   }
@@ -557,16 +676,27 @@ class DeviceFloorplanPanel extends HTMLElement {
     return this.s.img[plan.image_url] || null;
   }
 
-  _scale() {
-    const p = this._plan();
-    if (!p || !p.width || !p.height || !this.work) return { x: null, y: null, refs: [] };
+  /** of = another plan (0.16.1): its stored measurements; else the open plan's, as they are now. */
+  _scale(of = null) {
+    const p = of || this._plan();
+    const refs = of && of.id !== this.s.planId ? of.refs || [] : this.work ? this.work.refs : [];
+    if (!p || !p.width || !p.height || (!of && !this.work)) return { x: null, y: null, refs: [] };
     const per = {};
-    for (const r of this.work.refs) {
+    for (const r of refs) {
       const px = Math.hypot(((r.bx - r.ax) * p.width) / 100, ((r.by - r.ay) * p.height) / 100);
       if (px > 0) per[r.dir] = r.length / px;
     }
     const one = per.h || per.v || null;
-    return { x: per.h || one, y: per.v || one, h: per.h, v: per.v, refs: this.work.refs };
+    return { x: per.h || one, y: per.v || one, h: per.h, v: per.v, refs };
+  }
+
+  /** 0.16.1: a plan's home size in metres {w, h, walls}: from its outer walls when DF has read them (walls: true), else
+   *  the whole picture; null when the plan isn't measured. One place for Measure and the site plan edit. */
+  _houseSize(p) {
+    const sc = this._scale(p);
+    if (!p || !sc.x || !p.width) return null;
+    const hb = this._houseBox(p);
+    return { w: ((hb ? hb.x1 - hb.x0 : 100) / 100) * p.width * sc.x, h: ((hb ? hb.y1 - hb.y0 : 100) / 100) * p.height * sc.y, walls: !!hb };
   }
 
   /** 0.15.2: a room's floor area from its shape ("18.4 m²"), on a measured plan only; "" otherwise. */
@@ -579,7 +709,7 @@ class DeviceFloorplanPanel extends HTMLElement {
     if (!(a > 0)) return "";
     const us = this._hass && this._hass.config && this._hass.config.unit_system && this._hass.config.unit_system.length === "mi";
     const v = us ? a * 10.7639 : a;
-    return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${us ? "ft²" : "m²"}`;
+    return `${v < 10 ? dfNum(v, 1) : Math.round(v)} ${us ? dfT("ed.g.ft2") : "m²"}`;
   }
 
   _distM(a, b) {
@@ -676,7 +806,12 @@ class DeviceFloorplanPanel extends HTMLElement {
 
   _change(fn, snap) {
     if (!this.work) return;
-    this._pushUndo(snap);
+    // FIELD RULE (John 25 Dec 13:24-13:26): every change from one typed field (each arrow tap, each Enter) while it is
+    // being edited is one undo step; the save waits for the pause (_scheduleSave). The field keeps its focus: it has an
+    // ID (tools/fields-check.mjs) and _render gives the focus back by ID.
+    const k = this._chgKey, now = Date.now(), last = this._chgLast;
+    if (!(k && last && last.k === k && now - last.t < 2500)) this._pushUndo(snap);
+    this._chgLast = k ? { k, t: now } : null;
     fn();
     this._scheduleSave();
     this._render();
@@ -694,6 +829,7 @@ class DeviceFloorplanPanel extends HTMLElement {
     this._saveT = null;
     const plan = this._plan();
     if (!plan || !this.work || this.s.save !== "busy") return;
+    this._rdWallsSync(); // a room shape changed: the walls are cleaned with the shapes as they are now (John 15 Dec)
     // Bonds only keep members that are still on the plan.
     const bonds = {};
     for (const [k, v] of Object.entries(this.work.bonds || {})) {
@@ -716,6 +852,7 @@ class DeviceFloorplanPanel extends HTMLElement {
       const res = await this._ws("plan/update", body);
       Object.assign(plan, Object.fromEntries(Object.keys(PLAN_WORK).map((k) => [k, res[k] ?? PLAN_WORK[k]])), { frame_eff: res.frame_eff || {} });
       if (this._saveT === null && this.s.save === "busy") this.s.save = "ok";
+      if (this._sxAfterSave) this._sxAfterSave(plan.id); // 0.16.10: proxies kept in step DF → Sextant, automatically
     } catch (err) {
       this._saveError(err);
     }
@@ -814,7 +951,7 @@ class DeviceFloorplanPanel extends HTMLElement {
   _setTool(tool) {
     if (tool === "measure" && this._imageType() === "angled") return;
     if ((tool === "place" || tool === "doors") && this._gluePending()) {
-      this._toast("Glue the rooms first in Mark rooms", false);
+      this._toast(dfT("ed.g.glue_the_rooms_first_in_mark"), false);
       return;
     }
     // 0.15.13 (John 10 Dec): a change DF made that waits for the user's OK (the glue) is never kept by itself:
@@ -826,6 +963,11 @@ class DeviceFloorplanPanel extends HTMLElement {
     }
     // leaving a step ends everything that belongs to it (one list; shape edits are already saved)
     Object.assign(this.s, { tool, ...STEP_STATE, z: 1, g: 1, tx: 0, ty: 0 });
+    try {
+      if (this.s.planId) sessionStorage.setItem(`df_step_${this.s.planId}`, tool); // RS-1
+    } catch (e) {
+      /* private mode: a refresh starts where DF suggests */
+    }
     this._render();
   }
 }

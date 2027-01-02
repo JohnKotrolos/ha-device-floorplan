@@ -27,6 +27,14 @@ Object.assign(DeviceFloorplanCard.prototype, {
       set("--dfc-bar-off", off);
       set("--dfc-bar-len", len);
     }
+    // SP-1: how far a floating Overlay Bar reaches into the plan on each side, so what sits in a corner stays beside it
+    const row = card.classList.contains("float") && bar.closest(".dockrow");
+    const q = row && r.width ? row.getBoundingClientRect() : null;
+    for (const [k, v] of [["--dfc-fl-b", q ? r.bottom - q.top : 0], ["--dfc-fl-l", q ? q.right - r.left : 0], ["--dfc-fl-r", q ? r.right - q.left : 0]]) {
+      const side = { "--dfc-fl-b": "dock-bottom", "--dfc-fl-l": "dock-left", "--dfc-fl-r": "dock-right" }[k];
+      const px = q && card.classList.contains(side) ? Math.max(0, Math.round(v)) : 0;
+      if (Math.abs((parseFloat(this.style.getPropertyValue(k)) || 0) - px) > 1) this.style.setProperty(k, `${px}px`);
+    }
     const nav = bar.querySelector("nav.dock");
     if (!nav) return; // the replay rail has no overlay buttons to scroll
     const upd = () => {
@@ -45,7 +53,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
 
   _layoutSoon() {
     cancelAnimationFrame(this._lraf);
-    this._lraf = requestAnimationFrame(() => this._layout());
+    this._lraf = requestAnimationFrame(() => {
+      this._layout();
+      if (this._bm) this._bmCard(this._bmA); // the card's size changed: the map follows (no new tiles if the size didn't)
+    });
   },
 
   /** Keep close markers readable: spread them in a small grid, then push any remaining overlaps apart; a leader line points to the real spot. */
@@ -113,7 +124,12 @@ Object.assign(DeviceFloorplanCard.prototype, {
     const padV = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
     // Title, legend, people and scene bar take their share; a bar above / below the plan too.
     let others = 0;
-    for (const c of main.children) if (c !== wrap && getComputedStyle(c).position !== "absolute") others += c.offsetHeight;
+    // CD56: margins counted too (a margin left out made the card take itself for a fixed-height card for good)
+    for (const c of main.children) {
+      if (c === wrap) continue;
+      const st = getComputedStyle(c);
+      if (st.position !== "absolute") others += c.offsetHeight + (parseFloat(st.marginTop) || 0) + (parseFloat(st.marginBottom) || 0);
+    }
     const dock = sr.querySelector(".dockrow");
     if (dock && (card.classList.contains("dock-top") || card.classList.contains("dock-bottom")) && getComputedStyle(dock).position !== "absolute") others += dock.offsetHeight;
     const natural = others + padV + fr.offsetHeight;
@@ -137,7 +153,10 @@ Object.assign(DeviceFloorplanCard.prototype, {
     // masonry column): growing again would feed itself (each overlay switch a little bigger, Energy without end).
     // From then on the plan only shrinks, until the screen size changes.
     const last = this._fitLast;
-    if (last && last.d > 1 && Math.abs(cardH - last.cardH - last.d) <= 3) this._fitFollows = true;
+    // Only when the card really grew (John 25 Dec 21:56): in a card of fixed height (a stack with its own height, a
+    // panel) a plan that grew by 1-3 px looked the same as "the card follows its content", so the plan could only shrink
+    // from then on and kept the space under it after Light Simulation's bar went away.
+    if (last && last.d > 1 && cardH - last.cardH > 1 && Math.abs(cardH - last.cardH - last.d) <= 3) this._fitFollows = true;
     if (this._fitFollows && h > cur) return;
     if (Math.abs(cur - h) > 1) {
       this._fitLast = { cardH, d: cur ? h - cur : 0 };
@@ -349,5 +368,3 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return out;
   },
 });
-
-export {};

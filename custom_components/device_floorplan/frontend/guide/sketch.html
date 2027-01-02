@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Turn your sketch into a floorplan in 10 minutes · Device Floorplan</title>
+<title>Turn your sketch into a floorplan in 15 minutes · Device Floorplan</title>
 <style>
 :root{--bg:#fff;--fg:#1c1c1e;--muted:#5f6368;--soft:#f3f4f6;--line:#e3e5e8;--brand:#039be5;--warn:#fff7e6;--warnb:#f0c36d}
 @media (prefers-color-scheme:dark){:root{--bg:#141414;--fg:#e6e6e6;--muted:#a0a4a8;--soft:#1f2124;--line:#2c2f33;--brand:#4fc3f7;--warn:#2b2414;--warnb:#7a5f22}}
@@ -18,20 +18,20 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--soft);border:1px
 ul li{margin:6px 0}em{color:var(--muted)}
 @media(max-width:600px){.ba{grid-template-columns:1fr}}
 </style></head><body><main>
-<h1>Turn your sketch into a floorplan in 10 minutes</h1>
-<p class="lead">No floorplan? Draw one with a pencil and let an AI image tool turn it into a clean plan. It takes about 15 minutes.</p>
-<div class="ba"><figure><img src="sketch.webp" alt="A pencil sketch"><figcaption>Your sketch</figcaption></figure><figure><img src="result.webp" alt="The clean floorplan"><figcaption>The result, ready for Device Floorplan</figcaption></figure></div>
-<h2>Five steps</h2>
+<h1 data-t="title">Turn your sketch into a floorplan in 15 minutes</h1>
+<p class="lead" data-t="lead">No floorplan? Draw one with a pencil and let an AI image tool turn it into a clean plan. It takes about 15 minutes.</p>
+<div class="ba"><figure><img src="sketch.webp" alt="A pencil sketch" data-alt="alt_sketch"><figcaption data-t="before">Your sketch</figcaption></figure><figure><img src="result.webp" alt="The clean floorplan" data-alt="alt_result"><figcaption data-t="after">The result, ready for Device Floorplan</figcaption></figure></div>
+<h2 data-t="h_steps">Five steps</h2>
 <ol class="steps">
-<li><b>Draw your layout on white paper.</b> Use a dark pencil or pen. Include walls, doors, windows and room names, plus the big furniture if you like. Keep the proportions roughly right and write down measurements you know.<br><img src="drawing.webp" alt="Drawing the layout"></li>
-<li><b>Photograph it from directly above.</b> Lay the paper flat, use good, even light without shadows, and make sure the whole drawing is in the picture.</li>
-<li><b>Upload the photo to an AI tool that can create or edit images</b>, for example ChatGPT or Gemini, and paste the prompt below.</li>
-<li><b>Check the result against your sketch</b>, especially doors, windows and which rooms connect. Ask for corrections where needed.</li>
-<li><b>Save the image, preferably as PNG</b>, then use it when you add a plan in Device Floorplan. Measure one horizontal and one vertical wall in step 1 to set the real scale.</li>
+<li><span data-t="step_1"><b>Draw your layout on white paper.</b> Use a dark pencil or pen. Include walls, doors, windows and room names, plus the big furniture if you like. Keep the proportions roughly right and write down measurements you know.</span><br><img src="drawing.webp" alt="Drawing the layout" data-alt="alt_drawing"></li>
+<li><span data-t="step_2"><b>Photograph it from directly above.</b> Lay the paper flat, use good, even light without shadows, and make sure the whole drawing is in the picture.</span></li>
+<li><span data-t="step_3"><b>Upload the photo to an AI tool that can create or edit images</b>, for example ChatGPT or Gemini, and paste the prompt below.</span></li>
+<li><span data-t="step_4"><b>Check the result against your sketch</b>, especially doors, windows and which rooms connect. Ask for corrections where needed.</span></li>
+<li><span data-t="step_5"><b>Save the image, preferably as PNG</b>, then use it when you add a plan in Device Floorplan. Measure one horizontal and one vertical wall in step 1 to set the real scale.</span></li>
 </ol>
-<h2>The prompt</h2>
-<p>Copy this and paste it together with the photo of your sketch: <button class="copy" id="copy">Copy prompt</button></p>
-<pre id="prompt">Turn my attached hand-drawn sketch into a clean, high-quality floorplan image for a Home Assistant dashboard.
+<h2 data-t="h_prompt">The prompt</h2>
+<p><span data-t="copy_this">Copy this and paste it together with the photo of your sketch:</span> <button class="copy" id="copy" data-t="copy">Copy prompt</button></p>
+<pre id="prompt" lang="en">Turn my attached hand-drawn sketch into a clean, high-quality floorplan image for a Home Assistant dashboard.
 
 Treat my sketch as the source of truth:
 - Preserve the layout, orientation, room connections and approximate proportions.
@@ -49,20 +49,31 @@ Make the background outside the building transparent, while keeping interior flo
 Do not include room labels, measurements, titles, legends, watermarks, smart-home icons or sensor readings in the finished image.
 
 Output one high-resolution PNG image, ideally at least 1600 pixels on its longest side, with a small margin around the complete floorplan. Create the image itself, rather than instructions or code.</pre>
-<div class="warn"><b>Check before you place devices.</b> AI can interpret your drawing incorrectly. Review the layout before placing your devices. Measurements and scale are set separately in Device Floorplan, so a plan that is slightly stretched still works.</div>
-<h2>Fixing the result</h2>
-<p>Reply in the same chat; short, specific requests work best:</p>
-<ul><li><em>"Keep the exact layout of my sketch. Only change the drawing style."</em></li>
-<li><em>"The bathroom door is on the corridor side, not in the bedroom."</em></li>
-<li><em>"The living room is too small: it should be about twice as wide as the kitchen."</em></li>
-<li><em>"Remove the room labels and the text."</em></li>
-<li><em>"The background is a checkerboard pattern. Make it really transparent, or plain white."</em></li></ul>
-<h2>Good to know</h2>
-<ul><li><b>Privacy.</b> You are sending a drawing of your home to an online service. Leave out names and anything you'd rather not share.</li>
-<li><b>Why no room labels?</b> Device Floorplan shows your Home Assistant room names itself.</li>
-<li><b>Transparent or white?</b> Both work. Transparent looks best on dark and light dashboard themes.</li>
-<li><b>Results vary.</b> Generate a few versions and keep the one closest to your sketch.</li></ul>
+<div class="warn" data-t="check"><b>Check before you place devices.</b> AI can interpret your drawing incorrectly. Review the layout before placing your devices. Measurements and scale are set separately in Device Floorplan, so a plan that is slightly stretched still works.</div>
+<h2 data-t="h_fix">Fixing the result</h2>
+<p data-t="reply">Reply in the same chat; short, specific requests work best:</p>
+<ul><li><span data-t="fix_1"><em>"Keep the exact layout of my sketch. Only change the drawing style."</em></span></li>
+<li><span data-t="fix_2"><em>"The bathroom door is on the corridor side, not in the bedroom."</em></span></li>
+<li><span data-t="fix_3"><em>"The living room is too small: it should be about twice as wide as the kitchen."</em></span></li>
+<li><span data-t="fix_4"><em>"Remove the room labels and the text."</em></span></li>
+<li><span data-t="fix_5"><em>"The background is a checkerboard pattern. Make it really transparent, or plain white."</em></span></li></ul>
+<h2 data-t="h_know">Good to know</h2>
+<ul><li><span data-t="know_1"><b>Privacy.</b> You are sending a drawing of your home to an online service. Leave out names and anything you'd rather not share.</span></li>
+<li><span data-t="know_2"><b>Why no room labels?</b> Device Floorplan shows your Home Assistant room names itself.</span></li>
+<li><span data-t="know_3"><b>Transparent or white?</b> Both work. Transparent looks best on dark and light dashboard themes.</span></li>
+<li><span data-t="know_4"><b>Results vary.</b> Generate a few versions and keep the one closest to your sketch.</span></li></ul>
 </main>
 <script>
-document.getElementById("copy").addEventListener("click",async(e)=>{try{await navigator.clipboard.writeText(document.getElementById("prompt").textContent);e.target.textContent="Copied ✓";}catch(_){const r=document.createRange();r.selectNodeContents(document.getElementById("prompt"));const s=getSelection();s.removeAllRanges();s.addRange(r);e.target.textContent="Press Ctrl/Cmd+C";}});
+// The page's words are in English here; opened from the Editor in another language (?lang=), it takes them from DF's
+// language file (keys "ed.sketch."). The prompt stays English.
+const T={copied:"Copied ✓",press_copy:"Press Ctrl/Cmd+C"};
+(async()=>{const l=(new URLSearchParams(location.search).get("lang")||"en").replace(/[^a-z-]/gi,"");if(l==="en")return;
+try{const j=await(await fetch(`../lang/${l}.json`)).json(),t=(k)=>j["ed.sketch."+k];
+const html=(s)=>s.replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]).replace(/\{(\/?)(b|em)\}/g,"<$1$2>");
+document.documentElement.lang=l;
+for(const e of document.querySelectorAll("[data-t]"))if(t(e.dataset.t))e.innerHTML=html(t(e.dataset.t));
+for(const e of document.querySelectorAll("[data-alt]"))if(t(e.dataset.alt))e.alt=t(e.dataset.alt);
+for(const k of Object.keys(T))T[k]=t(k)||T[k];
+if(t("title"))document.title=`${t("title")} · Device Floorplan`;}catch(_){/* English stays */}})();
+document.getElementById("copy").addEventListener("click",async(e)=>{try{await navigator.clipboard.writeText(document.getElementById("prompt").textContent);e.target.textContent=T.copied;}catch(_){const r=document.createRange();r.selectNodeContents(document.getElementById("prompt"));const s=getSelection();s.removeAllRanges();s.addRange(r);e.target.textContent=T.press_copy;}});
 </script></body></html>

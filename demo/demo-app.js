@@ -1,19 +1,22 @@
-import { startEditorTour } from "./editor-tour.js";
-const tourRequested = new URLSearchParams(location.search).get("tour") === "editor";
 const demoPage = new URL('./demo.html', import.meta.url).pathname;
 import './ha-components.js';
 import {DemoHome} from './ha-adapter.js';
 import {clone,DEFAULT_CARD,AREA_NAMES} from './demo-data.js';
+import {DF_VERSION} from './version.js';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const home=new DemoHome();home.seedPrefs();
+// The demo's Home Assistant language (sidebar): the Editor and the card follow it; the demo's own texts stay English.
+const LANGS=['en','de','el','uk','zh-Hans'];
+try{const l=new URLSearchParams(location.search).get('lang')||localStorage.getItem('df-demo-lang');if(LANGS.includes(l))home.lang=l;}catch{}
+document.documentElement.lang=home.lang;home.hass=home.makeHass();$('lang-select').value=home.lang;$('df-version').textContent='v'+DF_VERSION;
 await import('./device_floorplan_static/device-floorplan-panel.js');
 await import('./device_floorplan_static/device-floorplan-card.js');
-let stopEditorTour,editor,currentView='editor',cardEls=[],configSig='',editing=false,toastT,detailEntity,detailDevice,cardForm,previewCard;
+let editor,currentView='editor',cardEls=[],configSig='',editing=false,toastT,detailEntity,detailDevice,cardForm,previewCard;
 function toast(s){$('shell-toast').textContent=s;$('shell-toast').classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>$('shell-toast').classList.remove('show'),3200)}
 function mountEditor(){if(editor){editor.remove();}editor=document.createElement('device-floorplan-panel');$('editor-view').append(editor);editor.hass=home.hass;}
 function syncDashboard(){const configs=home.cards;const sig=JSON.stringify(configs);if(sig!==configSig){configSig=sig;cardEls=[];const box=$('dashboard-content');box.innerHTML='';if(!configs.length){box.innerHTML=`<div class="empty-dashboard"><ha-icon icon="dfp:floorplan-edit"></ha-icon><h2>Your floorplan starts in the Editor</h2><p>The integration is installed and a demo apartment is prepared. Explore the Editor, place the remaining devices, then choose <strong>I'm ready → Add to dashboard</strong>.</p><button class="ha-button primary" id="empty-open-editor">Open Floorplan Editor</button><p class="small-note">The Dashboard card will use the positions and settings you save there.</p></div>`;$('empty-open-editor').onclick=()=>showView('editor');}else configs.forEach((cfg,i)=>{let wrap=document.createElement('div');wrap.className='dash-card-wrap';let card=document.createElement('device-floorplan-card');card.setConfig(cfg);card._onOv=syncDockOverlay;card.hass=home.hass;let b=document.createElement('button');b.className='dash-card-edit';b.innerHTML='<ha-icon icon="mdi:pencil"></ha-icon>Edit card';b.onclick=()=>openCardEditor(i);wrap.append(card,b);box.append(wrap);cardEls.push(card)});}
  else cardEls.forEach(c=>c.hass=home.hass);$('edit-dashboard').disabled=!configs.length;if(editing)$('dashboard-content').classList.add('editing');syncDockOverlay();}
-async function showView(v){if(v!=='editor'){stopEditorTour?.();stopEditorTour=null;}if(currentView==='editor'&&v!=='editor')await editor?._flushSave();if(v==='dashboard'&&editor){editor.remove();editor=null;}if(v==='editor'&&!editor)mountEditor();currentView=v;if(v!=='dashboard')document.querySelectorAll('.dock-popover').forEach(el=>el.hidePopover());$('editor-view').hidden=v!=='editor';$('dashboard-view').hidden=v!=='dashboard';for(const b of document.querySelectorAll('[data-view]')){let active=b.dataset.view===v;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
+async function showView(v){if(currentView==='editor'&&v!=='editor')await editor?._flushSave();if(v==='dashboard'&&editor){editor.remove();editor=null;}if(v==='editor'&&!editor)mountEditor();currentView=v;if(v!=='dashboard')document.querySelectorAll('.dock-popover').forEach(el=>el.hidePopover());$('editor-view').hidden=v!=='editor';$('dashboard-view').hidden=v!=='dashboard';for(const b of document.querySelectorAll('[data-view]')){let active=b.dataset.view===v;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
  history.replaceState(null,'',v==='dashboard'?demoPage+'#dashboard':demoPage);if(v==='dashboard')syncDashboard();window.dispatchEvent(new Event('resize'));}
 function applyTheme(t){document.documentElement.dataset.theme=t;home.dark=t==='dark';$('theme-select').value=t;try{localStorage.setItem('df-demo-theme',t)}catch{}home.emit();if(editor)editor.hass=home.hass;previewCard&&(previewCard.hass=home.hass);}
 function setDashboardConfig(index,cfg){const original=home.cards[index];if(!original)return;for(const k of Object.keys(original))delete original[k];Object.assign(original,clone(cfg));home.emit()}
@@ -37,11 +40,13 @@ function showDevice(id){const d=home.db.devices.find(d=>d.id===id);if(!d){toast(
  $('demo-zigbee-online').onclick=async()=>{const on=home.hass.states['sensor.zigbee_router_state'].state==='unavailable';for(const d of home.db.devices.filter(d=>d.id==='zigbee_router'||d.via==='zigbee_router')){for(const ent of d.entities){let st=home.db.states[ent.entity_id];if(!on){st._before_offline=st.state;st.state='unavailable'}else if(st._before_offline!==undefined){st.state=st._before_offline;delete st._before_offline}}}home.emit();for(const c of cardEls){await c._loadZha?.(true);c._update?.(true)}toast(on?'Zigbee router and its devices reconnected.':'Zigbee router offline. Its child devices lose their route.')};
 $('demo-leak').onchange=e=>home.changeState('binary_sensor.bath_leak',e.target.checked?'on':'off');
 $('theme-select').onchange=e=>applyTheme(e.target.value);
+// Home Assistant loads its pages again in the new language; so does the demo.
+$('lang-select').onchange=async e=>{try{localStorage.setItem('df-demo-lang',e.target.value)}catch{}await editor?._flushSave();home.persist();location.reload()};
 $('collapse-sidebar').onclick=()=>{if(innerWidth<=1000)document.documentElement.classList.toggle('expanded-mobile');else document.documentElement.classList.toggle('collapsed');window.dispatchEvent(new Event('resize'))};
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{showView(b.dataset.view);document.documentElement.classList.remove('expanded-mobile')};
 $('edit-dashboard').onclick=()=>{editing=!editing;$('dashboard-content').classList.toggle('editing',editing);$('edit-dashboard').innerHTML=`<ha-icon icon="mdi:${editing?'check':'pencil'}"></ha-icon><span>${editing?'Done':'Edit dashboard'}</span>`;cardEls.forEach(c=>{c.editMode=editing;});};
 $('close-card-editor').onclick=closeCardEditor;$('done-card-editor').onclick=closeCardEditor;
-$('reset-demo').onclick=async()=>{stopEditorTour?.();stopEditorTour=null;await editor?._flushSave();home.reset();editing=false;$('dashboard-content').classList.remove('editing');$('edit-dashboard').innerHTML='<ha-icon icon="mdi:pencil"></ha-icon><span>Edit dashboard</span>';configSig='';mountEditor();await showView('editor');toast('Demo reset. The two unplaced devices are ready to try.');};
+$('reset-demo').onclick=async()=>{await editor?._flushSave();home.reset();editing=false;$('dashboard-content').classList.remove('editing');$('edit-dashboard').innerHTML='<ha-icon icon="mdi:pencil"></ha-icon><span>Edit dashboard</span>';configSig='';mountEditor();await showView('editor');toast('Demo reset. The two unplaced devices are ready to try.');};
 document.addEventListener('hass-more-info',e=>{e.stopPropagation();showEntity(e.detail.entityId)});
 window.addEventListener('location-changed',()=>{let path=location.pathname;if(path.startsWith('/config/devices/device/')){let id=decodeURIComponent(path.split('/').at(-1));history.replaceState(null,'',currentView==='dashboard'?demoPage+'#dashboard':demoPage);showDevice(id)}else if(path.startsWith('/config/')){history.replaceState(null,'',demoPage);toast('Demo rooms and device areas are prepared. Use the Editor to explore them.')}else showView(path.startsWith('/device-floorplan')?'editor':'dashboard')});
 window.addEventListener('popstate',()=>showView(location.hash==='#dashboard'?'dashboard':'editor'));
@@ -60,6 +65,10 @@ function syncDockOverlay() {
   }
 }
 $('dock-ac').onchange = e => home.callService('climate', 'set_hvac_mode', {entity_id:'climate.living_ac', hvac_mode:e.target.value});
+$('dock-heating').onclick = () => {
+  const on = home.hass.states['climate.heating'].state === 'heat';
+  home.changeState('climate.heating', on ? 'off' : 'heat', {hvac_action: on ? 'off' : 'heating'});
+};
 $('dock-temp-range').oninput = e => home.changeState('sensor.bedroom_therm_temperature', e.target.value);
 $('dock-shutter-range').oninput = e => home.callService('cover', 'set_cover_position', {entity_id:'cover.bedroom2_shutter', position:Number(e.target.value)});
 function syncSimulationDock(states) {
@@ -73,6 +82,9 @@ function syncSimulationDock(states) {
   const temperature = states['sensor.bedroom_therm_temperature'].state;
   const shutter = states['cover.bedroom2_shutter'].attributes.current_position;
   $('dock-ac').value = states['climate.living_ac'].state;
+  const heating = states['climate.heating'].state === 'heat';
+  $('dock-heating').textContent = `Heating · ${heating ? 'On' : 'Off'}`;
+  $('dock-heating').setAttribute('aria-pressed', String(heating));
   $('dock-temp-range').value = temperature;
   $('dock-shutter-range').value = shutter;
   $('dock-temp-button').textContent = `Bedroom · ${temperature} °C`;
@@ -88,8 +100,9 @@ function syncSimulationDock(states) {
     if (button === 'dock-window') $(button).textContent = `Bedroom 2 window · ${on ? 'Open' : 'Closed'}`;
   }
 }
-$('dock-day').onclick = () => home.changeState('sun.sun', 'above_horizon', {elevation: 35});
-$('dock-night').onclick = () => home.changeState('sun.sun', 'below_horizon', {elevation: -20});
+// Day and Night move the time (lcApply): the card works its light out from the hour, not from the sun entity alone
+$('dock-day').onclick = () => { $('lc-time').value = 11; lcApply(); };
+$('dock-night').onclick = () => { $('lc-time').value = 22; lcApply(); };
 $('dock-lights').onclick = () => {
   const on = dockLights.some(id => home.hass.states[id]?.state === 'on');
   home.callService('homeassistant', on ? 'turn_off' : 'turn_on', {entity_id: dockLights});
@@ -98,6 +111,27 @@ for (const [button, entity] of Object.entries(dockSensors)) {
   $(button).onclick = () => home.changeState(entity, home.hass.states[entity]?.state === 'on' ? 'off' : 'on');
 }
 syncSimulationDock(home.hass.states);
+// Light preview (LC-1, demo only): the sun over a day in Athens (38° N), the weather, all shutters
+function lcSun(hour, day) {
+  const r = Math.PI / 180, lat = 38 * r, dec = 23.44 * r * Math.sin((2 * Math.PI * (284 + day)) / 365), H = 15 * (hour - 12) * r;
+  const el = Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H));
+  const az = (Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat)) / r + 180 + 360) % 360;
+  return {elevation: Math.round(el / r * 10) / 10, azimuth: Math.round(az * 10) / 10, rising: hour < 12};
+}
+function lcApply() {
+  const h = Number($('lc-time').value), d = Number($('lc-season').value), s = lcSun(h, d);
+  $('lc-time-out').textContent = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+  // the card works the sun out from the home's location and the time: the demo hands it the chosen moment (Athens time)
+  const y = 2026, guess = Date.UTC(y, 0, 1) + (d - 1) * 86400000 + h * 3600000;
+  const off = (new Date(guess).toLocaleString('en-US', {timeZone: 'Europe/Athens', hour: 'numeric', hourCycle: 'h23'}) - new Date(guess).getUTCHours() + 24) % 24;
+  window.__dfDemoT = guess - off * 3600000;
+  home.changeState('sun.sun', s.elevation > 0 ? 'above_horizon' : 'below_horizon', s);
+}
+customElements.whenDefined('device-floorplan-card').then((C) => { const f = C.prototype._sunT; C.prototype._sunT = function () { return window.__dfDemoT ?? f.call(this); }; lcApply(); });
+$('lc-time').oninput = lcApply;
+$('lc-season').onchange = lcApply;
+$('lc-weather').onchange = () => home.changeState('weather.home', $('lc-weather').value);
+$('lc-shut').oninput = () => { const v = Number($('lc-shut').value); for (const e of ['cover.living_shutter', 'cover.bedroom2_shutter']) home.changeState(e, v > 0 ? 'open' : 'closed', {current_position: v}); };
 home.subscribe(hass=>{syncSimulationDock(hass.states);if(editor)editor.hass=hass;if(currentView==='dashboard')syncDashboard();if(detailEntity&&$('details-dialog').open)renderEntity();if(cardForm)cardForm.hass=hass;if(previewCard)previewCard.hass=hass;});
 // The intro can open a ready-to-use card without replacing an existing dashboard.
 if (new URLSearchParams(location.search).get('demo') === 'live' && !home.cards.length) {
@@ -107,10 +141,5 @@ if (new URLSearchParams(location.search).get('demo') === 'live' && !home.cards.l
 }
 let theme='light';try{if(localStorage.getItem('df-demo-theme')==='dark')theme='dark'}catch{}applyTheme(theme);mountEditor();await showView(location.hash==='#dashboard'?'dashboard':'editor');
 
-$('replay-editor-tour').onclick = async () => {
-  await showView('editor');
-  stopEditorTour = startEditorTour(home.hass,$('editor-view')) ?? stopEditorTour;
-};
-if (tourRequested && currentView === 'editor') stopEditorTour = startEditorTour(home.hass,$('editor-view')) ?? stopEditorTour;
 // 0.11 (#8): a tap outside a dialog closes it, like Home Assistant's own dialogs.
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return;if(d.id==='card-editor-dialog')closeCardEditor();else d.close()}));

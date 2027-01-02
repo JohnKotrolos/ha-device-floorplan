@@ -169,5 +169,3 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return !!(u && Date.now() < u.until && eids.some((e) => u.ents.includes(e)));
   },
 });
-
-export {};

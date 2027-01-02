@@ -58,6 +58,18 @@ function mapAttrs(n, from, back) {
   return { vacuum_position: pos, charger_position: { x: R.dock[0], y: R.dock[1], a: 0 }, path: smooth(path), rooms: Object.fromEntries(Object.entries(R.R).map(([k, r]) => [k, { room_id: r.room_id, name: r.name, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 }])) };
 }
 
+/** What Home Assistant recorded of the last run (for Home Replay): the robot's state, and its places on the map entity. */
+export function robotHistory(db, eid) {
+  if (eid !== VAC && eid !== MAP) return null;
+  const s = db.states[eid], end = Date.parse((db.states['sensor.demo_robot_last_clean_end'] || {}).state);
+  if (!s || !Number.isFinite(end)) return null;
+  const start = end - 38 * 60000, lu = (t) => Math.floor(t / 1000), day = lu(Date.now() - 86400000);
+  if (eid === VAC) return [['docked', day], ['cleaning', lu(start)], ['docked', lu(end)]].map(([st, t]) => ({ entity_id: eid, s: st, lu: t, a: s.attributes }));
+  const at = (t, x, y, a) => ({ entity_id: eid, s: 'idle', lu: t, a: { friendly_name: s.attributes.friendly_name, vacuum_position: { x, y, a } } });
+  const way = smooth(R.P.slice(0, R.S[N][3]));
+  return [at(day, R.dock[0], R.dock[1], 0), ...way.map((p, i) => at(lu(start + ((end - start) * i) / way.length), p[0], p[1], 0)), at(lu(end), R.dock[0], R.dock[1], 0)];
+}
+
 /** Drives the robot: start / pause / return_to_base / stop / clean_area, one step every 0.7 s. */
 export class RobotSim {
   constructor(home) { this.home = home; this.n = 0; this.from = 0; this.to = N; this.timer = null; this.back = null; }

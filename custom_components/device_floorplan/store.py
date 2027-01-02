@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import math
 import os
 import re
 import shutil
@@ -38,6 +39,7 @@ from .shapes import flat_shape
 
 PLAN_KINDS = ("floor", "view")
 IMAGE_KINDS = ("top", "angled")
+LIGHT_BOUNDS = ("auto", "walls", "both")  # Lighting boundaries (John 15 Dec); "walls" (0.16.1 test builds) is read as auto
 
 
 def find_plan_device(hass: HomeAssistant, plan_id: str):
@@ -107,6 +109,9 @@ class FloorplanData:
         self.split_glued = False
         # 0.15.6: appliance suggestions (bond / "Show as …") the user answered "Not together" / "Keep current".
         self.together_no: set[str] = set()
+        self.levels: Any = None  # light_levels.LightLevels (for AI assistants)
+        self.z2m: Any = None  # zigbee2mqtt.Zigbee2Mqtt (Network overlay)
+        self.thermal: Any = None  # thermal.Thermal, once it has started (stuck readings, Thermal behaviour)
         self._closed = False
         self._image_locks: dict[str, asyncio.Lock] = {}
         self.images_path = Path(hass.config.path(IMAGES_DIR))
@@ -142,6 +147,8 @@ class FloorplanData:
         if self.property and not isinstance(self.property.get("house"), list):
             # The house's floors become an explicit list, taken from what the Editor showed.
             self.property["house"] = self._seed_house(self.property.get("main_plan"))
+            self._save()
+        if self._north_fill():  # one north for the site and the house; gaps filled, a conflict waits for the user
             self._save()
         if not self.split_glued:
             self._glue_split_lights()
@@ -239,6 +246,12 @@ class FloorplanData:
     def touch(self) -> None:
         """0.10: save data changed outside update_plan (rooms cleaned by a robot)."""
         self._save()
+
+    @callback
+    def touch_plan(self, plan_id: str) -> None:
+        """0.16.10: a plan changed outside update_plan (devices moved by a Sextant sync): save it and tell the cards."""
+        self._save()
+        async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, plan_id)
 
     def _data(self) -> dict[str, Any]:
         return {
@@ -423,6 +436,8 @@ class FloorplanData:
         for k in ("light", "air", "opening", "touch"):
             if isinstance(opos.get(k), dict):
                 res[k] = shape(opos[k])
+        if isinstance(opos.get("heat"), dict):  # radiators' ends and drawn heated areas move with the spot
+            res["heat"] = {**opos["heat"], **({"rads": [shape(r) for r in opos["heat"]["rads"]]} if opos["heat"].get("rads") else {}), **({"ufh": [shape(u) for u in opos["heat"]["ufh"]]} if opos["heat"].get("ufh") else {})}
         if isinstance(opos.get("box"), dict):
             res["box"] = shape(opos["box"]) | {k: v for k, v in opos["box"].items() if k == "h"}  # the box's h is metres
         if isinstance(opos.get("pic"), dict):
@@ -793,6 +808,7 @@ class FloorplanData:
         if on is not None:
             self.update_plan(main["id"], {"on_site": on})
         old_id = (self.property or {}).get("id")
+        old_place = {str(b.get("plan_id")): b.get("place") for b in ((self.property or {}).get("linked") or [])}
         self.property = {
             # The property's own id, made once and kept (one property now; room for more later).
             "id": old_id or uuid.uuid4().hex[:12],
@@ -804,7 +820,12 @@ class FloorplanData:
             **({"pre_ref": pre_ref} if pre_ref else {}),
             **({"manage": prop["manage"]} if option == 1 and prop.get("manage") in ("site", "move") else {}),
             "linked": [
-                {"plan_id": b["plan_id"], "building": (str(b.get("building") or self.plans[b["plan_id"]].get("name") or "Building").strip()[:40])}
+                {
+                    "plan_id": b["plan_id"],
+                    "building": (str(b.get("building") or self.plans[b["plan_id"]].get("name") or "Building").strip()[:40]),
+                    # Where the building stands on the site plan and its turn (Line up): for north only, never drawn
+                    **({"place": pl} if (pl := _clean_place(b["place"] if "place" in b else old_place.get(b["plan_id"]))) else {}),
+                }
                 for b in (prop.get("linked") or [])
                 if b.get("plan_id") in self.plans and b["plan_id"] not in (site["id"], main["id"])
             ],
@@ -820,9 +841,12 @@ class FloorplanData:
             "house_overlay": prop.get("house_overlay") is not False,
             "house_opacity": int(prop.get("house_opacity") or 70),
             "done": bool(prop.get("done")),
+            # TB2: the outside temperature's source; kept when a save doesn't send it
+            **({"outside": o} if (o := prop["outside"] if "outside" in prop else (self.property or {}).get("outside")) else {}),
             # The house's own name (a building of the property); "House" by default.
             "house_name": (str(prop.get("house_name") or (self.property or {}).get("house_name") or "House").strip()[:40]) or "House",
         }
+        self._north_fill()
         report = self._resolve_areas(areas or {})
         if self.property["done"] and self.property.get("manage") == "move":
             report += self._take_over(site, main, areas)
@@ -832,6 +856,33 @@ class FloorplanData:
         for pid in self.plans:
             async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, pid)
         return {"property": self.property, "moved": report}
+
+    def in_property(self, plan: dict[str, Any] | None) -> bool:
+        """A plan of the finished property: the site plan, a house floor, another building's plan or a side view."""
+        pr = self.property or {}
+        if not plan or not pr.get("done"):
+            return False
+        return plan["id"] in {pr.get("site_plan"), pr.get("main_plan"), *(pr.get("house") or []), *(pr.get("views") or [])} | self.linked_ids()
+
+    def outside_of(self, plan: dict[str, Any] | None) -> str | None:
+        """TB1 / TB2: the thermometer or weather service chosen for the outside temperature: the property's, else the
+        plan's own; None = not chosen."""
+        return (self.property or {}).get("outside") if self.in_property(plan) else (plan or {}).get("outside")
+
+    @callback
+    def set_outside(self, plan_id: str | None, entity_id: str | None) -> None:
+        """plan_id None, or a plan of the property: the property's setting."""
+        plan = self.plans.get(plan_id) if plan_id else None
+        rec = self.property if self.property and (plan is None or self.in_property(plan)) else plan
+        if rec is None:
+            return
+        if entity_id:
+            rec["outside"] = entity_id
+        else:
+            rec.pop("outside", None)
+        self._save()
+        for pid in self.plans:
+            async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, pid)
 
     def _house_list(self, prop: dict[str, Any], site: dict[str, Any], main: dict[str, Any]) -> list[str]:
         """The list sent, else the property's own, else the Editor's implicit house."""
@@ -850,6 +901,10 @@ class FloorplanData:
         the house (it stays a plan, with what is on it) and the main floor from before the property comes back.
         Plans, rooms and positions stay."""
         pre_ref = (self.property or {}).get("pre_ref")
+        if outside := (self.property or {}).get("outside"):  # each plan keeps the outside temperature it used
+            for p in self.plans.values():
+                if self.in_property(p):
+                    p["outside"] = outside
         self.property = None
         for p in self.plans.values():
             if p.get("cut_from"):
@@ -869,6 +924,94 @@ class FloorplanData:
         self._save()
         for pid in self.plans:
             async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, pid)
+
+    def north_group(self) -> dict[str, float]:
+        """Property orientation v1: the site plan and the house floors, each with its turn on the site plan
+        (north = site north − turn, clockwise). The house floors have the main floor's turn (floors line up
+        without an angle); the site plan has none. Empty without a finished property."""
+        pr = self.property or {}
+        site, main = self.site_plan(), self.plans.get(pr.get("main_plan", ""))
+        if not pr.get("done") or not site or not main or site is main:
+            return {}
+        a = float((main.get("on_site") or {}).get("a") or 0) % 360.0
+        grp = {p["id"]: a for p in self.house_plans() if p is not site}
+        grp[main["id"]] = a
+        grp[site["id"]] = 0.0
+        return grp
+
+    def _north_bases(self, grp: dict[str, float]) -> dict[str, float]:
+        """Each set north of the group, as the site north it stands for."""
+        return {pid: (float(self.plans[pid]["north"]) + off) % 360.0 for pid, off in grp.items() if pid in self.plans and self.plans[pid].get("north") is not None}
+
+    def north_check(self) -> dict[str, Any] | None:
+        """An older property whose site plan and house floors have different norths: the user chooses which
+        one counts (the main floor recommended). None when they agree or there is no property."""
+        grp = self.north_group()
+        bases = self._north_bases(grp)
+        if len(bases) < 2:
+            return None
+        ref = next(iter(bases.values()))
+        if all(min(abs(b - ref), 360.0 - abs(b - ref)) < 1.0 for b in bases.values()):
+            return None
+        main_id, site_id = (self.property or {}).get("main_plan"), self.site_plan()["id"]
+        order = [main_id, site_id, *[i for i in grp if i not in (main_id, site_id)]]
+        return {"main": main_id, "plans": [{"id": i, "name": self.plans[i].get("name"), "north": self.plans[i].get("north")} for i in order if i in bases]}
+
+    def sync_north(self, src_id: str | None = None) -> bool:
+        """One north for the property, from the site plan's north (S):
+        - the site plan and the house floors: S − the house's turn on the site;
+        - each other building: S − its own turn (property.linked[].place.a, from Line up). A building not lined
+          up gets its turn once, from the north it had (S − that north), else 0°.
+
+        src_id: the plan whose north the user just set. A house plan sets S (also to clear it); a building sets
+        only its own turn. Without it, a set north fills the gaps; nothing changes while the site plan and the
+        house disagree (north_check), and without S each building keeps its own north."""
+        grp = self.north_group()
+        if not grp:
+            return False
+        changed = False
+        pr = self.property or {}
+        src = None
+        if src_id in grp:
+            src = self.plans[src_id]
+        elif self.north_check() is None:
+            order = [pr.get("main_plan"), self.site_plan()["id"], *grp]
+            src = next((self.plans[i] for i in order if i in grp and self.plans[i].get("north") is not None), None)
+        if src is not None:
+            v = src.get("north")
+            S = None if v is None else (float(v) + grp[src["id"]]) % 360.0
+            for pid, off in grp.items():
+                p = self.plans.get(pid)
+                nv = None if S is None else round((S - off) % 360.0, 1)
+                if p is not None and p.get("north") != nv:
+                    p["north"] = nv
+                    changed = True
+        sn = self.site_plan().get("north")
+        if sn is None or self.north_check() is not None:
+            return changed
+        for b in pr.get("linked") or []:
+            p = self.plans.get(str(b.get("plan_id")))
+            if p is None:
+                continue
+            place = b.get("place") if isinstance(b.get("place"), dict) else {}
+            if p["id"] == src_id and p.get("north") is not None:
+                t = (float(sn) - float(p["north"])) % 360.0  # a building's own north: its turn on the site follows
+            elif place.get("a") is not None:
+                t = float(place["a"]) % 360.0
+            else:
+                t = (float(sn) - float(p["north"])) % 360.0 if p.get("north") is not None else 0.0
+            if place.get("a") is None or abs(float(place["a"]) - t) > 0.004:
+                b["place"] = {**place, "a": round(t, 2)}
+                changed = True
+            nv = round((float(sn) - t) % 360.0, 1)
+            if p.get("north") != nv:
+                p["north"] = nv
+                changed = True
+        return changed
+
+    def _north_fill(self) -> bool:
+        """At load and on a property save: the gaps filled from the north that is set (never over a conflict)."""
+        return self.sync_north()
 
     def house_plans(self) -> list[dict[str, Any]]:
         """The house's floors with a property: the main floor and the plans in its list,
@@ -1026,10 +1169,14 @@ class FloorplanData:
             "shapes": plan.get("shapes", {}),
             "reader": plan.get("reader", {}),  # 0.15.3: rooms from the picture (Floorplan Editor only)
             "openings": plan.get("openings", {}),  # 0.15.12: Doors & windows (Floorplan Editor only, for now)
+            "heat_ext": plan.get("heat_ext", {}),  # HT10: radiators / heated rooms of heaters placed on another floor
             "op_skip": plan.get("op_skip", {}),
             "op_legacy": plan.get("op_legacy", {}),  # MG-1: old bars kept after Upgrade, for support only
-            "op_mask": plan.get("op_mask", "auto"),  # 0.15.17: Automatic / Light / Dark / Off (one setting per plan)
             "north": plan.get("north"),  # 0.13.9.5: where north points on the image, ° clockwise from up
+            "basemap": plan.get("basemap"),  # a live map behind the plan; its place and turn are geo and north
+            "geo": plan.get("geo"),  # Align on map: the picture's centre on the map; its turn is −north, its size the measurements
+            "light_bounds": plan.get("light_bounds"),  # Lighting boundaries; None: as before (the detected walls)
+            "outside": plan.get("outside"),  # TB2: a plan without a property: its outside temperature's source
             "ceiling": plan.get("ceiling") or 2.6,  # 0.14.9.14: the floor's ceiling height (m)
             "robots": plan.get("robots", {}),
             "cleaned": plan.get("cleaned", {}),
@@ -1067,6 +1214,7 @@ class FloorplanData:
             "inclusion": self.inclusion,  # 0.15.9
             "ai_share": self.ai_share,
             "property": self.property,  # 0.15
+            "north_check": self.north_check(),  # existing plans of the property with different norths
         }
 
     @staticmethod
@@ -1160,6 +1308,9 @@ class FloorplanData:
             "floor_id": floor_id,
             "level": level,
             "image_type": image_type if image_type in IMAGE_KINDS else "top",
+            # Lighting boundaries (John 15 Dec): a new plan starts on Automatic; a plan without it (made before,
+            # or restored from an older backup) keeps the light it always had (the detected walls)
+            "light_bounds": "auto",
         }
         self._defaults(plan)
         self.plans[plan_id] = plan
@@ -1196,14 +1347,38 @@ class FloorplanData:
                     if isinstance(rec.get("h"), (int, float)) and abs(rec["h"] - old) < 0.005:
                         rec["h"] = new
             plan["ceiling"] = new
-        if changes.get("op_mask") in ("auto", "light", "dark", "off"):  # 0.15.17: hide the plan's own drawing of openings
-            plan["op_mask"] = changes["op_mask"]
+        # op_mask (0.15.17 setting, removed 14 Dec): still accepted from older backups (websocket.py), not stored
+        if "basemap" in changes:  # a live map behind the plan (its source, the dimming outside the boundary, the boundary)
+            bm = _clean_basemap(changes["basemap"])
+            if bm is None:
+                plan.pop("basemap", None)
+            else:
+                plan["basemap"] = bm
+        if "geo" in changes:  # Align on map: where the picture's centre is on the map (lat / lon); None removes it
+            g = _clean_geo(changes["geo"])
+            if g is None:
+                plan.pop("geo", None)
+            else:
+                plan["geo"] = g
+        if "light_bounds" in changes:  # Lighting boundaries: auto / walls / both; None = as before (the detected walls)
+            lb = changes["light_bounds"]
+            if lb in LIGHT_BOUNDS:
+                plan["light_bounds"] = lb
+            else:
+                plan.pop("light_bounds", None)
+        if "outside" in changes:  # TB2: the outside temperature's source (a thermometer or a weather service)
+            if changes["outside"]:
+                plan["outside"] = changes["outside"]
+            else:
+                plan.pop("outside", None)
         if "north" in changes:  # 0.13.9.5: compass words for AI assistants and actions
             plan["north"] = None if changes["north"] is None else round(float(changes["north"]) % 360.0, 1)
         if "positions" in changes:
             plan["positions"] = {
                 key: _clean_pos(pos) for key, pos in changes["positions"].items()
             }
+        if "heat_ext" in changes:  # HT10: radiators and heated rooms of heaters placed on another floor
+            plan["heat_ext"] = {str(k): h for k, v in (changes["heat_ext"] or {}).items() if (h := clean_heat(v, own=False))}
         if "anchors" in changes:
             plan["anchors"] = {
                 key: {"x": round(float(p["x"]), 3), "y": round(float(p["y"]), 3)}
@@ -1264,6 +1439,17 @@ class FloorplanData:
                     plan["reader"]["walls"] = {"w": int(wl["w"]), "h": int(wl["h"]), "d": wl["d"], "of": str(wl.get("of") or "")[:80]}
                 except (KeyError, TypeError, ValueError):
                     pass
+            # L12 (John 19 Dec 23:48): the openings the reading found that the user did not set up, for the light on the
+            # cards (every kind of light passes them): [kind, x1, y1, x2, y2, outside side -1 / 0 / 1, wall thickness %]
+            fo = []
+            for v in (rd.get("ops") or [])[:300]:
+                try:
+                    if isinstance(v, list) and len(v) >= 6 and v[0] in ("door", "window", "passage"):
+                        fo.append([v[0], *[round(min(100.0, max(0.0, float(c))), 2) for c in v[1:5]], int(v[5]) if int(v[5]) in (-1, 0, 1) else 0, round(min(10.0, max(0.0, float(v[6]))), 3) if len(v) > 6 and v[6] else 0])
+                except (TypeError, ValueError):
+                    continue
+            if isinstance(rd.get("ops"), list):
+                plan["reader"]["ops"] = fo
         if "openings" in changes:
             # 0.15.12: Doors & windows (Floorplan Editor step 3, first slice): the openings the user kept, each a line
             # in % of the plan, its kind, the rooms on its two sides ("out" = outside) and the devices connected to it
@@ -1317,6 +1503,9 @@ class FloorplanData:
                     op["pn"] = o["pn"]
                 if o.get("mt") in ("solid", "glass"):
                     op["mt"] = o["mt"]
+                # DW3 / DW10 (John 20 Dec): its state when no sensor tells it (none, or the sensor unavailable)
+                if o.get("ns") in ("open", "closed", "unknown"):
+                    op["ns"] = o["ns"]
                 sh = o.get("sh")
                 if isinstance(sh, dict) and sh.get("t") in ("roller", "sliding", "hinged"):
                     op["sh"] = {"t": sh["t"], "n": 2 if sh.get("n") == 2 else 1}
@@ -1530,6 +1719,9 @@ class FloorplanData:
                 }
                 for r in changes["refs"][:2]
             ]
+        # One north for the site and the house; the plans that changed with it are told below
+        if {"north", "on_site"} & changes.keys() and self.sync_north(plan_id if "north" in changes else None):
+            changes = {**changes, "site": True}
         self._save()
         async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, plan_id)
         # 0.8.2: the house frame depends on every floor: tell the other floors too.
@@ -1575,7 +1767,7 @@ class FloorplanData:
         async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, plan_id)
 
     async def async_set_image(
-        self, plan_id: str, body: bytes, ext: str, width: int, height: int, turn: int = 0
+        self, plan_id: str, body: bytes, ext: str, width: int, height: int, turn: int = 0, scale: tuple[float, float] | None = None
     ) -> None:
         """Store a new picture for a plan. 0.13.2 (#21): turn = quarter turns clockwise (1..3) when the picture is the
         same floor turned by the Floorplan Editor: everything placed on it turns with it (turn_plan)."""
@@ -1592,9 +1784,29 @@ class FloorplanData:
             plan["image_external"] = None
             plan["image_backup"] = None
             plan["image_version"] = int(time.time())
+            if not turn % 4 and not scale:
+                plan.pop("geo", None)  # another picture: its map alignment no longer fits (a turn keeps it: north turns with it)
+            old_px = (plan.get("width") or 0, plan.get("height") or 0)
             real = (width, height) if width > 0 and height > 0 else image_size(body)  # as the browser shows it
             if turn % 4:
+                was_w, was_h = plan.get("width") or 0, plan.get("height") or 0
                 turn_plan(plan, turn)
+                for other in self.site_links(plan_id):  # the house keeps its place on a turned site plan
+                    on, k = other["on_site"], (was_w / was_h if was_w and was_h else 1.0)
+                    for _ in range(turn % 4):
+                        on["x"], on["y"] = round(100.0 - float(on["y"]), 3), round(float(on["x"]), 3)
+                        on["a"] = round((float(on.get("a") or 0) + 90.0) % 360.0, 2)
+                        if on.get("w") is not None:
+                            on["w"] = round(float(on["w"]) * k, 3)
+                        k = 1.0 / k
+                grp = self.north_group()
+                main = self.plans.get((self.property or {}).get("main_plan", ""))
+                if plan_id in grp and main is not None and plan is not main and not plan.get("site") and main.get("north") is not None:
+                    plan["north"] = main["north"]  # a house floor turned to match the main floor
+                for b in (self.property or {}).get("linked") or []:
+                    if str(b.get("plan_id")) == plan_id and isinstance(b.get("place"), dict) and b["place"].get("a") is not None:
+                        b["place"]["a"] = round((float(b["place"]["a"]) - 90.0 * (turn % 4)) % 360.0, 2)  # stays in its place
+                self.sync_north()  # the buildings on a turned site plan
                 # 0.14.9.12: the stored size always comes from the real picture (a turn never swaps a size that
                 # was already out of step). Own proportions ("Fix proportions") are kept, turned with the plan.
                 if real and not plan.get("orig_size"):
@@ -1603,8 +1815,17 @@ class FloorplanData:
                 width, height = real
                 plan["width"] = width
                 plan["height"] = height
+            if scale and not turn % 4:
+                # F-9: the same place at another size; the plans placed on this site plan keep their place too
+                _geo_resized(plan, self.scale({**plan, "width": old_px[0], "height": old_px[1]}), old_px, scale)
+                scale_plan(plan, *scale)
+                for other in self.site_links(plan_id):
+                    on = other["on_site"]
+                    on["x"], on["y"] = round(float(on["x"]) * scale[0], 4), round(float(on["y"]) * scale[1], 4)
+                    if on.get("w") is not None:
+                        on["w"] = round(float(on["w"]) * scale[0], 4)
             await self._commit_image(plan_id, old)
-            if turn % 4:  # the house frame depends on every floor
+            if turn % 4 or scale:  # the house frame depends on every floor
                 for other in self.plans:
                     if other != plan_id:
                         async_dispatcher_send(self.hass, SIGNAL_PLAN_UPDATED, other)
@@ -1696,6 +1917,7 @@ class FloorplanData:
                 plan["image_backup"] = backup
             plan["image_external"] = url
             plan["image_version"] = int(time.time())
+            plan.pop("geo", None)  # another picture: its map alignment no longer fits
             plan["width"] = width
             plan["height"] = height
             await self._commit_image(plan_id, old)
@@ -1994,6 +2216,7 @@ def turn_plan(plan: dict[str, Any], quarters: int) -> None:
             op = pos.get("opening")
             if isinstance(op, dict):
                 pts_in(op, (("x1", "y1"), ("x2", "y2")))
+            heat_points(pos.get("heat"), pt)
             air = pos.get("air")
             if isinstance(air, dict) and air.get("type") != "none":
                 pts_in(air, (("x1", "y1"), ("x2", "y2")))
@@ -2002,6 +2225,8 @@ def turn_plan(plan: dict[str, Any], quarters: int) -> None:
                 if air.get("r") is not None:
                     air["r"] = round(float(air["r"]) * k, 2)
             turn_body(pos)
+        for hx in (plan.get("heat_ext") or {}).values():
+            heat_points(hx, pt)
         for a in (plan.get("anchors") or {}).values():
             pts_in(a, (("x", "y"),))
         for ph in (plan.get("phantoms") or {}).values():
@@ -2023,6 +2248,216 @@ def turn_plan(plan: dict[str, Any], quarters: int) -> None:
             plan["orig_size"] = [plan["orig_size"][1], plan["orig_size"][0]]
         plan["width"], plan["height"] = h, w
         plan["align"] = {}
+
+
+def scale_plan(plan: dict[str, Any], sx: float, sy: float) -> None:
+    """F-9 (0.16.1): a new picture of the same place at another size (a site plan's plot made bigger or smaller):
+    everything placed on it keeps its place in metres. Coordinates are % of the picture, so x is multiplied by sx and
+    y by sy (the top left corner stays); lengths in % of the width by sx, of the height by sy. The walls read from
+    the old picture don't fit the new one and are dropped (Auto-Shape reads the new picture again)."""
+
+    def pts_in(d: dict[str, Any], pairs: tuple[tuple[str, str], ...]) -> None:
+        for kx, ky in pairs:
+            if d.get(kx) is not None and d.get(ky) is not None:
+                d[kx], d[ky] = round(float(d[kx]) * sx, 3), round(float(d[ky]) * sy, 3)
+
+    def mul(d: dict[str, Any], k: str, f: float) -> None:
+        if d.get(k) is not None:
+            d[k] = round(float(d[k]) * f, 3)
+
+    def body(d: dict[str, Any]) -> None:
+        if isinstance(d.get("pic"), dict):
+            mul(d["pic"], "w", sx)
+        if isinstance(d.get("touch"), dict):
+            mul(d["touch"], "w", sx)
+            mul(d["touch"], "h", sy)
+
+    for pos in (plan.get("positions") or {}).values():
+        pts_in(pos, (("x", "y"),))
+        if isinstance(pos.get("box"), dict):
+            pts_in(pos["box"], (("x", "y"),))
+        light = pos.get("light")
+        if isinstance(light, dict):
+            pts_in(light, (("x1", "y1"), ("x2", "y2"), ("cx", "cy")))
+            if isinstance(light.get("pts"), list):
+                light["pts"] = [[round(float(q[0]) * sx, 3), round(float(q[1]) * sy, 3)] for q in light["pts"]]
+            mul(light, "r", sx)
+            mul(light, "w", sx)
+            mul(light, "h", sy)
+        for k in ("opening", "air"):
+            if isinstance(pos.get(k), dict):
+                pts_in(pos[k], (("x1", "y1"), ("x2", "y2")))
+        if isinstance(pos.get("air"), dict):
+            mul(pos["air"], "r", sx)
+        heat_points(pos.get("heat"), lambda x, y: (round(float(x) * sx, 3), round(float(y) * sy, 3)))
+        body(pos)
+    for hx in (plan.get("heat_ext") or {}).values():
+        heat_points(hx, lambda x, y: (round(float(x) * sx, 3), round(float(y) * sy, 3)))
+    for a in (plan.get("anchors") or {}).values():
+        pts_in(a, (("x", "y"),))
+    for ph in (plan.get("phantoms") or {}).values():
+        pts_in(ph, (("x", "y"),))
+        body(ph)
+    for aid, poly in list((plan.get("shapes") or {}).items()):
+        plan["shapes"][aid] = [[round(float(p[0]) * sx, 3), round(float(p[1]) * sy, 3), *p[2:]] for p in poly]
+    bm = plan.get("basemap")
+    if isinstance(bm, dict) and bm.get("boundary"):
+        bm["boundary"] = [[round(float(p[0]) * sx, 3), round(float(p[1]) * sy, 3)] for p in bm["boundary"]]
+    for ref in plan.get("refs") or []:
+        pts_in(ref, (("ax", "ay"), ("bx", "by")))
+    for op in (plan.get("openings") or {}).values():
+        pts_in(op, (("x1", "y1"), ("x2", "y2")))
+    rd = plan.get("reader")
+    if isinstance(rd, dict):
+        rd["read"] = {k: [[round(float(p[0]) * sx, 3), round(float(p[1]) * sy, 3)] for p in v] for k, v in (rd.get("read") or {}).items()}
+        for ln in rd.get("links") or []:
+            if len(ln) > 3 and isinstance(ln[3], list):
+                ln[3] = [[round(b[0] * sx, 2), round(b[1] * sy, 2), round(b[2] * sx, 2), round(b[3] * sy, 2)] for b in ln[3] if len(b) >= 4]
+        rd.pop("walls", None)
+        rd.pop("ops", None)  # L12: found again from the cropped picture
+    for r in (plan.get("robots") or {}).values():
+        m = r.get("m")
+        if isinstance(m, list) and len(m) == 6:  # robot units -> plan %: x row by sx, y row by sy
+            r["m"] = [m[0] * sx, m[1] * sx, m[2] * sx, m[3] * sy, m[4] * sy, m[5] * sy]
+
+
+def _clean_basemap(v: Any) -> dict[str, Any] | None:
+    """A live map behind the plan: which map, how dark outside the property, the property's boundary (% of the
+    picture, at least 3 corners, at most 64). Where it is and how it is turned come from geo and north. None: off."""
+    if not isinstance(v, dict) or v.get("source") not in ("street", "aerial"):
+        return None
+    try:
+        dim = min(0.9, max(0.0, float(v.get("dim", 0.65))))
+    except (TypeError, ValueError):
+        dim = 0.65
+    pts = []
+    for q in v.get("boundary") or []:
+        try:
+            x, y = float(q[0]), float(q[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if math.isfinite(x) and math.isfinite(y):
+            pts.append([round(min(200.0, max(-100.0, x)), 3), round(min(200.0, max(-100.0, y)), 3)])
+    return {"source": v["source"], "dim": round(dim, 2), "boundary": pts[:64] if len(pts) >= 3 else []}
+
+
+def _geo_resized(plan: dict[str, Any], sc: dict[str, Any], old_px: tuple[int, int], scale: tuple[float, float]) -> None:
+    """A site plan's plot made bigger or smaller (F-9: the top left corner stays): its picture's centre on the map
+    moves by half the change, turned like the picture lies on the map (its turn is −north)."""
+    geo = plan.get("geo")
+    mx, my = sc.get("x"), sc.get("y")
+    if not isinstance(geo, dict) or not mx or not my or not old_px[0] or not old_px[1] or not scale[0] or not scale[1]:
+        return
+    w0, h0 = old_px[0] * mx, old_px[1] * my
+    dx, dy = (w0 / scale[0] - w0) / 2, (h0 / scale[1] - h0) / 2
+    r = math.radians(-(float(plan.get("north") or 0)))
+    qx, qy = dx * math.cos(r) - dy * math.sin(r), dx * math.sin(r) + dy * math.cos(r)
+    lat = float(geo["lat"])
+    plan["geo"] = _clean_geo({"lat": lat - qy / 111320.0, "lon": float(geo["lon"]) + qx / (111320.0 * math.cos(math.radians(lat)))})
+
+
+def _clean_geo(v: Any) -> dict[str, float] | None:
+    """Align on map: the picture's centre on the map (lat / lon, WGS 84). Its turn on the map is not stored: it is
+    −north, so a compass or property change turns it too; its size is the plan's measurements. None: not aligned."""
+    if not isinstance(v, dict):
+        return None
+    try:
+        lat, lon = float(v["lat"]), float(v["lon"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not (math.isfinite(lat) and math.isfinite(lon)) or abs(lat) > 85.0511 or abs(lon) > 180.0:
+        return None
+    return {"lat": round(lat, 7), "lon": round(lon, 7)}
+
+
+def _clean_place(v: Any) -> dict[str, float] | None:
+    """A building's place on the site plan: x / y / w (% of the site plan) and its turn a (°); a turn alone
+    = not lined up yet (its north gave it)."""
+    if not isinstance(v, dict) or v.get("a") is None:
+        return None
+    out = {"a": round(float(v["a"]) % 360.0, 2)}
+    if v.get("x") is not None and v.get("y") is not None:
+        out.update(x=round(float(v["x"]), 3), y=round(float(v["y"]), 3), w=round(min(400.0, max(1.0, float(v.get("w") or 30))), 3))
+    return out
+
+
+def clean_heat(h: Any, own: bool) -> dict[str, Any] | None:
+    """Heating on the plan (DESIGN-DF-HEATING-V1, John 25 Dec): on the heater's own floor (own) the activity source and
+    the other floors it heats; on every floor its radiators (two ends on the wall, % of the picture; reach in metres)
+    and heated rooms (a room's area, or a drawn area in %)."""
+    if not isinstance(h, dict):
+        return None
+
+    def pct(v: Any) -> float:
+        return round(min(100.0, max(0.0, float(v))), 3)
+
+    out: dict[str, Any] = {}
+    if own:
+        if h.get("src") in ("auto", "reported", "entity"):
+            out["src"] = h["src"]
+        if isinstance(h.get("ent"), str) and "." in h["ent"]:
+            out["ent"] = h["ent"][:120]
+        fl = h.get("floors")
+        if fl == "house":
+            out["floors"] = "house"
+        elif isinstance(fl, list):
+            out["floors"] = [str(x)[:64] for x in fl if isinstance(x, str)][:20]
+        if h.get("own") is False:  # TB19: its own floor unticked in "Floors served"
+            out["own"] = False
+    rads = []
+    for r in (h.get("rads") or [])[:40]:
+        try:
+            q = {k: pct(r[k]) for k in ("x1", "y1", "x2", "y2")}
+        except (TypeError, ValueError, KeyError):
+            continue
+        q["id"] = str(r.get("id") or f"r{len(rads) + 1}")[:24]
+        if isinstance(r.get("name"), str) and r["name"].strip():
+            q["name"] = r["name"].strip()[:60]
+        try:
+            q["reach"] = round(min(5.0, max(0.1, float(r.get("reach", 0.6)))), 2)
+        except (TypeError, ValueError):
+            q["reach"] = 0.6
+        for k in ("flip", "outline", "wall"):
+            if r.get(k):
+                q[k] = True
+        if isinstance(r.get("sensor"), str) and "." in r["sensor"]:
+            q["sensor"] = r["sensor"][:120]
+        rads.append(q)
+    if rads:
+        out["rads"] = rads
+    ufh = []
+    for u in (h.get("ufh") or [])[:40]:
+        if not isinstance(u, dict):
+            continue
+        if u.get("all"):  # HT12: the whole floor (also rooms added later)
+            sk = [str(x)[:64] for x in (u.get("skip") or []) if isinstance(x, str)][:40]
+            ufh = [{"all": True, **({"skip": sk} if sk else {})}]
+            break
+        if isinstance(u.get("area"), str) and u["area"]:
+            ufh.append({"area": u["area"][:64]})
+        elif isinstance(u.get("pts"), list):
+            try:
+                pts = [[pct(p[0]), pct(p[1])] for p in u["pts"][:60]]
+            except (TypeError, ValueError, IndexError):
+                continue
+            if len(pts) >= 3:
+                ufh.append({"id": str(u.get("id") or f"u{len(ufh) + 1}")[:24], "pts": pts, **({"name": u["name"].strip()[:60]} if isinstance(u.get("name"), str) and u["name"].strip() else {})})
+    if ufh:
+        out["ufh"] = ufh
+    return out or None
+
+
+def heat_points(h: Any, fn: Any) -> None:
+    """Every point of a heat record through fn(x, y) -> (x, y), in place (turning or rescaling a plan)."""
+    if not isinstance(h, dict):
+        return
+    for r in h.get("rads") or []:
+        for kx, ky in (("x1", "y1"), ("x2", "y2")):
+            if r.get(kx) is not None and r.get(ky) is not None:
+                r[kx], r[ky] = fn(r[kx], r[ky])
+    for u in h.get("ufh") or []:
+        if isinstance(u.get("pts"), list):
+            u["pts"] = [list(fn(p[0], p[1])) for p in u["pts"]]
 
 
 def _clean_pos(pos: dict[str, Any]) -> dict[str, Any]:
@@ -2077,7 +2512,7 @@ def _clean_pos(pos: dict[str, Any]) -> dict[str, Any]:
         entry["light"] = clean
     if pos.get("of"):
         entry["of"] = str(pos["of"])  # split device (#91): this entity acts here
-    if pos.get("as") in ("light", "switch", "fan", "other", "door", "window", "shutter", "washer", "dryer", "dishwasher", "none_appl"):
+    if pos.get("as") in ("light", "switch", "fan", "other", "door", "window", "shutter", "washer", "dryer", "dishwasher", "none_appl", "heater"):
         entry["as"] = pos["as"]  # #105: what a split spot acts as; 0.7.0: door / window / shutter
     op = pos.get("opening")
     if isinstance(op, dict) and all(op.get(k) is not None for k in ("x1", "y1", "x2", "y2")):
@@ -2092,6 +2527,8 @@ def _clean_pos(pos: dict[str, Any]) -> dict[str, Any]:
         entry["opening"] = {"link": str(op["link"]), "side": -1 if op.get("side") == -1 else 1}
         if op.get("merge"):
             entry["opening"]["merge"] = True  # 0.7.3: one combined bar (shutter + contact)
+    if isinstance(pos.get("heat"), dict) and (h := clean_heat(pos["heat"], own=True)):
+        entry["heat"] = h
     air = pos.get("air")
     if isinstance(air, dict):
         # #115: AC air flow: a = direction (deg), r = reach (% of width), s = spread (deg); type none = off.

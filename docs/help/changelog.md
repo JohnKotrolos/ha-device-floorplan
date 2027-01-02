@@ -1,5 +1,132 @@
 # Changelog
 
+## 0.17.0 · Device Floorplan learns new languages
+
+### New
+- **The Floorplan Editor in your language:** Greek, German, Ukrainian and Simplified Chinese, next to English. So are the card settings, the introduction, the sketch page and, new in Ukrainian, the setup window in Home Assistant. It follows your Home Assistant language, or the one you choose in **⚙ Settings & tools → Editor settings → Language**. Your dashboards still follow each person's own Home Assistant language. [How it works](/using/editor#language)
+- **Numbers in your language:** lengths, sizes and distances use the decimal comma where your language does.
+- **Dim a lamp on the plan** (Live and Lights): hold a dimmable lamp, then sweep right for brighter or left for dimmer. A tap and a long press do what they did. An idea by **jan-tdy** (Discussion #41).
+- **A lamp's brightness on its marker:** the border of a dimmable lamp is filled as far as its brightness; grey, at its last brightness, while it is off.
+- **Light sensors that report a level instead of lux** (such as SwitchBot's) can be added to Lights. In the marker's settings, a number without lux can also show as **Dark / Light**, with the limit you choose (an idea by **jan-tdy**, Discussion #43).
+- **A light sensor next to a lamp:** a light reading added under *Also shows* in Lights now has the same card as the other light sensors, with a sun or a moon, instead of a label or a badge. *Illuminance sensors* in Layers shows or hides it too.
+- **Sextant:** Bluetooth proxies you add or remove are now part of the sync, not only the ones you move. **Review changes** shows each change on a piece of your plan, in both directions; a removal always waits for your approval.
+
+### Improved
+- **The same words everywhere.** The cards, their settings and the Floorplan Editor now use one word for one thing in each language, so some words on your cards changed. In Greek, *Στρώσεις* is now *Επίπεδα* and *Επίπεδα φωτός* is now *Επίπεδα φωτισμού*, the overlay *Ζωντανά* is now *Live* and *Υγεία* is now *Συντήρηση*; in Ukrainian, *Рівні освітлення* is now *Освітленість*.
+- **Layers:** the eye shows or hides a whole layer and the arrow opens its parts, for *Heating & cooling*, *Light levels* and *Cameras*. Your choices stay when a layer is hidden. The menu no longer moves or closes when you switch between *Live* and *Night simulation*.
+- **Home Replay → Layers** lists only what Replay can show: no cameras, light levels, thermal behaviour or network links, which have no recorded past. They are back as you had them when you leave Replay.
+- **Cleaning in Home Replay** shows when a robot ran, where it was and the way it went, drawn from its recorded positions. *Last cleaned* and the buttons that start something are gone there: they were about today, not about the replayed time.
+- **Right click on the card** no longer opens the browser's menu; beside an open window of the card it closes it (an idea by **jan-tdy**, Discussion #44).
+- **Card editor → Lights:** *Show brightness of lights that are on* is now called **Show brightness % next to lights that are on**. Your choice stays.
+- **Mobile card settings:** *Settings from* shows the card it uses now, instead of *Automatic*.
+- **Clearer Quick Guide:** the Measure and Doors & windows steps say that they are optional and what happens if you skip them.
+
+### Fixed
+- **Night simulation** kept showing the real sun, daylight and lamps under its map. It now shows only the simulation.
+- **Sextant:** a proxy that was only in Device Floorplan, or only in Sextant, was never offered in a connected floor's sync.
+- The Energy hints named the wrong step for placing energy sensors.
+- **Sunlight and moonlight through two curtains, blinds or shutters:** on some walls the light came in through the closed half and not through the open one. It now follows them as they are drawn.
+- **12 or 24 hours:** Home Replay, the graphs, the Energy timeline and the Mobile card's Activity now follow the *Time format* of your Home Assistant profile. Before, they followed the language only, so English and Greek showed AM / PM even with 24 hours chosen.
+- **Device Explorer:** with *New only* or another filter on, **Skipped devices** showed a number but opened an empty list. It now shows exactly the devices it counts.
+- **Floorplan Editor on a narrow screen:** in the Doors & windows step the help button covered the end of the *Next* button.
+
+### Thank you
+- **@953077065** for the Simplified Chinese and **@vlavrynovych** for the Ukrainian texts this work started from. A few of your words changed so that the cards and the Floorplan Editor say the same thing, and *Floorplan Editor* and *Home Replay* keep their English names so people find them in the guide. Corrections are very welcome.
+- German, Ukrainian and Chinese have not been checked by a native speaker yet. If something reads wrong, please open an issue or a pull request.
+
+### After updating
+Restart Home Assistant. Your plans, cards and settings stay as they are.
+
+## 0.16.3 · Understand your home
+
+### New
+- **Thermal behaviour** (Comfort → Layers): how each room cools down, warms up with heating and cools with AC, learned from your own Home Assistant history. Rooms are coloured by how much they change; tap one for its day, its results and the effect of an open door or window. [How it works](/using/heating#thermal-behaviour)
+- **Heating on your floorplan:** place your radiators and choose the rooms with underfloor heating; they glow while the heating runs. One heating device can serve several floors. [How it works](/using/heating)
+- **AI assistants know more:** with sharing on, your assistant can also answer from Thermal behaviour and Light levels, such as *Which room loses heat fastest?* or *Which rooms need more light?* [How it works](/using/export#ai-assistants)
+- **Zigbee2MQTT in Network:** roles, links by signal quality and the path to the coordinator, as with ZHA. Device Floorplan finds it through Home Assistant's MQTT; press **Refresh** to read the links. This is new, so please tell us how it works in your home. [How it works](/reference/card#zigbee2mqtt)
+- **Outside temperature:** choose the thermometer or weather service Device Floorplan uses, once for your whole property or per floorplan. [How it works](/using/heating#outside-temperature)
+- **Light levels** (Lights → Layers): an estimated map of where your home is dark, moderate or bright, live or in a **Night simulation** with all lights on. Tap a suggestion to try a virtual light there. Nothing in your home is switched. [How it works](/reference/card#light-levels)
+- **Illuminance sensors** in the Lights overlay: lux readings, and Light / Dark for sensors that only report that.
+- **Stuck sensors** in Health: a temperature, humidity or air quality reading that no longer changes is shown as *Stuck* and left out of Comfort.
+- **Sextant and Device Floorplan** (Settings & tools, with the [Sextant](https://github.com/davidcoulson/sextant) integration installed): connect a floor, use the floorplan of one in the other, or keep only the Bluetooth proxies in sync. You see every change before it happens, and the last sync can be undone. [How it works](/using/floors#connect-a-floor-with-sextant)
+- **Dashboards window** in the Floorplan Editor: every dashboard and card that shows your floorplan in one place; open it, change its plans, name, icon and sidebar place, or remove it. [How it works](/using/ready#manage-dashboards)
+
+### Improved
+- **Mobile card, three densities:** *Compact* shows what needs attention, *Balanced* what is happening, *Detailed* what exactly is happening. Warnings show in every density. [How it works](/reference/mobile#activity-and-your-own-settings)
+- **Mobile card:** lists are grouped by room; warnings say what is wrong; the Energy tile shows the house meter and the biggest users; larger tap areas.
+- **Layers:** show or hide **Room activity** and **People** (Live), **Light markers** (Lights), and **Heating & cooling** (Live and Comfort).
+- **Approx. light output:** a light's lumens and its size on the plan follow each other.
+- When two markers are close together, the one nearest to your finger is tapped.
+- Comfort's heatmap covers doors and windows too.
+
+### Fixed
+- The card showed a configuration error at night on a plan with True North and no windows, such as a site plan.
+- The number on the Lights button could differ from the lights shown on.
+- Mobile card: a bonded device placed on two plans was counted twice.
+- Mobile card: a device was called offline while some of its entities still worked.
+- Mobile card: a device's rated power (such as a UPS) was counted as consumption.
+
+### After updating
+Restart Home Assistant. Thermal behaviour then fills itself from the history Home Assistant still has.
+
+## 0.16.2 · Your home, in its own light
+
+### New
+- **Natural daylight:** daylight enters through windows and eligible doors and spreads through connected rooms; walls and closed solid doors block it; shutters, blinds and curtains decide how much comes in; rooms that receive less daylight are darker during the day. Room shapes are not required when DF can identify your home's boundaries from its walls and room pins. Card editor → Day & night → Natural light → **Doors & windows**. [How it works](/reference/card#day-night)
+- **Sunlight & moonlight:** sunlight enters through the windows and glass doors facing the sun, with sun patches that change direction and length through the day; shutters, blinds and curtains change their shape; moonlight by the moon's position and phase; the weather softens it. Needs True North.
+- **Sun & Moon layer** (Layers → Sun & Moon, Live and Comfort): the sun's path, sunrise, sunset and daylight hours; the moon's path, phase, moonrise and moonset; relative to your home's orientation.
+- **Doors & windows, no sensor required:** set an opening without a sensor to **Open**, **Closed** or **Unknown**; DF draws it that way and the light follows it. A sensor's live state wins; while it is unavailable, your setting counts. [How it works](/using/openings#doors-and-windows-without-a-sensor)
+- **A redesigned Day & night section** in the card editor: Preview by Day, Live or Night; when night begins; darkness and night colours; sunlight, moonlight and weather; the overlays that follow day and night.
+- **Simplified Chinese**, thanks to @953077065 (#35).
+
+### Improved
+- Light follows your home's architecture: the openings DF detects let light pass between rooms, even before you set them up.
+- Lamps light the darkness that is actually there, at night or in a room darkened by closed shutters by day; their light fades softly.
+- Natural lighting works with detected walls and room pins, without room shapes.
+- Transparent parts of the floorplan picture stay transparent by day and night.
+- Preview Day shows shutters and curtains open, without moving your real devices.
+- New doors to the outside start as glass, unless DF recognises the entrance.
+- Device Explorer: Review shows exactly the devices it counts.
+- "Warm dusk and dawn colours" is now called **Sunrise & sunset colours**.
+
+### Fixed
+- Inactive devices set to Faint were not shown faint in Live (#4).
+- Appliance door sensors (a dishwasher door) could appear as doors of the house.
+- Two labels showed when pointing at a door or window bar.
+- The Device Explorer's Review buttons kept other filters, so the list could be empty.
+
+### After updating
+Open the Floorplan Editor once on each floor, so DF keeps the doors and windows it finds there; until then rooms aren't darkened by day.
+
+## 0.16.1 · Housekeeping and True North
+
+### New
+- **True North for your property:** set it once in Property orientation, by **Align on map** (lay your site plan over the map and match a wall) or **Use compass**; every floorplan of the property shares it, and AI assistants understand directions such as "the north side of the garden". The Property Builder has an Orientation step to place and turn each building on the site.
+- **Lighting boundaries**, per floor (floor's menu → General → Lighting boundaries): **Automatic** (room shapes where you have them, detected walls elsewhere), or **Walls and room shapes** (light also stops at detected walls inside your room shapes).
+- **Something not right?** at the end of every Quick Guide: answers to the common problems of the step, and links to Discussions and Issues.
+
+### Improved
+- DF reads the walls of your floorplan more precisely: light stops right at them and passes through doorways.
+- More realistic nights: lamps light the night smoothly, without rings where they meet, and walls no longer glow in the dark. A **Night** slider in **Layers** sets how dark the night gets on each screen.
+- Door and window popup: the state next to the name, then the shutter and the curtains or blinds, each by its name; a shutter whose own sensor disagrees with its motor shows in red; with two shutters or two curtains, drag each one and use one row of buttons for both; sliding shutters, doors and gates slide sideways.
+- Without room shapes, the walls of your home tell which side of a door or window faces outside.
+- Auto-Shape gives better shapes for room pins placed before 0.16.
+- The site plan's picture, plot size and background colour are edited from Buildings & floors.
+- Measure shows your home's size from its outer walls; Adjust / Reset proportions sit under Scale difference in the Measurements panel.
+- The Quick Guide and What's New open just below the step row.
+- A room placed on another plan is no longer counted twice.
+
+### Fixed
+- Home Assistant froze for several seconds on every plan edit with child devices, such as UniFi switch ports (#33, thanks @kairoer).
+- A light's "When it is off" setting had no effect in Live (#4).
+- Restoring some backups failed with "not a valid option at 'reader.sig'".
+- A shutter or curtain assigned with "+" was not drawn.
+- The card's "New in…" note still mentioned 0.15.
+- Shutters, windows and other items could not be tapped in the mobile card's landscape view.
+- Dragging curtains and sliding shutters in the popup did not move them.
+- The night darkened coloured walls.
+- Zoomed in, an appliance's message moved off screen.
+
 ## 0.16.0 · Doors & windows, a floorplan DF understands, Auto-Shape, a guided Editor
 
 **Your home. More alive than ever.** Doors swing, shutters roll and curtains move on your dashboard, light stops at the walls and passes through the doors, and the Floorplan Editor guides you through four steps.

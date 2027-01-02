@@ -53,11 +53,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .mini .nav.l { left: -4px; } .mini .nav.r { right: -4px; }
 /* #53: small pills that wrap: what is on above the plan, what needs a look under it */
 /* #64: the two segment bars (house above the plan, floor under it) */
-.segs { display: flex; gap: 0; margin: 2px 0 8px; border-radius: 14px; background: var(--dfm-card); box-shadow: 0 1px 4px rgba(0,0,0,.07); overflow: hidden; }
+.segs { display: flex; flex-wrap: wrap; gap: 0; margin: 2px 0 8px; border-radius: 14px; background: var(--dfm-card); box-shadow: 0 1px 4px rgba(0,0,0,.07); overflow: hidden; }
 .segs.below { margin: 6px 0 10px; }
-.seg { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 6px; font-size: 13px; font-weight: 650; color: var(--dfm-sub); white-space: nowrap; }
+.seg { flex: 1 1 auto; min-width: max-content; display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 6px; font-size: 13px; font-weight: 650; color: var(--dfm-sub); white-space: nowrap; }
 .seg + .seg { box-shadow: inset 1px 0 0 var(--dfm-div); }
-.seg span { overflow: hidden; text-overflow: ellipsis; }
+/* mobile review #9: every button reaches at least 44 x 44 px under the finger, centred; its look is unchanged */
+:where(.dfm button) { position: relative; }
+.dfm button::after { content: ""; position: absolute; inset: min(0px, calc(50% - 22px)); border-radius: inherit; }
+/* mobile review #19: each part as wide as its words; a second row rather than a cut word */
 .seg ha-icon { --mdc-icon-size: 18px; flex: none; }
 .seg.on { color: #e8b923; }
 /* #93: the landscape overlay rail: its own element, no background, labels whole */
@@ -120,18 +123,32 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Personal density.
    Compact: more on one screen: smaller room tiles with the name and two badges, device rows on one line.
    Detailed: larger room tiles with every reading, device rows with their full status and since when. */
-.dfm.d-compact { font-size: 13px; } .dfm.d-compact section { margin-top: 10px; }
+.dfm.d-compact :is(.pg, .land) { font-size: 13px; } /* the page only: sheets and settings keep one size (John 23 Dec 13:14) */ .dfm.d-compact section { margin-top: 10px; }
 .dfm.d-compact .rt { width: 116px; min-height: 104px; padding: 10px; }
-.dfm.d-compact .rt small { display: none; }
+.dfm.d-compact .rt .bcol { max-height: 48px; }
+.dfm.d-compact .rt { min-height: 116px; } /* John 12:54: 2 badges whole, one under the other */
+.dfm.d-compact .rt .bds { max-height: none; }
 .dfm.d-compact .rt .rti { left: 10px; top: 10px; --mdc-icon-size: 18px; }
 .dfm.d-compact .row { min-height: 34px; padding: 4px 6px; }
 .dfm.d-compact .row .txt .sub, .dfm.d-compact .row .bri { display: none; }
 .dfm.d-compact .rtile { transform: scale(.9); }
 .dfm.d-compact .srow.nroom { min-height: 0; padding: 6px 12px; }
 .dfm.d-compact .srow.nroom .rtile { width: 30px; height: 30px; --mdc-icon-size: 18px; transform: none; }
-.dfm.d-detailed { font-size: 15px; }
-.dfm.d-detailed .rt { width: 176px; min-height: 176px; }
-.dfm.d-detailed .rt small { white-space: normal; font-size: 12px; }
+.dfm.d-detailed :is(.pg, .land) { font-size: 15px; }
+/* CD29 Detailed (John's picture): one wide tile, everything in rows */
+.rt.dt { grid-column: 1 / -1; } .hs .rt.dt { grid-column: auto; } .rt.dt { min-height: 0; justify-content: flex-start; gap: 10px; padding: 14px; }
+.rt.dt .rti { position: static; flex: none; }
+.dt .dth { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dt .dth b { font-size: 18px; flex: 1 1 auto; }
+.dt .dth small { flex: none; }
+.dt .dtr, .dt .dtc, .dt .dtp { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; }
+.dt .dtr span { display: inline-flex; align-items: center; gap: 4px; }
+.dt .dtr ha-icon, .dt .dtc ha-icon, .dt .dtp ha-icon { --mdc-icon-size: 17px; color: var(--dfm-sub); }
+.dt .dtc { gap: 6px; padding-top: 10px; border-top: 1px solid var(--dfm-div); }
+.dt .chp { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 650; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.dt .chp ha-icon { color: inherit !important; }
+.dt .pn { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.dt .vsep { width: 1px; height: 18px; background: var(--dfm-div); }
 .dfm.d-detailed .txt .sub { white-space: normal; }
 .ncut { margin: 10px 4px 2px; padding-top: 8px; border-top: 1px solid var(--divider-color, rgba(0,0,0,.12)); font-size: 12px; color: var(--dfm-sub); }
 .lcap .fl { position: relative; }
@@ -201,8 +218,15 @@ section { margin: 14px 0 4px; }
 h2 { display:flex; align-items:center; gap:8px; font-size: 15px; font-weight: 650; margin: 0 0 8px; }
 h2 .gt { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; display:flex; align-items:center; justify-content:center; background: var(--dfm-card); color: var(--dfm-sub); }
 h2 .gt ha-icon { --mdc-icon-size: 18px; color: inherit; }
-.gridw { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.gridw > * { width: auto !important; min-width: 0; }
+/* CD38 (John 23 Dec 13:12): one tile width per density, the same in the sideways row and in the grid: Compact a
+   third of the page, Balanced half, Detailed half (its room tiles the whole width). The row reaches the screen's
+   edge, so the next tile peeks in. */
+.dfm { --tn: 2; }
+.hs, .gridw, .ctlgrid { --tw: calc((var(--dfm-pw, calc(100vw - 28px)) - 10px * (var(--tn) - 1)) / var(--tn)); }
+.dfm.d-compact { --tn: 3; }
+.dfm.d-detailed :is(.hs, .gridw):has(> .rt.dt) { --tn: 1; }
+.gridw, .ctlgrid { display: grid; grid-template-columns: repeat(var(--tn), var(--tw)) !important; gap: 10px; }
+.gridw > *, .hs > *, .ctlgrid > * { width: auto !important; min-width: 0; }
 h2 > ha-icon { --mdc-icon-size: 20px; color: var(--dfm-sub); }
 h2 .all, h3 .all { margin-left:auto; font-size: 13px; color: var(--dfm-acc); font-weight:500; }
 .gs { margin-left:auto; font-size: 13px; color: var(--dfm-sub); font-weight: 500; }
@@ -217,7 +241,7 @@ section.folded { margin-bottom: 0; }
 .g-security { color: #2e8b57; background: color-mix(in srgb, #2e8b57 15%, transparent) !important; }
 .g-media { color: #7e57c2; background: color-mix(in srgb, #7e57c2 15%, transparent) !important; }
 .g-other { color: var(--dfm-sub); background: color-mix(in srgb, var(--dfm-sub) 12%, transparent) !important; }
-.hs { display:flex; gap:10px; overflow-x:auto; padding: 2px 2px 6px; scrollbar-width:none; }
+.hs { display: grid; grid-auto-flow: column; grid-auto-columns: var(--tw); gap: 10px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
 .rcard .rcams { padding: 8px 12px 4px; } /* 0.15.9: the room's cameras as picture tiles */
 .rt, .pt, .cam, .ot { flex:none; width: 132px; padding: 12px; border-radius: 16px; background: var(--dfm-card); box-shadow: 0 1px 4px rgba(0,0,0,.07); display:flex; flex-direction:column; gap:4px; box-sizing: border-box; }
 /* #56 / #57: room tiles: icon, overlay badges (top right), name, values */
@@ -259,7 +283,28 @@ section.folded { margin-bottom: 0; }
 .big small { display: block; font-size: 12px; font-weight: 500; color: var(--dfm-sub); }
 .rti { width: 38px; height: 38px; border-radius: 12px; display:flex; align-items:center; justify-content:center; background: color-mix(in srgb, var(--dfm-acc) 14%, transparent); color: var(--dfm-acc); margin-bottom: 4px; }
 .rt ha-icon { --mdc-icon-size: 22px; }
-.rt .bds { display:flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.rt .bds { display:flex; flex-direction: row-reverse; align-items: flex-start; gap: 4px; max-width: calc(100% - 64px); } /* #11, CD24, John 12:12: columns from the right, never over the room's icon */
+.rt .bcol { display:flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.rt small .avs { display: inline-flex; vertical-align: middle; margin-left: 8px; }
+.av1 { width: 18px; height: 18px; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 9.5px; font-weight: 700; color: #fff; background: var(--dfm-acc); box-shadow: 0 0 0 2px var(--dfm-card); }
+.av1 + .av1 { margin-left: -5px; }
+.av1 img { width: 100%; height: 100%; object-fit: cover; }
+.av1.more { background: var(--dfm-sub); }
+.dt .av1 { width: 26px; height: 26px; font-size: 11px; }
+.ovcap { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 4; display: inline-flex; align-items: center; gap: 4px; max-width: calc(100% - 24px); padding: 6px 12px; border: 0; border-radius: 999px; font: inherit; font-size: 12px; color: var(--dfm-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--dfm-card) 92%, transparent); box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+.ovcap ha-icon { --mdc-icon-size: 14px; color: var(--dfm-sub); margin-left: 4px; flex: none; }
+.ot .otl { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: 12px; color: var(--dfm-sub); }
+.ot .otl .pn { display: inline-flex; align-items: center; gap: 6px; }
+.ot .avs { display: inline-flex; margin-top: 6px; }
+.ot { position: relative; }
+.ot .avs.tr { position: absolute; top: 12px; right: 12px; margin: 0; flex-direction: row-reverse; align-items: flex-start; gap: 4px; }
+.ot .avs.tr .acol { display: flex; flex-direction: column; gap: 4px; }
+.ot .avs.tr .av1 + .av1 { margin-left: 0; }
+.ot .avs.tr .av1 { width: 22px; height: 22px; font-size: 10.5px; }
+.dfm.d-compact .ot { width: 132px; min-height: 104px; }
+.dfm.d-compact .apt { width: 120px; }
+.pcnt { display: inline-flex; align-items: center; gap: 4px; font-weight: 650; }
+.pcnt ha-icon { --mdc-icon-size: 16px; }
 .rt.on .rti { color: #c99a00; background: color-mix(in srgb, #f6c445 22%, transparent); }
 .rt.att { box-shadow: inset 0 0 0 1.5px var(--dfm-red); }
 .rt.att .rti { color: var(--dfm-red); background: color-mix(in srgb, var(--dfm-red) 14%, transparent); }
@@ -300,6 +345,8 @@ section.folded { margin-bottom: 0; }
 .bd.amber { background: color-mix(in srgb, var(--dfm-amber) 22%, transparent); color: #9a6b00; }
 .val { font-size: 13.5px; color: var(--dfm-sub); font-variant-numeric: tabular-nums; }
 .chev { color: var(--dfm-sub); --mdc-icon-size: 20px; }
+.row.stk .tile, .row.stk .sub { color: #b8730a; }
+.sheet .tbprof { padding: 4px 4px 18px; } .sheet .tbprof button { font: inherit; } .sheet .tbday button { font-size: 20px; }
 .sw { }
 button.sw { width: 46px; height: 28px; border-radius: 999px; background: color-mix(in srgb, var(--dfm-sub) 28%, transparent); position:relative; flex:none; transition: background .2s; }
 button.sw i { position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .2s; }
@@ -311,7 +358,7 @@ button.sw.on i { left: 21px; }
 .search { display:flex; align-items:center; gap:8px; padding: 0 12px; border-radius: 14px; background: var(--dfm-card); box-shadow: 0 1px 3px rgba(0,0,0,.06); margin-bottom: 6px; }
 .search input { flex:1; border:0; outline:0; background:none; font: inherit; font-size: 15px; padding: 11px 0; color: inherit; }
 /* #34: the bar is its own layer, fixed to the bottom of the screen, with the page fading under it */
-.barwrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; padding: 28px 0 max(12px, env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--dfm-g2) 40%, color-mix(in srgb, var(--dfm-g2) 0%, transparent)); pointer-events: none; }
+.barwrap { position: fixed; left: 0; right: 0; bottom: var(--dfm-vvb, 0px); z-index: 6; padding: 28px 0 max(12px, env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--dfm-g2) 40%, color-mix(in srgb, var(--dfm-g2) 0%, transparent)); pointer-events: none; }
 .bar { display:grid; grid-template-columns: 48px 1fr 48px; align-items:center; gap: 10px; margin: 0 auto; padding: 0 14px; max-width: 560px; pointer-events: none; }
 .bar > * { pointer-events: auto; }
 /* 0.15 #20: three rounded squares; the middle one's width follows its text */
@@ -328,7 +375,7 @@ button.sw.on i { left: 21px; }
 .tb { width:48px; height:48px; border-radius:50%; background: color-mix(in srgb, var(--dfm-card) 92%, transparent); box-shadow: 0 4px 16px rgba(0,0,0,.14); display:flex; align-items:center; justify-content:center; }
 .tb.on { color: var(--dfm-acc); }
 .scrim { position: fixed; inset: 0; z-index: 8; touch-action: none; background: rgba(0,0,0,.25); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
-.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; max-height: 78vh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; background: var(--dfm-sheet); border-radius: 22px 22px 0 0; padding: 8px 14px calc(18px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:8px; box-shadow: 0 -6px 30px rgba(0,0,0,.18); }
+.sheet { position: fixed; left: 0; right: 0; bottom: var(--dfm-vvb, 0px); z-index: 9; max-height: 78vh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; background: var(--dfm-sheet); border-radius: 22px 22px 0 0; padding: 8px 14px calc(18px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:8px; box-shadow: 0 -6px 30px rgba(0,0,0,.18); }
 .sheet .grab { width: 38px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--dfm-sub) 40%, transparent); margin: 2px auto 6px; }
 .sheet h3 { display:flex; align-items:center; gap: 10px; margin: 4px 2px; font-size: 17px; }
 .sheet h3 .bk { width:34px; height:34px; font-size: 19px; }
@@ -407,7 +454,7 @@ button.sw.on i { left: 21px; }
 .nfloor ha-icon { --mdc-icon-size: 18px; color: var(--dfm-sub); }
 .srow.cur, .nfloor.cur { box-shadow: inset 3px 0 0 var(--dfm-acc), 0 1px 3px rgba(0,0,0,.06); }
 .srow .bell { display:inline-flex; align-items:center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, var(--dfm-red) 14%, transparent); color: var(--dfm-red); --mdc-icon-size: 16px; font-size: 12px; }
-.ctlgrid { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
 .ctlgrid .ot { width: auto; min-width: 0; }
 .pl .pt { margin-left: 6px; font-weight: 600; }
 .rcard.gcard { margin: 0 0 10px; }

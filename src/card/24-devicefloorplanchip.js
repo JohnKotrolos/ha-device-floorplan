@@ -1,10 +1,13 @@
+import { dfSettingsLang } from "./00-head.js";
+import { dfEntState } from "./../shared/05-entstate.js";
 /** A chip outside the plan: icon, label, optional value (entity or phantom); glows while its overlay shows. */
 import { OVERLAYS, TOGGLE_DOMAINS, bondName, cesc, domainOf, live, num, setShadow } from "./00-head.js";
 import { dfLangOf, dfT } from "../i18n/i18n.js";
 import { kindOf, phUnits, phantomSummary, planSensors } from "./02-night-look.js";
 
 class DeviceFloorplanChip extends HTMLElement {
-  static getConfigElement() {
+  static async getConfigElement() {
+    await dfSettingsLang();
     return document.createElement("device-floorplan-chip-editor");
   }
 
@@ -89,7 +92,7 @@ class DeviceFloorplanChip extends HTMLElement {
       return `${Math.round(v * 10) / 10}${unit === "%" ? "" : " "}${unit}`.trim();
     }
     const on = ents.filter((e) => ["on", "open", "playing", "home"].includes(h.states[e].state)).length;
-    if (ents.length === 1) return h.formatEntityState ? h.formatEntityState(h.states[ents[0]]) : h.states[ents[0]].state;
+    if (ents.length === 1) return dfEntState(h, h.states[ents[0]]);
     return on === 0 ? dfT("chip.off") : on === ents.length ? dfT("chip.on") : dfT("chip.n_of_on", { n: on, t: ents.length });
   }
 
@@ -142,7 +145,7 @@ class DeviceFloorplanChip extends HTMLElement {
       if (c.value_style === "short") return k.n ? dfT(`chip.n_${k.word}`, { n: k.n }) : k.word === "open" ? dfT("sec.all_closed") : dfT("scene.all_off");
       return dfT(`chip.n_of_${k.word}`, { n: k.n, t: k.total });
     }
-    if (c.entity && h.states[c.entity]) return h.formatEntityState ? h.formatEntityState(h.states[c.entity]) : h.states[c.entity].state;
+    if (c.entity && h.states[c.entity]) return dfEntState(h, h.states[c.entity]);
     const b = this._bond();
     if (b) return this._bondValue(b);
     const ph = this._phantom();

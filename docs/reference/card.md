@@ -16,11 +16,11 @@ The card shows your plan and its **overlay buttons**. That's all there is to do 
 |---|---|
 | **Plan** | The plan with your room names. |
 | **Live** | **What is happening at home right now**: lights that are on (just their glow), switches and plugs that are on, covers while they move, ACs that run, motion (in a room with a [shape](/using/rooms#room-shapes-optional) the whole room gently pulses: a breathing outline while motion is detected, steady for presence, fading out after; open-plan neighbours stay clear. Option *Motion as*: pulse, icons or both), open doors and windows, unlocked locks, media playing, appliances running. Things that are off are hidden (option: faint), lights can show as markers instead of glow. Shutters appear only while they move; doors, windows and shutters with a drawn [opening](/using/openings) show as bars instead of markers. |
-| **Lights** | Only lights (and switches or plugs that run lights), with a soft **light pool** where each lamp shines. Tap to switch; **All off** (asks first), **All on** and your own **light scenes** below the plan. |
+| **Lights** | Only lights (and switches or plugs that run lights), with a soft **light pool** where each lamp shines. Illuminance sensors show their reading. The border of a dimmable lamp shows its brightness; hold it and sweep right or left to change it (also in Live). Tap to switch; **All off** (asks first), **All on** and your own **light scenes** below the plan. |
 | **Comfort** | Room temperature and humidity per sensor, as calm chips (*21.0 °C · 69.6 %*). ACs and thermostats get a [climate chip](#climate-chips). |
 | **Security** | Doors and windows, motion, locks, alarm panels, smoke / leak / gas sensors and cameras. Alerts are highlighted. |
 | **Network** | How each device connects (Zigbee, Wi-Fi / LAN, Matter, Bluetooth, Z-Wave), at its box spot for [split devices](/together/split). See [Network](#network). |
-| **Health** | Battery levels (red when low) and devices that are offline. |
+| **Health** | Battery levels (red when low), devices that are offline and [stuck sensors](/using/heating#stuck-sensors). |
 | *Your own* | [Custom overlays](#custom-overlays) you create in the card editor. |
 
 **One device, one marker per overlay.** Each overlay shows a device once, using one of its entities (the *leading* one: icon, colour, on/off, tap). Its other sensors are in its popup, or shown as small extra lines if you add them (see [Edit markers](#edit-markers)). The look follows the kind of device everywhere: round markers for lights, switches, doors and motion; the climate chip for ACs and thermostats (compact in Live and your own overlays, full in Comfort); reading chips for temperature and humidity; battery chips.
@@ -42,13 +42,13 @@ Close markers spread out side by side so each stays readable; a thin line points
 
 ### What works with what
 
-| | All integrations | Signal sensor enabled | ZHA + admin user | Zigbee2MQTT | Users without admin rights |
+| | All integrations | Signal sensor enabled | ZHA + admin user | Zigbee2MQTT + admin user | Users without admin rights |
 |---|:-:|:-:|:-:|:-:|:-:|
 | States, values, taps, popups | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Connection icon in Network | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Signal in the popup (dBm, %, LQI) | | ✓ | ✓ | ✓ (linkquality sensor) | ✓ |
-| Zigbee roles, LQI ring, links, path | | | ✓ | not yet | |
-| *N new · Place them* hint | | | admins only | | |
+| Signal in the popup (dBm, %, LQI) | | ✓ | ✓ | ✓ (linkquality sensor, or the last map) | ✓ (signal sensor) |
+| Zigbee roles, LQI ring, links, path | | | ✓ | ✓ (links after **Refresh**) | |
+| *N new · Place them* hint | | | admins only | admins only | |
 
 ## How the plan is built
 
@@ -83,13 +83,21 @@ In the card editor, next to **Tap** and **Long press**:
 
 - **Icon** = connection: Zigbee, Wi-Fi / LAN, Matter, Bluetooth, Z-Wave. No values on the plan; the signal is in the device's popup.
 - **Colour and shape** = role: coordinator (amber diamond), router / repeater (blue square), hub or bridge (blue square), end device (green), other devices (grey), unavailable (red).
-- **Ring** = Zigbee link quality: 0–99 red, 100–149 orange, 150–199 yellow-green, 200–255 green. It comes straight from ZHA; you don't need to enable any LQI sensor.
-- **Lines**: Zigbee links between placed devices (ZHA), coloured by LQI, and dashed lines from devices to their hub or bridge.
+- **Ring** = Zigbee link quality: 0–99 red, 100–149 orange, 150–199 yellow-green, 200–255 green. With ZHA you don't need to enable any LQI sensor; for Zigbee2MQTT see [below](#zigbee2mqtt).
+- **Lines**: Zigbee links between placed devices, coloured by LQI, and dashed lines from devices to their hub or bridge.
 - **Links to another floor**: a device here whose router, coordinator, access point or hub is on another floor shows that device **faded at its spot** from its own floor, with a normal line. Hover it for its name and floor. For Zigbee this is shown for devices without a router next to them on this floor, with their strongest link. It works best when your floor plans line up (same outline and scale).
 - **Wi-Fi / LAN from your router**: with a router integration that tracks network devices and reports the access point (FRITZ!Box: *Configure* → device tracking on), each Wi-Fi / LAN device gets a line to the router or repeater it's connected to: **solid = cable, dotted = Wi-Fi**, one colour per access point. The router and repeaters are found by name among the devices on your plan and show as diamonds (*Router / access point*). The legend counts the devices per access point (*FRITZ!Box: 30 Wi-Fi, 6 cable*), the popup shows the access point, cable or Wi-Fi, the Wi-Fi network and the IP. The ring is the device's own signal sensor (good / fair / weak), when it has one.
-- **Legend** under the plan: tap a role to hide or show it, tap an **LQI range** to hide or show its Zigbee links, **Refresh** reloads the Zigbee data (the time of the last update is next to it; it also refreshes by itself every few minutes while Network is open).
+- **Legend** under the plan: tap a role to hide or show it, tap an **LQI range** to hide or show its Zigbee links, **Refresh** reloads the Zigbee data (the time of the last update is next to it; with ZHA it also refreshes by itself every few minutes while Network is open).
 - **Layers**: show **several connections at once** (Zigbee + Matter, for example) or *Default*, lines and legend on or off. Only what applies to the connections shown is offered: with just Wi-Fi / LAN there's no Zigbee links, LQI or Refresh. What a viewer picks is remembered on that screen.
 - **Popup**: connection, role, LQI / RSSI, the **path** to the coordinator, and **Connected devices**: for a router, the Zigbee devices that connect through it; for a hub or bridge, the devices behind it. Tap one to highlight it on the plan.
+
+### Zigbee2MQTT
+
+Nothing to set up: Device Floorplan finds Zigbee2MQTT through Home Assistant's MQTT integration, also when you have several Zigbee2MQTT networks, or ZHA next to it. Roles show right away.
+
+- **Links:** press **Refresh** under the plan. Zigbee2MQTT then asks every router for its neighbours. This can take a few minutes, and your Zigbee devices may respond more slowly meanwhile, so Device Floorplan never does it by itself. The last map stays, with its time, until the next Refresh. A map you load on Zigbee2MQTT's own page while Device Floorplan is listening is used too.
+- **Signal:** the device's *linkquality* sensor when you enable it in Home Assistant; otherwise the link to its router in the last map.
+- Place the **Zigbee2MQTT Bridge** device on the plan to see the coordinator.
 
 ## Climate chips
 
@@ -103,33 +111,65 @@ A [bond](/together/bonds) is always **one** marker, with the bond's name from th
 
 For sensors you choose how a combined value shows: **Comfort → Bonds and phantoms with several sensors show** average, lowest or highest (default for all), or per bond / phantom in the device list (**Value on the plan**, including *one sensor*). The popup shows the combined value large and every sensor below it.
 
+## What you can show or hide
+
+The **Layers** button offers what the overlay has. What you choose is remembered on that screen.
+
+| Overlay | Layers |
+|---|---|
+| **Live** | **Room names**, **Room activity** (the glow of rooms with motion or presence, and their sensors; security alerts always show), **People**, **Heating & cooling** |
+| **Lights** | **Light markers** (hidden: their light stays), **Illuminance sensors**, **Light levels** |
+| **Comfort** | The heatmap and readings, **Climate devices**, **Heating & cooling**, **[Thermal behaviour](/using/heating#thermal-behaviour)** |
+
+### Light levels
+
+**Lights → Layers → Light levels** shows where your home is **Dark**, **Moderate** or **Bright**. It is an estimate from your lights, walls, doors and windows, not a measurement: real lux values come only from your sensors. It needs a [measured](/using/measure) floorplan.
+
+- **Live:** the lights that are on now, and natural light.
+- **Night simulation:** all lights on, inside doors open, no daylight.
+- **Room levels:** the level of each room in a word.
+- **Lighting suggestions:** a light icon marks a dark spot. Tap it to **try a light there**: choose Ceiling, Wall, Table or Floor lamp and its lumens, drag it on the plan, and try several together.
+
+It is only a simulation: nothing in your home is switched, and the virtual lights are never saved.
+
 ## Day & night
 
-At night the plan darkens and the lights that are on glow where they are, in their own colour and brightness.
+Your home follows the natural rhythm of the day: at night the plan darkens and the lights that are on glow where they are, in their own colour and brightness; by day daylight comes in through your windows and doors, the sun draws its patches on the floor, and at night the moon shines in.
 
 ![The Lights overlay at night](/screens/card-night.webp){.shot}
 
-Card editor → **Day & night**:
+Card editor → **Day & night** (the switch at the top turns it all on or off):
 
 | Setting | Default | What it does |
 |---|---|---|
-| **Day & night** | Follow the sun | **Follow the sun**: daylight until sunset, then gradually darker until the sun is 6° below the horizon (and the other way round at dawn). **Fixed times**: night from *Night starts* to *Night ends*, with a 30-minute fade. **Follow Home Assistant's dark theme**. **Always night**. **Off**. |
-| **Night starts / ends** | 20:00 / 07:00 | For *Fixed times*, and for *Follow the sun* while the Sun integration is missing. |
-| **Use the night look in** | Plan, Live, Lights, People | Readability first: Comfort, Security, Network and Health stay in daylight unless you add them. Custom overlays can be added too. |
-| **How dark the night gets** | 70 % | |
-| **Style** | Moonlight | Deep blue, or *Dim* (darker, neutral). |
-| **Dim quiet markers at night** | On | Markers that are off or idle get softer; active ones (a lamp on, motion, an open door) stay bright. |
-| **Closed shutters darken their room by day** | On | Daylight spreads through rooms with a [shape](../using/rooms.md): a window always lets light in, a shutter by how far it's open (electric ones by position, manual ones by their contact), doors don't count. A room without windows or shutters takes the average of the rooms its shape touches or overlaps; a gap between shapes is a wall. Fully dark is about half dark, never black, and rooms blend softly into each other. See [openings](/using/openings). |
-| **Warm dusk and dawn colours** | Off | With *Follow the sun*: a warm tint at dusk and a soft blue one at dawn while it changes. |
+| **Preview** | Live | **Day**, **Live** or **Night**: how the card looks, right away, in the card editor only. Day shows your shutters and curtains open; your real devices don't move. |
+| **Night begins** | Follow the sun | **Follow the sun**: day until sunset, then gradually darker until the sun is 6° below the horizon (and the other way round at dawn). **Scheduled**: night from *Night starts* to *Night ends*, with a 30-minute fade. **Match HA theme**: night while Home Assistant uses its dark theme. **Always night**. |
+| **Darkness** | 70 % | How dark the night gets. Viewers can change it on their own screen in Layers → **Night**. |
+| **Night tone** | Cool blue | **Cool blue** or **Neutral** (darker, no colour). |
+| **Dim inactive devices** | On | Devices that are off or idle get softer at night; active ones (a lamp on, motion, an open door) stay bright. |
+| **Sunrise & sunset colours** | Off | With *Follow the sun*: a soft blue tint at sunrise and a warm one at sunset while the light changes. |
+| **Sunlight & moonlight** | On | Natural light enters through your windows, following the position of the sun and moon: soft light inside the windows, sun patches on the floor (long in the morning and evening, short at noon), moonlight at night, stronger the fuller the moon. Roller shutters and blinds shorten a sun patch, curtains and sliding shutters narrow it. Needs [True North](/using/property). |
+| **Weather** | Automatic | Clouds soften the daylight and the sun. Automatic uses your first weather entity; or pick one. |
+| **Doors & windows** | On | Daylight comes in through your doors and windows and fades into your rooms. Closed shutters and curtains keep it out. Rooms the daylight doesn't reach are darker by day, up to about half. |
+| **Apply to overlays** | Live, Lights | The overlays that show the night. Comfort, Security, Network and Health stay in daylight unless you add them. |
 
-When **every room on the plan has a [shape](../using/rooms.md)**, only the inside of the home darkens at night: walls and everything outside keep their colour, so the card stays calm next to your other cards.
+How the light finds its way:
+
+- **Walls** stop light; **openings** let it through: every door, window and passage DF found in your floorplan, and the ones you set up. A **closed solid door** stops it; windows and **glass** doors let it through, open or closed. A door without a sensor follows its **[When no sensor is connected](/using/openings#doors-and-windows-without-a-sensor)** setting.
+- **Rooms:** a room with a [shape](/using/rooms) is its shape; a room with only its pin is the floor its walls close in. Only the inside of your home changes: walls get half the night, and everything outside the home, and every see-through part of your floorplan picture, keeps its colour.
+- **Lamps** light the darkness that is there: at night, and by day in a dark room (shutters down, deep inside the home). Their glow fades out softly. The shape of each light pool comes from the Floorplan Editor ([light shapes](/using/light-shapes)); without one, a lamp is a bulb of about 1.5 m.
+- **After updating to 0.16.2:** open the Floorplan Editor once on each floor, so DF keeps the doors and windows it finds there. Until then rooms aren't darkened by day.
+
+### Sun & Moon layer
+
+In **Live** and **Comfort**, **Layers → Sun & Moon** shows the sun's path through the day (hour dots every 3 hours), where the sun is now, a compass and a card with **Sunrise**, **Sunset** and **Daylight**. At night: the moon's path, the moon in its phase, **Moonrise**, **Moonset** and **Phase**. It needs True North and your home's location; it's on by default in landscape, never in portrait, and hidden while you zoom in. Times follow your Home Assistant profile (12 / 24 h).
 
 [Doors & windows](/using/openings) show in **Live** and **Security** as they are (**Realistic**: doors swing, shutters roll, curtains draw) or as bars (**Classic**), as set in Card editor → Live → *Doors & windows show as*. At night they darken with the plan. Tap one for its window with the details and controls.
 
-Room names turn light at night and stay readable; markers and chips are never darkened by the night layer. The shape of each light pool comes from the Floorplan Editor ([light shapes](/using/light-shapes)); without one, a lamp is a bulb of about 1.5 m. In the **Lights** overlay the pools also show during the day, softer.
+Room names turn light at night and stay readable; markers and chips are never darkened by the night layer.
 
-::: info No Sun integration?
-Add it under **Settings → Devices & services → Add integration → Sun** for the gradual change. Until then the fixed times are used.
+::: info No location in Home Assistant?
+DF works out the sun and the moon from your home's location (Settings → System → General). Without it, it uses the Sun integration, and without that the times of *Scheduled*.
 :::
 
 ## People
@@ -165,7 +205,7 @@ Open the dashboard's edit mode and edit the card. It has two parts:
 
 - **Overlay buttons on the card**: which ones and in which order (drag), the one shown when the card opens, **where the buttons are** (below, above, left or right of the plan, or hidden), the **bar background** (theme, dark, transparent), the **buttons** (Pill, Tiles, Circles), the **size** (S / M / L) and **labels** (icons and labels, or icons only). **Overlay names** renames them. See [Button bar](#button-bar).
 - **Live**: which kinds of devices it shows, **things that are off** hidden (default) or faint, values next to icons, **lights show as** glow only (default: no light markers, lights that are on just glow, tap the glow to switch off; switch lights on in the Lights overlay) or markers. **Doors & windows show as** Realistic (as they are; new cards) or Classic (bars, as before; cards made before 0.16).
-- **Lights**: switches and plugs that run lights, brightness of lamps that are on, lamps that are off (faint, normal or hidden), All off / All on buttons.
+- **Lights**: switches and plugs that run lights, brightness % next to lights that are on (the border of the marker shows the brightness either way), lamps that are off (faint, normal or hidden), All off / All on buttons.
 - **Comfort**: humidity, humidity-only devices, ACs and thermostats as climate chips, how bonds and phantoms combine sensors.
 - **Security**: **Alert me when doors or windows are open** (always, at night, or during specific hours: From / Until, also across midnight), **Also show alerts in** (other overlays that show the red alert of a door or window, e.g. Live; Security always does), **show all sensors when Security opens** (off: only open, active or unavailable sensors show; viewers can change it in Layers → All sensors), closed doors and idle sensors small and faint, cameras.
 - **Network**: connections shown by default, the Layers button, Zigbee links and their minimum LQI, hub links, Wi-Fi / LAN links, legend, connection names next to icons, only weak signals.
@@ -464,7 +504,7 @@ rooms: { show_in: [plan, comfort], style: pill, size: m, names: { kitchen: Kitch
 people:
   - { entity: person.anna, room: sensor.anna_watch_area, room2: sensor.anna_phone_area }
 people_in: [security]   # also in Security; Live shows people unless people_live: false
-night: { mode: sun, start: "20:00", end: "07:00", overlays: [live, lights], strength: 70, style: moon, dim_quiet: true, shutters: true }
+night: { mode: sun, start: "20:00", end: "07:00", overlays: [live, lights], strength: 70, style: moon, dim_quiet: true, warm_dusk: false, daylight: true, weather: weather.home, shutters: true }
 custom_overlays:
   - { id: custom1, name: Downstairs, icon: mdi:stairs-down, kinds: [lights, covers] }
 tap: { cover: more-info, reading: readings }

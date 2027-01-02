@@ -154,8 +154,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:
         _LOGGER.warning("Could not migrate replaced devices", exc_info=True)
     from .identify import load_dkb
+    from .texts import load_texts, text
 
     # 0.15.5: the Device Knowledge Base, read once off the event loop
+    await hass.async_add_executor_job(load_texts)
     dkb = await hass.async_add_executor_job(load_dkb, str(Path(__file__).parent / "dkb.json"))
     _LOGGER.debug("Device Knowledge Base %s loaded", dkb)
     from .devices import pin_categories
@@ -226,13 +228,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # Dismissed when the first plan is created (store.create_plan).
         persistent_notification.async_create(
             hass,
-            f"Open the **[Floorplan Editor](/{PANEL_URL_PATH})** in your sidebar to create your "
-            "first plan: name it, add a floorplan image and put your devices on it.",
-            f"{NAME} is ready",
+            text(hass, "ready", path=f"/{PANEL_URL_PATH}"),
+            text(hass, "ready_title"),
             START_NOTIFICATION_ID,
         )
     NewDeviceWatcher(hass, entry, data).async_start()
     RobotWatcher(hass, entry, data).async_start()
+    from .sextant import SextantWatcher
+
+    SextantWatcher(hass, entry, data).async_start()  # 0.16.10: proxies follow Sextant when the floor is set so
+    from .thermal import Thermal
+
+    await Thermal(hass, entry, data).async_start()  # stuck readings and Thermal behaviour
+    from .light_levels import LightLevels
+    from .zigbee2mqtt import Zigbee2Mqtt
+
+    data.levels = LightLevels(hass)
+    await data.levels.async_load()
+
+    data.z2m = Zigbee2Mqtt(hass)  # listens only once Network is opened in a home that has it
+    entry.async_on_unload(data.z2m.stop)
     entry.async_on_unload(entry.add_update_listener(_options_updated))
 
     hass.data[DATA_DEFER_DEVICES] = fresh
