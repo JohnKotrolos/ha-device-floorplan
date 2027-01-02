@@ -1,3 +1,7 @@
+import { dfClock, dfH12, dfLocale, dfT } from "./../i18n/i18n.js";
+import { cesc, entName } from "./00-head.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+import { kindOf } from "./02-night-look.js";
 /* Thermal behaviour (claude/DECISIONS-DF-THERMAL.md, TB1-TB24; design claude/DESIGN-DF-THERMAL-BEHAVIOUR-V1.md): Comfort →
  * Layers → Thermal behaviour. Each room coloured by how much it cools without heating, warms with heating, cools with AC or
  * warms up without it, and the room profile (one day and the results). Every number comes from the server (thermal.py);
@@ -317,3 +321,5 @@ function dfTbLoad(host, hass, area, step, open, redraw) {
     .catch(() => (r.d = { err: true }))
     .finally(() => host._tbR === r && open() && redraw());
 }
+
+export { TB_CSS, dfClimOn, dfStuckTxt, dfTbLoad, dfTbNum, dfTbPick, dfTbProfile, dfTbSeasons };

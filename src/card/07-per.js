@@ -1,3 +1,11 @@
+import { dfEntState } from "./../shared/05-entstate.js";
+import { dfStuckTxt } from "./04t-thermal.js";
+import { devGone } from "./00-head.js";
+import { CLIMATE_ACTION, CLIMATE_MODES, CLIMATE_MODE_WORD, LIVE_DEFAULT, NO_VALUE, READ_KIND, climateIcon, devOffline, domainOf, live, num } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { LIVE_KEY, ambientTemp, dfcCat, guessOpenAs, impossibleReading, kindOf, openKind } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+
 Object.assign(DeviceFloorplanCard.prototype, {
 
   _per(item, ov) {

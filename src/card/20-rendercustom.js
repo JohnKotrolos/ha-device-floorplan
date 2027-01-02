@@ -1,3 +1,8 @@
+import { dfH, dfT } from "./../i18n/i18n.js";
+import { CUSTOM_KINDS, OVERLAYS, OVERLAY_ORDER, cesc, num } from "./00-head.js";
+import { planSensors } from "./02-night-look.js";
+import { DeviceFloorplanCardEditor } from "./19-devicefloorplancardeditor.js";
+
 Object.assign(DeviceFloorplanCardEditor.prototype, {
 
   // ---- custom overlays (#55)

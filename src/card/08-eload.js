@@ -1,3 +1,8 @@
+import { cesc, entName } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { E_COLORS, fmtKwh, fmtW, powerW } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+
 Object.assign(DeviceFloorplanCard.prototype, {
 
   // ------------------------------------------------------------------ 0.11 Energy

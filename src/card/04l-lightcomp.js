@@ -1,3 +1,6 @@
+import { cwHash } from "./04c-cleanwalls.js";
+import { LM_T, inPoly, lmFall, roomLinks, wallMask, wallSight } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
 /* LC-1 (John 16 Dec 23:38-23:53; claude/DESIGN-DF-LIGHT-COMPOSITOR-V1.md, claude/DF-LIGHT-PURPOSE-AND-BUDGET.md): one
  * light model, drawn on canvases that are kept across the card's redraws and painted again only when their light
  * changes (or after a zoom settles). Sources: the night (what is left when the sky light is gone) with every lamp
@@ -924,3 +927,5 @@ function lcNightPreview(cv, { pools, strength, style, shapes }) {
   g.globalCompositeOperation = "source-over";
 }
 if (window.__dfcNight && !window.__dfcNight.paint) window.__dfcNight.paint = lcNightPreview;
+
+export { lcCanvas, lcKey, lcPolyPath };

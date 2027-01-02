@@ -1,3 +1,4 @@
+import { dfT } from "./../i18n/i18n.js";
 // ---- Heating on the plan (DESIGN-DF-HEATING-V1, John 25 Dec): when a heater heats, and the underfloor loops ----
 /** HT6: "heating now" for a heater: { on: true|false, assumed: bool, why: text }.
  *  heat = the heater's settings ({src, ent}); main = its own entity (a climate, or a switch / relay made a heater). */
@@ -71,3 +72,5 @@ function dfRadSide(r, ar, inside) {
   if (r.flip) { nx = -nx; ny = -ny; }
   return { ax, ay, bx, by, len, ux, uy, cx, cy, nx, ny };
 }
+
+export { dfHeatNow, dfRadOutline, dfRadSide };

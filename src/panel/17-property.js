@@ -1,4 +1,10 @@
+import { dfH, dfNum, dfT } from "./../i18n/i18n.js";
+import { SITE_COLOURS, dfSrv } from "./00-head.js";
+import { nm } from "./00-head.js";
 /** The Views card's key in the structure editor (never a building name). */
+import { esc } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 const DF_VIEWS_KEY = "__views";
 
 Object.assign(DeviceFloorplanPanel.prototype, {
@@ -43,7 +49,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       main: pr ? pr.main_plan : null,
       areas: {},
       linked: pr && pr.linked ? pr.linked.map((b) => ({ ...b })) : [],
-      views: pr && Array.isArray(pr.views) ? [...pr.views] : [], 
+      views: pr && Array.isArray(pr.views) ? [...pr.views] : [],
       chk: null,
       saved: !!pr,
       err: null,
@@ -630,7 +636,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         ...(d.houseName || !this.property ? { house_name: d.houseName || dfT("ed.g.house") } : {}), // TR21: its first name, in the Editor's language
         // The house's floors are exactly the ones Buildings & floors / Review show.
         ...(done ? { house: this._stState(d).house.map((p) => p.id) } : {}),
-        views: done ? this._stState(d).views.map((p) => p.id) : d.views || [], 
+        views: done ? this._stState(d).views.map((p) => p.id) : d.views || [],
         // Display choices of the site plan (Site plan display) are kept as they are.
         ...(was ? { site_devices: was.site_devices !== false, house_overlay: was.house_overlay !== false, house_opacity: was.house_opacity ?? 70 } : {}),
         done: done || !!was,
@@ -761,7 +767,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (cfg.latitude != null) d.location = { lat: cfg.latitude, lon: cfg.longitude };
     const loc = d.location;
     const where = loc ? `${Number(loc.lat).toFixed(5)}, ${Number(loc.lon).toFixed(5)}` : null;
-    const link = `<a class="link" href="/config/general" target="_blank" rel="noopener">${dfH("ed.prop.change_in_home_assistant")}</a>`; 
+    const link = `<a class="link" href="/config/general" target="_blank" rel="noopener">${dfH("ed.prop.change_in_home_assistant")}</a>`;
     const map = loc && !this._propMapFail ? `<div class="propmap" id="propmap"></div>` : "";
     return `<label class="f">${dfH("ed.prop.name_of_your_property")}<input type="text" id="propname" maxlength="40" value="${esc(d.name || "")}"></label>
       ${map}<div class="proprow fhelp">${loc ? dfT("ed.prop.your_home_location_in_home_assistant", { where }) : dfT("ed.prop.no_home_location_set_in_home")}<span style="flex:1"></span>${link}</div>`;
@@ -1390,3 +1396,5 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       <p class="fhelp">${tail}</p>`;
   },
 });
+
+export { DF_VIEWS_KEY };

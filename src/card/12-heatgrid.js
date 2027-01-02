@@ -1,3 +1,15 @@
+import { LIVE_DEFAULT } from "./00-head.js";
+import { dfClock } from "./../i18n/i18n.js";
+import { roomLinks } from "./02-night-look.js";
+import { AP_COLORS, CONNS, CONN_ORDER, DFC_BRAND, LQI_BANDS, NEW_OVERLAYS, OVERLAYS, RELEASE_TIP, ROLES, TIP_KEY, TOGGLE_DOMAINS, barStatus, cesc, domainOf, live, lsGet, num } from "./00-head.js";
+import { dfWhatIcon } from "../shared/what-icon.js";
+import { dfT } from "../i18n/i18n.js";
+import { rbApply, rbOwn } from "./01-robot-vacuums.js";
+import { HEAT_STOPS, ambientTemp, areaSensor, bulbRgb, dfcCat, heatRgb, impossibleReading, inPoly, kindOf } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+import { edgeCls } from "./18-pdon.js";
+import { dfmAir } from "./26-mobile-model.js";
+
 Object.assign(DeviceFloorplanCard.prototype, {
 
   /** 0.7.4: Comfort heatmap. Each shaped room is coloured from the temperatures on the plan: its own
@@ -337,7 +349,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
       const icon = names && r.style === "pill_icon" ? `<ha-icon icon="${cesc(room.icon || "mdi:texture-box")}"></ha-icon>` : "";
       const cls = r.style === "label" ? "label" : "pill";
       // Being cleaned now: progress instead of the age (it counts as cleaned when the run ends).
-      const cl = nw && this._mowerFor(a, id) ? dfT("mow.cleaning_l") : dfT("clean.cleaning_l"); 
+      const cl = nw && this._mowerFor(a, id) ? dfT("mow.cleaning_l") : dfT("clean.cleaning_l");
       const age = nw ? `<small class="rage now">${cesc(nw.pct != null ? `${cl} · ${nw.pct}%` : cl)}</small>` : c ? `<small class="rage">${cesc(this._ageTxt(c))}</small>` : "";
       const tap = this._overlay === "cleaning" && !this._rpIn() && Object.keys(a.robots || {}).length ? ` data-croom="${cesc(id)}"` : "";
       // #82: with values, two lines centred on the room; near the plan's edge the label stays inside it.

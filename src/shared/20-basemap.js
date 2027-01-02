@@ -1,3 +1,4 @@
+import { dfT } from "./../i18n/i18n.js";
 // Align on map and the live map background: the maths and the map renderer, shared by the Floorplan Editor and
 // the card (design: claude/DESIGN-DF-PROPERTY-ORIENTATION-V1.md, parts C and E).
 
@@ -228,3 +229,5 @@ class DfBasemap {
 .dfbm-attr:empty { display:none; }`;
   }
 }
+
+export { DF_GEO, DF_TILE_SOURCES, DfBasemap, dfTiles };

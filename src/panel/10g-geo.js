@@ -1,3 +1,9 @@
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { dfH, dfNum, dfT } from "./../i18n/i18n.js";
+import { clamp, esc } from "./00-head.js";
+import { DF_GEO, DF_TILE_SOURCES, DfBasemap, dfTiles } from "./../shared/20-basemap.js";
+import { wlUnpack } from "./../reshape/reader.js";
+import { dfFlatShape } from "./00b-shape-arc.js";
 // Align on map (design: claude/DESIGN-DF-PROPERTY-ORIENTATION-V1.md, part C; handoff CLAUDE-DF-ALIGN.md).
 // One full-window tool, opened from Plan settings and from the Property Builder's Orientation step. The plan is shown
 // at its measured size over a north-up street map; the user moves and turns it (or matches one wall), and Apply hands

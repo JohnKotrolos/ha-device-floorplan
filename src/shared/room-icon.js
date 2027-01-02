@@ -1,4 +1,4 @@
-// 0.15: shared by the Floorplan Editor and the cards (joined into both by tools/build.mjs).
+// 0.15: shared by the Floorplan Editor and the cards (bundled into both by tools/build.mjs).
 /** A room's icon when neither the Floorplan nor Home Assistant has one: by the words in its name. */
 function dfRoomIcon(name) {
   const n = String(name || "").toLowerCase();
@@ -12,3 +12,4 @@ function dfRoomIcon(name) {
   return hit ? hit[1] : "mdi:floor-plan";
 }
 
+export { dfRoomIcon };

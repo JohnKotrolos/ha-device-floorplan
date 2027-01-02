@@ -1,3 +1,6 @@
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+import { RESHAPE, wlOpenings, wlReadPicture, wlUnpack } from "./../reshape/reader.js";
+import { wlCleanWalls } from "./../reshape/normalize.js";
 /* 0.16.1 (John 15 Dec): the clean walls (Re-Shape 1.3 wall normalization). The light stops at the clean pieces; the
  * night and the walls' half-night are drawn only where the picture shows wall. A plan the Editor has kept them for
  * carries them with its walls (walls.n); for any other plan with walls the card reads them from the picture once, in
@@ -87,3 +90,5 @@ Object.assign(DeviceFloorplanCard.prototype, {
     return v;
   },
 });
+
+export { cwHash };

@@ -1,3 +1,12 @@
+import { DF_LANGS } from "../i18n/i18n.js";
+import { dfH, dfHassLang, dfLocale, dfPickLang, dfT } from "./../i18n/i18n.js";
+import { LANG_NAMES } from "./00-head.js";
+import { LAYERS_OPT_IN, QG_NEWS, lsGet } from "./00-head.js";
+import { dfName } from "../shared/00-dfname.js";
+import { QG } from "./03g-guide.js";
+import { DOCS, STATIC, SVG, VERSION, esc } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   _headerHtml(bare) {
@@ -148,7 +157,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const p = this.plans.find((x) => x.id === m.id);
     if (!p) return "";
     const pr = this.property && this.property.done ? this.property : null;
-    if (pr && p.id === pr.site_plan) return this._propMenuHtml(p, style); 
+    if (pr && p.id === pr.site_plan) return this._propMenuHtml(p, style);
     const inProp = !!(pr && (this._inHouse(p) || this._linkedOf(p)));
     const isView = p.kind !== "floor";
     const idx = this.plans.indexOf(p);

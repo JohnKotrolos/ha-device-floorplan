@@ -56,3 +56,5 @@ function dfHeatLoops(polys, sp, mg, ar) {
   if (cur) paths.push(cur);
   return paths.map((pl) => pl.map((p) => [p[0], p[1] * ar]));
 }
+
+export { dfHeatLoops };

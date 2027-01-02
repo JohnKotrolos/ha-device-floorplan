@@ -1,6 +1,8 @@
 // 0.14.9.42: Home Assistant's restarts, from the integration (it records stop / start /
 // started). A restart restores every entity, so what changed inside a restart window isn't a real change: history
 // (Activity, Home Review, "x ago", appliance times) leaves it out. One copy per page (window), fetched at most once a minute.
+import { dfT } from "../i18n/i18n.js";
+
 const DF_RESTART_PAD = 120000; // after HA has started, entities still settle for a while
 /** The restart windows [{a, b, stop, start, started}] (ms), oldest first; [] until loaded (then refreshed in the background). */
 function dfRestartWins(hass) {
@@ -76,3 +78,5 @@ function dfApplDur(n, kind) {
   const m = n % 60;
   return [dfT(kind === "left" ? "appl.hm_left" : "appl.hm_elapsed", { h, m }), `${h}:${String(m).padStart(2, "0")}`];
 }
+
+export { DF_RESTART_PAD, dfApplDur, dfInRestart, dfRestartBetween, dfRestartWins, dfRunStart, dfSpanLive };

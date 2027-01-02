@@ -1,3 +1,8 @@
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { dfClock, dfH, dfNum, dfT } from "./../i18n/i18n.js";
+import { clone, dfSrv, esc } from "./00-head.js";
+import { dfFlatShape } from "./00b-shape-arc.js";
+import { inPolyXY } from "./10l-lightb.js";
 const SX_BT = "M14.88,16.29L13,18.17V14.41M13,5.83L14.88,7.71L13,9.58M17.71,7.71L12,2H11V9.58L6.41,5L5,6.41L10.59,12L5,17.58L6.41,19L11,14.41V22H12L17.71,16.29L13.41,12L17.71,7.71Z"; // mdi:bluetooth, for the small plan pictures of Review changes
 
 Object.assign(DeviceFloorplanPanel.prototype, {

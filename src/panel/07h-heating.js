@@ -1,3 +1,9 @@
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { dfH, dfLocale, dfNum, dfT } from "./../i18n/i18n.js";
+import { dfFlatShape, dfShapeArea } from "./00b-shape-arc.js";
+import { dfHeatNow, dfRadOutline, dfRadSide } from "./../shared/40-heat.js";
+import { entName, esc } from "./00-head.js";
+import { inPolyXY } from "./10l-lightb.js";
 /* Heating on the plan (DESIGN-DF-HEATING-V1, DECISIONS-DF-HEATING HT1-HT11, John 25 Dec): the heater's Heating section
  * in the Floorplan Editor: where its heating activity comes from, the other floors it heats, its radiators (two ends on
  * the wall, like a window) and its heated rooms (underfloor). On another floor it heats, the same section holds that

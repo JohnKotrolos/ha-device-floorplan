@@ -1,3 +1,9 @@
+import { dfClock } from "./../i18n/i18n.js";
+import { CONNS, ROLES, RP_SKIP, cesc, domainOf, entName, ieeeKey } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { CARD_STATE, fmtKwh, fmtW, kindOf } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+
 Object.assign(DeviceFloorplanCard.prototype, {
 
   /** Zigbee: each device's best parent (strongest link to a router / the coordinator). */
@@ -482,7 +488,7 @@ Object.assign(DeviceFloorplanCard.prototype, {
     }
     if (rpKeep) setTimeout(() => this._rpLoad(), 0); // after the render: the new overlay's entities
     this._overlay = o;
-    if (this.preview || this._fitHost) EDIT_OV = o;
+    if (this.preview || this._fitHost) CARD_STATE.EDIT_OV = o;
     this._popup = null;
     this._menuShut();
     this._update(true);

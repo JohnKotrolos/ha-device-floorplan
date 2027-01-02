@@ -1,0 +1,22 @@
+{
+  "all": true,
+  "cache": false,
+  "check-coverage": true,
+  "lines": 100,
+  "functions": 100,
+  "branches": 100,
+  "statements": 100,
+  "include": [
+    "src/shared/room-icon.js"
+  ],
+  "extension": [
+    ".js"
+  ],
+  "reporter": [
+    "lcov",
+    "text",
+    "text-summary",
+    "html"
+  ],
+  "reports-dir": "./reports/coverage"
+}

@@ -1,3 +1,8 @@
+import { dfH, dfT } from "./../i18n/i18n.js";
+import { dfEntState } from "./../shared/05-entstate.js";
+import { CONN, SVG, esc } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   _bondMeta(bid) {

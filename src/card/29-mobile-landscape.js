@@ -1,4 +1,8 @@
 // Mobile card, landscape: the 3D home, the floor / room plan and the overlay rail (#86).
+import { cesc, lsGet } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { DFM_OVC, DeviceFloorplanMobile } from "./26-mobile-model.js";
+
 Object.assign(DeviceFloorplanMobile.prototype, {
   // ------------------------------------------------------------- landscape: the house explorer
   _landHtml(m) {

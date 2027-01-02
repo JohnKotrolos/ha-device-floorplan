@@ -1,3 +1,11 @@
+import { CAM_SIZES, CLEAN_AREA, MOTION_DC, cesc, domainOf, num, vidSlot } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { dfInRestart } from "./00r-restarts.js";
+import { RB_ACTIVE, RB_COL, rbApply, rbOnMap, rbOwn } from "./01-robot-vacuums.js";
+import { E_COLORS, inPoly } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+import { edgeCls } from "./18-pdon.js";
+
 Object.assign(DeviceFloorplanCard.prototype, {
 
   /** One redraw function per card for robot maps read in the background (#20, rbSvgData). */

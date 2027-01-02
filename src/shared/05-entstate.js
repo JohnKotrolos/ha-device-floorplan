@@ -1,3 +1,4 @@
+import { dfT } from "./../i18n/i18n.js";
 // A sensor's state in words. Home Assistant says "Clear / Detected" for every kind, and some translations of that read
 // like a fault ("not found"): for these kinds DF says what was or wasn't detected. Everything else: Home Assistant's words.
 const DF_DETECT = {
@@ -13,3 +14,5 @@ function dfEntState(hass, st, s) {
   return hass.formatEntityState ? (s === undefined ? hass.formatEntityState(st) : hass.formatEntityState(st, s)) : v;
 }
 
+
+export { dfEntState };

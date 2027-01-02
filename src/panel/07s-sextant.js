@@ -1,3 +1,9 @@
+import { dfH, dfT } from "./../i18n/i18n.js";
+import { clone, dfSrv, lsGet, lsSet } from "./00-head.js";
+import { esc } from "./00-head.js";
+import { dfFlatShape } from "./00b-shape-arc.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   // ------------------------------------------------------------------ Send to Sextant (SPEC-SEXTANT-SYNC, 0.15.11)

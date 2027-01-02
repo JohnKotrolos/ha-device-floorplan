@@ -1,4 +1,15 @@
+import { dfEntState } from "./../shared/05-entstate.js";
+import { dfClimOn, dfStuckTxt, dfTbNum, dfTbPick, dfTbSeasons } from "./04t-thermal.js";
+import { entName } from "./00-head.js";
+import { dfLocale } from "./../i18n/i18n.js";
+import { fmtKwh, powerW } from "./02-night-look.js";
 // Mobile card, portrait: the Home, room and Control pages, their rows, tiles and bars (split from 26-mobile, #86).
+import { OVERLAYS, cesc, domainOf, live, lsGet, num } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { dfInRestart, dfRestartWins } from "./00r-restarts.js";
+import { APPL_ICON, applPhase, cardSign, dfcHidden, fmtW, guessOpenAs } from "./02-night-look.js";
+import { DFM_AGO, DFM_GICON, DFM_GOV, DFM_GROUPS, DFM_OVC, DFM_TOGGLE, DeviceFloorplanMobile, dfmAvg, dfmGroupLabel } from "./26-mobile-model.js";
+
 Object.assign(DeviceFloorplanMobile.prototype, {
   /** #96: the Home sections to show, in order (all four by default). */
   _secOrder() {

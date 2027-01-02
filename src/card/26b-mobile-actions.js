@@ -1,4 +1,12 @@
+import { DF_TAPS } from "./00-head.js";
+import { dfTbLoad } from "./04t-thermal.js";
 // Mobile card: navigation, gestures (swipe, plan taps) and the actions of its buttons (#86).
+import { TOGGLE_DOMAINS, domainOf, lsGet, lsSet } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { inPoly } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+import { DeviceFloorplanMobile } from "./26-mobile-model.js";
+
 Object.assign(DeviceFloorplanMobile.prototype, {
   /** Taps on an embedded plan (#21): a whole floor is tapped only to open a room; devices only in a room. The
    *  card's own buttons (Layers, Replay) keep working. */

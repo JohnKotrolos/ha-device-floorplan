@@ -6264,7 +6264,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     const p = this.plans.find((x) => x.id === m.id);
     if (!p) return "";
     const pr = this.property && this.property.done ? this.property : null;
-    if (pr && p.id === pr.site_plan) return this._propMenuHtml(p, style); 
+    if (pr && p.id === pr.site_plan) return this._propMenuHtml(p, style);
     const inProp = !!(pr && (this._inHouse(p) || this._linkedOf(p)));
     const isView = p.kind !== "floor";
     const idx = this.plans.indexOf(p);
@@ -15641,7 +15641,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         <label class="opt ${d.where === "view" ? "on" : ""}"><input type="radio" name="dw" value="view" data-act="dashwhere" ${d.where === "view" ? "checked" : ""} ${views.length && !isNew ? "" : "disabled"}><span><b>${dfH("ed.dlg.add_to_an_existing_view")}</b><span>${dfH("ed.dlg.the_card_is_added_at_the")}</span></span></label>
         ${d.where === "view" ? `<label class="f">${dfH("ed.dlg.view_2")}<select id="dview" data-act="dashview">${vopts}</select></label>` : ""}`;
     }
-    const plansBox = this._dashScopeHtml(d); 
+    const plansBox = this._dashScopeHtml(d);
     const isNewDash = (d.dashboards.find((x) => x.key === d.key) || {}).mode === "new";
     const newBox = isNewDash ? `<label class="f">${dfH("ed.dlg.name")}<input id="dash_name" data-act="dashname" value="${esc(d.name || "")}"></label>
       <div class="f"><span>${dfH("ed.dlg.icon")}</span>${customElements.get("ha-icon-picker") ? `<ha-icon-picker data-dlgicon="1" style="display:block;margin-top:4px"></ha-icon-picker>` : `<input id="dash_icon" data-act="dashicon" value="${esc(d.icon)}">`}</div>
@@ -23382,7 +23382,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
       main: pr ? pr.main_plan : null,
       areas: {},
       linked: pr && pr.linked ? pr.linked.map((b) => ({ ...b })) : [],
-      views: pr && Array.isArray(pr.views) ? [...pr.views] : [], 
+      views: pr && Array.isArray(pr.views) ? [...pr.views] : [],
       chk: null,
       saved: !!pr,
       err: null,
@@ -23915,7 +23915,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         linked: this._propPlaces(d, d.linked || []).map((b) => { const r = done && (d.stRep || []).find((x) => x.old === b.plan_id); return r ? { ...b, plan_id: r.nw } : b; }).filter((b) => b.plan_id !== d.site && b.plan_id !== d.main && !(done && (d.stOut || []).includes(b.plan_id))),
         ...(d.houseName || !this.property ? { house_name: d.houseName || dfT("ed.g.house") } : {}),
         ...(done ? { house: this._stState(d).house.map((p) => p.id) } : {}),
-        views: done ? this._stState(d).views.map((p) => p.id) : d.views || [], 
+        views: done ? this._stState(d).views.map((p) => p.id) : d.views || [],
         ...(was ? { site_devices: was.site_devices !== false, house_overlay: was.house_overlay !== false, house_opacity: was.house_opacity ?? 70 } : {}),
         done: done || !!was,
       },
@@ -24039,7 +24039,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
     if (cfg.latitude != null) d.location = { lat: cfg.latitude, lon: cfg.longitude };
     const loc = d.location;
     const where = loc ? `${Number(loc.lat).toFixed(5)}, ${Number(loc.lon).toFixed(5)}` : null;
-    const link = `<a class="link" href="/config/general" target="_blank" rel="noopener">${dfH("ed.prop.change_in_home_assistant")}</a>`; 
+    const link = `<a class="link" href="/config/general" target="_blank" rel="noopener">${dfH("ed.prop.change_in_home_assistant")}</a>`;
     const map = loc && !this._propMapFail ? `<div class="propmap" id="propmap"></div>` : "";
     return `<label class="f">${dfH("ed.prop.name_of_your_property")}<input type="text" id="propname" maxlength="40" value="${esc(d.name || "")}"></label>
       ${map}<div class="proprow fhelp">${loc ? dfT("ed.prop.your_home_location_in_home_assistant", { where }) : dfT("ed.prop.no_home_location_set_in_home")}<span style="flex:1"></span>${link}</div>`;

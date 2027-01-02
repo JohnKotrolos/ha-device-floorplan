@@ -1,3 +1,6 @@
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { esc, nm } from "./00-head.js";
+import { dfH, dfT } from "./../i18n/i18n.js";
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   // Property orientation v1 (design 14 Dec): the Orientation step, after Buildings & floors in every option.

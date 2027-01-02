@@ -1,3 +1,7 @@
+import { dfH, dfLive, dfT } from "./../i18n/i18n.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { DOCS, SVG, QG_NEWS, esc } from "./00-head.js";
+import { dfName } from "../shared/00-dfname.js";
 // WN-1 (John 12 Dec 16:52): What's New, one content in two looks.
 // First open after the update: an announcement in the middle of the screen, the version at the top (it stays while
 // the list scrolls under it), with pictures, "Got it" at the bottom. From Settings & tools: DF's floating window, compact,

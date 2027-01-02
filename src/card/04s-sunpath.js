@@ -1,3 +1,6 @@
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+import { dfClock, dfT } from "./../i18n/i18n.js";
+import { cesc } from "./00-head.js";
 /* SP-1 (John 17 Dec 16:58-22:43): the sun, worked out by the card from Home Assistant's home location and the time (the
  * live time, or the moment being replayed): HA's history keeps whether the sun is up, not where it is, so Replay could
  * not show it. One sun for everything: the daylight (LC-1) and the Sun path layer (Live and Comfort, off until a viewer

@@ -1,3 +1,7 @@
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { dfH, dfNum, dfT } from "./../i18n/i18n.js";
+import { entName, esc } from "./00-head.js";
+import { inPolyXY } from "./10l-lightb.js";
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   // Outside temperature (TB1-TB3, TB15; picture outside-temperature-settings.png): one source, a thermometer or a weather

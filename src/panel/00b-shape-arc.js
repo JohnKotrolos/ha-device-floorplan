@@ -70,3 +70,5 @@ function dfShapeArea(pts, ratio = 1) {
   }
   return Math.abs(A) / 2;
 }
+
+export { dfArcPts, dfFlatShape, dfPtRest, dfShapeArea, dfSideMid };

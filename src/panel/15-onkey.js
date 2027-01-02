@@ -1,3 +1,9 @@
+import { dfT } from "./../i18n/i18n.js";
+import { dfSrv } from "./00-head.js";
+import { nm } from "./00-head.js";
+import { WS, clamp, errText, lsGet, lsSet } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   _onKey(e) {

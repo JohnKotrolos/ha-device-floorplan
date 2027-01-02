@@ -1,3 +1,6 @@
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { dfH, dfT } from "./../i18n/i18n.js";
+import { esc } from "./00-head.js";
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   // Property orientation v1 (design 14 Dec): the property owns north. A plan's north = the site plan's north −

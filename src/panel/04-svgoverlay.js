@@ -1,3 +1,9 @@
+import { dfH, dfNum, dfT } from "./../i18n/i18n.js";
+import { opTile, OP_STRAIGHT } from "./06o-opdraw.js";
+import { CONN, CONN_ORDER, EPTS, EPT_ICON, PIC_DEF, SVG, airGeom, clamp, entName, esc } from "./00-head.js";
+import { dfArcPts, dfFlatShape, dfSideMid } from "./00b-shape-arc.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** 0.14.9.7: the night preview is on (only while placing devices). */

@@ -30,3 +30,5 @@ function lmRound(lm) {
   const st = lm < 100 ? 10 : lm < 1000 ? 50 : 100;
   return Math.max(st, Math.round(lm / st) * st);
 }
+
+export { LM_CEIL, LM_TYPES, lmDv, lmFromR, lmK, lmPanel, lmRound, lmStrip, lmToR };

@@ -1,3 +1,5 @@
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+import { DfBasemap } from "./../shared/20-basemap.js";
 Object.assign(DeviceFloorplanCard.prototype, {
 
   /** A live map under the plan's picture (a site plan with one: design part E). The renderer is shared with the

@@ -1,3 +1,10 @@
+import { dfH, dfLocale, dfNum, dfT } from "./../i18n/i18n.js";
+import { dfLow } from "./00-head.js";
+import { dfTerms } from "./00-head.js";
+import { CONN, CONN_ORDER, EPTS, EPT_ICON, STATUSES, SVG, TIP_TEXT, WHAT, WHAT_HEAD_ICON, airGeom, clamp, esc } from "./00-head.js";
+import { dfRoomIcon } from "../shared/room-icon.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
   /** PR-1: Adjust proportions (the two scales differ: an optional refinement, DF already allows for it) and Reset
    *  proportions (the picture was adjusted), as quiet buttons. */

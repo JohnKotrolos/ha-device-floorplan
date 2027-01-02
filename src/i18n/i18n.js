@@ -1,6 +1,6 @@
 // The texts of the card and the Floorplan Editor in the user's language (English when a text has no translation).
-// tools/build.mjs puts this file and the texts in front of each bundle. English is always inside. The card also holds its own
-// dashboard texts in every language; the Editor and the card's settings load the one language they need (dfLoadLang).
+// tools/build.mjs supplies locale data for each bundle; additional locale files load only when needed.
+import { DF_I18N, DF_LANGS } from "./data.js";
 let dfLang = "en";
 let dfLoc = "en";
 const DF_LIVE = [];
@@ -99,4 +99,13 @@ function dfH(key, vars) {
   const s = dfRaw(key, vars).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   return dfFill(s.replace(/\{(\/?)(b|i|em|strong|kbd|code)\}/g, "<$1$2>"), vars);
 }
+function dfLangOf(hass) {
+  if (!hass) return;
+  dfSetLang(dfHassLang(hass));
+  dfSetTime(hass);
+}
 dfSetLang(typeof document !== "undefined" && document.documentElement ? document.documentElement.lang : "en");
+
+export { DF_LANGS, dfClock, dfH, dfHassLang, dfLang, dfLangOf, dfLive, dfLoadLang, dfLocale, dfNum, dfSetLang, dfSetTime, dfT };
+
+export { dfH12, dfPickLang };

@@ -1,3 +1,12 @@
+import { dfH, dfLive, dfLocale, dfNum, dfT } from "./../i18n/i18n.js";
+import { dfOpName } from "./../shared/00-dfname.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { PART_DOMAINS } from "./05c-inspector-v2.js";
+import { SVG, clamp, dfGo, dfTerms, entName, esc, nm, ptInPoly } from "./00-head.js";
+import { dfFlatShape } from "./00b-shape-arc.js";
+import { opDraw } from "../shared/10-opdraw.js";
+import { opTile } from "./06o-opdraw.js";
+import { wlBorders, wlDoorways, wlGapAt, wlGaps, wlOutside } from "../reshape/openings.js";
 /* Doors & windows, step 3 of the Floorplan Editor. 0.15.13: devices first (design claude/DESIGN-DF-DOORS-STEP3-V1.md).
  * The user starts from the devices they own (door / window sensors, shutters, locks), connects each to its opening
  * and corrects an opening only when it becomes useful. The step is optional.
@@ -35,6 +44,8 @@ function dwSwatch(k, len = 44) {
 const DW_ROLE = dfLive(() => ({ state: dfT("ed.door.open_or_closed"), shutter: dfT("ed.door.shutter"), lock: dfT("ed.door.lock") }));
 // door sensors of appliances are not house openings (with "What is it?" set to an appliance, or named so)
 const DW_APPL = /dryer|washer|washing|dishwasher|oven|fridge|freezer|refrigerator|microwave|πλυντ|στεγν|ψυγ|φούρν/i;
+
+export { DW_ICON, DW_KINDS, DW_ROLE };
 
 Object.assign(DeviceFloorplanPanel.prototype, {
   _dwStore() {

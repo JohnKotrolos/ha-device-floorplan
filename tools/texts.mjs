@@ -27,7 +27,7 @@ const walk = (n, f, up = []) => {
 for (const dir of ["panel", "card", "shared"]) {
   for (const f of readdirSync(join(root, "src", dir)).filter((x) => x.endsWith(".js")).sort()) {
     const code = readFileSync(join(root, "src", dir, f), "utf8");
-    walk(espree.parse(code, { ecmaVersion: "latest", sourceType: "script", loc: true, range: true }), (n, up) => {
+    walk(espree.parse(code, { ecmaVersion: "latest", sourceType: "module", loc: true, range: true }), (n, up) => {
       const at = `${dir}/${f}:${n.loc.start.line}`, by = up[up.length - 1] || {};
       const say = (s) => {
         const t = s.replace(/&\w+;/g, " ").replace(/\s+/g, " ").trim();

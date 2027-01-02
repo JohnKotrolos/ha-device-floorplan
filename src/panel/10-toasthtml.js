@@ -1,3 +1,9 @@
+import { dfH, dfLocale, dfT } from "./../i18n/i18n.js";
+import { dfTerms, dfTermsP } from "./00-head.js";
+import { RESHAPE } from "../reshape/reader.js";
+import { CONN, CONN_ORDER, REC_TIP, STATIC, SVG, WHAT, WHAT_HEAD_ICON, esc } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   _toastHtml() {
@@ -323,7 +329,7 @@ Object.assign(DeviceFloorplanPanel.prototype, {
         ${d.where === "view" ? `<label class="f">${dfH("ed.dlg.view_2")}<select id="dview" data-act="dashview">${vopts}</select></label>` : ""}`;
     }
     // 0.15 #8: the plans on the card, and a new dashboard's name / icon / sidebar.
-    const plansBox = this._dashScopeHtml(d); 
+    const plansBox = this._dashScopeHtml(d);
     const isNewDash = (d.dashboards.find((x) => x.key === d.key) || {}).mode === "new";
     const newBox = isNewDash ? `<label class="f">${dfH("ed.dlg.name")}<input id="dash_name" data-act="dashname" value="${esc(d.name || "")}"></label>
       <div class="f"><span>${dfH("ed.dlg.icon")}</span>${customElements.get("ha-icon-picker") ? `<ha-icon-picker data-dlgicon="1" style="display:block;margin-top:4px"></ha-icon-picker>` : `<input id="dash_icon" data-act="dashicon" value="${esc(d.icon)}">`}</div>

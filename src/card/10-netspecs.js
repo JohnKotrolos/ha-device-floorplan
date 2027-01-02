@@ -1,3 +1,8 @@
+import { dfLocale } from "./../i18n/i18n.js";
+import { AP_COLORS, CONNS, CONN_ORDER, LQI_BANDS, devOffline, ieeeKey, live, lqiColor, lsGet, lsSet } from "./00-head.js";
+import { kindOf, signalTone } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+
 Object.assign(DeviceFloorplanCard.prototype, {
 
   /** Network (#49): connection icon, role colour/shape, LQI as the ring; values only in the popup. */

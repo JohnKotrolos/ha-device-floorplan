@@ -1,4 +1,12 @@
+import { TB_CSS, dfTbProfile } from "./04t-thermal.js";
+import { dfmKeep } from "./26-mobile-model.js";
 // Mobile card: the page layer and its sheets (Navigator, appliance, overlay, item and issue lists) (#86).
+import { OVERLAYS, cesc, domainOf, live } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { fmtW } from "./02-night-look.js";
+import { DFM_OVC, DFM_TOGGLE, DeviceFloorplanMobile, dfmMorph } from "./26-mobile-model.js";
+import { DFM_CSS } from "./26-mobile-styles.js";
+
 Object.assign(DeviceFloorplanMobile.prototype, {
   /** The page layer is used on a dashboard (not in the card editor's preview). */
   _useLayer() {

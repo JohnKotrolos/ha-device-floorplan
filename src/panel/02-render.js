@@ -1,3 +1,9 @@
+import { dfH, dfT } from "./../i18n/i18n.js";
+import { dfTerms } from "./00-head.js";
+import { BRANDS, GROUPS, RELOAD_MSG, RESTART_MSG, STATIC, SVG, VERSION, clamp, esc, lsSet } from "./00-head.js";
+import { dfWhatIcon } from "../shared/what-icon.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   // ---------------------------------------------------------------- render

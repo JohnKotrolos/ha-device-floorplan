@@ -1,8 +1,5 @@
 // Align on map: tests of the maths (DF_GEO in src/shared/20-basemap.js). Run: node tools/geo-test.mjs
-import { readFileSync } from "node:fs";
-
-const src = readFileSync(new URL("../src/shared/20-basemap.js", import.meta.url), "utf8");
-const DF_GEO = new Function(`${src.slice(0, src.indexOf("/** Map sources."))}; return DF_GEO;`)();
+import { DF_GEO } from "../src/shared/20-basemap.js";
 let fails = 0, n = 0;
 const ok = (c, msg) => { n++; if (!c) { fails++; console.log("FAIL", msg); } };
 const near = (a, b, e, msg) => ok(Math.abs(a - b) <= e, `${msg}: ${a} vs ${b}`);

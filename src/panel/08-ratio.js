@@ -1,3 +1,9 @@
+import { dfH, dfNum, dfT } from "./../i18n/i18n.js";
+import { LM_CEIL, LM_TYPES, lmFromR, lmPanel, lmRound, lmStrip, lmToR } from "./../shared/30-lumens.js";
+import { opDraw } from "../shared/10-opdraw.js";
+import { DOCS, SVG, TIP_TEXT, esc, lightCss, screenPoly } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   /** 0.14.9.6: a room's colour (shape on the plan, outline while placing, its tile in the lists): one source. */

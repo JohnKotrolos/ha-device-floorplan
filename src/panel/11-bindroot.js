@@ -1,3 +1,9 @@
+import { dfNum, dfT } from "./../i18n/i18n.js";
+import { DF_GEO } from "./../shared/20-basemap.js";
+import { EPTS } from "./00-head.js";
+import { APPL_KINDS, CAT_AS, PIC_DEF, clamp, lsSet } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   // --------------------------------------------------------------- events

@@ -1,3 +1,5 @@
+import { STATIC_BASE } from "./02-night-look.js";
+import { dfClock, dfLive } from "./../i18n/i18n.js";
 /*
  * Device Floorplan – dashboard card (v0.13.9.19).
  *
@@ -18,17 +20,14 @@
  * (card_id + overlay, every screen) or a link with ?overlay=<name>[&card=<card_id>].
  */
 
+import { dfLoadLang, dfLocale, dfT } from "../i18n/i18n.js";
+
 const CARD_VERSION = "0.17.0";
 // 0.13.2: one tip per version for admins, closed per Home Assistant user (follows them across devices).
 // A version without a tip: set it to null. "go" opens the Floorplan Editor.
 const RELEASE_TIP = { v: "0.17", get text() { return dfT("tip.text"); }, get go() { return dfT("tip.go"); } };
 const TIP_KEY = "device_floorplan_release_tip";
 const PANEL_PATH = "/device-floorplan";
-function dfLangOf(hass) {
-  if (!hass) return;
-  dfSetLang(dfHassLang(hass));
-  dfSetTime(hass);
-}
 /** The texts of the settings windows, in the language of Home Assistant, before such a window opens. */
 const dfSettingsLang = () => dfLoadLang((document.documentElement && document.documentElement.lang) || dfLocale(), STATIC_BASE, CARD_VERSION);
 
@@ -421,3 +420,6 @@ const domainOf = (eid) => (eid ? eid.split(".")[0] : "");
 const DF_TAPS = "[data-k],[data-appl],[data-airent],[data-bh],[data-touch],[data-oplk],[data-op]";
 const ieeeKey = (i) => String(i || "").toLowerCase().replace(/^0x/, "").replace(/:/g, "");
 
+export { AP_COLORS, BAR_ON, BAR_SHAPES, CAM_SIZES, CARD_VERSION, CLEAN_AREA, CLIMATE_ACTION, CLIMATE_MODES, CLIMATE_MODE_WORD, CONNS, CONN_ORDER, CUSTOM_KINDS, DFC_BRAND, E_COL, HOLD_DEFAULT, HOLD_OPTIONS, LIVE_DEFAULT, LIVE_KINDS, LQI_BANDS, MOTION_DC, NEW_OVERLAYS, NO_VALUE, OPEN_DC, OVERLAYS, OVERLAY_ORDER, PANEL_PATH, READING_KINDS, READ_KIND, RELEASE_TIP, ROLES, RP_COL, RP_ON, RP_RANGES, RP_RUN, RP_SKIP, SAFETY_DC, TAP_DEFAULT, TAP_KINDS, TAP_OPTIONS, TIP_KEY, TOGGLE_DOMAINS, alignAnims, barActive, barEnts, barShort, barStatus, bondName, cesc, climateIcon, devOffline, domainOf, entName, floorLabel, ieeeKey, live, lqiColor, lsGet, lsSet, num, rpAt, rpClock, rpKind, rpRunning, rpSpans, setShadow, vidSlot, devGone };
+
+export { DF_TAPS, dfSettingsLang };

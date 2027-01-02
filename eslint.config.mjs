@@ -17,4 +17,5 @@ export default [
       "no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^(_|wl[A-Z])", caughtErrors: "none" }],
     },
   },
+  { files: ["test/**/*.js"], languageOptions: { globals: { ...globals.mocha } } },
 ];

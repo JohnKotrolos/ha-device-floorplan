@@ -1,3 +1,8 @@
+import { dfClock, dfH, dfT } from "./../i18n/i18n.js";
+import { PLAN_SETTINGS, PLAN_WORK } from "./00-head.js";
+import { CONN, CONN_ORDER, GROUPS, VERSION, clone, download, errText, esc, lsSet, signUrl } from "./00-head.js";
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   async _dashboards() {

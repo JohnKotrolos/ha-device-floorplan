@@ -1,3 +1,7 @@
+import { DeviceFloorplanPanel } from "./01-devicefloorplanpanel.js";
+import { dfH, dfT } from "./../i18n/i18n.js";
+import { esc } from "./00-head.js";
+import { wlUnpack } from "./../reshape/reader.js";
 Object.assign(DeviceFloorplanPanel.prototype, {
 
   // Lighting boundaries (John 15 Dec): what stops a lamp's light on the dashboard. LB-2 (John 15:49-15:52): two choices,
@@ -137,3 +141,5 @@ function inPolyXY(x, y, P) {
   }
   return ins;
 }
+
+export { inPolyXY };

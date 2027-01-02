@@ -1,3 +1,9 @@
+import { LM_CEIL, LM_TYPES, lmDv, lmFromR, lmK, lmPanel, lmRound, lmStrip, lmToR } from "./../shared/30-lumens.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+import { defaultShape, inPoly, roomLinks, shapeEllipses, shapeGroup, wallSight } from "./02-night-look.js";
+import { lcCanvas, lcKey, lcPolyPath } from "./04l-lightcomp.js";
+import { dfT } from "./../i18n/i18n.js";
+import { cesc } from "./00-head.js";
 /* CD9-CD13 (John 22 Dec): Light levels, in the Lights overlay's Layers. A heatmap of the whole home, from Dark to
  * Bright on one fixed scale (no lux numbers: lux only from sensors, P1), worked out from every lamp's approximate
  * lumens (its size and mounting height, src/shared/30-lumens.js), where its light reaches through the walls and

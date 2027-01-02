@@ -517,6 +517,9 @@ Uploaded images are stored in `config/device_floorplan/` and planner data in `.s
 
 ## Documentation & reference
 
+- [Frontend source and build](src/README.md)
+- [Frontend unit tests](test/README.md)
+
 Explore detailed instructions and configuration options in the [Device Floorplan documentation](https://johnkotrolos.github.io/ha-device-floorplan/).
 
 - [Getting started](https://johnkotrolos.github.io/ha-device-floorplan/guide/first-plan) — Create your first floorplan.
@@ -582,4 +585,3 @@ Device Floorplan is released under the [MIT Licence](https://github.com/JohnKotr
 **Re-Shape**, the floorplan geometry engine behind Auto-Shape, developed by John Kotrolos, is licensed separately under the Apache License 2.0.
 
 See the Re-Shape [LICENSE](https://github.com/JohnKotrolos/ha-device-floorplan/blob/main/src/reshape/LICENSE) and [NOTICE](https://github.com/JohnKotrolos/ha-device-floorplan/blob/main/src/reshape/NOTICE) files for details.
-

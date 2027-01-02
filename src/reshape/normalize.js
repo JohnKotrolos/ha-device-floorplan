@@ -1,3 +1,4 @@
+import { wlClean, wlPack } from "./reader.js";
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 John Kotrolos
 // Re-Shape, floorplan geometry engine: wall normalization (Re-Shape 1.3.0, DF 0.16.1, John 15 Dec).
@@ -334,3 +335,5 @@ function wlPiecesOf(n) {
   if (!n || n.v !== 1 || typeof n.p !== "string" || !(n.w > 0) || !(n.h > 0)) return null;
   return n.p ? n.p.split(",").map((s) => s.split(" ").map(Number)).filter((q) => q.length === 7 && q.every(Number.isFinite)) : [];
 }
+
+export { wlCleanWalls, wlKeepWalls };

@@ -1,3 +1,11 @@
+import { dfEntState } from "./../shared/05-entstate.js";
+import { dfcCat, luxKind, luxLit, plainNum } from "./02-night-look.js";
+import { TB_CSS } from "./04t-thermal.js";
+import { CLIMATE_MODES, CONNS, DFC_BRAND, NO_VALUE, OVERLAYS, RP_SKIP, barEnts, cesc, domainOf, live, num, setShadow } from "./00-head.js";
+import { dfT } from "../i18n/i18n.js";
+import { CARD_CSS, LIVE_KEY, cardSign, kindOf, picSizeFlow, zhaDevices } from "./02-night-look.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+
 Object.assign(DeviceFloorplanCard.prototype, {
 
   /** Custom overlays (#109): ordered kinds; the first matching kind leads, the others become extra lines. */

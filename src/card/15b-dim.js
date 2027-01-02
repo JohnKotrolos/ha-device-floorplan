@@ -1,3 +1,6 @@
+import { domainOf, live, num } from "./00-head.js";
+import { DeviceFloorplanCard } from "./03-devicefloorplancard.js";
+import { bulbRgb } from "./02-night-look.js";
 // CD58 / CD59 (jan-tdy's idea, discussion #41): a dimmable lamp's marker shows its brightness on its border, and hold, then
 // sweep right or left, changes it. A tap and a long press do what they did.
 const DIM_PX = 1.6; // px of sweep for 1 %
